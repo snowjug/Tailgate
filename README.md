@@ -15,7 +15,7 @@ An AI deployment-risk agent with long-term memory, built on [Hindsight](https://
 
 Tailgate sits in your delivery pipeline and **remembers how every past deployment and incident played out**. Before a change ships, it tells you whether you are about to repeat history, and why. During rollout it recognises failures it has seen before and surfaces the fix that worked last time. Every outcome makes the next verdict sharper.
 
-Built for **Hack with Hyderabad 4.0**: *AI Agents That Learn Using Hindsight*.
+Built for **Hack with Hyderabad 4.0**: *AI Agents That Learn Using Hindsight* ([read the problem statement](Problem%20Statement.pdf)).
 
 > **Status:** active hackathon build. This README describes the design we are building toward. The Hindsight calls shown in [How Hindsight memory is used](#how-hindsight-memory-is-used) use the real client API.
 
