@@ -643,7 +643,7 @@ Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Sta
 
 ## Getting started
 
-Requires Python 3.12+, Node 22.12+ and npm. From the repository root on `dev`:
+Requires Python 3.12+, Node 22.12+ and npm. From the repository root:
 
 ```bash
 make install

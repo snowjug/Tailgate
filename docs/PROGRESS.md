@@ -21,6 +21,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 
 ## Decisions
 
+- The owner allowed the agent to push directly to `main`. A pre-push hook on the VM blocks force pushes, deletions, other branches and changes to the protected showcase files.
 - Hindsight Cloud (`https://api.hindsight.ai`) is the memory backend; the key is supplied through the environment.
 - The verifier models synthetic systems, not production load; only its supported catalog is executable.
 - Scripted agents and in-process benchmark memory are labelled fixtures, never real-model evidence.

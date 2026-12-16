@@ -3,7 +3,7 @@
 Goal: turn the README's design into a working application with **real, measured** Memory ON vs OFF evidence.
 The three non-negotiables from the brief are the Adversarial Arena, the Hindsight Learning Engine and the Memory Benchmark. Everything else supports them.
 
-Work through milestones M0 to M7 in order. After each one: `make verify` green, `docs/PROGRESS.md` updated, commit, `git push origin dev`.
+Work through milestones M0 to M7 in order. After each one: `make verify` green, `docs/PROGRESS.md` updated, commit, `git pull --rebase origin main`, `git push origin main`.
 
 ## Architecture
 
