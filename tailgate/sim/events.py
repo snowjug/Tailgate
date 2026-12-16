@@ -12,18 +12,27 @@ class Event:
 
 
 class Timeline:
-    def __init__(self) -> None:
+    """Ordered discrete-event queue; ties run in scheduling order, so results are reproducible."""
+
+    def __init__(self, trace_limit: int = 16) -> None:
         self.pending: list[Event] = []
         self.trace: list[str] = []
+        self.trace_limit = trace_limit
         self.sequence = 0
 
     def at(self, time: float, label: str, action: Callable[[], None]) -> None:
         heapq.heappush(self.pending, Event(time, self.sequence, label, action))
         self.sequence += 1
 
+    def note(self, time: float, label: str) -> None:
+        """Record a milestone for simulations with too many events to list one by one."""
+        self.trace.append(f"{time:.4f}: {label}")
+
     def run(self) -> None:
+        recorded = 0
         while self.pending:
             event = heapq.heappop(self.pending)
             event.action()
-            if len(self.trace) < 16:
-                self.trace.append(f"{event.time:.4f}: {event.label}")
+            if recorded < self.trace_limit:
+                self.note(event.time, event.label)
+                recorded += 1

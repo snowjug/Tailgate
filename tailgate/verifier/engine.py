@@ -1,7 +1,29 @@
-from pydantic import BaseModel, ConfigDict
+from collections.abc import Callable
+from functools import partial
 
-from tailgate.sim import ecommerce, ticketing
+from pydantic import BaseModel, ConfigDict, Field
+
+from tailgate.sim import ecommerce, lifecycle, ticketing
+from tailgate.sim.observation import Observation
 from tailgate.verifier.catalog import Domain, catalog, countermeasures
+from tailgate.verifier.invariants import INVARIANTS
+
+Simulator = Callable[[set[str], int], tuple[Observation, list[str]]]
+
+SIMULATORS: dict[str, Simulator] = {
+    "EC-LOAD-TIMEOUT": ecommerce.payment_burst,
+    "EC-RESERVATION-EXPIRY": partial(lifecycle.late_payment, words=lifecycle.STOCK),
+    "EC-DUPLICATE-CALLBACK": partial(
+        lifecycle.duplicate_deliveries, words=lifecycle.STOCK, allocates=True
+    ),
+    "TK-PAY-AFTER-EXPIRY": partial(lifecycle.late_payment, words=lifecycle.SEAT),
+    "TK-DUP-ALLOCATION": ticketing.concurrent_allocation,
+    "TK-REPEATED-CALLBACK": partial(
+        lifecycle.duplicate_deliveries, words=lifecycle.SEAT, allocates=False
+    ),
+    "TK-PAID-NO-SEAT": ticketing.paid_without_seat,
+    "TK-CANCEL-BOOK-RACE": ticketing.cancel_book_race,
+}
 
 
 class TestResult(BaseModel):
@@ -12,6 +34,7 @@ class TestResult(BaseModel):
     passed: bool
     invariant: str
     evidence: dict[str, str | int | float | bool]
+    violations: list[str] = Field(default_factory=list)
     trace: list[str]
     seed: int
     countermeasures: list[str]
@@ -25,30 +48,16 @@ def execute(test_id: str, strategy: list[str], seed: int = 0) -> TestResult:
     if unknown := set(strategy) - set(countermeasures(spec.domain)):
         raise ValueError(f"Unknown countermeasures: {sorted(unknown)}")
     fixes = set(strategy)
-    match test_id:
-        case "EC-LOAD-TIMEOUT":
-            evidence, trace = ecommerce.payment_burst(fixes, seed)
-        case "EC-RESERVATION-EXPIRY" | "TK-PAY-AFTER-EXPIRY":
-            evidence, trace = ecommerce.reservation_expiry(fixes, seed)
-        case "EC-DUPLICATE-CALLBACK" | "TK-REPEATED-CALLBACK":
-            evidence, trace = ecommerce.duplicate_callbacks(
-                fixes, seed, inventory=spec.domain == "ecommerce"
-            )
-        case "TK-DUP-ALLOCATION":
-            evidence, trace = ticketing.concurrent_allocation(fixes, seed)
-        case "TK-PAID-NO-SEAT":
-            evidence, trace = ticketing.paid_without_seat(fixes, seed)
-        case "TK-CANCEL-BOOK-RACE":
-            evidence, trace = ticketing.cancel_book_race(fixes, seed)
-        case _:
-            raise ValueError(f"Unimplemented test: {test_id}")
+    observed, trace = SIMULATORS[test_id](fixes, seed)
+    violations = INVARIANTS[test_id](observed)
     return TestResult(
         test_id=test_id,
         domain=spec.domain,
         failure_class=spec.failure_class,
-        passed=bool(evidence["valid"]),
+        passed=not violations,
         invariant=spec.invariant,
-        evidence=evidence,
+        evidence={**observed, "valid": not violations},
+        violations=violations,
         trace=trace,
         seed=seed,
         countermeasures=sorted(fixes),

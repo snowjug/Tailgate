@@ -1,27 +1,34 @@
 import random
 
 from tailgate.sim.events import Timeline
+from tailgate.sim.observation import Observation
 
 
-def concurrent_allocation(fixes: set[str], seed: int) -> tuple[dict[str, int | bool], list[str]]:
+def concurrent_allocation(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
+    rng = random.Random(seed)
     timeline = Timeline()
-    bookings: list[str] = []
+    bookings: list[int] = []
+    customers = 2 + rng.randrange(3)
 
-    def commit(customer: str, snapshot_available: bool) -> None:
-        available = not bookings if "atomic_seat_updates" in fixes else snapshot_available
-        if available:
+    def commit(customer: int) -> None:
+        # Without an atomic update every customer commits against the snapshot they read.
+        if not bookings or "atomic_seat_updates" not in fixes:
             bookings.append(customer)
 
-    start = random.Random(seed).random()
-    timeline.at(start, "customer A reads free seat", lambda: None)
-    timeline.at(start, "customer B reads free seat", lambda: None)
-    timeline.at(start + 1, "A conditional booking commit", lambda: commit("a", True))
-    timeline.at(start + 1, "B conditional booking commit", lambda: commit("b", True))
+    start = rng.random()
+    for customer in range(1, customers + 1):
+        timeline.at(start, f"customer {customer} reads the seat as free", lambda: None)
+    for customer in range(1, customers + 1):
+        timeline.at(
+            start + 1,
+            f"customer {customer} commits a booking for the seat",
+            lambda customer=customer: commit(customer),
+        )
     timeline.run()
-    return {"bookings": len(bookings), "valid": len(bookings) == 1}, timeline.trace
+    return {"customers": customers, "bookings": len(bookings)}, timeline.trace
 
 
-def paid_without_seat(fixes: set[str], seed: int) -> tuple[dict[str, bool], list[str]]:
+def paid_without_seat(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
     timeline = Timeline()
     payment = {"paid": False, "refunded": False}
     seat = {"available": False, "booked": False}
@@ -33,17 +40,18 @@ def paid_without_seat(fixes: set[str], seed: int) -> tuple[dict[str, bool], list
         elif "compensating_refund" in fixes:
             payment["refunded"] = True
 
-    timeline.at(random.Random(seed).random(), "payment succeeds after failed reservation", confirm)
+    timeline.at(
+        random.Random(seed).random(), "payment succeeds although the reservation failed", confirm
+    )
     timeline.run()
     return {
         "paid": payment["paid"],
         "booked": seat["booked"],
         "refunded": payment["refunded"],
-        "valid": not payment["paid"] or seat["booked"] or payment["refunded"],
     }, timeline.trace
 
 
-def cancel_book_race(fixes: set[str], seed: int) -> tuple[dict[str, str | bool], list[str]]:
+def cancel_book_race(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
     timeline = Timeline()
     state = {"seat": "a", "booking_a": "confirmed", "booking_b": "pending"}
 
@@ -67,10 +75,7 @@ def cancel_book_race(fixes: set[str], seed: int) -> tuple[dict[str, str | bool],
     timeline.at(start, "cancel A reads ownership", lambda: None)
     timeline.at(start + 1, "cancel A commits", cancel)
     timeline.at(start + 2, "book B commits", book)
-    timeline.at(start + 3, "delayed cancellation writer", stale_cancel_write)
-    timeline.at(start + 4, "late confirmation for cancelled booking", stale_confirm)
+    timeline.at(start + 3, "delayed cancellation write lands", stale_cancel_write)
+    timeline.at(start + 4, "late confirmation for the cancelled booking", stale_confirm)
     timeline.run()
-    return {
-        **state,
-        "valid": state["seat"] == "b" and state["booking_a"] == "cancelled",
-    }, timeline.trace
+    return dict(state), timeline.trace

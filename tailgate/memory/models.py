@@ -1,5 +1,6 @@
 from pydantic import BaseModel, model_validator
 
+from tailgate.verifier.catalog import LESSONS
 from tailgate.verifier.engine import TestResult, execute
 
 
@@ -14,11 +15,25 @@ class Experience(BaseModel):
 
 
 class VerifiedExperience(BaseModel):
+    """The only shape the memory boundary accepts: proof is recomputed, never trusted."""
+
     id: str
     run_id: str
     failure: TestResult
     resolution: TestResult | None = None
     lesson: str
+
+    @classmethod
+    def of(
+        cls, run_id: str, failure: TestResult, resolution: TestResult | None = None
+    ) -> "VerifiedExperience":
+        return cls(
+            id=f"{run_id}-{failure.test_id}",
+            run_id=run_id,
+            failure=failure,
+            resolution=resolution,
+            lesson=LESSONS.get(failure.failure_class, ""),
+        )
 
     @model_validator(mode="after")
     def require_executed_proof(self) -> "VerifiedExperience":
@@ -39,4 +54,10 @@ class VerifiedExperience(BaseModel):
                 or execute(fixed.test_id, fixed.countermeasures, fixed.seed) != fixed
             ):
                 raise ValueError("Resolution must be a matching executed passing result")
+        if self.lesson != LESSONS.get(self.failure.failure_class):
+            raise ValueError(
+                "Lesson text must be the verifier-authored lesson for the failure class"
+            )
+        if self.id != f"{self.run_id}-{self.failure.test_id}":
+            raise ValueError("Experience id must be derived from the run and the executed test")
         return self

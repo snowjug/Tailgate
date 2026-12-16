@@ -1,5 +1,5 @@
-import ecommerce from "../../results/scripted-4aa1025b85b142838510af54cb839f66/0-off-ecommerce.json";
-import ticketing from "../../results/scripted-4aa1025b85b142838510af54cb839f66/0-on-ticketing.json";
+import ecommerce from "../../results/scripted-ec291f4620b4411b94cc8bea15cdb57c/0-off-ecommerce.json";
+import ticketing from "../../results/scripted-ec291f4620b4411b94cc8bea15cdb57c/0-on-ticketing.json";
 import type { Domain, RunRecord } from "./types";
 
 export function recordedRun(domain: Domain): RunRecord {

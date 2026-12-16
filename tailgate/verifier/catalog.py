@@ -117,3 +117,23 @@ REQUIRED_FIXES: dict[str, frozenset[str]] = {
     "TK-PAID-NO-SEAT": frozenset({"compensating_refund"}),
     "TK-CANCEL-BOOK-RACE": frozenset({"atomic_seat_updates", "state_transition_rules"}),
 }
+
+
+# The only text Hindsight may store as a lesson: authored here, keyed by failure class.
+LESSONS: dict[str, str] = {
+    "capacity-overload": "Bound demand admission to sustainable processing capacity.",
+    "async-payment-after-reservation-expiry": (
+        "Asynchronous payment completion must be coordinated with the lifecycle "
+        "of the reserved resource."
+    ),
+    "duplicate-event": (
+        "Repeated deliveries must not repeat business effects or resource allocations."
+    ),
+    "concurrent-allocation": "Resource ownership must be updated atomically under concurrency.",
+    "payment-without-resource": (
+        "A payment without its promised resource needs automatic compensation."
+    ),
+    "race": (
+        "Lifecycle transitions and ownership updates must remain consistent under interleaving."
+    ),
+}

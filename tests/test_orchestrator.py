@@ -9,6 +9,7 @@ from tailgate.llm.groq import GroqLLM
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.models import VerifiedExperience
 from tailgate.memory.null import NullMemory
+from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Decision, Strategy
 from tailgate.orchestrator import Orchestrator
 from tailgate.store import Store
@@ -143,3 +144,58 @@ def test_restart_marks_unfinished_runs_interrupted(tmp_path):
     store.save(run)
     store.interrupt_pending()
     assert store.get(run.id).status == "interrupted"
+
+
+class RecordingLLM(ScriptedLLM):
+    def __init__(self):
+        self.prompts = []
+
+    def complete(self, messages, json_schema=None):
+        self.prompts.append(messages)
+        return super().complete(messages, json_schema)
+
+
+class SpyMemory(ScriptedMemory):
+    def __init__(self):
+        super().__init__()
+        self.reads = 0
+
+    def recall(self, query, domain=None):
+        self.reads += 1
+        return super().recall(query, domain)
+
+    def reflect(self, query):
+        self.reads += 1
+        return super().reflect(query)
+
+
+def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section():
+    memory = SpyMemory()
+    seeding = Decision(decision="Launch a festival flash sale", memory=True, seed=7)
+    Orchestrator(RecordingLLM(), memory).run(seeding)
+    assert memory.experiences
+    memory.reads = 0
+    target = {
+        "decision": "Launch a ticket platform holding seats",
+        "domain": "ticketing",
+        "seed": 7,
+    }
+    off, on = RecordingLLM(), RecordingLLM()
+    off_run = Orchestrator(off, memory).run(Decision(**target, memory=False))
+    assert memory.reads == 0
+    on_run = Orchestrator(on, memory).run(Decision(**target, memory=True))
+    assert memory.reads == 2
+    assert len(off.prompts) == len(on.prompts) > 3
+    lessons = {"recalled_lessons", "reflection"}
+    for off_prompt, on_prompt in zip(off.prompts, on.prompts, strict=True):
+        assert off_prompt[0] == on_prompt[0]
+        off_payload, on_payload = (json.loads(p[1]["content"]) for p in (off_prompt, on_prompt))
+        assert {k: v for k, v in off_payload.items() if k not in lessons} == {
+            k: v for k, v in on_payload.items() if k not in lessons
+        }
+        if off_payload["role"] == "Nemesis":
+            assert off_payload["recalled_lessons"] == [] and off_payload["reflection"] == ""
+            assert on_payload["recalled_lessons"] and on_payload["reflection"]
+        else:
+            assert lessons.isdisjoint(on_payload)
+    assert off_run.lessons == [] and on_run.lessons
