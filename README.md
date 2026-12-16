@@ -1,237 +1,507 @@
+<a id="readme-top"></a>
+
 <div align="center">
 
-# 🚦 Tailgate
+<img src="docs/assets/banner.svg" alt="Tailgate: fail in simulation, win in reality. A Strategist plans, Nemesis attacks, the Swarm simulates, the Verifier proves and Hindsight remembers." width="100%">
 
-### The release gate that remembers every outage.
+<br>
 
-An AI deployment-risk agent with long-term memory, built on [Hindsight](https://hindsight.ai/oss).
+### Submit a decision &nbsp;→&nbsp; let an adversary break it &nbsp;→&nbsp; prove the failure &nbsp;→&nbsp; keep the lesson
 
-![Hackathon](https://img.shields.io/badge/Hack%20with%20Hyderabad-4.0-orange)
-[![Memory](https://img.shields.io/badge/memory-Hindsight-6c47ff)](https://hindsight.ai/oss)
-[![LLM](https://img.shields.io/badge/LLM-Groq-f55036)](https://groq.com/)
-![Status](https://img.shields.io/badge/status-active%20build-brightgreen)
+**Make mistakes in simulation, not in reality.**<br>
+A self-learning, multi-agent platform that stress-tests business decisions before you commit to them, and remembers every verified failure so the next simulation starts smarter.
+
+<br>
+
+<img alt="Status: hackathon MVP" src="https://img.shields.io/badge/STATUS-HACKATHON_MVP-F59E0B?style=for-the-badge&labelColor=0A1019">
+<img alt="Memory: Hindsight" src="https://img.shields.io/badge/MEMORY-HINDSIGHT-8B5CF6?style=for-the-badge&labelColor=0A1019">
+<img alt="Adversary: Nemesis" src="https://img.shields.io/badge/ADVERSARY-NEMESIS-F43F5E?style=for-the-badge&labelColor=0A1019">
+<img alt="Built for Devnovate 4.0, Hyderabad" src="https://img.shields.io/badge/BUILT_FOR-DEVNOVATE_4.0-0891B2?style=for-the-badge&labelColor=0A1019">
+
+<br><br>
+
+<img alt="React and Vite" src="https://img.shields.io/badge/React-Vite-20232A?style=flat-square&logo=react&logoColor=61DAFB">
+<img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-frontend-3178C6?style=flat-square&logo=typescript&logoColor=white">
+<img alt="React Flow" src="https://img.shields.io/badge/React_Flow-agent_graphs-FF0072?style=flat-square">
+<img alt="Anime.js" src="https://img.shields.io/badge/Anime.js-animations-FF4B4B?style=flat-square&logo=animedotjs&logoColor=white">
+<img alt="Python" src="https://img.shields.io/badge/Python-test_harness-3776AB?style=flat-square&logo=python&logoColor=white">
+<img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-orchestration-009688?style=flat-square&logo=fastapi&logoColor=white">
+<img alt="Groq" src="https://img.shields.io/badge/Groq-LLM_inference-F55036?style=flat-square">
+<img alt="GPT-OSS-120B" src="https://img.shields.io/badge/GPT--OSS--120B-agent_reasoning-10A37F?style=flat-square">
+<img alt="Hindsight Cloud" src="https://img.shields.io/badge/Hindsight_Cloud-experiential_memory-8B5CF6?style=flat-square">
+<img alt="SQLite and JSON" src="https://img.shields.io/badge/SQLite_%2F_JSON-run_records-003B57?style=flat-square&logo=sqlite&logoColor=white">
+<img alt="GitHub Copilot" src="https://img.shields.io/badge/GitHub_Copilot-dev_assistant-000000?style=flat-square&logo=githubcopilot&logoColor=white">
+<img alt="Band AI Desktop" src="https://img.shields.io/badge/Band_AI_Desktop-hackathon_tooling-334155?style=flat-square">
+
+<br><br>
+
+[Overview](#overview) &nbsp;·&nbsp; [Problem](#problem) &nbsp;·&nbsp; [Three worlds](#three-worlds) &nbsp;·&nbsp; [Agents](#agents) &nbsp;·&nbsp; [Architecture](#architecture) &nbsp;·&nbsp; [Evolution loop](#evolution-loop) &nbsp;·&nbsp; [Demo](#demo) &nbsp;·&nbsp; [Memory ON vs OFF](#memory-benchmark) &nbsp;·&nbsp; [Hindsight](#hindsight) &nbsp;·&nbsp; [Experiences](#experiences) &nbsp;·&nbsp; [Tech stack](#tech-stack) &nbsp;·&nbsp; [MVP](#mvp) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Hackathon](#hackathon)
 
 </div>
 
-Tailgate sits in your delivery pipeline and **remembers how every past deployment and incident played out**. Before a change ships, it tells you whether you are about to repeat history, and why. During rollout it recognises failures it has seen before and surfaces the fix that worked last time. Every outcome makes the next verdict sharper.
+<br>
 
-Built for **Hack with Hyderabad 4.0**: *AI Agents That Learn Using Hindsight* ([read the problem statement](Problem%20Statement.pdf)).
+<a id="overview"></a>
 
-> **Status:** active hackathon build. This README describes the design we are building toward. The Hindsight calls shown in [How Hindsight memory is used](#how-hindsight-memory-is-used) use the real client API.
+## ✨ Overview
 
-**Contents:** [The problem](#the-problem) · [What Tailgate does](#what-tailgate-does) · [Watch it get smarter](#watch-it-get-smarter) · [How Hindsight memory is used](#how-hindsight-memory-is-used) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Design principles](#design-principles-and-edge-cases) · [Tech stack](#tech-stack) · [Judging criteria](#how-tailgate-maps-to-the-judging-criteria) · [Roadmap](#roadmap) · [Resources](#resources)
+**Tailgate** is an *adaptive adversarial intelligence and decision-simulation* platform. Give it a business decision and it does not simply answer "is this good?". It **attacks** the decision: an adaptive adversary hunts for weaknesses, synthetic stakeholders simulate who gets hurt, a deterministic engine executes supported scenarios to confirm which failures are real, and a Strategist proposes countermeasures that the adversary then tries to break again. Every verified result is retained in [Hindsight](https://hindsight.ai/oss) memory, so the next simulation, even in a different business domain, starts from experience instead of from scratch.
 
-## The problem
+> *Every failure becomes an experience. Every verified countermeasure becomes a lesson. Every subsequent simulation has the opportunity to become more intelligent.*
 
-Every engineering team has said it: *"Wait... didn't we break this exact thing before?"*
+<div align="center">
 
-- The Friday-evening config push that took checkout down. **Again.**
-- The migration that locked the `orders` table for nine minutes. **Again.**
-- The "harmless" dependency bump that doubled p99 latency. **Again.**
+| 🤖 **4 AI roles** | 🧪 **1 Verifier** | 🔁 **≤ 3 rounds** | 🌐 **2 launch domains** | 🖥️ **5 experiences** |
+|:---:|:---:|:---:|:---:|:---:|
+| Strategist · Nemesis<br>Swarm · Historian | a deterministic<br>test engine | per simulation<br>in the MVP | e-commerce and<br>ticket booking | Studio · Arena · Battle Room<br>Vault · Lab |
 
-The answer exists, but it lives in a post-mortem nobody rereads, a Slack thread from March, and the head of the one engineer who is on leave. The tools in the pipeline can't use it:
+</div>
 
-| Today's tooling | Why it falls short |
-|---|---|
-| Static CI checks (tests, linters, policy rules) | They inspect the *code*, not your *history*. They don't know what has broken here before. |
-| Stateless AI assistants | Smart, but they forget everything between sessions, so the advice is generic every time. |
-| Post-mortem docs and wikis | Written once, searched never, and certainly not at 16:55 on a Thursday. |
+### Tailgate vs. a typical AI assistant
 
-The result is repeat outages, incident response that starts from zero every time, and senior engineers acting as the team's human memory.
-
-**Tailgate's bet: release risk is a memory problem.** A team that never forgets ships safer.
-
-**Who it's for:** platform, SRE and release-engineering teams that ship several times a week.
-
-## What Tailgate does
-
-Tailgate is **`tail` + `gate`**. It follows your rollouts like `tail -f`, and it gates changes like a release check, except this one has a memory.
-
-| | Capability | What it does |
+| | A typical AI assistant | **Tailgate** |
 |---|---|---|
-| 🚦 | **Gate** | Before a change ships, recalls how similar changes behaved in *your* history and returns a verdict (**Ship**, **Ship with safeguards** or **Hold**) with the precedent it relied on and concrete mitigations: canary size, safe window, pre-flight checks, rollback plan. |
-| 👀 | **Tail** | During and after rollout, follows logs and alerts, recognises known failure signatures and says *"we've seen this before, here's the fix that worked last time."* |
-| 🧠 | **Learn** | Outcomes, post-mortems and human overrides flow back into Hindsight, so the next verdict is sharper. Tailgate even remembers its own track record: when it warned and was right, and when it was wrong. |
+| **The question** | "Will this decision work?" | "How could this decision fail, and who is affected?" |
+| **Finding weaknesses** | Reasons from the current prompt | An adversary writes targeted tests and re-attacks every fix |
+| **Evidence** | Recommends solutions without testing them | Executes supported synthetic scenarios; hypotheticals are never stored as verified facts |
+| **Memory** | Forgets between sessions | Retains verified failures and countermeasures in Hindsight |
+| **Lessons** | Stay inside one conversation | Transfer across sessions and business domains |
 
-An example verdict:
+> [!NOTE]
+> **Status: hackathon MVP in progress.** This README is the project's design and pitch. The architecture, demo script and benchmark protocol are the build plan. Benchmark cells are deliberately `TBD` and will only ever be filled with numbers measured from real runs.
 
-```text
-🚦 TAILGATE VERDICT   payments-gateway · config change · Thu 16:00 IST
-──────────────────────────────────────────────────────────────────────
-⚠️  SHIP WITH SAFEGUARDS                  confidence: medium (1 precedent)
+<br>
 
-WHY
- • INC-2041 (6 Mar): pool_size 50→20 during a flash sale pushed checkout
-   p99 to 9 s. Rolled back in 14 min. Root cause: pool too small for peak.
- • Same service, same kind of change (connection-pool sizing).
+<a id="problem"></a>
 
-BEFORE YOU SHIP
- 1. Canary at 5% for 15 min. Watch p99_latency and "pool exhausted" errors.
- 2. Stay out of the Fri 17:00–21:00 flash-sale window.
- 3. Pre-stage the rollback: pool_size back to 50.
+## 🎯 The problem
 
-MEMORY USED   2 recalled memories · 1 past incident
+Organizations repeat expensive mistakes for reasons that are structural, not accidental. Tailgate is designed against each one:
+
+| Why the same mistakes keep happening | What Tailgate does about it |
+|---|---|
+| Decisions are made without considering every failure scenario | **Nemesis** actively hunts for failure scenarios and overlooked edge cases |
+| Historical failures are forgotten or stuck inside one team | **The Historian** recalls them from Hindsight, across sessions |
+| Conventional AI assistants have no persistent experiential learning | **Hindsight** retains verified experience, so every run starts from what was learned |
+| Solutions are recommended without testing their effectiveness | **The Verifier** executes supported synthetic scenarios against each countermeasure |
+| Fixing one problem can quietly introduce another | **Nemesis re-attacks every revised strategy**, looking for what the fix broke |
+| Lessons from one business domain rarely reach another | **Cross-domain transfer**: a lesson learned in e-commerce is applied to ticketing |
+
+Rather than asking *"Will this decision work?"*, Tailgate asks:
+
+> 💥 &nbsp;How could this decision fail?<br>
+> 👥 &nbsp;Who would be affected?<br>
+> 🕰️ &nbsp;Has something similar happened before?<br>
+> 🛡️ &nbsp;Can we prevent the failure?<br>
+> 🔁 &nbsp;What if the proposed solution introduces another weakness?<br>
+> 🧠 &nbsp;What can we learn from this experience?
+
+<br>
+
+<a id="three-worlds"></a>
+
+## 🧬 The best of three worlds
+
+<div align="center">
+
+<img src="docs/assets/brand-card.png" alt="Tailgate brand card: the logo, the name TAILGATE, 'Adaptive adversarial intelligence', 'Fail in simulation. Win in reality.', 'An adversary that never forgets.', the three pillars Swarm (simulate), Nemesis (challenge) and Déjà Vu (explore), and 'Powered by Hindsight: persistent experiential memory'." width="760">
+
+</div>
+
+<br>
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+
+**🐝 Swarm** &nbsp;<sub>multi-agent simulation</sub><br>
+<sub>Inspired by [snowjug/Swarm](https://github.com/snowjug/Swarm)</sub>
+
+- Synthetic stakeholder agents
+- Multiple simulation rounds
+- Alternative decision branches
+- Stakeholder interactions
+- Downstream consequences
+- Evidence-informed decision analysis
+
+</td>
+    <td width="33%" valign="top">
+
+**⚔️ Nemesis** &nbsp;<sub>an adversary that never forgets</sub>
+
+- Actively searches for weaknesses
+- Generates increasingly targeted tests
+- Learns from previous failures
+- Remembers unsuccessful countermeasures
+- Challenges newly introduced solutions
+- Continuously adapts its strategy
+
+*Every time a weakness is fixed, Nemesis tries to build a smarter test.*
+
+</td>
+    <td width="33%" valign="top">
+
+**🔀 Déjà Vu** &nbsp;<sub>counterfactual decision intelligence</sub>
+
+- Explores alternative business decisions
+- Compares Plan A, Plan B and Plan C
+- Examines plausible consequences
+- Retrieves relevant historical experiences
+- Identifies potential interventions
+- Shows the trade-offs before resources are committed
+
+</td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+
+**🧠 Hindsight: the intelligence that remembers**<br>
+Connects all three through persistent experiential memory.<br>
+**Retain** verified failures and countermeasures &nbsp;·&nbsp; **Recall** relevant history &nbsp;·&nbsp; **Reflect** across accumulated knowledge &nbsp;·&nbsp; **Transfer** lessons across sessions and domains
+
+</td>
+  </tr>
+</table>
+
+> **Swarm explores what could happen. Nemesis challenges what could go wrong. Déjà Vu explores alternative decisions. Hindsight makes sure Tailgate remembers what it learns.**
+
+<br>
+
+<a id="agents"></a>
+
+## 🤖 Meet the agents
+
+Four logical AI roles and one deterministic engine. All AI roles can share a single hosted LLM through different role instructions, so there is no model training and no custom AI infrastructure.
+
+| Role | Kind | What it does |
+|---|---|---|
+| 🧭&nbsp;**The&nbsp;Strategist**<br><sub>architect of the decision</sub> | AI role | Generates initial strategies · responds to adversarial findings · proposes countermeasures · revises plans after failures · compares alternative approaches |
+| ⚔️&nbsp;**Nemesis**<br><sub>the adaptive adversary</sub> | AI role | Challenges assumptions · discovers failure scenarios · finds overlooked edge cases · uses historical failures to generate targeted tests · tries to break every revised strategy |
+| 🐝&nbsp;**The&nbsp;Swarm**<br><sub>synthetic stakeholders</sub> | AI role | Customers, suppliers, engineers, operations teams, payment providers and logistics partners · simulates plausible reactions, operational consequences and second-order effects · reveals conflicting requirements |
+| 📚&nbsp;**The&nbsp;Historian**<br><sub>the memory specialist</sub> | AI role, powered by Hindsight | Retrieves relevant historical experiences · identifies recurring failure patterns · remembers unsuccessful approaches · recalls verified countermeasures · transfers lessons between business domains |
+| ✅&nbsp;**The&nbsp;Verifier**<br><sub>the test engine</sub> | Deterministic engine | Executes supported synthetic scenarios · validates expected versus actual outcomes · identifies verified failures · evaluates countermeasures · **ensures hypothetical outcomes are never stored as verified facts** |
+
+> [!IMPORTANT]
+> The Verifier is what separates Tailgate from an application where AI agents simply talk to each other. Agents propose and attack; only executed, verified results become memory.
+
+<br>
+
+<a id="architecture"></a>
+
+## 🏗️ Architecture
+
+One orchestrator coordinates the roles. The Historian reads and writes Hindsight. Nemesis attacks the Strategist's plan using what the Historian recalls. The Swarm and the Verifier turn those attacks into consequences and proof, and only verified results flow back into memory.
+
+Stroke colours: 🔷 core flow &nbsp;·&nbsp; 🔴 adversary &nbsp;·&nbsp; 🟣 memory &nbsp;·&nbsp; 🟢 verification
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 44, "padding": 10}}}%%
+flowchart TD
+    U["User / Business Decision"] --> UI["Tailgate Decision Studio"]
+    UI --> O["Multi-Agent Orchestrator"]
+
+    O --> S["Strategist"]
+    S --> N["Nemesis"]
+
+    O --> H["Historian"]
+    H <--> M[("Hindsight Memory")]
+    H --> N
+    N --> W["Swarm Stakeholders"]
+    N --> V["Deterministic Verifier"]
+    W --> V
+
+    V --> R{"Test Outcome"}
+    R -->|Failure| C["Propose Countermeasure"]
+    C --> S
+
+    R -->|Verified Result| L["Retain Experience"]
+    L --> M
+
+    O <--> G["Groq / LLM Inference"]
+
+    R --> D["Counterfactual Decision Analysis"]
+    D --> B["Memory ON vs OFF Benchmark"]
+    B --> F["Decision Intelligence Report"]
+
+    classDef core fill:#0A1019,stroke:#22D3EE,color:#F1F5F9,stroke-width:1.5px
+    classDef adversary fill:#351520,stroke:#F43F5E,color:#F1F5F9,stroke-width:1.5px
+    classDef memory fill:#24163F,stroke:#8B5CF6,color:#F1F5F9,stroke-width:1.5px
+    classDef verified fill:#10342B,stroke:#10B981,color:#F1F5F9,stroke-width:1.5px
+
+    class U,UI,O,S,W,G,C,D,B,F core
+    class N adversary
+    class H,M,L memory
+    class V,R verified
+    linkStyle default stroke:#64748B,stroke-width:1.6px
 ```
 
-## Watch it get smarter
+### Design principles
 
-The most convincing memory demo is a learning curve. Here is the story for a fictional e-commerce team, **Brightmart** (synthetic data), across its deploys:
+| | Principle | In practice |
+|:---:|---|---|
+| ✅ | **Verified is not hypothetical** | The Verifier gates what Hindsight retains. A hypothetical outcome is never stored as a verified fact. |
+| 🧬 | **Learn lessons, not answers** | Memory keeps transferable lessons from verified experiences (such as `FLASH-003`), so they still apply in a different domain. |
+| 🔁 | **Every fix is re-attacked** | Countermeasures loop back to the Strategist and straight on to Nemesis, which hunts for the weakness the fix introduced. |
+| 🪄 | **One LLM, many roles** | A single hosted LLM plays the AI roles through role-specific instructions. No model training, no custom AI infrastructure. |
+| 📏 | **Measure, don't claim** | Memory ON and OFF run under identical conditions, and every number comes from actual execution. |
 
-| Deploy | The change | What Tailgate says | The memory behind it |
-|---|---|---|---|
-| **#1** · day 1 | `payments-gateway` pool size 50→20, Fri 17:40 | "No precedent in memory, so nothing to warn about. Ship; I'll watch the rollout." | Empty bank, so it says so instead of guessing. The rollout fails (checkout timeouts, 14 min to roll back) and the root cause is retained as INC-2041. |
-| **#5** · week 3 | Same service, pool 50→30, Thu 16:00 | ⚠️ "Ship with safeguards. INC-2041 was the same kind of change: 9 s p99, 14 min rollback. Canary at 5% and avoid the Friday flash-sale window." | `recall` connects the entity `payments-gateway` and the similar config change to INC-2041. |
-| **#12** · week 8 | `orders-db` migration adds an index | ⛔ "Hold. 3 of 4 migrations on `orders` without a `lock_timeout` caused lock waits. Add one and run off-peak." | An **observation** consolidated across incidents, with evidence counts, refined as each new migration lands. |
-| **#20** · week 12 | `ECONNRESET: pool exhausted` appears mid-rollout | "Seen before (INC-2041). Restore `pool_size=50` and restart pods in batches; that recovered service in 14 min last time." | The fix that worked is recalled in seconds. Tailgate also records that its earlier warning was right. |
+<br>
 
-A stateless gate gives the same generic answer on deploy #20 as on deploy #1. Tailgate does not.
+<a id="evolution-loop"></a>
 
-## How Hindsight memory is used
+## 🔁 The adversarial evolution loop
 
-Memory is the product here, not a feature. [Hindsight](https://hindsight.ai/oss) gives each team a **memory bank**: an isolated store that Tailgate retains into, recalls from and reflects over.
+For the hackathon MVP a simulation runs for **up to three adversarial rounds**. Nemesis does not just repeat its previous criticism: it looks for the *new* weaknesses that each countermeasure introduces.
 
-### What goes in: `retain`
+| ① Submit | ② Recall | ③ Plan | ④ Attack | ⑤ Simulate |
+|:---:|:---:|:---:|:---:|:---:|
+| The user submits a business decision | The Historian recalls relevant experiences from Hindsight | The Strategist develops an initial plan | Nemesis generates targeted failure scenarios | The Swarm explores stakeholder consequences |
 
-| Event | What Tailgate retains | Why it matters later |
+| ⑥ Verify | ⑦ Counter | ⑧ Re-attack | ⑨ Re-verify | ⑩ Retain |
+|:---:|:---:|:---:|:---:|:---:|
+| The Verifier executes supported tests | The Strategist proposes a countermeasure | Nemesis challenges the revised strategy | The Verifier evaluates the new outcome | Hindsight retains verified failures, countermeasures and lessons |
+
+```mermaid
+%%{init: {"sequence": {"mirrorActors": false, "actorMargin": 18, "width": 112, "height": 40, "messageMargin": 26, "boxMargin": 6, "noteMargin": 6, "actorFontSize": 14, "messageFontSize": 13, "noteFontSize": 13}}}%%
+sequenceDiagram
+  autonumber
+  participant U as Decision maker
+  participant H as Historian
+  participant M as Hindsight
+  participant S as Strategist
+  participant N as Nemesis
+  participant W as Swarm
+  participant V as Verifier
+
+  U->>H: Submit a decision
+  H->>M: Recall experiences
+  M-->>H: Failures and fixes
+  H-->>N: Patterns to test
+  S->>N: Initial plan
+  loop Up to 3 adversarial rounds
+    N->>W: Failure scenario
+    W-->>N: Stakeholder impact
+    N->>V: Executable test
+    V-->>S: Verified outcome
+    S->>N: Revised plan
+    V->>M: Retain failures, fixes and lessons
+  end
+  V-->>U: Decision intelligence report
+```
+
+<br>
+
+<a id="demo"></a>
+
+## 🎬 Illustrative demo: Operation Festival Flash Sale
+
+> [!NOTE]
+> This is the intended demonstration script. Actual outcomes must come from the running test harness, never from this page.
+
+**The decision.** An e-commerce company plans a **50% festival flash sale with 10,000 expected orders** on its existing payment and inventory infrastructure. The objective is to maximize sales while keeping transactions consistent and the customer experience intact. The Strategist's opening plan: *launch on the existing payment-processing infrastructure.*
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 22, "rankSpacing": 34, "padding": 10}}}%%
+flowchart LR
+  classDef core fill:#0A1019,stroke:#22D3EE,color:#F1F5F9,stroke-width:1.5px
+  classDef adversary fill:#351520,stroke:#F43F5E,color:#F1F5F9,stroke-width:1.5px
+  classDef memory fill:#24163F,stroke:#8B5CF6,color:#F1F5F9,stroke-width:1.5px
+  classDef verified fill:#10342B,stroke:#10B981,color:#F1F5F9,stroke-width:1.5px
+
+  D(["Decision<br/>50% flash sale<br/>10,000 orders"]):::core
+
+  subgraph R1["Round 1: the initial failure"]
+    direction TB
+    N1["Nemesis<br/>payment capacity<br/>exceeded?"]:::adversary --> V1["Verifier<br/>synthetic load and<br/>payment-timeout test"]:::verified --> C1["Countermeasure<br/>waiting queue and<br/>more capacity"]:::core
+  end
+  subgraph R2["Round 2: the fix creates a new problem"]
+    direction TB
+    N2["Nemesis<br/>reservation expires<br/>mid-payment?"]:::adversary --> V2["Verifier<br/>delayed payment vs<br/>expired reservation"]:::verified --> C2["Countermeasure<br/>validation, reconciliation,<br/>state-transition rules"]:::core --> M2[("Hindsight<br/>async payment and<br/>reservation expiry")]:::memory
+  end
+  subgraph R3["Round 3: the adversary evolves"]
+    direction TB
+    N3["Nemesis<br/>duplicate payment<br/>callbacks?"]:::adversary --> V3["Verifier<br/>duplicate callbacks and<br/>concurrent allocation"]:::verified --> C3["Countermeasure<br/>idempotency keys,<br/>atomic updates"]:::core --> M3[("Hindsight<br/>failure patterns and<br/>regression tests")]:::memory
+  end
+  REP(["Decision<br/>Intelligence<br/>Report"]):::core
+
+  D --> R1 --> R2 --> R3 --> REP
+  style R1 fill:none,stroke:#64748B,stroke-dasharray:4 4,color:#64748B
+  style R2 fill:none,stroke:#64748B,stroke-dasharray:4 4,color:#64748B
+  style R3 fill:none,stroke:#64748B,stroke-dasharray:4 4,color:#64748B
+  linkStyle default stroke:#64748B,stroke-width:1.6px
+```
+
+<table>
+  <tr>
+    <th width="14%"></th>
+    <th width="28%" align="left">Round 1<br><sub>The initial failure</sub></th>
+    <th width="29%" align="left">Round 2<br><sub>The solution creates another problem</sub></th>
+    <th width="29%" align="left">Round 3<br><sub>The adversary evolves</sub></th>
+  </tr>
+  <tr>
+    <td valign="top"><b>⚔️ Nemesis asks</b></td>
+    <td valign="top">What happens when transaction requests exceed the payment system's processing capacity?</td>
+    <td valign="top">The waiting queue raises a new question: what if a customer's inventory reservation expires while payment is still being processed?</td>
+    <td valign="top">What happens when a customer retries a transaction and the payment provider sends duplicate confirmation callbacks?</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>🐝 Swarm foresees</b></td>
+    <td valign="top">Payment timeouts · customers retry failed transactions · support requests rise · some customers abandon their purchases</td>
+    <td valign="top">Payments completing after the reservation expired · another customer buying the same inventory · inconsistent payment and fulfilment states</td>
+    <td valign="top">Duplicate orders · incorrect inventory allocation · inconsistent refund and reconciliation workflows</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>✅ Verifier executes</b></td>
+    <td valign="top">A synthetic load and payment-timeout scenario, to see whether configured capacity is exceeded</td>
+    <td valign="top">A delayed payment confirmation against an expired inventory reservation</td>
+    <td valign="top">Synthetic duplicate-callback and concurrent-allocation tests</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>🛡️ Countermeasure</b></td>
+    <td valign="top">A waiting queue and more payment-processing capacity</td>
+    <td valign="top">Reservation validation, payment reconciliation and explicit state-transition rules</td>
+    <td valign="top">Idempotency keys, duplicate-event protection and atomic reservation updates</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>🧠 Hindsight retains</b></td>
+    <td valign="top">n/a</td>
+    <td valign="top">The verified relationship between asynchronous payment completion and resource-reservation expiry</td>
+    <td valign="top">The verified failure patterns, attempted countermeasures and executable regression-test outcomes</td>
+  </tr>
+</table>
+
+**Final Decision Intelligence Report:** discovered failure modes · potential stakeholder consequences · verified test results · recommended countermeasures · alternative strategies · unresolved risks · lessons retained for future simulations.
+
+<br>
+
+<a id="memory-benchmark"></a>
+
+## ⚖️ Memory ON vs Memory OFF
+
+Tailgate's central claim is **measurable learning across different scenarios and sessions**. After the e-commerce simulation, a completely different scenario is introduced.
+
+**New scenario: a ticket-booking platform.** It temporarily reserves seats while customers complete payment. The objective is to prevent duplicate bookings and inconsistent payment states.
+
+<table>
+  <tr>
+    <th width="50%" align="left">🔕 Memory OFF</th>
+    <th width="50%" align="left">🔔 Memory ON</th>
+  </tr>
+  <tr>
+    <td valign="top">
+
+The agent receives **only the current scenario**. It must reason from scratch and generate adversarial tests with no access to previous experiences.
+
+</td>
+    <td valign="top">
+
+The Historian recalls an experience from the earlier e-commerce simulation, and Nemesis **applies its lesson to an entirely different business domain**.
+
+</td>
+  </tr>
+</table>
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 22, "rankSpacing": 46, "padding": 10}}}%%
+flowchart LR
+  classDef core fill:#0A1019,stroke:#22D3EE,color:#F1F5F9,stroke-width:1.5px
+  classDef adversary fill:#351520,stroke:#F43F5E,color:#F1F5F9,stroke-width:1.5px
+  classDef memory fill:#24163F,stroke:#8B5CF6,color:#F1F5F9,stroke-width:1.5px
+
+  A["FLASH-003 · e-commerce<br/>Payment confirmation arrived after<br/>an inventory reservation expired"]:::memory
+  B["Transferable lesson<br/>Asynchronous payment completion must be<br/>coordinated with the lifecycle<br/>of the reserved resource"]:::memory
+  C["Ticket booking<br/>seats held while<br/>customers pay"]:::core
+  A -->|"Historian recalls"| B -->|"Nemesis applies"| C
+  C --> T1["Payment confirmation<br/>after seat reservation expiry"]:::adversary
+  C --> T2["Duplicate seat allocations"]:::adversary
+  C --> T3["Repeated payment callbacks"]:::adversary
+  C --> T4["Successful payment with<br/>failed reservation"]:::adversary
+  C --> T5["Concurrent cancellations<br/>and booking attempts"]:::adversary
+  linkStyle default stroke:#64748B,stroke-width:1.6px
+```
+
+**Tailgate does not simply remember answers. It learns reusable lessons from verified experiences.** The same underlying failure pattern moves from e-commerce inventory to ticket-booking seats.
+
+### A fair comparison
+
+Both configurations get **the same LLM, the same input scenario, the same agent instructions, the same initial evidence, the same test budget and the same maximum number of rounds**. The only experimental difference is access to persistent historical experience.
+
+| Metric | 🔕 Memory OFF | 🔔 Memory ON |
+|---|:---:|:---:|
+| Known failure modes discovered | `TBD` | `TBD` |
+| Failure detection rate | `TBD` | `TBD` |
+| Repeated failed approaches | `TBD` | `TBD` |
+| Valid executable tests | `TBD` | `TBD` |
+| Regression tests passed | `TBD` | `TBD` |
+| Rounds required | `TBD` | `TBD` |
+| Cross-domain lesson transfer | `TBD` | `TBD` |
+
+> [!WARNING]
+> Nothing in this table has been measured yet. All results must be recorded during actual execution. Improvement percentages and benchmark results are never fabricated.
+
+<br>
+
+<a id="hindsight"></a>
+
+## 🧠 How Hindsight is used
+
+Hindsight is the memory layer, not an add-on: it is what makes run N+1 better than run N. Tailgate uses all three of its core operations.
+
+| Operation | In Tailgate | Who uses it |
 |---|---|---|
-| Change proposed, verdict issued | Services touched, change type, deploy window, author, the verdict and its reasoning | Lets Tailgate score its own calls |
-| Rollout outcome | Healthy, rolled back or incident; duration; blast radius | Ground truth for every future prediction |
-| Incident | Timeline, error signature, root cause, fix, runbook used | Powers "we've seen this before" |
-| Post-mortem and action items | Lessons learned and follow-ups | Turns prose nobody reads into recallable knowledge |
-| Human override | "Shipped despite a Hold; outcome was..." | Learns when people were right |
+| **Retain** | Verified failures, successful countermeasures and regression-test outcomes, stored only after the Verifier confirms them | Verifier → Hindsight |
+| **Recall** | Relevant historical experiences and recurring failure patterns, pulled in before and during a simulation | The Historian → Nemesis |
+| **Reflect** | Reasoning across accumulated knowledge, so individual incidents become reusable lessons that cross sessions and domains | The Historian |
 
-### How it comes back out
+<details open>
+<summary><b>Sketch: the memory loop with the real <code>hindsight-client</code> API</b> (illustrative, not the final implementation)</summary>
 
-- **`recall`**: before every verdict and during every tail, Tailgate asks "what do we know about changes like this one?" Hindsight runs semantic, keyword, graph and temporal retrieval in parallel, then fuses and reranks the results, so "pool sizing on payments-gateway" finds INC-2041 even when the wording differs.
-- **`reflect`**: turns recalled evidence into a judgment (should this ship, why, and with what safeguards) through the bank's skeptical disposition. A response schema returns the verdict as typed JSON that CI can act on.
-- **Observations**: Hindsight consolidates repeated events into evidence-backed beliefs ("3 of 4 migrations on `orders` without `lock_timeout` caused lock waits") that are refined, not overwritten, as new evidence arrives. This is why deploy #12 knows more than deploy #5.
-- **Mental models**: standing, auto-refreshing answers such as "what is the release-risk playbook for `payments-gateway`?" that the gate reads instantly at the start of each check.
-- **Banks and tags**: one bank per team keeps memory isolated, and service and environment tags scope recall to what is relevant.
-
-### Without memory vs. with Hindsight
-
-| | Stateless gate | Tailgate + Hindsight |
-|---|---|---|
-| Knows your incidents | ✗ Generic best practices | ✓ Recalled per change |
-| Improves with use | ✗ Same answer on deploy #1 and #20 | ✓ Observations sharpen with evidence |
-| Explains itself | ✗ "This looks risky" | ✓ Cites the incident, the date and the fix |
-| Incident response | ✗ Starts from zero | ✓ "Seen this before, here's the fix that worked" |
-| Calibration | ✗ None | ✓ Tracks its own hits and misses |
-
-### The memory loop in code
-
-These are the Hindsight calls behind the gate, using the official [`hindsight-client`](https://pypi.org/project/hindsight-client/):
+<br>
 
 ```python
+import os
 from hindsight_client import Hindsight
 
-client = Hindsight(base_url="http://localhost:8888")  # Hindsight Cloud: pass its URL and api_key=...
-BANK = "brightmart-platform"                          # one bank per team
+client = Hindsight(base_url="https://api.hindsight.ai", api_key=os.environ["HINDSIGHT_API_KEY"])
+BANK = "tailgate"
 
-# One-time setup: what to remember and how to judge
-client.create_bank(bank_id=BANK)
-client.update_bank_config(
-    BANK,
-    retain_mission="Extract services, change types, deploy windows, outcomes, incidents, root causes and fixes.",
-    reflect_mission="You are a skeptical release gatekeeper. Judge risk only from recalled history and cite it.",
-    disposition_skepticism=4,  # 1 = trusting, 5 = skeptical
-)
-
-# LEARN: retain what happened
+# RETAIN: only what the Verifier confirmed, tagged so it can be recalled as a verified fact
 client.retain(
     bank_id=BANK,
+    document_id="FLASH-003",
     content=(
-        "INC-2041: Friday 17:40 IST config push cut payments-gateway pool_size from 50 to 20 during a flash sale. "
-        "Checkout p99 hit 9s with 'ECONNRESET: pool exhausted'. Rolled back in 14 minutes. "
-        "Root cause: pool too small for peak traffic."
+        "Payment confirmation arrived after the inventory reservation had expired (flash sale, round 2). "
+        "Countermeasure: reservation validation, payment reconciliation and explicit state-transition rules. "
+        "Lesson: asynchronous payment completion must be coordinated with the lifecycle of the reserved resource."
     ),
-    context="incident post-mortem",
-    timestamp="2026-03-06T12:10:00Z",
-    tags=["payments-gateway", "incident"],
+    context="verified failure and countermeasure from the e-commerce simulation",
+    tags=["verified", "e-commerce", "reservation-expiry"],
+    metadata={"domain": "e-commerce", "verified_by": "test-harness"},
 )
 
-# Standing knowledge that Hindsight keeps up to date as the bank learns
-client.create_mental_model(
-    bank_id=BANK,
-    name="Release-risk playbook: payments-gateway",
-    source_query="Which changes to payments-gateway are risky, and which safeguards have worked?",
-)
+# RECALL (Memory ON): the Historian looks for verified experience that applies to a brand-new domain.
+# For Memory OFF, skip this call and give Nemesis only the scenario.
+scenario = "Ticket platform holds seats while customers pay. Prevent duplicate bookings and inconsistent payment states."
+experiences = client.recall(bank_id=BANK, query=scenario, tags=["verified"], tags_match="any_strict")
+for memory in experiences.results:
+    print(memory.text)
 
-# GATE: before the next deploy, recall precedent and reflect on the risk
-change = "payments-gateway: reduce pool_size from 50 to 30, planned Thursday 16:00 IST"
-
-precedent = client.recall(bank_id=BANK, query=f"Past changes and incidents similar to: {change}")
-for memory in precedent.results:
-    print(f"[{memory.type}] {memory.text}")
-
-verdict = client.reflect(
-    bank_id=BANK,
-    query=f"Should we ship this change? {change}. Answer Ship, Ship with safeguards or Hold, and cite past incidents.",
-)
-print(verdict.text)
+# REFLECT: turn accumulated experience into lessons Nemesis can use to write targeted tests
+lesson = client.reflect(bank_id=BANK, query=f"Which verified lessons apply here, and what should we test? {scenario}")
+print(lesson.text)
 ```
 
-## Architecture
+Filtering on the `verified` tag with `tags_match="any_strict"` returns only memories that carry that tag, so hypothetical outcomes, which are never tagged `verified`, stay out of recall.
 
-Three small components share one memory bank. The gate and the tail both read from it, and the learner writes back to it.
+</details>
 
-```mermaid
-flowchart LR
-    subgraph SIGNALS["Signals"]
-        A["Change proposed<br/>(PR or pipeline)"]
-        B["Live logs and alerts"]
-        C["Post-mortems and overrides"]
-    end
+<details>
+<summary><b>Run Hindsight locally</b> (optional: the sketch above can also point at Hindsight Cloud)</summary>
 
-    subgraph AGENT["Tailgate agent"]
-        G["Gate<br/>pre-deploy verdict"]
-        T["Tail<br/>rollout watcher"]
-        L["Learner<br/>outcome labelling"]
-    end
-
-    H[("Hindsight<br/>team memory bank")]
-    O["Verdict and safeguards<br/>in CI, chat and dashboard"]
-
-    C --> L
-    B --> T
-    A --> G
-    L -->|"retain"| H
-    T <-->|"known failure signatures"| H
-    G <-->|"recall / reflect"| H
-    G --> O
-    T --> O
-```
-
-One gate decision, followed by the learning that makes the next one better:
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant CI as CI/CD pipeline
-    participant TG as Tailgate agent
-    participant HS as Hindsight bank
-
-    CI->>TG: Proposed change (services, diff summary, deploy window)
-    TG->>HS: recall (similar changes and incidents)
-    HS-->>TG: Ranked precedent with evidence
-    TG->>HS: reflect (should this ship?)
-    HS-->>TG: Evidence-backed assessment
-    TG-->>CI: Ship, Ship with safeguards or Hold, with citations
-    Note over CI,HS: Rollout happens
-    CI->>TG: Outcome and live signals (healthy, rolled back, incident)
-    TG->>HS: retain (outcome, root cause, fix)
-    Note over TG,HS: The next verdict starts smarter
-```
-
-## Quickstart
-
-> The gate and dashboard are under active development. The steps below stand up the memory layer and run the exact Hindsight calls the gate makes, so you can watch the memory loop work end to end.
-
-**1. Start Hindsight.** You need [Docker](https://docs.docker.com/get-docker/) and a [Groq](https://groq.com/) API key. (On PowerShell, use a backtick instead of `\` at the end of each line.)
+<br>
 
 ```bash
-docker run -it --pull always --name hindsight --restart unless-stopped \
-  -p 8888:8888 -p 9999:9999 \
+docker run -it --pull always --name hindsight --restart unless-stopped -p 8888:8888 -p 9999:9999 \
   -e HINDSIGHT_API_LLM_PROVIDER=groq \
   -e HINDSIGHT_API_LLM_MODEL=openai/gpt-oss-120b \
   -e HINDSIGHT_API_LLM_API_KEY=<your-groq-key> \
@@ -239,70 +509,109 @@ docker run -it --pull always --name hindsight --restart unless-stopped \
   images.hindsight.ai/hindsight:latest
 ```
 
-The API is on `http://localhost:8888` and the memory-bank UI on `http://localhost:9999`. Prefer not to self-host? Use [Hindsight Cloud](https://ui.hindsight.ai) and pass its URL and your `api_key` to the client.
+The API is served on `http://localhost:8888` and the memory UI on `http://localhost:9999`. On PowerShell, use a backtick instead of `\` at the end of each line. See the [Hindsight docs](https://hindsight.ai/oss) for every option.
 
-**2. Install the client and run the memory loop.** Save the snippet from [The memory loop in code](#the-memory-loop-in-code) as `memory_loop.py`, then:
+</details>
 
-```bash
-pip install hindsight-client
-python memory_loop.py
-```
+<br>
 
-Open the UI to watch the bank fill up with entities, facts and, as evidence accumulates, observations.
+<a id="experiences"></a>
 
-## Design principles and edge cases
+## 🖥️ Core product experiences
 
-| Situation | How Tailgate behaves |
+Five planned surfaces, from putting a decision in to proving that memory helped.
+
+| 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
+|:---:|:---:|:---:|:---:|:---:|
+| Enter a business decision, objectives, constraints and supporting evidence | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
+
+<br>
+
+<a id="tech-stack"></a>
+
+## 🧱 Tech stack
+
+| Technology | Purpose |
 |---|---|
-| **Cold start** (empty bank) | Says "no precedent" out loud and falls back to conservative defaults. It never invents history. |
-| **Conflicting history** | Reports the evidence both ways ("3 of 4...") with a confidence level instead of false certainty. |
-| **LLM tool-call or JSON errors** | Validates every tool call and structured answer, retries with a repair prompt, then fails over to the fallback model. |
-| **Secrets and PII in logs** | Enables Hindsight's per-bank [Memory Defense](https://hindsight.ai/oss/developer/memory-defense) so matches are redacted or blocked before storage, and stores signatures and summaries rather than raw log dumps. |
-| **Prompt injection** | Treats PR text, logs and recalled memories as data, never as instructions. The verdict schema is fixed. |
-| **Hindsight or LLM outage** | Advisory by default: the pipeline is never blocked by the agent being down, and the missing verdict is flagged loudly. |
-| **A human disagrees** | Overrides are retained together with their outcomes, so Tailgate learns when people were right. |
+| **React + Vite + TypeScript** | Frontend |
+| **[React Flow](https://reactflow.dev/)** | Interactive agent and simulation graphs |
+| **[Anime.js](https://animejs.com/)** | Simulation and interaction animations |
+| **Python + [FastAPI](https://fastapi.tiangolo.com/)** | Backend orchestration |
+| **[Groq](https://groq.com/)** | Hosted LLM inference |
+| **GPT-OSS-120B** (or a supported alternative) | Agent reasoning |
+| **[Hindsight Cloud](https://ui.hindsight.ai)** | Persistent experiential memory |
+| **Python test harness** | Deterministic scenario verification |
+| **SQLite / JSON** | Simulation and benchmark records |
+| **GitHub Copilot** | Development assistance |
+| **[Band AI Desktop](https://www.band.ai)** | Hackathon-required tooling |
 
-## Tech stack
+Hindsight is integrated directly through its API or SDK. All AI roles can share one hosted LLM with different role instructions, so nothing needs to be trained.
 
-| Layer | Choice |
-|---|---|
-| Memory | [Hindsight](https://hindsight.ai/oss): `retain`, `recall`, `reflect`, observations and mental models; self-hosted with Docker or Hindsight Cloud |
-| LLM | [Groq](https://groq.com/): `openai/gpt-oss-120b` (primary) and `qwen/qwen3-32b` (fallback) |
-| Delivery integration | CI/CD pipeline step (GitHub Actions first) |
-| Development workflow | [Band AI Desktop](https://www.band.ai) to coordinate and observe the coding agents that build the project (hackathon requirement) |
+<br>
 
-## How Tailgate maps to the judging criteria
+<a id="mvp"></a>
 
-| Criterion | Weight | How Tailgate is designed to deliver |
-|---|---|---|
-| Innovation | 30% | Beyond chatbot territory: a pipeline-native gate that combines precedent recall, live rollout tailing and a self-calibrating track record. |
-| Use of Hindsight memory | 25% | Memory is the product. Every verdict cites recalled incidents, observations and mental models consolidate patterns, and the demo shows a clear before and after. |
-| Technical implementation | 20% | Small, well-bounded components (Gate, Tail, Learner), typed verdicts, resilient LLM calls, secret redaction and explicit cold-start handling. |
-| User experience | 15% | A one-glance verdict card where engineers already look (CI), with the "why" and the "what to do". The story lands in 60 seconds. |
-| Real-world impact | 10% | Prevents repeat outages for any team that ships often, and is adoptable as a single pipeline step. |
+## ⏱️ The six-hour MVP
 
-## Roadmap
+Three non-negotiables:
 
-**Hackathon MVP**
+| 1️⃣ Adversarial Arena | 2️⃣ Hindsight Learning Engine | 3️⃣ Memory Benchmark |
+|:---:|:---:|:---:|
+| A working multi-round Strategist vs Nemesis simulation with **executable tests** | Persistent retention and retrieval of **verified experiences across sessions** | A live comparison showing **whether historical memory improves** adversarial testing |
 
-- Gate: pre-deploy verdict with cited precedent and safeguards
-- Tail: live rollout watcher that recognises known failure signatures
-- Learn: outcome labelling and post-mortem ingestion into Hindsight
-- Demo dashboard seeded with realistic synthetic history (deploys, incidents, error logs)
+The first domains are **e-commerce** and **ticket booking**. The architecture is built to extend into software engineering, DevOps, banking operations, aviation, logistics and business strategy.
 
-**After the hackathon**
+<a id="roadmap"></a>
 
-- Verdicts and approvals in Slack or Teams
-- Incident-tool ingestion (PagerDuty, Opsgenie, Jira)
-- Per-service release playbooks published automatically from mental models
-- Org-level patterns across team banks, with strict isolation
-- A calibration dashboard showing the verdict hit rate over time
+## 🧭 Roadmap
 
-## Resources
+- [x] Concept, architecture, demo script and benchmark protocol defined
+- [x] Brand identity: logo and banner
+- [ ] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
+- [ ] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
+- [ ] **Memory Benchmark:** measured Memory ON vs OFF comparison
+- [ ] E-commerce and ticket-booking scenarios end to end
+- [ ] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
+- [ ] More domains: software engineering, DevOps, banking operations, aviation, logistics, business strategy
 
-- Hindsight: [documentation](https://hindsight.ai/oss) · [retain](https://hindsight.ai/oss/developer/retain) · [recall](https://hindsight.ai/oss/developer/retrieval) · [reflect](https://hindsight.ai/oss/developer/reflect) · [observations](https://hindsight.ai/oss/developer/observations) · [mental models](https://hindsight.ai/oss/developer/mental-models) · [GitHub](https://github.com/vectorize-io/hindsight) · [Cloud](https://ui.hindsight.ai) · [paper](https://arxiv.org/abs/2512.12818)
-- [Band AI](https://www.band.ai) · [Groq](https://groq.com/)
+<br>
 
----
+<a id="hackathon"></a>
 
-Built for **Hack with Hyderabad 4.0** by [@snowjug](https://github.com/snowjug).
+## 🏆 Built for Devnovate 4.0
+
+Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Statement.pdf)). Every team builds on Hindsight and must show clearly how its memory is used. Where to look for each judging criterion:
+
+| Criterion | Weight | Where to look |
+|---|:---:|---|
+| Innovation | 30% | [The best of three worlds](#three-worlds) · [The evolution loop](#evolution-loop) |
+| Use of Hindsight memory | 25% | [Memory ON vs OFF](#memory-benchmark) · [How Hindsight is used](#hindsight) |
+| Technical implementation | 20% | [Architecture](#architecture) · the deterministic Verifier in [Meet the agents](#agents) |
+| User experience | 15% | [Core product experiences](#experiences) · [The illustrative demo](#demo) |
+| Real-world impact | 10% | [The problem](#problem) · [Roadmap](#roadmap) |
+
+<br>
+
+## 💬 The pitch
+
+> **Every organization has experienced employees. But organizations themselves often have terrible memories.**
+>
+> They repeat the same expensive mistakes, failed deployments and operational failures. What if businesses could experience the consequences of their decisions before making them? What if an AI adversary could discover their weaknesses, challenge their solutions and remember what actually worked?
+>
+> Introducing **Tailgate**: a self-learning decision-simulation platform where AI agents challenge strategies, explore alternative futures, execute adversarial tests and retain verified experiences. Tailgate does not merely simulate decisions. **It learns how to challenge them better.**
+
+<br>
+
+<div align="center">
+
+<img src="docs/assets/logo.svg" alt="Tailgate logo" width="72">
+
+**Fail in simulation. Win in reality.**
+
+<sub>An adversary that never forgets · Powered by Hindsight · Devnovate 4.0, Hyderabad</sub>
+
+<br>
+
+<a href="#readme-top">⬆&nbsp;Back to top</a>
+
+</div>
