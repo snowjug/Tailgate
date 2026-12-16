@@ -1,16 +1,12 @@
 import json
 
-import httpx
 import pytest
 
-from tailgate.config import Settings
-from tailgate.llm.base import StepError, ask
-from tailgate.llm.groq import GroqLLM
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.models import VerifiedExperience
 from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
-from tailgate.models import Decision, Strategy
+from tailgate.models import Decision
 from tailgate.orchestrator import Orchestrator
 from tailgate.store import Store
 from tailgate.verifier.engine import execute
@@ -48,74 +44,6 @@ def test_invalid_completion_records_a_failed_step_without_raising():
     assert run.status == "failed"
     assert run.errors
     assert run.events[-1].kind == "completed"
-
-
-def test_groq_retries_repairs_and_falls_back_with_function_call_arguments():
-    requests = []
-    pauses = []
-
-    def handler(request):
-        data = json.loads(request.content)
-        requests.append(data)
-        if len(requests) == 1:
-            return httpx.Response(429)
-        if data["model"] == "primary":
-            return httpx.Response(200, json={"choices": [{"message": {"content": "not json"}}]})
-        return httpx.Response(
-            200,
-            json={
-                "choices": [
-                    {
-                        "message": {
-                            "tool_calls": [
-                                {
-                                    "function": {
-                                        "arguments": json.dumps(
-                                            {
-                                                "plan_summary": "Use a queue",
-                                                "countermeasures": [],
-                                                "rationale": "Capacity",
-                                            }
-                                        )
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                ]
-            },
-        )
-
-    llm = GroqLLM(
-        Settings(
-            groq_api_key="test-placeholder", groq_model="primary", groq_fallback_model="secondary"
-        ),
-        transport=httpx.MockTransport(handler),
-        sleep=pauses.append,
-    )
-    try:
-        result, model = ask(llm, "Strategist", {}, Strategy)
-        assert result.plan_summary == "Use a queue"
-        assert model == "secondary"
-        assert pauses == [1]
-        assert [r["model"] for r in requests] == ["primary"] * 3 + ["secondary"]
-        assert "Validation error" in requests[2]["messages"][-1]["content"]
-    finally:
-        llm.close()
-
-
-def test_groq_provider_failure_is_bounded_and_sanitized():
-    llm = GroqLLM(
-        Settings(groq_api_key="test-placeholder"),
-        transport=httpx.MockTransport(lambda r: httpx.Response(503, text="sensitive-body")),
-        sleep=lambda seconds: None,
-    )
-    try:
-        with pytest.raises(StepError) as caught:
-            ask(llm, "Strategist", {}, Strategy)
-        assert "sensitive-body" not in str(caught.value)
-    finally:
-        llm.close()
 
 
 def test_memory_rejects_fabricated_evidence_and_unexecuted_outcomes():

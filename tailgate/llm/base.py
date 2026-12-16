@@ -5,6 +5,7 @@ from typing import Protocol
 from pydantic import BaseModel, ValidationError
 
 Message = dict[str, str]
+MAX_REPAIRS = 2
 
 
 class LLM(Protocol):
@@ -23,6 +24,24 @@ class StepError(Exception):
     pass
 
 
+class ProviderError(Exception):
+    """A provider failure described without response bodies, so it is safe to record."""
+
+
+class InvalidCompletion(ValueError):
+    """The provider answered, but not with a usable completion; its text may still be repairable."""
+
+    def __init__(self, message: str, text: str = "") -> None:
+        super().__init__(message)
+        self.text = text
+
+
+def json_candidate(text: str) -> str:
+    """Tolerate code fences and function-call wrappers around the one JSON object."""
+    start, end = text.find("{"), text.rfind("}")
+    return text[start : end + 1] if 0 <= start < end else text
+
+
 def ask[T: BaseModel](
     llm: LLM,
     role: str,
@@ -30,6 +49,7 @@ def ask[T: BaseModel](
     response: type[T],
     validate: Callable[[T], None] | None = None,
 ) -> tuple[T, str]:
+    """Run one role: validate, repair with the error, then fall back to the secondary model."""
     messages = [
         {
             "role": "system",
@@ -46,26 +66,32 @@ def ask[T: BaseModel](
     providers = [llm] + ([llm.fallback] if llm.fallback else [])
     for provider in providers:
         conversation = list(messages)
-        for _ in range(2):
+        for _ in range(MAX_REPAIRS + 1):
+            text = "{}"
             try:
                 text = provider.complete(conversation, response.model_json_schema())
-                result = response.model_validate_json(text)
+                result = response.model_validate_json(json_candidate(text))
                 if validate:
                     validate(result)
                 return result, provider.model
-            except (ValidationError, ValueError) as exc:
-                detail = (
-                    json.dumps(exc.errors(include_input=False, include_url=False))
-                    if isinstance(exc, ValidationError)
-                    else str(exc)
-                )
-                errors.append(f"{provider.model}: invalid {role} JSON")
-                conversation += [
-                    {"role": "assistant", "content": text if "text" in locals() else "{}"},
-                    {"role": "user", "content": f"Repair the JSON. Validation error: {detail}"},
-                ]
-            except Exception:
-                # Provider bodies can contain credentials; retain only a bounded safe diagnosis.
-                errors.append(f"{provider.model}: {role} provider request failed")
+            except InvalidCompletion as exc:
+                text, detail = exc.text or text, str(exc)
+            except ValidationError as exc:
+                detail = json.dumps(exc.errors(include_input=False, include_url=False))
+            except ValueError as exc:
+                detail = str(exc)
+            except ProviderError as exc:
+                errors.append(f"{provider.model}: {role} provider request failed ({exc})")
                 break
+            except Exception as exc:
+                # Library exceptions can embed request details; record only the type.
+                errors.append(
+                    f"{provider.model}: {role} provider request failed ({type(exc).__name__})"
+                )
+                break
+            errors.append(f"{provider.model}: invalid {role} output ({detail[:160]})")
+            conversation += [
+                {"role": "assistant", "content": text},
+                {"role": "user", "content": f"Repair the JSON. Validation error: {detail}"},
+            ]
     raise StepError("; ".join(errors))

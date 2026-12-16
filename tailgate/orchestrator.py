@@ -5,10 +5,16 @@ from tailgate.agents.historian import Historian
 from tailgate.llm.base import LLM, StepError
 from tailgate.memory.base import Memory
 from tailgate.memory.null import NullMemory
-from tailgate.models import Decision, Event, Round, Run, timestamp
+from tailgate.models import Decision, Event, Round, Run, Strategy, timestamp
 from tailgate.store import Store
 from tailgate.verifier.catalog import catalog
 from tailgate.verifier.engine import TestResult, execute, run_regression
+
+DEGRADED_PLAN = Strategy(
+    plan_summary="Baseline: the current system, no countermeasures (the Strategist step failed).",
+    countermeasures=[],
+    rationale="No valid plan was produced; the run continues against the unmodified system.",
+)
 
 
 class Orchestrator:
@@ -55,7 +61,11 @@ class Orchestrator:
                     emit("recalled", lessons=record.lessons, reflection=reflection)
                 except Exception as exc:
                     error("memory recall", exc)
-            current, model = strategist.plan(self.llm, decision, None, [])
+            try:
+                current, model = strategist.plan(self.llm, decision, None, [])
+            except StepError as exc:
+                error("Strategist", exc)
+                current, model = DEGRADED_PLAN, "degraded"
             emit("strategy", plan=current.model_dump(), model=model)
             history: list[TestResult] = []
             seen: list[str] = []
