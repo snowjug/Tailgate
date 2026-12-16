@@ -12,7 +12,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
 | M4 Benchmark | harness complete; real model evidence blocked |
 | M5 API | complete |
-| M6 Frontend | not started |
+| M6 Frontend | complete |
 | M7 Polish | not started |
 
 ## Blockers
@@ -92,3 +92,19 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   and scripted benchmark tests; full log: `results/verification/M5.log`.
 - Offline tests passed (44); the live integration test remains separately marked.
 - Next: typed frontend screens, graphs, offline replay, unit and browser tests (M6).
+
+### 2026-12-16 - M6 Frontend
+
+- Implemented Decision Studio, React Flow Simulation Arena, evidence/trace Battle Room,
+  API-backed Memory Vault with cross-domain links, and evidence-gated Intelligence Lab.
+- Added Inter, the brand palette, responsive navigation/layout, reduced-motion support,
+  Anime.js transitions, live SSE updates, and pause/restart offline recorded replay.
+- Replay imports committed raw scripted records; it never invents measurements. The lab
+  keeps real-model cells `TBD` even when the scripted harness returns numeric plumbing results.
+- Validation: strict TypeScript build, ESLint/Prettier, Vitest replay/evidence tests, and
+  Playwright offline multi-screen/mobile smoke; raw log: `results/verification/M6.log`.
+- Browser runtime dependencies were missing initially; installed Chromium and its required
+  Linux libraries, then the offline multi-screen/mobile test passed. The frontend test
+  dependency was updated before commit to resolve its installation audit findings.
+- Verified: 44 Python tests, 4 Vitest tests, and 1 Playwright test (counts from the M6 log).
+- Next: running demo, screenshots outside protected assets, final architecture/setup docs (M7).

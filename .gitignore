@@ -26,6 +26,7 @@ frontend/dist/
 frontend/.vite/
 frontend/playwright-report/
 frontend/test-results/
+*.tsbuildinfo
 
 # local run records and databases (published evidence goes in results/, which IS tracked)
 runs/*
