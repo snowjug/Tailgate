@@ -1,0 +1,92 @@
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tailgate.api import create_app
+from tailgate.config import Settings
+
+
+@pytest.fixture
+def client(tmp_path):
+    settings = Settings(
+        runs_dir=tmp_path / "runs",
+        results_dir=tmp_path / "results",
+        groq_api_key="",
+        hindsight_api_key="",
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def wait_for(client, url):
+    for _ in range(100):
+        response = client.get(url)
+        assert response.status_code == 200
+        record = response.json()
+        if record["status"] not in {"queued", "running"}:
+            return record
+        time.sleep(0.05)
+    pytest.fail("Background job did not finish")
+
+
+def test_api_creates_run_and_replays_resumable_sse(client):
+    response = client.post("/api/runs", json={"decision": "Launch a festival flash sale"})
+    assert response.status_code == 202
+    run_id = response.json()["id"]
+    record = wait_for(client, f"/api/runs/{run_id}")
+    assert record["status"] == "completed"
+    assert record["source"] == "scripted"
+    assert all(result["passed"] for result in record["final_regression"])
+    stream = client.get(f"/api/runs/{run_id}/events")
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    events = [
+        json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")
+    ]
+    assert events == record["events"]
+    resumed = client.get(f"/api/runs/{run_id}/events", headers={"Last-Event-ID": "2"})
+    assert "id: 2\n" not in resumed.text
+    assert "id: 3\n" in resumed.text
+    assert client.get(f"/api/runs/{run_id}/events?after=9999").text == ""
+    assert (
+        client.get(f"/api/runs/{run_id}/events", headers={"Last-Event-ID": "invalid"}).status_code
+        == 400
+    )
+
+
+def test_health_missing_secrets_validation_and_not_found(client):
+    assert client.get("/api/health").json()["real_model_configured"] is False
+    assert client.get("/api/memory").json() == {
+        "available": False,
+        "experiences": [],
+        "reason": "HINDSIGHT_API_KEY is absent.",
+    }
+    assert client.post("/api/runs", json={"decision": "short"}).status_code == 422
+    assert (
+        client.post(
+            "/api/runs", json={"decision": "Launch a flash sale", "provider": "groq"}
+        ).status_code
+        == 503
+    )
+    assert (
+        client.post(
+            "/api/runs", json={"decision": "Launch a flash sale", "memory": True}
+        ).status_code
+        == 503
+    )
+    for path in ["/api/runs/missing", "/api/runs/missing/events", "/api/benchmark/missing"]:
+        assert client.get(path).status_code == 404
+
+
+def test_api_executes_and_persists_labelled_scripted_benchmark(client):
+    response = client.post("/api/benchmark", json={"provider": "scripted", "repetitions": 1})
+    assert response.status_code == 202
+    record = wait_for(client, f"/api/benchmark/{response.json()['id']}")
+    assert record["status"] == "completed"
+    assert record["source"] == "scripted"
+    assert record["summary"]["on"]["valid_executable_tests"]["mean"] > 0
+    assert (
+        client.post("/api/benchmark", json={"provider": "groq", "repetitions": 5}).status_code
+        == 503
+    )

@@ -11,7 +11,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
 | M4 Benchmark | harness complete; real model evidence blocked |
-| M5 API | not started |
+| M5 API | complete |
 | M6 Frontend | not started |
 | M7 Polish | not started |
 
@@ -81,3 +81,14 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   `results/scripted-4aa1025b85b142838510af54cb839f66/`.
 - Blocker: no `GROQ_API_KEY`; real repetitions and README metric cells remain `TBD`.
 - Next: API endpoints and replayable SSE (M5).
+
+### 2026-12-16 - M5 API
+
+- Added asynchronous run/benchmark submission with bounded worker execution, persisted
+  job status, run retrieval, resumable SSE, strict verified Memory Vault recall, health,
+  explicit missing-credential errors, and localhost-only development CORS.
+- Documented endpoint contracts, terminal/error states, and local-only deployment in `API.md`.
+- Validation: HTTP lifecycle, SSE replay/resume, malformed inputs, unavailable credentials,
+  and scripted benchmark tests; full log: `results/verification/M5.log`.
+- Offline tests passed (44); the live integration test remains separately marked.
+- Next: typed frontend screens, graphs, offline replay, unit and browser tests (M6).

@@ -1,0 +1,213 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+
+from tailgate.benchmark import BenchmarkRequest, run_benchmark
+from tailgate.config import Settings
+from tailgate.llm.groq import GroqLLM
+from tailgate.llm.scripted import ScriptedLLM
+from tailgate.memory.hindsight import HindsightMemory
+from tailgate.memory.null import NullMemory
+from tailgate.models import Decision, Event, Run, timestamp
+from tailgate.orchestrator import Orchestrator
+from tailgate.store import Store
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    config = settings or Settings()
+    store = Store(config.runs_dir / "tailgate.sqlite3")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        store.interrupt_pending()
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="tailgate") as executor:
+            app.state.executor = executor
+            yield
+
+    app = FastAPI(title="Tailgate", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "Last-Event-ID"],
+    )
+    app.state.store = store
+
+    def validate_provider(provider: str, memory: bool = False) -> None:
+        if provider == "groq" and not config.groq_api_key.get_secret_value():
+            raise HTTPException(
+                503, "GROQ_API_KEY is absent; choose the labelled scripted provider."
+            )
+        if memory and not config.hindsight_api_key.get_secret_value():
+            raise HTTPException(503, "HINDSIGHT_API_KEY is absent; Memory ON is unavailable.")
+
+    def execute_run(record: Run) -> None:
+        llm = None
+        memory = None
+        try:
+            llm = (
+                GroqLLM(config, seed=record.request.seed)
+                if record.source == "groq"
+                else ScriptedLLM()
+            )
+            if record.request.memory:
+                memory = HindsightMemory(config.hindsight_bank, config)
+                memory.create_bank()
+            else:
+                memory = NullMemory()
+            Orchestrator(llm, memory, store).run(record.request, record)
+        except Exception as exc:
+            record.status = "failed"
+            record.completed_at = timestamp()
+            record.errors.append(f"Run setup failed ({type(exc).__name__}).")
+            record.events.append(
+                Event(
+                    sequence=len(record.events),
+                    kind="completed",
+                    data={"status": "failed", "error": record.errors[-1]},
+                )
+            )
+            store.save(record)
+        finally:
+            if memory:
+                memory.close()
+            if llm:
+                llm.close()
+
+    @app.get("/api/health")
+    def health() -> dict[str, object]:
+        return {
+            "status": "ok",
+            "real_model_configured": bool(config.groq_api_key.get_secret_value()),
+            "memory_configured": bool(config.hindsight_api_key.get_secret_value()),
+            "default_provider": "scripted",
+        }
+
+    @app.post("/api/runs", status_code=202, response_model=Run)
+    def create_run(decision: Decision, request: Request) -> Run:
+        validate_provider(decision.provider, decision.memory)
+        record = Run(
+            request=decision,
+            source=decision.provider,
+            model=config.groq_model if decision.provider == "groq" else "scripted",
+        )
+        store.save(record)
+        request.app.state.executor.submit(execute_run, record.model_copy(deep=True))
+        return record
+
+    @app.get("/api/runs/{run_id}", response_model=Run)
+    def get_run(run_id: str) -> Run:
+        record = store.get(run_id)
+        if record is None:
+            raise HTTPException(404, "Run not found")
+        return record
+
+    @app.get("/api/runs/{run_id}/events")
+    def events(
+        run_id: str,
+        request: Request,
+        after: int = Query(default=-1, ge=-1),
+        last_event_id: str | None = Header(default=None),
+    ) -> StreamingResponse:
+        get_run(run_id)
+        try:
+            cursor = max(after, int(last_event_id)) if last_event_id else after
+        except ValueError:
+            raise HTTPException(400, "Last-Event-ID must be an integer") from None
+
+        async def stream() -> AsyncIterator[str]:
+            nonlocal cursor
+            while not await request.is_disconnected():
+                record = await asyncio.to_thread(store.get, run_id)
+                if record is None:
+                    return
+                for event in record.events:
+                    if event.sequence > cursor:
+                        yield f"id: {event.sequence}\ndata: {event.model_dump_json()}\n\n"
+                        cursor = event.sequence
+                if record.status in {"completed", "failed", "interrupted"}:
+                    return
+                yield ": keepalive\n\n"
+                await asyncio.sleep(0.2)
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.get("/api/memory")
+    def get_memory(
+        query: str = Query(
+            default="Verified failures, countermeasures, and transferable lessons.",
+            min_length=1,
+            max_length=2000,
+        ),
+    ) -> dict[str, object]:
+        if not config.hindsight_api_key.get_secret_value():
+            return {"available": False, "experiences": [], "reason": "HINDSIGHT_API_KEY is absent."}
+        memory = HindsightMemory(config.hindsight_bank, config)
+        try:
+            lessons = memory.recall(query)
+            return {
+                "available": True,
+                "bank": config.hindsight_bank,
+                "source": "hindsight",
+                "experiences": [lesson.model_dump() for lesson in lessons],
+            }
+        except Exception:
+            raise HTTPException(
+                503, "Hindsight recall unavailable; no experiences were invented."
+            ) from None
+        finally:
+            memory.close()
+
+    def execute_benchmark(job_id: str, benchmark: BenchmarkRequest) -> None:
+        store.save_benchmark(job_id, {"id": job_id, "status": "running"})
+        try:
+            result = run_benchmark(benchmark, config, benchmark_id=job_id)
+            store.save_benchmark(job_id, result)
+        except Exception as exc:
+            store.save_benchmark(
+                job_id,
+                {
+                    "id": job_id,
+                    "status": "failed",
+                    "error": f"Benchmark failed ({type(exc).__name__}); no real metrics claimed.",
+                },
+            )
+
+    @app.post("/api/benchmark", status_code=202)
+    def create_benchmark(benchmark: BenchmarkRequest, request: Request) -> dict[str, object]:
+        validate_provider(benchmark.provider, memory=benchmark.provider == "groq")
+        if benchmark.provider == "groq" and benchmark.repetitions < 5:
+            raise HTTPException(422, "Real benchmarks require at least five repetitions per arm.")
+        job_id = f"{benchmark.provider}-{uuid4().hex}"
+        record: dict[str, object] = {"id": job_id, "status": "queued"}
+        store.save_benchmark(job_id, record)
+        request.app.state.executor.submit(execute_benchmark, job_id, benchmark)
+        return record
+
+    @app.get("/api/benchmark/{job_id}")
+    def get_benchmark(job_id: str) -> dict[str, object]:
+        if record := store.get_benchmark(job_id):
+            return record
+        # Published evidence remains available after moving a checkout or resetting local runs.
+        if not job_id or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-_" for c in job_id):
+            raise HTTPException(404, "Benchmark not found")
+        path = config.results_dir / job_id / "manifest.json"
+        if path.is_file():
+            return json.loads(path.read_text())
+        raise HTTPException(404, "Benchmark not found")
+
+    return app
+
+
+app = create_app()

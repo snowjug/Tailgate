@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from pathlib import Path
 
@@ -12,6 +13,9 @@ class Store:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, record TEXT NOT NULL)"
+            )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS benchmarks (id TEXT PRIMARY KEY, record TEXT NOT NULL)"
             )
 
     def connect(self) -> sqlite3.Connection:
@@ -39,3 +43,24 @@ class Store:
                 run.status = "interrupted"
                 run.errors.append("Server restarted before this run finished; submit a new run.")
                 self.save(run)
+        with self.connect() as db:
+            jobs = db.execute("SELECT id, record FROM benchmarks").fetchall()
+        for job_id, raw in jobs:
+            job = json.loads(raw)
+            if job["status"] in {"queued", "running"}:
+                job["status"] = "interrupted"
+                job["error"] = "Server restarted before benchmark completion."
+                self.save_benchmark(job_id, job)
+
+    def save_benchmark(self, job_id: str, record: dict[str, object]) -> None:
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO benchmarks(id, record) VALUES (?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET record=excluded.record",
+                (job_id, json.dumps(record)),
+            )
+
+    def get_benchmark(self, job_id: str) -> dict[str, object] | None:
+        with self.connect() as db:
+            row = db.execute("SELECT record FROM benchmarks WHERE id = ?", (job_id,)).fetchone()
+        return json.loads(row[0]) if row else None
