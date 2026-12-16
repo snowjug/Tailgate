@@ -86,6 +86,7 @@ def ask[T: BaseModel](
         node = node.fallback
     for provider in providers:
         conversation = list(messages)
+        repairs: list[str] = []
         for _ in range(MAX_REPAIRS + 1):
             text = "{}"
             try:
@@ -104,6 +105,8 @@ def ask[T: BaseModel](
                     validate(result)
                 if notes is not None:
                     notes.extend(adjustments)
+                    if repairs:
+                        notes.append(f"{len(repairs)} repair request(s) needed: {repairs[0][:120]}")
                 return result, provider.model
             except InvalidCompletion as exc:
                 text, detail = exc.text or text, str(exc)
@@ -124,6 +127,7 @@ def ask[T: BaseModel](
                 )
                 break
             errors.append(f"{provider.model}: invalid {role} output ({detail[:160]})")
+            repairs.append(detail)
             conversation += [
                 {"role": "assistant", "content": text},
                 {"role": "user", "content": f"Repair the JSON. Validation error: {detail}"},

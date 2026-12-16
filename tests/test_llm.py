@@ -305,3 +305,11 @@ def plan_hooks(notes):
             raise ValueError("Use only countermeasure IDs from the supplied catalog")
 
     return {"validate": validate, "normalize": normalizer(allowed), "notes": notes}
+
+
+def test_a_repaired_step_says_so_in_its_notes():
+    mock, notes = MockGroq({0: FAULTS["schema-violation"]}), []
+    llm = groq(mock)
+    ask(llm, "Strategist", {}, Strategy, notes=notes)
+    llm.close()
+    assert len(mock.requests) == 2 and notes[0].startswith("1 repair request(s) needed:")
