@@ -1,0 +1,28 @@
+# Progress
+
+Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.md](BUILD_PLAN.md). Rules: [../AGENTS.md](../AGENTS.md).
+
+## Status
+
+| Milestone | State |
+|---|---|
+| M0 Skeleton | not started |
+| M1 Simulators and Verifier | not started |
+| M2 LLM, agents, orchestrator | not started |
+| M3 Hindsight memory | not started |
+| M4 Benchmark | not started |
+| M5 API | not started |
+| M6 Frontend | not started |
+| M7 Polish | not started |
+
+## Blockers
+
+- `GROQ_API_KEY` has not been provided yet. Everything that needs a real model (the measured benchmark) waits for it. Build and test with the scripted LLM meanwhile.
+
+## Decisions
+
+- Hindsight Cloud (`https://api.hindsight.ai`) is the memory backend; the key is supplied through the environment.
+
+## Log
+
+_No entries yet._

@@ -1,0 +1,30 @@
+# Agent instructions for Tailgate
+
+Tailgate is an adaptive adversarial decision-simulation platform built for Devnovate 4.0 on top of Hindsight memory.
+Read `README.md` for the pitch and `docs/BUILD_PLAN.md` for the engineering plan. This file holds the rules that always apply.
+
+## Hard rules
+
+1. **Never fabricate results.** Every number shown in the UI, README or docs must come from a real run whose raw record is committed under `results/`. If nothing was measured, the value is `TBD`.
+2. **Never commit secrets.** Configuration comes from environment variables listed in `.env.example`. `.env` is git-ignored. If a secret is ever staged, unstage it and fix the leak before committing. A pre-commit hook blocks known key patterns; do not bypass it.
+3. **Only verified results become memory.** A Hindsight `retain` is allowed only for outcomes the deterministic Verifier actually executed. Hypotheticals proposed by an LLM are never stored as verified.
+4. **Branch discipline.** Work only on branch `dev`. Never push to `main`. Never force-push or rewrite history. A pre-push hook enforces this; do not bypass it.
+5. **Green before commit.** Run `make verify` (lint, tests, builds) before every commit. Do not commit red. Commit small and often with clear messages, then `git push origin dev`.
+6. **Protected files.** Do not modify `Problem Statement.pdf`, `docs/assets/**` or `docs/video/**`. In `README.md` you may only tick Roadmap checkboxes, add a "Getting started" section once the app really runs, and replace the Memory ON vs OFF `TBD` cells with measured values produced by the benchmark tool.
+7. **Keep going.** Do not stop to ask questions. When something is blocked (for example a missing `GROQ_API_KEY`), record it in `docs/PROGRESS.md`, build around it, and continue with the next milestone.
+8. **Honest tests.** Tests must be able to fail. A scripted (fake) LLM may be used to test orchestration logic, but results produced with it are always labelled `scripted` and are never presented as model output or as benchmark evidence.
+
+## Environment
+
+- Linux VM (Ubuntu 24.04), 2 vCPU, 8 GB RAM. Python 3.12 with a venv in `.venv`; Node 22 and npm.
+- Secrets are exported into the environment before you start: `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and possibly `GROQ_API_KEY`. Check with `[ -n "$GROQ_API_KEY" ]`; never print their values.
+- Hindsight Cloud API: `https://api.hindsight.ai` (python package `hindsight-client`). Docs: https://hindsight.ai/oss
+- Groq is OpenAI-compatible (`https://api.groq.com/openai/v1`). Preferred model `openai/gpt-oss-120b`, fallback `qwen/qwen3-32b`. The agent code must tolerate function-calling and JSON errors (validate, repair, retry, then fall back).
+- Backend dev server on port 8000, frontend dev server on port 5173.
+
+## Style
+
+- Python: type hints, pydantic v2 models at boundaries, `ruff` clean, small modules, no global mutable state.
+- TypeScript: strict mode, no `any`, components small and typed.
+- Comments only where intent is not obvious. No dead code, no TODOs left behind.
+- Brand palette: background `#0A1019`, cyan `#22D3EE`, rose `#F43F5E`, violet `#8B5CF6`, emerald `#10B981`, amber `#F59E0B` (for `TBD`). Font: Inter.
