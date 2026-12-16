@@ -6,7 +6,7 @@ from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.models import VerifiedExperience
 from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
-from tailgate.models import Decision
+from tailgate.models import Decision, Run
 from tailgate.orchestrator import Orchestrator
 from tailgate.store import Store
 from tailgate.verifier.engine import execute
@@ -127,3 +127,122 @@ def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section()
         else:
             assert lessons.isdisjoint(on_payload)
     assert off_run.lessons == [] and on_run.lessons
+
+
+class Interruptible(ScriptedLLM):
+    """Records the roles it is asked to play and can die like a killed process."""
+
+    def __init__(self, stop_after=None):
+        self.roles = []
+        self.stop_after = stop_after
+
+    def complete(self, messages, json_schema=None):
+        if self.stop_after is not None and len(self.roles) >= self.stop_after:
+            raise KeyboardInterrupt
+        self.roles.append(json.loads(messages[1]["content"])["role"])
+        return super().complete(messages, json_schema)
+
+
+def outcome(run):
+    return (
+        [r.attack.test_ids for r in run.rounds],
+        run.final_strategy.countermeasures,
+        [(r.test_id, r.passed) for r in run.final_regression],
+    )
+
+
+@pytest.mark.parametrize("initial_plan", ["baseline", "strategist"])
+def test_a_killed_run_resumes_from_its_recorded_rounds_without_repeating_provider_calls(
+    initial_plan,
+):
+    decision = Decision(
+        decision="Launch a ticket platform",
+        domain="ticketing",
+        swarm=False,
+        initial_plan=initial_plan,
+    )
+    whole = Interruptible()
+    baseline = Orchestrator(whole, NullMemory()).run(decision)
+    total = len(whole.roles)
+    assert baseline.status == "completed" and total >= 5
+    for cut in range(total):
+        first, second = Interruptible(stop_after=cut), Interruptible()
+        record = Run(request=decision, source="scripted", model="scripted")
+        with pytest.raises(KeyboardInterrupt):
+            Orchestrator(first, NullMemory()).run(decision, record)
+        assert record.status == "running"
+        resumed = Orchestrator(second, NullMemory()).run(decision, record)
+        assert outcome(resumed) == outcome(baseline), cut
+        assert len(first.roles) + len(second.roles) - total in (0, 1), cut
+        assert [e.kind for e in resumed.events].count("started") == 1
+        assert [e.kind for e in resumed.events].count("resumed") == 1
+
+
+class PairsLLM(ScriptedLLM):
+    def complete(self, messages, json_schema=None):
+        data = json.loads(messages[1]["content"])
+        if data["role"] != "Nemesis":
+            return super().complete(messages, json_schema)
+        seen = {entry["test_id"] for entry in data["history"]}
+        fresh = [entry["id"] for entry in data["catalog"] if entry["id"] not in seen]
+        return json.dumps(
+            {"test_ids": fresh[: data["test_budget"]], "hypothesis": "h", "rationale": "r"}
+        )
+
+
+def test_a_run_stops_once_every_catalog_test_has_run_and_passed():
+    decision = Decision(decision="Launch the festival flash sale", tests_per_round=2)
+    run = Orchestrator(PairsLLM(), NullMemory()).run(decision)
+    assert [r.attack.test_ids for r in run.rounds] == [
+        ["EC-LOAD-TIMEOUT", "EC-RESERVATION-EXPIRY"],
+        ["EC-DUPLICATE-CALLBACK"],
+    ]
+    assert [e.data["round"] for e in run.events if e.kind == "converged"] == [2]
+    assert run.report["untested"] == [] and run.report["unresolved"] == []
+
+
+def test_benchmark_mode_calls_only_the_strategist_and_nemesis_and_never_reflects():
+    memory = SpyMemory()
+    seeding = Decision(decision="Launch a festival flash sale", memory=True, swarm=False)
+    Orchestrator(RecordingLLM(), memory).run(seeding.model_copy(update={"reflect": False}))
+    memory.reads = 0
+    target = {"decision": "Launch a ticket platform", "domain": "ticketing", "memory": True}
+    lean, full = RecordingLLM(), RecordingLLM()
+    Orchestrator(lean, memory).run(Decision(**target, swarm=False, reflect=False))
+    assert {json.loads(p[1]["content"])["role"] for p in lean.prompts} == {"Strategist", "Nemesis"}
+    assert memory.reads == 1
+    Orchestrator(full, memory).run(Decision(**target))
+    assert "Swarm" in {json.loads(p[1]["content"])["role"] for p in full.prompts}
+    assert memory.reads == 3
+
+
+def test_recalled_facts_sharing_a_lesson_are_sent_once_and_prompts_stay_compact():
+    from tailgate.agents.compact import lessons_view
+
+    fact = {"failure_class": "race", "lesson": "L", "domain": "ecommerce"}
+    lessons = [{**fact, "test_id": "A"}, {**fact, "test_id": "B"}, {**fact, "test_id": "A"}]
+    assert lessons_view(lessons) == [
+        {
+            "failure_class": "race",
+            "lesson": "L",
+            "domains": ["ecommerce"],
+            "verified_tests": ["A", "B"],
+        }
+    ]
+    llm = RecordingLLM()
+    Orchestrator(llm, NullMemory()).run(
+        Decision(decision="Launch a ticket platform", domain="ticketing")
+    )
+    assert max(len(p[1]["content"]) for p in llm.prompts) < 2500
+
+
+def test_nemesis_normaliser_maps_spellings_honours_the_budget_and_leaves_unusable_output_alone():
+    from tailgate.agents import nemesis
+
+    ids = ["EC-LOAD-TIMEOUT", "EC-RESERVATION-EXPIRY", "EC-DUPLICATE-CALLBACK"]
+    clean = nemesis.normalizer(ids, 2)
+    raw = {"test_ids": "ec load timeout, ec_reservation_expiry; EC-DUPLICATE-CALLBACK"}
+    notes = clean(raw)
+    assert raw["test_ids"] == ids[:2] and "budget" in notes[0]
+    hopeless = {"test_ids": ["IMAGINARY"]}
+    assert clean(hopeless) == [] and hopeless["test_ids"] == ["IMAGINARY"]

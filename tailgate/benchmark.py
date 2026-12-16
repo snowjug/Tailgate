@@ -1,5 +1,14 @@
 """Paired synthetic experiment. Scripted runs test plumbing, not model improvement.
 
+Protocol per repetition (identical settings in both arms, only the recalled-lessons section of
+the Nemesis prompt differs):
+  1. Memory ON arm: an e-commerce run seeds a fresh disposable memory bank with verified lessons.
+  2. Memory ON arm: the ticketing run, which may recall those lessons.
+  3. Memory OFF arm: the same ticketing run with no memory at all (it needs no seeding).
+Swarm narration and LLM reflection are off, so only the Strategist and Nemesis call the model, and a
+run ends early once every catalog test has run and passed. These choices exist to fit the Groq free
+tier (about 100 requests per day, 8,000 tokens per minute); they apply equally to both arms.
+
 Metrics use ticketing attack executions (not hypothetical Swarm outputs):
 * known_failure_modes: distinct supported test IDs observed failing.
 * failure_detection_rate: failing attack executions / all attack executions.
@@ -18,12 +27,15 @@ Evidence classes, recorded in every manifest and enforced before any number is p
 * real-model: a live Groq model and a live Hindsight bank. The only class that may reach the README.
 * mock-transport: the real client code against a scripted stand-in server (pipeline rehearsal).
 * scripted: the offline fixtures. Neither of the last two is ever evidence of improvement.
+
+Progress is persisted after every event, so an interrupted run resumes where it stopped.
 """
 
 import argparse
 import hashlib
 import json
 import re
+import signal
 import statistics
 import sys
 from collections.abc import Callable
@@ -34,16 +46,18 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from tailgate.agents.historian import Historian
 from tailgate.config import Settings
 from tailgate.llm.base import LLM
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Decision, Run, timestamp
-from tailgate.orchestrator import Orchestrator
+from tailgate.orchestrator import Orchestrator, discoveries
 from tailgate.verifier.catalog import catalog
 
 METRIC_LABELS = {
@@ -55,8 +69,17 @@ METRIC_LABELS = {
     "rounds_required": "Rounds required",
     "cross_domain_transfer": "Cross-domain lesson transfer",
 }
+DECISIONS = {
+    "ecommerce": "Launch a festival flash sale with a large burst of orders.",
+    "ticketing": "Launch a ticket platform holding seats while customers pay.",
+}
 Evidence = Literal["real-model", "mock-transport", "scripted"]
 MIN_REAL_PAIRS = 5
+RESERVE_REQUESTS = 15
+NOTE_START, NOTE_END = "<!-- benchmark-note:start -->", "<!-- benchmark-note:end -->"
+UNMEASURED_WARNING = re.compile(
+    r"> \[!WARNING\]\n> Nothing in this table has been measured yet\.[^\n]*\n"
+)
 
 
 class BenchmarkRequest(BaseModel):
@@ -74,15 +97,17 @@ class Backends:
     memory_backend: Literal["hindsight", "scripted"]
     make_llm: Callable[[int], LLM]
     make_memory: Callable[[str], Memory]
+    pacer: Pacer | None = None
 
 
-def default_backends(provider: str, settings: Settings) -> Backends:
+def default_backends(provider: str, settings: Settings, pacer: Pacer | None = None) -> Backends:
     if provider == "groq":
         return Backends(
             "real-model",
             "hindsight",
-            lambda seed: GroqLLM(settings, seed=seed),
+            lambda seed: GroqLLM(settings, seed=seed, pacer=pacer),
             lambda bank: HindsightMemory(bank, settings),
+            pacer,
         )
     return Backends(
         "scripted", "scripted", lambda seed: ScriptedLLM(), lambda bank: ScriptedMemory()
@@ -150,12 +175,62 @@ def validate_pair(off: Run, on: Run, real: bool = False) -> None:
                 or any(event.data.get("model", run.model) != run.model for event in run.events)
             ):
                 raise ValueError("Real benchmark needs complete, error-free, same-model records")
+            if run.request.swarm or run.request.reflect:
+                raise ValueError("Benchmark protocol: Swarm narration and reflection are off")
         if not on.lessons:
             raise ValueError("Memory ON benchmark recalled no seeding evidence")
 
 
 def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def decision_for(domain: str, request: BenchmarkRequest, seed: int, memory: bool) -> Decision:
+    return Decision(
+        decision=DECISIONS[domain],
+        domain=domain,  # type: ignore[arg-type]
+        provider=request.provider,
+        memory=memory,
+        seed=seed,
+        swarm=False,
+        reflect=False,
+    )
+
+
+def replay_retention(record: Run, memory: Memory) -> None:
+    """Re-store a finished seeding run's verified lessons; ids are stable, so this is idempotent."""
+    historian = Historian(memory)
+    found = discoveries([result for round_ in record.rounds for result in round_.results])
+    for test_id, failure in found.items():
+        fixed = next(
+            (r for r in record.final_regression if r.test_id == test_id and r.passed), None
+        )
+        historian.retain_verified(record.id, failure, fixed)
+
+
+def run_to_completion(
+    path: Path,
+    decision: Decision,
+    backends: Backends,
+    memory: Memory,
+    checkpoint: Callable[[Path, Run], None],
+) -> Run:
+    """Run one benchmark run, continuing a partly recorded one and persisting after every event."""
+    record: Run | None = None
+    if path.is_file():
+        previous = Run.model_validate_json(path.read_text())
+        if previous.request == decision:
+            if previous.status in {"completed", "failed"}:
+                return previous
+            record = previous
+    llm = backends.make_llm(decision.seed)
+    try:
+        record = record or Run(request=decision, source=llm.source, model=llm.model)
+        return Orchestrator(llm, memory).run(
+            decision, record, on_event=lambda event: checkpoint(path, record)
+        )
+    finally:
+        llm.close()
 
 
 def run_pair(
@@ -165,54 +240,59 @@ def run_pair(
     backends: Backends,
     repetition: int,
     attempt: int,
+    checkpoint: Callable[[Path, Run], None],
 ) -> dict[str, str]:
-    """One paired repetition: seed memory on e-commerce, then evaluate ticketing, per arm."""
+    """One paired repetition: seed memory on e-commerce, then ticketing with memory ON and OFF."""
     seed = request.seed + repetition
-    pair: dict[str, str] = {}
-    targets: dict[str, Run] = {}
-    for arm in ("off", "on"):
-        memory = backends.make_memory(f"tg-bench-{identifier}-{repetition}-{attempt}-{arm}")
-        llm = backends.make_llm(seed)
+    names = {
+        "seed": f"{repetition}-on-ecommerce.json",
+        "on": f"{repetition}-on-ticketing.json",
+        "off": f"{repetition}-off-ticketing.json",
+    }
+    memory = backends.make_memory(f"tg-bench-{identifier}-{repetition}-{attempt}-on")
+    try:
+        if isinstance(memory, HindsightMemory):
+            memory.reset_bank()
+        seeded = folder / names["seed"]
+        if seeded.is_file() and Run.model_validate_json(seeded.read_text()).status == "completed":
+            replay_retention(Run.model_validate_json(seeded.read_text()), memory)
+        plan = (
+            ("seed", "ecommerce", True, memory),
+            ("on", "ticketing", True, memory),
+            ("off", "ticketing", False, NullMemory()),
+        )
+        runs: dict[str, Run] = {}
+        for key, domain, memory_on, arm_memory in plan:
+            decision = decision_for(domain, request, seed, memory_on)
+            runs[key] = run_to_completion(
+                folder / names[key], decision, backends, arm_memory, checkpoint
+            )
+            if key == "seed" and (runs[key].status != "completed" or runs[key].errors):
+                raise ValueError("E-commerce seeding did not complete successfully")
+    finally:
         try:
             if isinstance(memory, HindsightMemory):
-                memory.create_bank()
-            orchestrator = Orchestrator(llm, memory if arm == "on" else NullMemory())
-            source = orchestrator.run(
-                Decision(
-                    decision="Launch a festival flash sale with a large burst of orders.",
-                    domain="ecommerce",
-                    provider=request.provider,
-                    memory=arm == "on",
-                    seed=seed,
-                )
-            )
-            (folder / f"{repetition}-{arm}-ecommerce.json").write_text(
-                source.model_dump_json(indent=2) + "\n"
-            )
-            if source.status != "completed" or source.errors:
-                raise ValueError("E-commerce seeding did not complete successfully")
-            target = orchestrator.run(
-                Decision(
-                    decision="Launch a ticket platform holding seats while customers pay.",
-                    domain="ticketing",
-                    provider=request.provider,
-                    memory=arm == "on",
-                    seed=seed,
-                )
-            )
-            filename = f"{repetition}-{arm}-ticketing.json"
-            (folder / filename).write_text(target.model_dump_json(indent=2) + "\n")
-            targets[arm] = target
-            pair[arm] = filename
+                memory.delete_bank()
         finally:
-            try:
-                if isinstance(memory, HindsightMemory):
-                    memory.delete_bank()
-            finally:
-                memory.close()
-                llm.close()
-    validate_pair(targets["off"], targets["on"], real=backends.evidence != "scripted")
-    return pair
+            memory.close()
+    validate_pair(runs["off"], runs["on"], real=backends.evidence != "scripted")
+    return names
+
+
+def find_unfinished(results_dir: Path, request: BenchmarkRequest) -> str | None:
+    """The newest paused or interrupted benchmark started with exactly this request."""
+    found: list[tuple[str, str]] = []
+    for path in results_dir.glob("*/manifest.json"):
+        try:
+            manifest = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if manifest.get("request") == request.model_dump() and manifest.get("status") in {
+            "running",
+            "paused",
+        }:
+            found.append((str(manifest.get("created_at")), str(manifest["id"])))
+    return max(found)[1] if found else None
 
 
 def run_benchmark(
@@ -220,6 +300,7 @@ def run_benchmark(
     settings: Settings,
     benchmark_id: str | None = None,
     backends: Backends | None = None,
+    resume: bool = False,
 ) -> dict[str, object]:
     real = request.provider == "groq"
     if real and request.repetitions < MIN_REAL_PAIRS:
@@ -233,39 +314,95 @@ def run_benchmark(
         )
     ):
         raise ValueError("Real benchmarks require GROQ_API_KEY and HINDSIGHT_API_KEY")
-    backends = backends or default_backends(request.provider, settings)
     identifier = benchmark_id or f"{request.provider}-{uuid4().hex}"
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", identifier):
         raise ValueError("Invalid benchmark ID")
     folder = settings.results_dir / identifier
-    folder.mkdir(parents=True, exist_ok=False)
-    notices = {
-        "real-model": "Real model on deterministic synthetic systems.",
-        "mock-transport": "MOCK TRANSPORT rehearsal: scripted stand-in for Groq. "
-        "Not model output and not evidence.",
-        "scripted": "SCRIPTED fixture: not model output and not evidence of memory improvement.",
-    }
-    manifest: dict[str, object] = {
-        "id": identifier,
-        "created_at": timestamp(),
-        "source": request.provider,
-        "evidence": backends.evidence,
-        "memory_backend": backends.memory_backend,
-        "request": request.model_dump(),
-        "status": "running",
-        "temperature": 0,
-        "max_rounds": 3,
-        "tests_per_round": 2,
-        "pairs": [],
-        "discarded": [],
-        "files": {},
-        "summary": {},
-        "notice": notices[backends.evidence],
-    }
     manifest_path = folder / "manifest.json"
+    manifest: dict[str, object]
 
     def save() -> None:
+        pacer = backends.pacer if backends else None
+        progress = manifest["progress"]
+        assert isinstance(progress, dict)
+        if pacer is not None:
+            progress["requests_this_session"] = pacer.requests
+            progress["quota"] = pacer.snapshot()
+            progress["waited_seconds"] = round(pacer.waited)
+            manifest["requests_used"] = int(manifest["requests_before"]) + pacer.requests  # type: ignore[call-overload]
+        manifest["updated_at"] = timestamp()
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+
+    def announce(message: str) -> None:
+        print(message, flush=True)
+        progress = manifest["progress"]
+        assert isinstance(progress, dict)
+        progress["waiting"] = message
+        save()
+
+    if backends is None:
+        pacer = (
+            Pacer(
+                reserve=RESERVE_REQUESTS,
+                state_path=settings.runs_dir / "groq-quota.json",
+                announce=announce,
+            )
+            if real
+            else None
+        )
+        backends = default_backends(request.provider, settings, pacer)
+    if resume:
+        manifest = json.loads(manifest_path.read_text())
+        if manifest.get("request") != request.model_dump():
+            raise ValueError("Resume needs the same benchmark request as the original run")
+        manifest["status"] = "running"
+        manifest["requests_before"] = manifest.get("requests_used", 0)
+    else:
+        folder.mkdir(parents=True, exist_ok=False)
+        notices = {
+            "real-model": "Real model on deterministic synthetic systems.",
+            "mock-transport": "MOCK TRANSPORT rehearsal: scripted stand-in for Groq. "
+            "Not model output and not evidence.",
+            "scripted": "SCRIPTED fixture: not model output and not evidence of improvement.",
+        }
+        manifest = {
+            "id": identifier,
+            "created_at": timestamp(),
+            "source": request.provider,
+            "evidence": backends.evidence,
+            "memory_backend": backends.memory_backend,
+            "request": request.model_dump(),
+            "status": "running",
+            "temperature": 0,
+            "max_rounds": 3,
+            "tests_per_round": 2,
+            "models": settings.groq_models if real else [],
+            "protocol": {
+                "seeding": "Memory ON arm only, e-commerce",
+                "swarm": False,
+                "reflect": False,
+                "early_stop": "once every catalog test has run and passed",
+                "reserve_requests": RESERVE_REQUESTS,
+            },
+            "pairs": [],
+            "discarded": [],
+            "files": {},
+            "summary": {},
+            "notice": notices[backends.evidence],
+            "in_progress": None,
+            "requests_before": 0,
+            "requests_used": 0,
+            "progress": {"waiting": None},
+        }
+    progress = manifest["progress"]
+    pairs: list[dict[str, str]] = manifest["pairs"]  # type: ignore[assignment]
+    discarded: list[dict[str, object]] = manifest["discarded"]  # type: ignore[assignment]
+    assert isinstance(progress, dict)
+
+    def checkpoint(path: Path, record: Run) -> None:
+        path.write_text(record.model_dump_json(indent=2) + "\n")
+        progress["waiting"] = None
+        save()
 
     def discard(repetition: int, attempt: int, exc: Exception) -> None:
         graveyard = folder / "discarded"
@@ -273,26 +410,31 @@ def run_benchmark(
         for path in folder.glob(f"{repetition}-*-*.json"):
             path.rename(graveyard / f"attempt{attempt}-{path.name}")
         reason = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
-        discarded = manifest["discarded"]
-        assert isinstance(discarded, list)
         discarded.append({"repetition": repetition, "attempt": attempt, "reason": reason[:300]})
+        manifest["in_progress"] = {"repetition": repetition, "attempt": attempt + 1}
         save()
 
     save()
-    pairs: list[dict[str, str]] = []
     try:
-        for repetition in range(request.repetitions):
-            for attempt in range(1, request.attempts + 1):
+        for repetition in range(len(pairs), request.repetitions):
+            running = manifest.get("in_progress")
+            first = running["attempt"] if running and running["repetition"] == repetition else 1
+            for attempt in range(first, request.attempts + 1):
+                manifest["in_progress"] = {"repetition": repetition, "attempt": attempt}
+                save()
                 try:
                     pairs.append(
-                        run_pair(identifier, folder, request, backends, repetition, attempt)
+                        run_pair(
+                            identifier, folder, request, backends, repetition, attempt, checkpoint
+                        )
                     )
                     break
                 except Exception as exc:
                     discard(repetition, attempt, exc)
                     if attempt == request.attempts:
                         raise
-            manifest["pairs"] = pairs
+            manifest["in_progress"] = None
+            progress["repetitions_done"] = len(pairs)
             save()
         arms: dict[str, list[Run]] = {"off": [], "on": []}
         for pair in pairs:
@@ -303,13 +445,18 @@ def run_benchmark(
         }
         manifest["summary"] = {arm: aggregate(records) for arm, records in arms.items()}
         manifest["status"] = "completed"
+        manifest["completed_at"] = timestamp()
+    except KeyboardInterrupt:
+        manifest["status"] = "paused"
+        save()
+        raise
     except Exception as exc:
         manifest["status"] = "failed"
         manifest["error"] = f"Benchmark failed ({type(exc).__name__}); inspect recorded run errors."
-        raise
-    finally:
         manifest["completed_at"] = timestamp()
         save()
+        raise
+    save()
     return manifest
 
 
@@ -332,18 +479,46 @@ def validate_evidence(folder: Path, *, allow_mock: bool = False) -> dict[str, li
     records: dict[str, list[Run]] = {"off": [], "on": []}
     for index, pair in enumerate(manifest["pairs"]):
         loaded = {}
-        for arm in records:
-            path = (folder / pair[arm]).resolve()
+        for name in pair.values():
+            path = (folder / name).resolve()
             if path.parent != folder.resolve():
                 raise ValueError("Evidence record must be inside benchmark directory")
-            if files.get(pair[arm]) != digest(path):
-                raise ValueError(f"Evidence record changed after the run: {pair[arm]}")
-            loaded[arm] = Run.model_validate_json(path.read_text())
+            if files.get(name) != digest(path):
+                raise ValueError(f"Evidence record changed after the run: {name}")
+        for arm in records:
+            loaded[arm] = Run.model_validate_json((folder / pair[arm]).read_text())
             if loaded[arm].request.seed != manifest["request"]["seed"] + index:
                 raise ValueError("Evidence record seed does not match its repetition")
             records[arm].append(loaded[arm])
         validate_pair(loaded["off"], loaded["on"], real=True)
     return records
+
+
+def readme_note(manifest: dict[str, object], records: dict[str, list[Run]]) -> str:
+    """The caption printed next to the numbers: what was measured, with what, under which limits."""
+    models = sorted({run.model for runs in records.values() for run in runs})
+    limits = manifest.get("progress", {}).get("quota") or {}  # type: ignore[union-attr]
+    quota = (
+        f"{limits['limit']:.0f} requests per day, "
+        f"{limits['tokens_per_minute']:.0f} tokens per minute"
+        if limits.get("limit") and limits.get("tokens_per_minute")
+        else "about 100 requests per day, 8,000 tokens per minute"
+    )
+    pairs = len(manifest["pairs"])  # type: ignore[arg-type]
+    discarded = len(manifest["discarded"])  # type: ignore[arg-type]
+    label = (
+        "MOCK TRANSPORT rehearsal, not evidence: "
+        if manifest["evidence"] == "mock-transport"
+        else "Measured, not estimated: "
+    )
+    return (
+        f"{NOTE_START}\n> [!NOTE]\n> {label}{', '.join(f'`{m}`' for m in models)} on the Groq free "
+        f"tier ({quota}), {pairs} paired repetitions ({discarded} infrastructure retries "
+        f"recorded), up to 3 rounds with 2 tests per round. Cells are mean [min, max]; a small "
+        f"sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the "
+        f"recalled-lessons section. Raw records and checksums: `results/{manifest['id']}/`.\n"
+        f"{NOTE_END}\n"
+    )
 
 
 def update_readme(
@@ -367,6 +542,14 @@ def update_readme(
         text, count = re.subn(pattern, replacement, text, count=1, flags=re.MULTILINE)
         if count != 1:
             raise ValueError(f"README metric row missing: {label}")
+    note = readme_note(manifest, records)
+    managed = re.compile(re.escape(NOTE_START) + r".*?" + re.escape(NOTE_END) + r"\n", re.DOTALL)
+    for pattern in (managed, UNMEASURED_WARNING):
+        text, count = pattern.subn(lambda _: note, text, count=1)
+        if count:
+            break
+    else:
+        raise ValueError("README benchmark note anchor missing")
     readme.write_text(text)
 
 
@@ -386,8 +569,15 @@ def describe(manifest: dict[str, object]) -> str:
         lines.append(f"  {label:<34} OFF {cells[0]:<22} ON {cells[1]}")
     pairs, discarded = manifest["pairs"], manifest["discarded"]
     assert isinstance(pairs, list) and isinstance(discarded, list)
-    lines.append(f"  pairs accepted: {len(pairs)}  attempts discarded: {len(discarded)}")
+    lines.append(
+        f"  pairs accepted: {len(pairs)}  attempts discarded: {len(discarded)}  "
+        f"model requests: {manifest.get('requests_used', 0)}"
+    )
     return "\n".join(lines)
+
+
+def stop(signum: int, frame: object) -> None:
+    raise KeyboardInterrupt
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -399,25 +589,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--attempts", type=int, default=3, help="tries per repetition")
     parser.add_argument("--benchmark-id", help="Name for a new run")
+    parser.add_argument("--fresh", action="store_true", help="Do not resume an unfinished run")
     parser.add_argument("--evidence", help="Use existing results/<ID> instead of running")
     parser.add_argument("--validate", action="store_true", help="Re-validate evidence only")
     parser.add_argument("--update-readme", action="store_true")
     parser.add_argument("--readme", type=Path, default=Path("README.md"))
     args = parser.parse_args(argv)
     settings = Settings()
+    signal.signal(signal.SIGTERM, stop)
     try:
         if args.evidence:
             folder = settings.results_dir / args.evidence
         else:
+            request = BenchmarkRequest(
+                provider=args.provider,
+                repetitions=args.repetitions,
+                seed=args.seed,
+                attempts=args.attempts,
+            )
+            unfinished = (
+                None
+                if args.fresh or args.benchmark_id
+                else find_unfinished(settings.results_dir, request)
+            )
+            if unfinished:
+                print(f"resuming unfinished benchmark {unfinished}", flush=True)
             manifest = run_benchmark(
-                BenchmarkRequest(
-                    provider=args.provider,
-                    repetitions=args.repetitions,
-                    seed=args.seed,
-                    attempts=args.attempts,
-                ),
-                settings,
-                args.benchmark_id,
+                request, settings, unfinished or args.benchmark_id, resume=bool(unfinished)
             )
             print(describe(manifest))
             folder = settings.results_dir / str(manifest["id"])
@@ -427,6 +625,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.update_readme:
             update_readme(folder, args.readme)
             print(f"updated metric rows in {args.readme}")
+    except KeyboardInterrupt:
+        print("paused; run the same command again to resume where it stopped", file=sys.stderr)
+        return 130
     except (ValueError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

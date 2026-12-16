@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from tailgate.benchmark import BenchmarkRequest, run_benchmark, validate_evidence
 from tailgate.config import Settings
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
@@ -23,6 +24,8 @@ from tailgate.store import Store
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     store = Store(config.runs_dir / "tailgate.sqlite3")
+    # Interactive runs share the quota file with a running benchmark but never sleep for hours.
+    pacer = Pacer(max_wait=30.0, state_path=config.runs_dir / "groq-quota.json")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -53,7 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         memory = None
         try:
             llm = (
-                GroqLLM(config, seed=record.request.seed)
+                GroqLLM(config, seed=record.request.seed, pacer=pacer)
                 if record.source == "groq"
                 else ScriptedLLM()
             )
@@ -86,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok",
             "real_model_configured": bool(config.groq_api_key.get_secret_value()),
+            "models": config.groq_models if config.groq_api_key.get_secret_value() else [],
+            "quota": pacer.snapshot(),
             "memory_configured": bool(config.hindsight_api_key.get_secret_value()),
             "default_provider": "scripted",
         }

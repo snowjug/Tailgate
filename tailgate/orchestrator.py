@@ -10,6 +10,11 @@ from tailgate.store import Store
 from tailgate.verifier.catalog import catalog
 from tailgate.verifier.engine import TestResult, execute, run_regression
 
+BASELINE_PLAN = Strategy(
+    plan_summary="Baseline: the decision as submitted, with no added countermeasures.",
+    countermeasures=[],
+    rationale="Tailgate attacks the decision as stated; the Strategist hardens it after failures.",
+)
 DEGRADED_PLAN = Strategy(
     plan_summary="Baseline: the current system, no countermeasures (the Strategist step failed).",
     countermeasures=[],
@@ -81,6 +86,9 @@ class Orchestrator:
                 current = record.rounds[-1].revised_strategy
             elif planned:
                 current = Strategy.model_validate(planned[-1].data["plan"])
+            elif decision.initial_plan == "baseline":
+                current = BASELINE_PLAN
+                emit("strategy", plan=current.model_dump(), source="baseline")
             else:
                 notes: list[str] = []
                 try:
@@ -150,7 +158,6 @@ class Orchestrator:
                     except StepError as exc:
                         error("Strategist revision", exc)
                 regression = run_regression(revised.countermeasures, seen, decision.seed)
-                emit("regression", round=number, results=[r.model_dump() for r in regression])
                 record.rounds.append(
                     Round(
                         number=number,
@@ -162,6 +169,7 @@ class Orchestrator:
                         consequences=consequences,
                     )
                 )
+                emit("regression", round=number, results=[r.model_dump() for r in regression])
                 current = revised
                 if supported <= set(seen) and all(r.passed for r in regression):
                     emit("converged", round=number, tests=len(supported))

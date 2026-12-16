@@ -10,7 +10,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
-| M4 Benchmark | harness complete; real model evidence blocked |
+| M4 Benchmark | harness, pacing and resume complete; the real run is described under "Benchmark status" |
 | M5 API | complete |
 | M6 Frontend | complete |
 | M7 Polish | complete |
@@ -31,6 +31,19 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 - Scripted agents and in-process benchmark memory are labelled fixtures, never real-model evidence.
 - The app uses a single local API worker, SQLite snapshots, and reconnectable persisted SSE.
 - Screenshots live in `docs/screenshots/`, leaving the protected design assets and video untouched.
+
+- Phase 2, benchmark protocol (applies identically to Memory ON and OFF, chosen to fit the Groq free tier): both arms
+  start from the unmodified baseline plan (no model call), because a model given the full catalog proposed nearly
+  every countermeasure up front, which would make every attack pass and the experiment vacuous. Only the ON arm seeds
+  memory (the OFF arm never reads it), Swarm narration and LLM reflection are off, a run stops once every catalog test
+  ran and passed, and the Strategist is told to add only what the verified failures justify. The README note, the
+  manifest and the Lab state these constraints next to the numbers.
+- Phase 2, the README note: owner update 1 asks for the model, repetition count and free-tier limits next to the numbers.
+  The benchmark tool therefore also replaces the "nothing measured yet" warning under the table with a tool-managed note
+  (markers `benchmark-note`), in addition to the metric cells. Nothing else in the README is touched by the tool.
+- Phase 2, models: `qwen/qwen3-32b` is not available to the key. The fallback chain is configurable
+  (`GROQ_FALLBACK_MODEL`, or a comma-separated `GROQ_FALLBACK_MODELS`) and a model answering `model_not_found` is marked
+  unusable for the key and skipped.
 
 ## Log
 
@@ -142,6 +155,32 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   remain non-fatal and are visible in the raw logs.
 - All implementation milestones are delivered. The only outstanding evidence milestone
   is the real-model benchmark, blocked by the absent Groq key; no outcome was fabricated.
+
+## Benchmark status
+
+Real-model evidence is gated by `validate_evidence` (checksums, seeds, fairness, same model, error-free, protocol) and
+only then written to the README by `make bench`.
+
+**Pacing design** (`tailgate/llm/pacer.py`, shared file `runs/groq-quota.json`):
+- Every Groq request first asks the pacer for permission. The pacer adopts the provider's own numbers from the
+  `x-ratelimit-*` headers (requests per day, tokens per minute) and models the refill (limit / 86,400 s per request).
+- It keeps 15 requests unused for the owner's live demo, and sleeps (announcing the wait) until quota refills.
+  A rate-limit wait, including a 429 with `Retry-After`, is normal operation and not a failed attempt.
+- The estimated token cost of a request must fit the per-minute window; a request larger than the whole window fails.
+- State is shared through the file, so a restarted benchmark and the API demo respect each other's usage. The demo's
+  pacer never sleeps more than 30 s and reports `quota` in `/api/health`.
+- Models that answer `model_not_found` are skipped for good; prompts and the schema are compact.
+
+**Resume**: every orchestrator event rewrites the run record; a rerun of `make bench` finds the unfinished manifest of
+the same request and continues. A run is resumed from its recorded rounds (at most one in-flight request is repeated);
+a finished seeding run's verified lessons are re-stored (ids are stable, so this is idempotent) in a freshly created
+disposable bank. Interrupting (Ctrl-C or SIGTERM) marks the manifest `paused`.
+
+**Budget**: the protocol needs at most 18 requests per repetition (three runs, three rounds, Strategist and Nemesis);
+five repetitions fit in about 85 to 90 requests. One real Strategist call (calibration) showed 100 requests per day and
+8,000 tokens per minute.
+
+**Status**: see the latest entry of the log below.
 
 ## Phase 2: audit, harden and elevate
 

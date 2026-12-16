@@ -26,6 +26,7 @@ class Decision(BaseModel):
     tests_per_round: int = Field(default=2, ge=1, le=2)
     swarm: bool = True
     reflect: bool = True
+    initial_plan: Literal["baseline", "strategist"] = "baseline"
 
 
 class Strategy(BaseModel):

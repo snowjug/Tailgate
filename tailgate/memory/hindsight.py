@@ -62,6 +62,15 @@ class HindsightMemory:
             raise ValueError("Only disposable Tailgate banks may be deleted by this adapter")
         self.client.delete_bank(self.bank_id)
 
+    def reset_bank(self) -> None:
+        """Start from a clean disposable bank; a killed earlier process may have left one."""
+        try:
+            self.delete_bank()
+        except Exception as exc:
+            if getattr(exc, "status", None) != 404:
+                raise
+        self.create_bank()
+
     def retain(self, experience: VerifiedExperience) -> None:
         # Revalidate even objects constructed via model_copy/model_construct.
         proof = VerifiedExperience.model_validate(experience.model_dump())

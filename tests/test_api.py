@@ -136,3 +136,24 @@ def test_memory_endpoint_distinguishes_an_empty_vault_from_an_outage(
     assert "secret detail" not in response.text
     if expected == 200:
         assert response.json()["available"] is True and response.json()["experiences"] == []
+
+
+def test_health_reports_the_free_tier_budget_when_a_model_is_configured(tmp_path):
+    settings = Settings(
+        runs_dir=tmp_path / "runs", results_dir=tmp_path / "results", groq_api_key="k"
+    )
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "groq-quota.json").write_text(
+        json.dumps(
+            {
+                "limit_requests": 100,
+                "remaining_requests": 80,
+                "limit_tokens": 8000,
+                "observed_at": time.time(),
+            }
+        )
+    )
+    with TestClient(create_app(settings)) as keyed:
+        health = keyed.get("/api/health").json()
+    assert health["models"] == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+    assert health["quota"]["limit"] == 100 and 80 <= health["quota"]["remaining"] <= 81

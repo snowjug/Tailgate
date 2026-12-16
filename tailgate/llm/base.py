@@ -58,6 +58,7 @@ def ask[T: BaseModel](
     validate: Callable[[T], None] | None = None,
     normalize: Callable[[dict[str, object]], list[str]] | None = None,
     notes: list[str] | None = None,
+    guidance: str = "",
 ) -> tuple[T, str]:
     """Run one role: validate, repair with the error, then fall back through the model chain.
 
@@ -71,8 +72,9 @@ def ask[T: BaseModel](
                 f"You are Tailgate's {role}. Return only JSON matching the supplied schema. "
                 "Propose hypotheses, not fabricated measurements. "
                 "Catalog descriptions do not promise outcomes. "
-                "Preserve useful existing countermeasures when revising a plan."
-            ),
+                "Preserve useful existing countermeasures when revising a plan. "
+                f"{guidance}"
+            ).strip(),
         },
         {"role": "user", "content": json.dumps({"role": role, **payload}, separators=(",", ":"))},
     ]

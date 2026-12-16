@@ -6,6 +6,11 @@ from tailgate.models import Decision, Strategy
 from tailgate.verifier.catalog import countermeasures
 from tailgate.verifier.engine import TestResult
 
+GUIDANCE = (
+    "Repair the violated clauses of the failures: keep every existing countermeasure and add "
+    "only the fewest that the failures justify; unrelated protections add cost."
+)
+
 
 def slug(name: str) -> str:
     return re.sub(r"[\s-]+", "_", name.strip().lower())
@@ -61,4 +66,5 @@ def plan(
         validate,
         normalizer(allowed),
         notes,
+        GUIDANCE,
     )

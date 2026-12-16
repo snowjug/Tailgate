@@ -85,6 +85,7 @@ class Pacer:
         self.announce = announce
         self.quota = Quota()
         self.waited = 0.0
+        self.requests = 0
         self.lock = threading.Lock()
         self.load()
 
@@ -163,6 +164,7 @@ class Pacer:
             self.waited += chunk
 
     def take(self, tokens: int, now: float) -> None:
+        self.requests += 1
         quota = self.quota
         effective = self.effective_requests(now)
         if effective is not None:

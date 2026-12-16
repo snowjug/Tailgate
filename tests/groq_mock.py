@@ -75,6 +75,23 @@ def tool_use_failed(request: httpx.Request, answer: str) -> httpx.Response:
     )
 
 
+def model_not_found(request: httpx.Request, answer: str) -> httpx.Response:
+    return httpx.Response(
+        404,
+        json={
+            "error": {
+                "message": "The model does not exist or you do not have access to it.",
+                "type": "invalid_request_error",
+                "code": "model_not_found",
+            }
+        },
+    )
+
+
+def interrupt(request: httpx.Request, answer: str) -> httpx.Response:
+    raise KeyboardInterrupt
+
+
 FAULTS: dict[str, Fault] = {
     "rate-limit": status(429, **{"retry-after": "2"}),
     "server-error": status(503),
@@ -144,6 +161,56 @@ class MockGroq:
     @property
     def models(self) -> list[object]:
         return [request["model"] for request in self.requests]
+
+
+class QuotaServer:
+    """A Groq free-tier stand-in: refilling request budget, per-minute token window, 429s."""
+
+    def __init__(
+        self, clock: FakeClock, *, remaining: float = 100.0, limit: int = 100, tokens: int = 8000
+    ) -> None:
+        self.clock, self.limit, self.tokens = clock, limit, tokens
+        self.remaining, self.touched = remaining, clock.now
+        self.window_end, self.window_left = clock.now, float(tokens)
+        self.inner = MockGroq()
+        self.rejected = 0
+        self.lowest = remaining
+
+    @property
+    def requests(self) -> list[dict[str, object]]:
+        return self.inner.requests
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        now = self.clock.now
+        self.remaining = min(
+            self.limit, self.remaining + (now - self.touched) * self.limit / 86_400
+        )
+        self.touched = now
+        if now >= self.window_end:
+            self.window_end, self.window_left = now + 60, float(self.tokens)
+        cost = len(request.content) / 3 + 300
+        headers = {
+            "x-ratelimit-limit-requests": str(self.limit),
+            "x-ratelimit-limit-tokens": str(self.tokens),
+        }
+        if self.remaining < 1 or cost > self.window_left:
+            self.rejected += 1
+            wait = 864 if self.remaining < 1 else self.window_end - now
+            return httpx.Response(429, headers={**headers, "retry-after": str(wait)})
+        self.remaining -= 1
+        self.window_left -= cost
+        self.lowest = min(self.lowest, self.remaining)
+        response = self.inner(request)
+        response.headers.update(
+            {
+                **headers,
+                "x-ratelimit-remaining-requests": str(int(self.remaining)),
+                "x-ratelimit-reset-requests": "14m24s",
+                "x-ratelimit-remaining-tokens": str(int(self.window_left)),
+                "x-ratelimit-reset-tokens": f"{self.window_end - now:.2f}s",
+            }
+        )
+        return response
 
 
 def groq(mock: MockGroq, clock: FakeClock | None = None, **options: object) -> GroqLLM:

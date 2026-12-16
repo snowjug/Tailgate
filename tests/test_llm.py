@@ -13,14 +13,19 @@ from groq_mock import (
     MockGroq,
     fenced,
     groq,
+    model_not_found,
     status,
     tool_use_failed,
+    wrong_text,
 )
 
+from tailgate.agents.strategist import normalizer
+from tailgate.config import Settings
 from tailgate.llm.base import ProviderError, StepError, ask
 from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Strategy
 from tailgate.orchestrator import Orchestrator
+from tailgate.verifier.catalog import countermeasures
 
 TRANSIENT = {
     "429": status(429),
@@ -173,10 +178,12 @@ def test_total_outage_raises_one_sanitized_step_error():
     assert SECRET_BODY not in str(caught.value) and FAKE_KEY not in str(caught.value)
 
 
-def ticketing_run(mock):
+def ticketing_run(mock, **overrides):
     llm = groq(mock)
     try:
-        decision = Decision(decision="Launch a ticket platform holding seats", domain="ticketing")
+        decision = Decision(
+            decision="Launch a ticket platform holding seats", domain="ticketing", **overrides
+        )
         return Orchestrator(llm, NullMemory()).run(decision)
     finally:
         llm.close()
@@ -196,7 +203,7 @@ def test_a_single_bad_completion_never_changes_or_crashes_a_run():
     assert baseline.status == "completed" and baseline.errors == []
     assert all(result.passed for result in baseline.final_regression)
     steps = len(baseline_mock.requests)
-    assert steps >= 10
+    assert steps >= 8
     for name, fault in FAULTS.items():
         for index in range(steps):
             mock = MockGroq({index: fault})
@@ -208,13 +215,16 @@ def test_a_single_bad_completion_never_changes_or_crashes_a_run():
 
 
 def test_total_outage_ends_as_a_recorded_failed_run_without_leaking_secrets():
-    run = ticketing_run(MockGroq(always=status(503)))
+    run = ticketing_run(MockGroq(always=status(503)), initial_plan="strategist")
     assert run.status == "failed" and run.errors
     assert run.events[-1].kind == "completed"
     strategy = next(event for event in run.events if event.kind == "strategy")
     assert strategy.data["model"] == "degraded"
     exported = run.model_dump_json()
     assert SECRET_BODY not in exported and FAKE_KEY not in exported
+    baseline = ticketing_run(MockGroq(always=status(503)))
+    assert baseline.status == "failed" and baseline.errors
+    assert next(e for e in baseline.events if e.kind == "strategy").data["source"] == "baseline"
 
 
 def test_losing_the_swarm_role_costs_only_the_hypothetical_consequences():
@@ -233,3 +243,65 @@ def test_losing_strategist_revisions_is_reported_as_unresolved_not_hidden():
     assert run.errors and all(error.startswith("Strategist revision") for error in run.errors)
     assert run.report["unresolved"]
     assert any(not result.passed for result in run.final_regression)
+
+
+def test_a_model_the_key_cannot_use_is_skipped_for_good_without_wasting_requests():
+    mock = MockGroq(by_model={"primary": model_not_found})
+    llm = groq(mock)
+    _, first = ask(llm, "Strategist", {}, Strategy)
+    _, second = ask(llm, "Strategist", {}, Strategy)
+    llm.close()
+    assert first == second == "secondary"
+    assert mock.models == ["primary", "secondary", "secondary"]
+    assert llm.pacer.unusable == {"primary"}
+
+
+def test_every_model_unusable_ends_in_one_clear_step_error_not_a_retry_storm():
+    mock = MockGroq(always=model_not_found)
+    llm = groq(mock)
+    with pytest.raises(StepError, match="not available to this key"):
+        ask(llm, "Strategist", {}, Strategy)
+    llm.close()
+    assert len(mock.requests) == 2
+
+
+def test_the_fallback_chain_is_configurable_and_deduplicated():
+    settings = Settings(
+        groq_api_key=FAKE_KEY,
+        groq_model="a",
+        groq_fallback_model="x",
+        groq_fallback_models="b, c,a",
+    )
+    assert settings.groq_models == ["a", "b", "c"]
+    assert Settings(groq_api_key=FAKE_KEY).groq_models == [
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+    ]
+
+
+def test_fixable_slips_cost_no_extra_request_but_unusable_output_is_still_repaired():
+    spelled = wrong_text(
+        '{"plan_summary": "p", "countermeasures": ["Waiting Queue", "made_up"], "rationale": "r"}'
+    )
+    mock, notes = MockGroq({0: spelled}), []
+    llm = groq(mock)
+    result, _ = ask(
+        llm, "Strategist", {"countermeasure_catalog": []}, Strategy, **plan_hooks(notes)
+    )
+    assert result.countermeasures == ["waiting_queue"] and len(mock.requests) == 1
+    assert "made_up" in notes[0]
+    hopeless = MockGroq({0: FAULTS["unsupported-ids"]})
+    llm = groq(hopeless)
+    fixed, _ = ask(llm, "Strategist", {}, Strategy, **plan_hooks([]))
+    assert fixed.plan_summary.startswith("Scripted") and len(hopeless.requests) == 2
+    llm.close()
+
+
+def plan_hooks(notes):
+    allowed = countermeasures("ecommerce")
+
+    def validate(strategy):
+        if set(strategy.countermeasures) - set(allowed):
+            raise ValueError("Use only countermeasure IDs from the supplied catalog")
+
+    return {"validate": validate, "normalize": normalizer(allowed), "notes": notes}
