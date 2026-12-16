@@ -175,11 +175,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/evidence")
     def get_evidence() -> dict[str, object]:
-        """The newest benchmark that passes full validation as real-model evidence."""
+        """The newest validated real-model benchmark, plus the one currently running, if any."""
         newest: dict[str, object] | None = None
+        running: dict[str, object] | None = None
         for path in sorted(config.results_dir.glob("*/manifest.json")):
             try:
                 manifest = json.loads(path.read_text())
+            except (ValueError, OSError):
+                continue
+            if manifest.get("evidence") == "real-model" and manifest.get("status") in {
+                "running",
+                "paused",
+            }:
+                progress = manifest.get("progress") or {}
+                candidate = {
+                    "id": manifest["id"],
+                    "status": manifest["status"],
+                    "pairs_done": len(manifest.get("pairs", [])),
+                    "repetitions": manifest["request"]["repetitions"],
+                    "requests_used": manifest.get("requests_used", 0),
+                    "waiting": progress.get("waiting"),
+                    "updated_at": manifest.get("updated_at", ""),
+                }
+                if running is None or candidate["updated_at"] > running["updated_at"]:
+                    running = candidate
+                continue
+            try:
                 validate_evidence(path.parent)
             except (ValueError, KeyError, TypeError, OSError):
                 continue
@@ -189,8 +210,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {
                 "available": False,
                 "reason": "No validated real-model benchmark is published under results/.",
+                "running": running,
             }
-        return {"available": True, "benchmark": newest}
+        return {"available": True, "benchmark": newest, "running": running}
 
     def execute_benchmark(job_id: str, benchmark: BenchmarkRequest) -> None:
         store.save_benchmark(job_id, {"id": job_id, "status": "running"})

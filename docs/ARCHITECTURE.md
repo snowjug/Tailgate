@@ -15,6 +15,8 @@ flowchart LR
   R --> H[Historian: replay-validated proof]
   H --> M[(Hindsight verified-only bank)]
   M --> N
+  P[Pacer: free-tier quota] --> S
+  P --> N
   O --> DB[(SQLite run and event snapshots)]
   O --> W[Swarm: hypothetical consequences only]
   B[Paired benchmark] --> O
@@ -24,22 +26,34 @@ flowchart LR
 ## Trust boundaries
 
 - `Decision`, role JSON, `TestResult`, `Run`, and `VerifiedExperience` use pydantic.
-  Groq retries transient errors, repairs invalid JSON, tries the secondary model,
-  then records the failed step. Catalog selection and countermeasure IDs are validated.
+  The Groq client classifies failures: transient errors back off (honouring `Retry-After`),
+  rate limits are waited out by the pacer, invalid or schema-violating JSON gets up to two
+  repair prompts, then the next model of the configurable fallback chain is tried (a model
+  answering `model_not_found` is skipped for good), and only then is the failed step recorded
+  with no response bodies or keys. Deterministic normalisers (id spelling, test budget) fix
+  trivial slips without another request; unusable output still goes to a repair prompt.
+  Catalog selection and countermeasure IDs are validated. One bad completion never crashes a run.
 - Nemesis sees neutral test descriptions. The verifier's minimal fix mapping is
   never inserted into real prompts. `ScriptedLLM` is an explicit authored fixture.
 - The priority-queue timeline orders events by time and insertion sequence. Each
-  simulation owns its state and seeded random generator. Fixes change queue
-  admission, finite processor capacity, callback guards, resource writes and
-  terminal state transitions. Tests assert invariants from resulting state.
+  simulation owns its state and seeded random generator, and only observes. A separate
+  invariant table judges the observations and returns the violated clauses (`violations`),
+  so a simulator can never set its own verdict. Shared failure classes run on one
+  lifecycle model with a domain vocabulary (stock and orders, seats and bookings), which is
+  what lets a lesson transfer. Fixes change queue admission, finite processor capacity,
+  callback guards, resource writes and terminal state transitions. Tests prove that a test
+  passes exactly when every required countermeasure is present (all subsets, many seeds).
 - Every revision re-executes previously selected tests. The final report distinguishes
   failed checks, unselected scenarios and hypothetical stakeholder consequences.
   Completing a run does not mean every scenario passed.
 - Memory accepts failed executed results and optional matching passing resolutions.
-  The boundary re-runs the deterministic verifier before retaining. Unresolved
+  The boundary re-runs the deterministic verifier before retaining, and the lesson text
+  and document id are authored by the verifier, never by a caller or a model. Unresolved
   failures cannot be described as a successful fix. Recall and reflection use
-  `tags=["verified"]`, `tags_match="any_strict"`; returned recall tags are checked again.
-  Reflection is advisory and never retained as a verified outcome.
+  `tags=["verified"]`, `tags_match="any_strict"`; returned recall tags are checked again
+  against an allowlist, so a fact that also carries a foreign tag is dropped. Reflection is
+  advisory (a standing `verified-only` directive says so) and never retained. The same executed
+  failure always maps to the same document, so repeated runs upsert instead of duplicating.
 
 ## Modules and state
 
@@ -47,8 +61,8 @@ flowchart LR
 |---|---|
 | `config.py` | `.env`/environment settings; redacted secrets |
 | `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence |
-| `llm/`, `agents/` | Provider resilience and narrow, validated role contracts |
-| `orchestrator.py` | Round budget, repair/re-attack/regression, event history |
+| `llm/`, `agents/` | Provider resilience, quota pacing, compact validated role contracts |
+| `orchestrator.py` | Round budget, early convergence, resume from recorded rounds, event history |
 | `memory/` | Real Hindsight, no-memory arm, explicitly scripted test fixture |
 | `store.py` | SQLite snapshots; bound-parameter queries; restart interruption |
 | `benchmark.py` | Paired experiments, raw records, metrics, README evidence gate |
@@ -71,17 +85,25 @@ The scripted benchmark uses an in-process fixture, not a substitute presented as
 Hindsight performance.
 
 Both benchmark arms use identical decision text, objectives, constraints, catalog,
-seed, primary model, temperature, test budget and starting evidence. Only recalled
-lessons/reflection differ. The Strategist does not receive historical lessons;
-Nemesis uses them to choose attacks. Every experiment stores source/target raw
-runs and a manifest. Real publication requires successful same-model pairs,
-actual recalled seeding lessons and the plan's minimum repetitions. Model fallback
-is valid in the app but disqualifies a pair from a same-model published comparison.
+seed, primary model, temperature, test budget and starting plan (the unmodified baseline).
+Only the recalled-lessons section of the Nemesis prompt differs (a test compares every prompt
+of both arms). The Strategist does not receive historical lessons. Per repetition: the Memory
+ON arm seeds a fresh disposable bank on e-commerce, then runs ticketing with memory; the
+Memory OFF arm runs the same ticketing scenario without memory (it needs no seeding). Swarm
+narration and reflection are off, and a run stops once every catalog test ran and passed, so a
+repetition needs at most 18 model requests, which fits the Groq free tier.
+
+Every run record is rewritten after each event, so an interrupted benchmark resumes from its
+recorded rounds (at most one in-flight request is repeated). The manifest holds SHA-256
+checksums of every record, the discarded infrastructure retries with reasons, request counts
+and quota progress. Publication requires the `validate_evidence` gate: real-model class, same
+model in every event, no errors, matching seeds and checksums, at least five pairs, and recalled
+seeding lessons in the ON arm. Model fallback is valid in the app but disqualifies a pair.
 
 Metric definitions, including the denominator for detection rate and censored
 all-catalog convergence, are the `benchmark.py` module docstring. Mean and range
-are derived from records. Scripted results cannot populate README cells or the
-Lab's real-model table. No real Groq experiment was possible without its key.
+are derived from records. Scripted and mock-transport results cannot populate README
+cells or the Lab's real-model table; the mock transport only rehearses the pipeline.
 
 ## Replay and evidence
 

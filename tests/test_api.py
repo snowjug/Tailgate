@@ -157,3 +157,35 @@ def test_health_reports_the_free_tier_budget_when_a_model_is_configured(tmp_path
         health = keyed.get("/api/health").json()
     assert health["models"] == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
     assert health["quota"]["limit"] == 100 and 80 <= health["quota"]["remaining"] <= 81
+
+
+def test_evidence_endpoint_reports_a_running_real_benchmark_without_publishing_it(tmp_path):
+    settings = Settings(runs_dir=tmp_path / "runs", results_dir=tmp_path / "results")
+    folder = tmp_path / "results" / "groq-live"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "id": "groq-live",
+                "evidence": "real-model",
+                "status": "running",
+                "request": {"repetitions": 5},
+                "pairs": [{"on": "a", "off": "b"}],
+                "requests_used": 17,
+                "progress": {"waiting": "waiting 14m24s for Groq quota"},
+                "updated_at": "2026-12-16T18:00:00+00:00",
+            }
+        )
+    )
+    with TestClient(create_app(settings)) as client:
+        body = client.get("/api/evidence").json()
+    assert body["available"] is False
+    assert body["running"] == {
+        "id": "groq-live",
+        "status": "running",
+        "pairs_done": 1,
+        "repetitions": 5,
+        "requests_used": 17,
+        "waiting": "waiting 14m24s for Groq quota",
+        "updated_at": "2026-12-16T18:00:00+00:00",
+    }

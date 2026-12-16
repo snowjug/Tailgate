@@ -16,9 +16,14 @@ curl -s http://localhost:8000/api/runs \
 ```
 
 Optional fields: `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
-orchestrator budget), `tests_per_round`, `provider` (`scripted` or `groq`), `memory`.
+orchestrator budget), `tests_per_round`, `provider` (`scripted` or `groq`), `memory`,
+`swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the
+Hindsight reflection, which saves model requests), and `initial_plan` (`baseline`, the default, attacks the
+decision as submitted; `strategist` lets the model propose the first plan).
 Missing real-provider credentials return HTTP 503 rather than silently switching providers.
-Bad input returns HTTP 422.
+Bad input returns HTTP 422. A run ends early (event `converged`) once every catalog test of its
+domain has run and passes. When the free-tier quota is exhausted the run records a clear step
+error instead of waiting for hours.
 
 `GET /api/runs/{id}` returns status, provider/source, actual executed evidence and
 traces, plans, hypothetical stakeholder consequences, regressions, recalled
@@ -28,7 +33,10 @@ Completion is not a production safety guarantee: inspect `report.unresolved` and
 
 `GET /api/runs/{id}/events` streams SSE. Each data frame contains the persisted
 `Event` JSON and a monotonic `id`. Reconnect with `Last-Event-ID` or `?after=...`;
-the stream sends only newer events and closes at a terminal status. Existing runs
+the stream sends only newer events and closes at a terminal status. Event kinds: `started`,
+`resumed`, `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
+`swarm`, `revision`, `regression`, `converged`, `retained`, `error`, `completed`; `strategy`,
+`attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output). Existing runs
 can be fully replayed. Keepalive comments do not represent simulation results.
 
 ## Memory
@@ -36,7 +44,9 @@ can be fully replayed. Keepalive comments do not represent simulation results.
 `GET /api/memory?query=...` recalls strictly verified experiences from the
 persistent `HINDSIGHT_BANK`. It returns `available`, `source`, `bank`, and
 `experiences`. Without credentials it returns an explicit unavailable state and
-an empty list. A configured but unreachable Hindsight service returns HTTP 503.
+an empty list. Before the first Memory ON run creates the bank it returns
+`available: true`, `bank_exists: false` and no experiences. A configured but unreachable
+Hindsight service returns HTTP 503.
 There is deliberately no endpoint for retaining arbitrary hypothetical material.
 
 ## Benchmark
@@ -51,8 +61,24 @@ references, fairness settings, and derived mean/range summaries. Committed
 Failed jobs do not provide real benchmark claims. Metric definitions and the
 README evidence guard are in `tailgate/benchmark.py`.
 
-`GET /api/health` reports application health, default provider, and credential
-presence booleans. It does not imply external-provider availability.
+`GET /api/evidence` returns `{available, benchmark, reason, running}`. `benchmark` is the newest
+manifest that passes full validation as real-model evidence (SHA-256 of every record, seeds, fairness,
+one model, no errors, protocol); scripted and mock-transport runs are never returned here. `running`
+describes a real benchmark that is executing or paused (`id`, `status`, `pairs_done`, `repetitions`,
+`requests_used`, `waiting`, `updated_at`); a rate-limit wait is reported there as normal progress.
+
+`GET /api/health` reports application health, default provider, credential presence
+booleans, the usable Groq `models` (primary first) and, once a response was seen, the
+free-tier `quota` estimate (`limit` and `remaining` requests per day, `tokens_per_minute`).
+It does not imply external-provider availability.
+
+## Model quota
+
+Groq's free tier allows about 100 requests per day and 8,000 tokens per minute. Every Groq request goes
+through a pacer (`tailgate/llm/pacer.py`) that reads the `x-ratelimit-*` headers, keeps a reserve unused
+(15 requests for benchmarks), never exceeds the token window, and shares its state through
+`runs/groq-quota.json`. The API's pacer never waits longer than 30 seconds. Benchmarks wait for refills
+and resume after interruption: `make bench` continues an unfinished run of the same request.
 
 ## Persistence and deployment
 
