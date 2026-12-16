@@ -227,5 +227,52 @@ is now locked in by a test.
 
 Use `make install`, `make browser`, `make verify`, then `make demo`.
 The UI is at <http://localhost:5173>, API docs at <http://localhost:8000/docs>.
-The build agent leaves the responsive demo running for review. The README's Getting started
-section documents offline replay, real-provider setup, and benchmark reproduction.
+The build agent leaves the responsive demo running in tmux window `app`. The README's Getting started
+section documents offline replay, real-provider setup, and benchmark reproduction (`make bench`).
+
+## Final summary
+
+Phase 2 (audit, harden, elevate) is complete and pushed to `main`; the README Getting started steps were followed
+literally in a fresh clone (`make install`, `make browser`, `make verify`, `make demo`: all passed, the demo served the
+committed evidence and completed a scripted run).
+
+**What was done** (details in the Audit table above)
+- Verifier honesty: simulators only observe, one invariant table judges and explains (`violations`); a test passes if and
+  only if every required countermeasure is present (every subset, many seeds), thread-safe, seeds vary the schedule, ticketing
+  speaks seats and bookings.
+- Memory integrity: lesson text and document ids are verifier-authored, tamper and forged-object tests, a single write path
+  guard, ON and OFF prompts proven identical except the recalled-lessons section.
+- LLM resilience: classified failures, backoff with `Retry-After`, rate-limit waits that are not failures, repair prompts,
+  configurable fallback chain that skips unusable models, deterministic normalisers, no leaked bodies or keys; a single bad
+  completion at any position of a full run never changes the verified outcome.
+- Quota-aware benchmark: header-driven pacer with a 15-request reserve and shared state, resumable checkpoints, evidence
+  classes, SHA-256 manifests, bounded recorded retries, `make bench`, an evidence gate before the README is touched.
+- Hindsight depth: missions, observations, a `verified-only` directive, stable upserting document ids, tag allowlist.
+- UX: live "what is happening now" status, story ribbon, why-a-test-failed evidence with before/after, designed empty,
+  loading and error states, keyboard and contrast work, and a Lab that shows only validated real-model evidence.
+- Engineering: GitHub Actions CI (green), hermetic offline tests, accurate API and architecture docs.
+
+**Evidence**
+- `make verify`: 145 Python tests (4 live deselected), 163 unit tests, 6 browser smoke tests
+  (`results/verification/phase2-verify.log`); CI run 49873184446 green on the public API.
+- Live Hindsight: 4 tests passed with throwaway banks all deleted (`results/verification/phase2-live.log`).
+- Real benchmark: `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`, analysed in [BENCHMARK.md](BENCHMARK.md).
+
+**The result, plainly**: with `openai/gpt-oss-120b`, 5 paired repetitions, Memory ON did not outperform Memory OFF. It
+transferred the verified lesson in round 1 (cross-domain transfer 1 vs 0) but explored fewer distinct failure modes
+(2 vs 4) and detected fewer failures (0.58 vs 0.853). Temperature 0 makes the repetitions nearly identical, so the ranges
+understate variability. Nothing was tuned after seeing the numbers.
+
+**Open items for the owner**
+- Rule 6 forbids me to edit these README sentences, which are now stale: line 71 ("Benchmark cells are deliberately
+  `TBD`", while the table is now measured), line 104 (the video caption says "every metric still reads `TBD`" and calls the
+  product screens planned) and the words "planned" in lines 100 and 572. Suggested fix: say the benchmark cells are filled
+  only from validated real runs and that the screens exist.
+- 39 of the 112 benchmark requests were provider retries or repair prompts that the code version of that run did not count;
+  the next run records rate limits, server errors, network errors and repairs separately.
+- A follow-up worth trying, as a separate labelled exploratory run and never as a replacement for the primary result: tell
+  Nemesis that executed tests are re-run automatically, since the ON arm spent attack slots on re-testing.
+- The provider refilled its quota much faster than the 14.4-minute estimate; the pacer follows the headers, so it adapts.
+- Persistent Hindsight bank `tailgate` now holds demo and test lessons (duplicates upsert by stable ids).
+- The `bench` tmux window is idle; `make bench` resumes any unfinished run and refuses to publish anything that fails the
+  evidence gate.

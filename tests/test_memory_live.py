@@ -138,7 +138,7 @@ def test_real_api_transfers_verified_experience_across_runs(tmp_path):
             cleanup.close()
 
 
-def test_benchmark_pair_uses_real_hindsight_banks_with_a_mock_model_and_deletes_them(tmp_path):
+def test_benchmark_pair_uses_a_real_hindsight_bank_with_a_mock_model_and_deletes_it(tmp_path):
     settings = Settings()
     if not settings.hindsight_api_key.get_secret_value():
         pytest.skip("HINDSIGHT_API_KEY is absent")
@@ -151,20 +151,32 @@ def test_benchmark_pair_uses_real_hindsight_banks_with_a_mock_model_and_deletes_
     )
     folder = tmp_path / identifier
     folder.mkdir()
+
+    def checkpoint(path, record):
+        path.write_text(record.model_dump_json(indent=2) + "\n")
+
     pair = run_pair(
-        identifier, folder, BenchmarkRequest(provider="groq", repetitions=5), backends, 0, 1
+        identifier,
+        folder,
+        BenchmarkRequest(provider="groq", repetitions=5),
+        backends,
+        0,
+        1,
+        checkpoint,
     )
+    seed = Run.model_validate_json((folder / pair["seed"]).read_text())
     on = Run.model_validate_json((folder / pair["on"]).read_text())
-    assert on.lessons and on.retained and not on.errors
+    off = Run.model_validate_json((folder / pair["off"]).read_text())
+    assert seed.retained and on.lessons and on.retained and not on.errors
     assert {lesson["domain"] for lesson in on.lessons} == {"ecommerce"}
-    for arm in ("off", "on"):
-        probe = HindsightMemory(f"tg-bench-{identifier}-0-1-{arm}", settings)
-        try:
-            with pytest.raises(Exception) as gone:
-                probe.recall("anything")
-            assert getattr(gone.value, "status", None) == 404
-        finally:
-            probe.close()
+    assert off.lessons == [] and off.retained == []
+    probe = HindsightMemory(f"tg-bench-{identifier}-0-1-on", settings)
+    try:
+        with pytest.raises(Exception) as gone:
+            probe.recall("anything")
+        assert getattr(gone.value, "status", None) == 404
+    finally:
+        probe.close()
 
 
 def test_missions_directive_upsert_and_tagged_observations_on_a_real_bank():

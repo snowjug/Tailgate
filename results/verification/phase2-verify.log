@@ -1,0 +1,94 @@
+.venv/bin/ruff check tailgate tests
+All checks passed!
+.venv/bin/ruff format --check tailgate tests
+47 files already formatted
+.venv/bin/python -m pytest -m "not live"
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/tgdev/Tailgate
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collected 149 items / 4 deselected / 145 selected
+
+tests/test_api.py .........                                              [  6%]
+tests/test_bench_pipeline.py ............                                [ 14%]
+tests/test_benchmark.py ....                                             [ 17%]
+tests/test_config.py ..                                                  [ 18%]
+tests/test_llm.py ...............................................        [ 51%]
+tests/test_memory.py ....................                                [ 64%]
+tests/test_orchestrator.py ...........                                   [ 72%]
+tests/test_pacer.py ...................                                  [ 85%]
+tests/test_verifier.py .....................                             [100%]
+
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/tgdev/Tailgate/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================ 145 passed, 4 deselected, 1 warning in 36.05s =================
+
+> tailgate-frontend@0.1.0 verify
+> npm run lint && npm run test && npm run build && npm run smoke
+
+
+> tailgate-frontend@0.1.0 lint
+> eslint . && prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> tailgate-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 /home/tgdev/Tailgate/frontend
+
+
+ Test Files  18 passed (18)
+      Tests  163 passed (163)
+   Start at  18:31:34
+   Duration  19.03s (environment 48%, tests 24%, setup 20%, import 6%, transform 1%)
+
+    Isolate  18 workers spawned · ~569ms startup each (spawn + environment, per file)
+             at least ~9.68s faster with isolate: false — reuses workers across files instead of one per file
+
+
+> tailgate-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 1703 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                      0.67 kB │ gzip:   0.38 kB
+dist/assets/inter-latin-400-normal-C38fXH4l.woff2   23.66 kB
+dist/assets/inter-latin-500-normal-Cerq10X2.woff2   24.27 kB
+dist/assets/inter-latin-700-normal-Yt3aPRUw.woff2   24.36 kB
+dist/assets/inter-latin-600-normal-LgqL8muc.woff2   24.45 kB
+dist/assets/inter-latin-400-normal-CyCys3Eg.woff    30.70 kB
+dist/assets/inter-latin-600-normal-CiBQ2DWP.woff    31.26 kB
+dist/assets/inter-latin-500-normal-BL9OpVg8.woff    31.28 kB
+dist/assets/inter-latin-700-normal-BLAVimhd.woff    31.32 kB
+dist/assets/index-CTKnkdGd.css                      56.12 kB │ gzip:  10.78 kB
+dist/assets/graph-To94fEt1.js                      203.44 kB │ gzip:  66.48 kB
+dist/assets/index-CK4xhQa7.js                      430.09 kB │ gzip: 121.84 kB
+✓ built in 4.65s
+
+> tailgate-frontend@0.1.0 smoke
+> playwright test
+
+
+Running 6 tests using 1 worker
+
+  ✓  1 e2e/smoke.spec.ts:35:1 › offline: the recorded demo tells the whole story, step by step, without a backend (7.5s)
+  ✓  2 e2e/smoke.spec.ts:187:1 › phone width: every screen fits without sideways scrolling and the tab bar works (1.3s)
+  ✓  3 e2e/smoke.spec.ts:226:1 › reduced motion shows the finished story at once and keeps the controls honest (701ms)
+  ✓  4 e2e/smoke.spec.ts:245:1 › live states: configuration problems are explained, never hidden or faked (894ms)
+  ✓  5 e2e/smoke.spec.ts:300:1 › keyboard focus is always visible (405ms)
+  ✓  6 e2e/smoke.spec.ts:312:1 › Lab: validated evidence and a running benchmark appear by themselves, with their caption (997ms)
+
+  6 passed (13.6s)
+exit=0
