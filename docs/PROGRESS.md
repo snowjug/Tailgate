@@ -10,7 +10,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
-| M4 Benchmark | not started |
+| M4 Benchmark | harness complete; real model evidence blocked |
 | M5 API | not started |
 | M6 Frontend | not started |
 | M7 Polish | not started |
@@ -66,3 +66,18 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 - Offline tests passed (37); live test passed (1), including retain, verified-only recall,
   reflect, exclusion of a deliberately unverified document, and disposable-bank deletion.
 - Next: fair benchmark harness, derived metrics, guarded README updater (M4).
+
+### 2026-12-16 - M4 Benchmark
+
+- Implemented paired e-commerce seeding then ticketing evaluation, isolated disposable real
+  banks, identical arm settings, per-run raw JSON, timestamps/seeds/models, and mean/range summaries.
+- Metrics are defined in `tailgate/benchmark.py`, including censored all-catalog convergence
+  and first-round cross-domain discovery. Failed/fallback-mismatched real experiments cannot
+  populate the README. Scripted fixtures are explicitly not improvement evidence.
+- The README updater reads and validates raw real records and changes only metric rows.
+- Validation: handmade metric/fairness tests, full `make verify`, and an executed scripted
+  harness record under `results/`; logs: `results/verification/M4.log`.
+- Offline tests passed (41). Scripted raw paired runs:
+  `results/scripted-4aa1025b85b142838510af54cb839f66/`.
+- Blocker: no `GROQ_API_KEY`; real repetitions and README metric cells remain `TBD`.
+- Next: API endpoints and replayable SSE (M5).
