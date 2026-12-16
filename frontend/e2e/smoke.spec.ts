@@ -1,57 +1,306 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("offline replay works across the five product screens without a backend", async ({
+test.use({ viewport: { width: 1280, height: 720 } });
+
+const offline = (page: Page) =>
+  page.route("**/api/**", (route) => route.abort());
+const status = (page: Page) => page.locator(".status [role=status]");
+const screen = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+// Records every distinct status text, so a short-lived step can never be missed by polling.
+async function recordStatuses(page: Page) {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seenStatuses: seen });
+    new MutationObserver(() => {
+      const text = document
+        .querySelector(".status [role=status]")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim();
+      if (text && seen[seen.length - 1] !== text) seen.push(text);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+}
+const statuses = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { seenStatuses: string[] }).seenStatuses,
+  );
+
+test("offline: the recorded demo tells the whole story, step by step, without a backend", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/api/**", (route) => route.abort());
+  await offline(page);
   await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", { name: "Decision Studio", level: 1 }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Great decisions deserve a challenge." }),
   ).toBeVisible();
-  await expect(page.getByText("Offline replay ready")).toBeVisible();
-  await page.getByRole("button", { name: "Explore recorded replay" }).click();
+  const steps = page.getByLabel("Story progress");
+  await expect(steps.getByRole("listitem")).toHaveCount(5);
+  await expect(steps).toContainText("Reuse in a new domain");
+  await expect(page.getByText("Backend offline")).toBeVisible();
   await expect(
-    page.getByText("RECORDED REPLAY", { exact: true }),
+    page.getByRole("button", { name: /^Run the story live/ }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Enter the arena" }),
+  ).toBeDisabled();
+
+  // The first Tab stop is the skip link, and it works.
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.id))
+    .toBe("main");
+
+  // Paced reveal: the status names the actor and the step, not just "running".
+  await recordStatuses(page);
+  await page
+    .getByRole("button", { name: /^Recorded demo/ })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Simulation Arena", level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Report ready" })).toBeVisible(
-    { timeout: 15000 },
+  await expect
+    .poll(() => statuses(page), { timeout: 12000 })
+    .toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Historian is recalling verified lessons"),
+        expect.stringContaining("Strategist is drafting the opening plan"),
+        expect.stringContaining(
+          "Nemesis is choosing an attack against plan v1",
+        ),
+        expect.stringContaining(
+          "Verifier is executing EC-LOAD-TIMEOUT (seed 42)",
+        ),
+        expect.stringContaining(
+          "Strategist is revising the plan after a verified failure",
+        ),
+      ]),
+    );
+  await expect(page.locator(".status")).toContainText("Round 1 of 3");
+
+  await page.getByRole("button", { name: "Pause" }).click();
+  const frozen = await status(page).innerText();
+  await page.waitForTimeout(1600);
+  expect(await status(page).innerText()).toBe(frozen);
+  expect(frozen).toMatch(/^Paused:/);
+
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  await expect(status(page)).toContainText(
+    "Run complete · plan v3 passes 5 of 5 executed checks",
   );
-  await expect(page.locator(".react-flow__node")).not.toHaveCount(0);
-  await expect(page.locator(".react-flow__node").last()).toBeVisible();
-  await page.getByRole("button", { name: "Battle Room", exact: true }).click();
+  await expect(status(page)).not.toContainText("Paused");
   await expect(
-    page.getByText("EC-LOAD-TIMEOUT", { exact: true }).first(),
+    page.getByRole("button", { name: "Replay the story" }),
   ).toBeVisible();
-  await page.locator(".evidence").first().locator("summary").click();
   await expect(
-    page.getByText("Timeout rate <= 1% and no retry storm").first(),
+    page.getByRole("button", { name: /Ticket booking/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(steps.locator(".done")).toHaveCount(5);
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(
+    inspector.getByText("Where this run verified them again"),
   ).toBeVisible();
-  await page.getByLabel("Replay scenario").selectOption("ticketing");
-  await expect(page.getByRole("heading", { name: "Report ready" })).toBeVisible(
-    { timeout: 15000 },
-  );
-  await page.getByRole("button", { name: "Memory Vault", exact: true }).click();
+
+  // Mouse: a click on a graph node opens it, a second click closes it again.
+  const node = page.getByRole("button", {
+    name: /^Test TK-PAY-AFTER-EXPIRY\./,
+  });
+  await node.click();
+  await expect(
+    inspector.getByRole("heading", { name: "TK-PAY-AFTER-EXPIRY" }),
+  ).toBeVisible();
+  await node.click();
+  await expect(
+    inspector.getByRole("heading", { name: "Recalled lessons" }),
+  ).toBeVisible();
+
+  // Keyboard: open a node with Enter, read the before/after, close with Escape.
+  await node.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    inspector.getByText("2 customers hold the same seat (limit 1)"),
+  ).toBeVisible();
+  await expect(inspector.getByText("Before and after the fix")).toBeVisible();
+  await expect(inspector.getByText("atomic seat updates")).toBeVisible();
+  await expect(
+    inspector.getByText("Swarm · hypothetical, not measured"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    inspector.getByRole("button", { name: /Close inspector/ }),
+  ).toHaveCount(0);
+  await expect(node).toBeFocused();
+
+  // Battle Room: the full transcript with violations and the fix beside the failure.
+  await page
+    .getByRole("group", { name: "Story chapters" })
+    .getByRole("button", { name: /E-commerce/ })
+    .click();
+  await screen(page, "Battle Room").click();
+  await expect(page.getByText("EC-LOAD-TIMEOUT").first()).toBeVisible();
+  await expect(
+    page.getByText("90.0% of 10,000 payments timed out (limit 1%)").first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Before and after the fix").first(),
+  ).toBeVisible();
+  await expect(page.getByText("Before · plan v1").first()).toBeVisible();
+  await expect(page.getByText("After · plan v2").first()).toBeVisible();
+
+  await screen(page, "Memory Vault").click();
   await expect(
     page.getByRole("heading", { name: "The lesson outlives the scenario." }),
   ).toBeVisible();
-  await expect(page.locator(".memory-card")).not.toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Intelligence Lab", exact: true })
-    .click();
+  await expect(page.locator(".memory-card")).toHaveCount(3);
+  await expect(page.locator(".transfer-link")).toHaveCount(2);
+
+  await screen(page, "Intelligence Lab").click();
   await expect(page.getByText("TBD", { exact: true })).toHaveCount(14);
   await expect(
     page.getByRole("button", { name: "Run real benchmark" }),
   ).toBeDisabled();
-  await page
-    .getByRole("button", { name: "Decision Studio", exact: true })
-    .click();
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
+  await expect(page.getByText(/Both buttons need the backend/)).toBeVisible();
+
   expect(errors).toEqual([]);
+});
+
+test("phone width: every screen fits without sideways scrolling and the tab bar works", async ({
+  page,
+}) => {
+  await offline(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+  expect(await fits()).toBe(true);
+  await page
+    .getByRole("button", { name: /^Recorded demo/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  for (const name of [
+    "Simulation Arena",
+    "Battle Room",
+    "Memory Vault",
+    "Intelligence Lab",
+    "Decision Studio",
+  ]) {
+    await screen(page, name).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    expect(await fits(), name).toBe(true);
+  }
+  const bar = await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .boundingBox();
+  expect(bar?.y).toBeGreaterThan(700);
+  // Phones get the readable list instead of a canvas that would shrink the text.
+  await screen(page, "Simulation Arena").click();
+  await expect(page.locator(".react-flow")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Test TK-PAY-AFTER-EXPIRY\./ }),
+  ).toBeVisible();
+});
+
+test("reduced motion shows the finished story at once and keeps the controls honest", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await offline(page);
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: /^Recorded demo/ })
+    .first()
+    .click();
+  await expect(status(page)).toContainText("Run complete", { timeout: 3000 });
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
+  const animations = await page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => a.playState === "running").length,
+  );
+  expect(animations).toBe(0);
+});
+
+test("live states: configuration problems are explained, never hidden or faked", async ({
+  page,
+}) => {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        real_model_configured: false,
+        memory_configured: true,
+      },
+    }),
+  );
+  await page.route("**/api/memory*", (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        detail: "Hindsight recall unavailable; no experiences were invented.",
+      },
+    }),
+  );
+  await page.route("**/api/runs", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 503,
+          json: {
+            detail:
+              "GROQ_API_KEY is absent; choose the labelled scripted provider.",
+          },
+        })
+      : route.continue(),
+  );
+  await page.goto("/");
+  await expect(page.getByText("Backend connected")).toBeVisible();
+
+  await page.getByLabel("Reasoning provider").selectOption("groq");
+  await expect(
+    page.getByText("The real model is unavailable").first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enter the arena" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Use the scripted agents" }).click();
+
+  await page.getByRole("button", { name: "Enter the arena" }).click();
+  await expect(
+    page.getByRole("heading", { name: "The run could not start" }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Traceback");
+
+  await screen(page, "Memory Vault").click();
+  await expect(page.getByText("Hindsight did not answer")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Try again/ })).toBeVisible();
+});
+
+test("keyboard focus is always visible", async ({ page }) => {
+  await offline(page);
+  await page.goto("/");
+  for (let index = 0; index < 4; index++) await page.keyboard.press("Tab");
+  const outline = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement as Element);
+    return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+  });
+  expect(outline.style).not.toBe("none");
+  expect(outline.width).toBeGreaterThanOrEqual(2);
 });

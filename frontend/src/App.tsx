@@ -1,392 +1,371 @@
 import {
-  Activity,
-  ArrowUpRight,
   BookOpen,
-  ChevronRight,
-  CircleDot,
   FlaskConical,
   GitBranch,
-  Layers3,
+  Layers,
+  Loader,
   Play,
-  Radio,
+  RefreshCw,
   ShieldCheck,
   Swords,
-  Zap,
+  TriangleAlert,
+  Wifi,
+  WifiOff,
+  type LucideIcon,
 } from "lucide-react";
-import { animate } from "animejs";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Arena } from "./components/Arena";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
-import { Studio } from "./components/Studio";
+import { StatusBar } from "./components/StatusBar";
+import { Studio, type Connection } from "./components/Studio";
 import { Vault } from "./components/Vault";
-import { recordedPrefix, recordedRun } from "./replay";
-import type {
-  Decision,
-  Domain,
-  Health,
-  RunEvent,
-  RunRecord,
-  Screen,
-} from "./types";
+import { describeRunError } from "./lib/errors";
+import { useRunSession, type RunSession } from "./session/useRunSession";
+import type { Decision, Health, Screen } from "./types";
 
-const screens = [
+interface ScreenInfo {
+  id: Screen;
+  label: string;
+  short: string;
+  icon: LucideIcon;
+  tagline: string;
+}
+
+const screens: ScreenInfo[] = [
   {
     id: "studio",
     label: "Decision Studio",
-    icon: Layers3,
-    title: "Great decisions deserve a challenge.",
-    subtitle: "Explore what could go wrong. Prove what actually does.",
+    short: "Studio",
+    icon: Layers,
+    tagline: "Explore what could go wrong. Prove what actually does.",
   },
   {
     id: "arena",
     label: "Simulation Arena",
+    short: "Arena",
     icon: GitBranch,
-    title: "Every branch tells a story.",
-    subtitle: "Watch a plan evolve under adversarial pressure.",
+    tagline: "Every branch tells a story. Watch a plan evolve under attack.",
   },
   {
     id: "battle",
     label: "Battle Room",
+    short: "Battle",
     icon: Swords,
-    title: "A better plan is earned.",
-    subtitle:
-      "The challenge, the countermeasure, and the proof. Nothing hidden.",
+    tagline: "The challenge, the countermeasure and the proof. Nothing hidden.",
   },
   {
     id: "vault",
     label: "Memory Vault",
+    short: "Vault",
     icon: BookOpen,
-    title: "Never learn the same lesson twice.",
-    subtitle: "Verified experience that travels beyond its original domain.",
+    tagline: "Never learn the same lesson twice. Verified experience travels.",
   },
   {
     id: "lab",
     label: "Intelligence Lab",
+    short: "Lab",
     icon: FlaskConical,
-    title: "The proof is in the comparison.",
-    subtitle: "Test whether experience actually makes the adversary smarter.",
+    tagline: "The proof is in the comparison. Measured, or marked TBD.",
   },
-] as const;
+];
+
+function RunProblems({ run }: { run: RunSession }) {
+  const { view, chapter, session } = run;
+  const lost = view && chapter?.notice;
+  const stopped = view && ["failed", "interrupted"].includes(view.phase);
+  return (
+    <>
+      {lost && (
+        <div className="alert" role="alert">
+          <WifiOff size={18} aria-hidden="true" />
+          <div>
+            <strong>The connection to the backend was lost</strong>
+            <p>
+              The run is saved on the server. Reconnect to keep following it.
+            </p>
+            <div className="alert-actions">
+              <button
+                className="secondary compact"
+                onClick={() => run.reconnect(session.active)}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                Reconnect
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {view?.errors.map((message) => {
+        const friendly = describeRunError(message);
+        return (
+          <div className="alert" role="alert" key={message}>
+            <TriangleAlert size={18} aria-hidden="true" />
+            <div>
+              <strong>{friendly.title}</strong>
+              <p>
+                {friendly.message} {friendly.hint}
+              </p>
+            </div>
+          </div>
+        );
+      })}
+      {stopped && (
+        <div className="alert" role="alert">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <div>
+            <strong>
+              {view.phase === "failed"
+                ? "The run failed before it finished"
+                : "The run was interrupted"}
+            </strong>
+            <p>
+              Evidence executed before the stop is still shown and still valid.
+              Nothing from an unfinished run is stored as a lesson.
+            </p>
+            <div className="alert-actions">
+              <button
+                className="secondary compact"
+                onClick={() => run.startRecorded()}
+              >
+                Watch the recorded demo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("studio");
   const [health, setHealth] = useState<Health | null>(null);
-  const [run, setRun] = useState<RunRecord | null>(null);
-  const [replay, setReplay] = useState(false);
-  const [playing, setPlaying] = useState(false);
-  const [replayDomain, setReplayDomain] = useState<Domain>("ecommerce");
-  const [replayCount, setReplayCount] = useState(0);
-  const [error, setError] = useState("");
-  const [liveId, setLiveId] = useState<string | null>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const current = screens.find((entry) => entry.id === screen)!;
-  const active = run?.status === "queued" || run?.status === "running";
+  const [connection, setConnection] = useState<Connection>("checking");
+  const run = useRunSession();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const current = screens.find((entry) => entry.id === screen) ?? screens[0];
+  const { session, view, chapter } = run;
 
-  useEffect(() => {
-    let active = true;
+  const checkHealth = useCallback(() => {
+    setConnection("checking");
     api
       .health()
       .then((data) => {
-        if (active) setHealth(data);
+        setHealth(data);
+        setConnection("ready");
       })
       .catch(() => {
-        if (active) setHealth(null);
+        setHealth(null);
+        setConnection("offline");
       });
-    return () => {
-      active = false;
-    };
+  }, []);
+  useEffect(() => {
+    checkHealth();
+  }, [checkHealth]);
+
+  useEffect(() => {
+    document.title = `${current.label} · Tailgate`;
+  }, [current.label]);
+
+  const navigate = useCallback((id: Screen) => {
+    setScreen(id);
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() =>
+      heading.current?.focus({ preventScroll: true }),
+    );
   }, []);
 
-  useEffect(() => {
-    if (
-      !content.current ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const animation = animate(content.current, {
-      opacity: [0.4, 1],
-      translateY: [8, 0],
-      duration: 350,
-      ease: "outQuad",
-    });
-    return () => {
-      animation.revert();
-    };
-  }, [screen]);
-
-  useEffect(() => {
-    if (!replay || !playing) return;
-    const recording = recordedRun(replayDomain);
-    if (replayCount >= recording.events.length) {
-      setPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const count = Math.min(replayCount + 1, recording.events.length);
-      setReplayCount(count);
-      setRun(recordedPrefix(recording, count));
-    }, 140);
-    return () => window.clearTimeout(timer);
-  }, [replay, playing, replayDomain, replayCount]);
-
-  useEffect(() => {
-    if (!liveId) return;
-    let disposed = false;
-    const source = new EventSource(
-      `/api/runs/${encodeURIComponent(liveId)}/events`,
-    );
-    async function refresh() {
-      const latest = await api.run(liveId!);
-      if (!disposed) {
-        setRun(latest);
-        if (["completed", "failed", "interrupted"].includes(latest.status)) {
-          source.close();
-          setLiveId(null);
-        }
-      }
-    }
-    source.onmessage = (message: MessageEvent<string>) => {
-      const event = JSON.parse(message.data) as RunEvent;
-      setRun((previous) =>
-        previous
-          ? {
-              ...previous,
-              events: [
-                ...previous.events.filter(
-                  (item) => item.sequence !== event.sequence,
-                ),
-                event,
-              ].sort((a, b) => a.sequence - b.sequence),
-            }
-          : null,
-      );
-      if (event.kind === "completed" || event.kind === "regression")
-        void refresh().catch((err: Error) => setError(err.message));
-    };
-    source.onerror = () => {
-      void refresh().catch((err: Error) => {
-        if (!disposed) setError(`Stream disconnected: ${err.message}`);
-      });
-    };
-    return () => {
-      disposed = true;
-      source.close();
-    };
-  }, [liveId]);
-
-  function startReplay(domain: Domain) {
-    setLiveId(null);
-    setReplayDomain(domain);
-    setReplayCount(0);
-    setRun(recordedPrefix(recordedRun(domain), 0));
-    setReplay(true);
-    setPlaying(true);
-    setScreen("arena");
-    setError("");
+  function launch(decision: Decision) {
+    run.startRun(decision);
+    navigate("arena");
+  }
+  function recorded() {
+    run.startRecorded();
+    navigate("arena");
+  }
+  function liveStory() {
+    run.startLiveStory();
+    navigate("arena");
   }
 
-  async function launch(decision: Decision) {
-    setError("");
-    try {
-      const record = await api.createRun(decision);
-      setReplay(false);
-      setPlaying(false);
-      setRun(record);
-      setLiveId(record.id);
-      setScreen("arena");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Simulation could not start",
-      );
-    }
-  }
+  const busy = Boolean(
+    view &&
+    ["queued", "running"].includes(view.phase) &&
+    session.origin === "live",
+  );
+  const idle = session.chapters.length === 0;
+  const pacing = !idle && !run.revealedEverything && !session.fast;
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a
+    <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <aside
+        className="sidebar"
+        aria-label="Tailgate navigation and backend status"
+      >
+        <button
           className="brand"
-          href="#"
-          onClick={(event) => {
-            event.preventDefault();
-            setScreen("studio");
-          }}
+          onClick={() => navigate("studio")}
+          aria-label="Tailgate. Go to the Decision Studio"
         >
-          <div className="brand-mark">
-            <GitBranch size={24} strokeWidth={2.6} />
-          </div>
-          <span>
+          <span className="brand-mark" aria-hidden="true">
+            <GitBranch size={22} strokeWidth={2.6} />
+          </span>
+          <span className="brand-name" aria-hidden="true">
             tailgate<span className="brand-dot">.</span>
-            <small>DECISION INTELLIGENCE</small>
           </span>
-        </a>
-        <div className="workspace">
-          <span className="workspace-avatar">T</span>
-          <span>
-            Tailgate workspace<small>Adversarial sandbox</small>
-          </span>
-          <ChevronRight size={15} />
-        </div>
-        <span className="nav-label">WORKSPACE</span>
-        <nav aria-label="Main navigation">
-          {screens.map(({ id, label, icon: Icon }) => (
+        </button>
+        <nav className="nav" aria-label="Main navigation">
+          {screens.map(({ id, label, short, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setScreen(id)}
               className={screen === id ? "nav-item active" : "nav-item"}
               aria-current={screen === id ? "page" : undefined}
+              aria-label={label}
+              onClick={() => navigate(id)}
             >
-              <Icon size={18} />
-              <span>{label}</span>
-              {screen === id && <span className="nav-active-dot" />}
+              <Icon size={20} aria-hidden="true" />
+              <span className="nav-text" aria-hidden="true">
+                {label}
+              </span>
+              <span className="nav-short" aria-hidden="true">
+                {short}
+              </span>
             </button>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="memory-note">
-            <div>
-              <span className="dot violet-bg" />
-              <b>Experience compounds.</b>
-            </div>
-            <p>Every verified failure is a head start on the next decision.</p>
-            <button onClick={() => setScreen("vault")}>
-              Explore your memory
-              <ArrowUpRight size={14} />
-            </button>
+        <div className="sidebar-foot">
+          <div className={`connection ${connection}`} role="status">
+            {connection === "ready" ? (
+              <Wifi size={16} aria-hidden="true" />
+            ) : connection === "offline" ? (
+              <WifiOff size={16} aria-hidden="true" />
+            ) : (
+              <Loader size={16} aria-hidden="true" className="spin" />
+            )}
+            <span>
+              {connection === "ready"
+                ? "Backend connected"
+                : connection === "offline"
+                  ? "Backend offline"
+                  : "Checking backend…"}
+            </span>
+            {connection === "offline" && (
+              <button className="link-button" onClick={checkHealth}>
+                Retry
+              </button>
+            )}
           </div>
-          <div className="connection">
-            <span className={`dot ${health ? "emerald-bg" : "amber-bg"}`} />
-            <span>{health ? "Backend connected" : "Offline replay ready"}</span>
-            <Activity size={13} />
-          </div>
-          <span className="sidebar-caption">
-            FAIL IN SIMULATION. WIN IN REALITY.
-          </span>
+          <p className="sidebar-note">
+            {connection === "offline"
+              ? "The recorded demo still works."
+              : "Fail in simulation. Win in reality."}
+          </p>
         </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
-          <div className="breadcrumb">
-            Workspace
-            <ChevronRight size={14} />
-            <b>{current.label}</b>
+          <div className="page-title">
+            <h1 ref={heading} tabIndex={-1}>
+              {current.label}
+            </h1>
+            <p>{current.tagline}</p>
           </div>
           <div className="topbar-right">
-            <span className="sandbox-tag">
-              <CircleDot size={13} />
-              SYNTHETIC SANDBOX
-            </span>
-            <span className="avatar">TG</span>
-          </div>
-        </header>
-        <main>
-          <div className="page-heading">
-            <div>
-              <span className="eyebrow">
-                <span className="dot cyan-bg" />
-                ADAPTIVE ADVERSARIAL INTELLIGENCE
+            {view ? (
+              <span className="badge scripted provenance">
+                {session.origin === "recorded" ? "Recorded replay" : "Live run"}
+                {" · "}
+                {view.source === "scripted"
+                  ? "scripted agents, real verifier"
+                  : `model ${view.model}`}
               </span>
-              <h1>{current.title}</h1>
-              <p>{current.subtitle}</p>
-            </div>
+            ) : (
+              <span className="sandbox-tag">
+                <ShieldCheck size={14} aria-hidden="true" />
+                Synthetic sandbox
+              </span>
+            )}
             <button
-              className="secondary demo-button"
-              onClick={() => startReplay(replayDomain)}
+              className="secondary compact demo-button"
+              onClick={recorded}
             >
-              <Play size={14} />
+              <Play size={14} aria-hidden="true" />
               Recorded demo
-              <ArrowUpRight size={14} />
             </button>
           </div>
-          <div className="trust-strip">
-            <span>
-              <Swords size={15} className="rose-text" />
-              Agents challenge
-            </span>
-            <i />
-            <span>
-              <ShieldCheck size={15} className="emerald-text" />
-              The Verifier proves
-            </span>
-            <i />
-            <span>
-              <BookOpen size={15} className="violet-text" />
-              Hindsight remembers
-            </span>
-            <span className="trust-end">
-              <Zap size={13} />
-              Built for decisions that matter
-            </span>
-          </div>
-          {(replay || run) && (
-            <div className="run-banner">
-              <span className={`dot ${replay ? "amber-bg" : "cyan-bg"}`} />
-              <b>{replay ? "RECORDED REPLAY" : "LIVE RUN"}</b>
-              <span>
-                {run?.source === "scripted"
-                  ? "Scripted agents · actual deterministic verifier execution · not model output"
-                  : run?.model}
-              </span>
-              <span className="run-state">
-                <Radio size={13} />
-                {run?.status}
-              </span>
-              {replay && (
-                <select
-                  aria-label="Replay scenario"
-                  value={replayDomain}
-                  onChange={(event) =>
-                    startReplay(event.target.value as Domain)
+        </header>
+        {!(screen === "studio" && idle) && (
+          <StatusBar
+            status={run.status}
+            steps={run.steps}
+            chapter={
+              session.story && chapter
+                ? {
+                    index: session.active,
+                    total: session.chapters.length,
+                    label: chapter.label,
                   }
-                >
-                  <option value="ecommerce">Flash Sale</option>
-                  <option value="ticketing">Ticket booking · transfer</option>
-                </select>
-              )}
-            </div>
-          )}
-          {error && (
-            <div className="error" role="alert">
-              {error}
-            </div>
-          )}
-          {run?.errors.map((message, index) => (
-            <div key={index} className="error" role="alert">
-              {message}
-            </div>
-          ))}
-          <div ref={content} className="screen-content">
+                : null
+            }
+            idle={idle}
+            paused={session.paused && pacing}
+            pacing={pacing}
+            finished={run.revealedEverything && session.origin === "recorded"}
+            onPause={run.pause}
+            onSkip={run.skip}
+            onReplay={
+              session.origin === "recorded" ? () => run.startRecorded() : null
+            }
+            onStart={recorded}
+          />
+        )}
+        <main id="main" tabIndex={-1}>
+          <RunProblems run={run} />
+          <div className="screen">
             {screen === "studio" && (
               <Studio
                 health={health}
-                busy={Boolean(active && !replay)}
-                onLaunch={(decision) => void launch(decision)}
-                onReplay={startReplay}
+                connection={connection}
+                busy={busy}
+                onLaunch={launch}
+                onRecorded={recorded}
+                onLiveStory={liveStory}
+                onRetryConnection={checkHealth}
               />
             )}
             {screen === "arena" && (
               <Arena
                 run={run}
-                replay={replay}
-                playing={playing}
-                onToggle={() => setPlaying(!playing)}
-                onRestart={() => startReplay(replayDomain)}
+                onStudio={() => navigate("studio")}
+                onBattle={() => navigate("battle")}
               />
             )}
-            {screen === "battle" && <Battle run={run} />}
-            {screen === "vault" && <Vault run={run} replay={replay} />}
+            {screen === "battle" && (
+              <Battle run={run} onStudio={() => navigate("studio")} />
+            )}
+            {screen === "vault" && (
+              <Vault
+                replay={session.origin === "recorded"}
+                online={connection === "ready"}
+                view={view}
+                views={run.views}
+                onRecorded={recorded}
+                onStudio={() => navigate("studio")}
+              />
+            )}
             {screen === "lab" && <Lab health={health} />}
           </div>
           <footer className="page-footer">
             <span>
-              <ShieldCheck size={13} />
+              <ShieldCheck size={14} aria-hidden="true" />
               Verified is not hypothetical.
             </span>
-            <span>
-              Powered by Hindsight<span className="footer-dot">·</span>Tailgate
-            </span>
+            <span>Powered by Hindsight · Tailgate</span>
           </footer>
         </main>
       </div>

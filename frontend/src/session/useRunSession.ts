@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { api } from "../api";
+import { describeError } from "../lib/errors";
+import { nowStatus, storyProgress } from "../lib/narrative";
+import { CHAPTER_HOLD_MS, revealDelay } from "../lib/pacing";
+import { storyDecisions } from "../lib/scenarios";
+import { deriveRun } from "../lib/runView";
+import {
+  emptySession,
+  isFinished,
+  newChapter,
+  sessionReducer,
+} from "../lib/session";
+import { recordedStory } from "../replay";
+import type { Decision, RunEvent } from "../types";
+import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
+
+const STORY_LABELS = ["E-commerce", "Ticket booking"];
+
+function parseEvent(raw: string): RunEvent | null {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "object" &&
+      value !== null &&
+      "sequence" in value &&
+      "kind" in value
+      ? (value as RunEvent)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export type RunSession = ReturnType<typeof useRunSession>;
+
+export function useRunSession() {
+  const [session, dispatch] = useReducer(sessionReducer, emptySession);
+  const reduced = usePrefersReducedMotion();
+  const lastReveal = useRef(0);
+  const chapter = session.chapters[session.active] ?? null;
+
+  const views = useMemo(
+    () =>
+      session.chapters.map((entry) => deriveRun(entry.record, entry.revealed)),
+    [session.chapters],
+  );
+  const view = views[session.active] ?? null;
+  const status = useMemo(
+    () =>
+      nowStatus(view, {
+        starting: chapter?.starting,
+        notice: chapter?.notice,
+      }),
+    [view, chapter?.starting, chapter?.notice],
+  );
+  const steps = useMemo(
+    () => storyProgress(views, status.step),
+    [views, status.step],
+  );
+
+  const launch = useCallback(async (index: number, decision: Decision) => {
+    dispatch({ type: "starting", index });
+    try {
+      const record = await api.createRun(decision);
+      dispatch({ type: "attach", index, record });
+    } catch (error) {
+      const friendly = describeError(error, "run");
+      dispatch({
+        type: "notice",
+        index,
+        message: `${friendly.title}. ${friendly.message} ${friendly.hint}`,
+      });
+    }
+  }, []);
+
+  const startRecorded = useCallback((index = 0) => {
+    const [ecommerce, ticketing] = recordedStory();
+    dispatch({
+      type: "begin",
+      origin: "recorded",
+      story: true,
+      active: index,
+      chapters: [
+        newChapter("ecommerce", STORY_LABELS[0], { record: ecommerce }),
+        newChapter("ticketing", STORY_LABELS[1], { record: ticketing }),
+      ],
+    });
+  }, []);
+
+  const startRun = useCallback(
+    (decision: Decision) => {
+      dispatch({
+        type: "begin",
+        origin: "live",
+        story: false,
+        chapters: [
+          newChapter(
+            "run",
+            STORY_LABELS[decision.domain === "ecommerce" ? 0 : 1],
+            { decision },
+          ),
+        ],
+      });
+      void launch(0, decision);
+    },
+    [launch],
+  );
+
+  const startLiveStory = useCallback(() => {
+    const decisions = storyDecisions();
+    dispatch({
+      type: "begin",
+      origin: "live",
+      story: true,
+      chapters: decisions.map((decision, index) =>
+        newChapter(decision.domain, STORY_LABELS[index], { decision }),
+      ),
+    });
+    void launch(0, decisions[0]);
+  }, [launch]);
+
+  const retry = useCallback(
+    (index: number) => {
+      const decision = session.chapters[index]?.decision;
+      if (decision) void launch(index, decision);
+    },
+    [launch, session.chapters],
+  );
+
+  // Pace the reveal: a scripted run is finished in about two seconds, so the viewer
+  // would otherwise see only the final state. Real-model events are never held back.
+  useEffect(() => {
+    if (!chapter?.record || session.paused) return;
+    const { events } = chapter.record;
+    if (chapter.revealed >= events.length) return;
+    if (reduced || session.fast) {
+      dispatch({ type: "reveal", index: session.active, upTo: events.length });
+      return;
+    }
+    const delay = revealDelay(
+      events,
+      chapter.revealed,
+      lastReveal.current,
+      Date.now(),
+    );
+    const timer = window.setTimeout(() => {
+      lastReveal.current = Date.now();
+      dispatch({
+        type: "reveal",
+        index: session.active,
+        upTo: chapter.revealed + 1,
+      });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [chapter, session.active, session.paused, session.fast, reduced]);
+
+  // Chain the story: when a chapter is fully shown, move on to the next one.
+  const next = session.chapters[session.active + 1];
+  const chapterDone = chapter ? isFinished(chapter) : false;
+  const chapterFailed =
+    view?.phase === "failed" || view?.phase === "interrupted";
+  const advancing =
+    session.story &&
+    session.active === session.frontier &&
+    chapterDone &&
+    !chapterFailed &&
+    next !== undefined &&
+    !session.paused;
+  useEffect(() => {
+    if (!advancing || !next) return;
+    const delay = reduced || session.fast ? 0 : CHAPTER_HOLD_MS;
+    const timer = window.setTimeout(() => {
+      if (session.origin === "live" && !next.record && !next.starting) {
+        dispatch({ type: "starting", index: session.active + 1 });
+        if (next.decision) void launch(session.active + 1, next.decision);
+      }
+      dispatch({ type: "advance", index: session.active + 1 });
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [
+    advancing,
+    next,
+    session.active,
+    session.fast,
+    session.origin,
+    reduced,
+    launch,
+  ]);
+
+  // Live stream: replays persisted events, then follows the run until it settles.
+  const streaming = session.chapters.findIndex((entry) => entry.liveId);
+  const liveId = streaming >= 0 ? session.chapters[streaming].liveId : null;
+  useEffect(() => {
+    if (!liveId) return;
+    let disposed = false;
+    const source = new EventSource(
+      `/api/runs/${encodeURIComponent(liveId)}/events`,
+    );
+    const settle = () => {
+      source.close();
+      if (!disposed) dispatch({ type: "settled", index: streaming });
+    };
+    source.onmessage = (message: MessageEvent<string>) => {
+      const event = parseEvent(message.data);
+      if (!event || disposed) return;
+      dispatch({ type: "events", index: streaming, events: [event] });
+      if (event.kind === "completed")
+        void api
+          .run(liveId)
+          .then((record) => {
+            if (!disposed)
+              dispatch({ type: "merge", index: streaming, record });
+          })
+          .catch(() => undefined)
+          .finally(settle);
+    };
+    source.onerror = () => {
+      void api
+        .run(liveId)
+        .then((record) => {
+          if (disposed) return;
+          dispatch({ type: "merge", index: streaming, record });
+          if (["completed", "failed", "interrupted"].includes(record.status))
+            settle();
+        })
+        .catch(() => {
+          if (disposed) return;
+          source.close();
+          dispatch({
+            type: "notice",
+            index: streaming,
+            message:
+              "Lost the connection to the backend while the run was in progress.",
+          });
+          dispatch({ type: "settled", index: streaming });
+        });
+    };
+    return () => {
+      disposed = true;
+      source.close();
+    };
+  }, [liveId, streaming]);
+
+  const revealedEverything =
+    session.chapters.length > 0 &&
+    session.chapters.every((entry) =>
+      entry.record === null ? entry.notice !== null : isFinished(entry),
+    ) &&
+    !advancing;
+
+  return {
+    session,
+    chapter,
+    view,
+    views,
+    status,
+    steps,
+    advancing,
+    revealedEverything,
+    startRecorded,
+    startRun,
+    startLiveStory,
+    retry,
+    skip: () => dispatch({ type: "skip" }),
+    pause: (paused: boolean) => dispatch({ type: "pause", paused }),
+    select: (index: number) => dispatch({ type: "select", index }),
+    reconnect: (index: number) => dispatch({ type: "reconnect", index }),
+  };
+}

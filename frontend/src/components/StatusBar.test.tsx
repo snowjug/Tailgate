@@ -1,0 +1,84 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { nowStatus, storyProgress } from "../lib/narrative";
+import { deriveRun } from "../lib/runView";
+import { recordedStory } from "../replay";
+import { StatusBar } from "./StatusBar";
+
+const [, ticketing] = recordedStory();
+const view = deriveRun(ticketing, 4);
+
+function renderBar(props: Partial<Parameters<typeof StatusBar>[0]> = {}) {
+  const handlers = {
+    onPause: vi.fn(),
+    onSkip: vi.fn(),
+    onReplay: vi.fn(),
+    onStart: vi.fn(),
+  };
+  render(
+    <StatusBar
+      status={nowStatus(view)}
+      steps={storyProgress([view], "proof")}
+      chapter={{ index: 1, total: 2, label: "Ticket booking" }}
+      idle={false}
+      paused={false}
+      pacing
+      finished={false}
+      {...handlers}
+      {...props}
+    />,
+  );
+  return handlers;
+}
+
+describe("StatusBar", () => {
+  it("names who is acting right now in a polite live region", () => {
+    renderBar();
+    const region = screen.getByRole("status");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveTextContent(
+      "Verifier is executing TK-PAY-AFTER-EXPIRY (seed 42)",
+    );
+    expect(region).toHaveTextContent("Chapter 2 of 2");
+    expect(screen.getByText("Round 1 of 3")).toBeVisible();
+    expect(screen.getByLabelText("Story progress").children).toHaveLength(5);
+  });
+
+  it("lets a viewer pause and skip the paced reveal with real buttons", () => {
+    const { onPause, onSkip } = renderBar();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(onPause).toHaveBeenCalledWith(true);
+    fireEvent.click(screen.getByRole("button", { name: "Skip to result" }));
+    expect(onSkip).toHaveBeenCalledOnce();
+  });
+
+  it("announces a pause and offers resume", () => {
+    renderBar({ paused: true });
+    expect(screen.getByRole("status")).toHaveTextContent(/^Paused:/);
+    expect(screen.getByRole("button", { name: "Resume" })).toBeVisible();
+  });
+
+  it("hides pacing controls once everything is shown and offers a replay", () => {
+    const { onReplay } = renderBar({ pacing: false, finished: true });
+    expect(screen.queryByRole("button", { name: "Skip to result" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Replay the story" }));
+    expect(onReplay).toHaveBeenCalledOnce();
+  });
+
+  it("shows a calm call to action when nothing is running", () => {
+    const { onStart } = renderBar({
+      status: nowStatus(null),
+      steps: storyProgress([], null),
+      chapter: null,
+      idle: true,
+      pacing: false,
+    });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "No simulation running",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Watch the recorded demo" }),
+    );
+    expect(onStart).toHaveBeenCalledOnce();
+  });
+});

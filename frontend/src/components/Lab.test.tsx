@@ -15,6 +15,12 @@ describe("evidence gating", () => {
     expect(
       screen.getByRole("button", { name: /Run real benchmark/ }),
     ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Load evidence" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Both buttons need the backend, which is offline/),
+    ).toBeVisible();
     expect(formatMetric(null)).toBe("TBD");
     expect(formatMetric({ mean: 1.5, min: 1, max: 2 })).toBe("1.5 [1, 2]");
   });
@@ -36,8 +42,16 @@ describe("evidence gating", () => {
         }),
       }),
     );
-    render(<Lab health={null} />);
-    fireEvent.change(screen.getByLabelText("Benchmark ID"), {
+    render(
+      <Lab
+        health={{
+          status: "ok",
+          real_model_configured: false,
+          memory_configured: false,
+        }}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Load a recorded benchmark"), {
       target: { value: "scripted-fixture" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Load evidence" }));

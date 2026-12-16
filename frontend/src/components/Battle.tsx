@@ -1,158 +1,288 @@
-import { Check, ChevronDown, ShieldCheck, Swords } from "lucide-react";
-import type { RunRecord, TestResult } from "../types";
+import {
+  BookOpen,
+  CircleCheck,
+  CircleX,
+  Compass,
+  Plus,
+  ShieldCheck,
+  Swords,
+} from "lucide-react";
+import { countermeasureLabel, domainLabel } from "../lib/labels";
+import { crossDomainLessons, lessonReuse } from "../lib/lessons";
+import type { RoundView, RunView } from "../lib/runView";
+import type { RunSession } from "../session/useRunSession";
+import { Consequences, TestDetails, TestHeader, Verdict } from "./Evidence";
+import { StateCard } from "./StateCard";
 
-function Evidence({ result }: { result: TestResult }) {
+function PlanCard({ round }: { round: RoundView }) {
+  const protections = round.plan.countermeasures;
   return (
-    <details className="evidence">
-      <summary>
-        <span className={result.passed ? "verdict pass" : "verdict fail"}>
-          {result.passed ? "PASS" : "FAIL"}
-        </span>
-        <b>{result.test_id}</b>
-        <span className="seed">seed {result.seed}</span>
-        <ChevronDown size={15} />
-      </summary>
-      <div className="evidence-body">
-        <p>{result.invariant}</p>
-        <pre>{JSON.stringify(result.evidence, null, 2)}</pre>
-        <ol>
-          {result.trace.map((line, index) => (
-            <li key={index}>{line}</li>
-          ))}
-        </ol>
+    <article className="message strategist">
+      <span className="eyebrow cyan-text">
+        <Compass size={14} aria-hidden="true" />
+        Strategist · plan v{round.planVersion}
+      </span>
+      <h3>{round.plan.plan_summary}</h3>
+      <p>{round.plan.rationale}</p>
+      <div className="chips">
+        {protections.length ? (
+          protections.map((id) => (
+            <span className="chip" key={id}>
+              {countermeasureLabel(id)}
+            </span>
+          ))
+        ) : (
+          <span className="chip">No protections yet</span>
+        )}
       </div>
-    </details>
+    </article>
   );
 }
 
-export function Battle({ run }: { run: RunRecord | null }) {
-  if (!run?.rounds.length)
-    return (
-      <div className="panel empty">
-        <Swords size={36} />
-        <h2>The conversation hasn’t started.</h2>
-        <p>Open a recorded replay, or launch a simulation from the Studio.</p>
-      </div>
-    );
+function RoundSection({ round }: { round: RoundView }) {
+  const carried = new Set(round.plan.countermeasures);
   return (
-    <div className="battle-layout">
-      <div className="transcript">
-        {run.rounds.map((round) => (
-          <section key={round.number} className="round-section">
-            <div className="round-divider">
-              <span>ROUND {round.number}</span>
-              <i />
-            </div>
-            <article className="panel message strategist">
-              <span className="eyebrow cyan-text">STRATEGIST · PLAN</span>
-              <h3>{round.strategy.plan_summary}</h3>
-              <p>{round.strategy.rationale}</p>
-              <div className="chips">
-                {round.strategy.countermeasures.length ? (
-                  round.strategy.countermeasures.map((fix) => (
-                    <span key={fix}>{fix.replaceAll("_", " ")}</span>
-                  ))
-                ) : (
-                  <span>Existing infrastructure · no protections</span>
-                )}
-              </div>
-            </article>
-            <article className="panel message nemesis">
-              <span className="eyebrow rose-text">NEMESIS · CHALLENGE</span>
-              <h3>{round.attack.hypothesis}</h3>
-              <p>{round.attack.rationale}</p>
-            </article>
-            <div className="verification-block">
-              <span className="eyebrow emerald-text">
-                <ShieldCheck size={14} /> VERIFIER · EXECUTED EVIDENCE
-              </span>
-              {round.results.map((result) => (
-                <Evidence key={result.test_id} result={result} />
-              ))}
-            </div>
-            {round.consequences.map((consequence, index) => (
-              <div className="hypothesis" key={index}>
-                <span className="eyebrow">
-                  SWARM · HYPOTHETICAL, NOT MEASURED
-                </span>
-                {consequence.stakeholders.map((person, i) => (
-                  <p key={i}>
-                    <b>{person.stakeholder}:</b> {person.consequence}
-                  </p>
-                ))}
-              </div>
-            ))}
-            <article className="panel message strategist">
-              <span className="eyebrow cyan-text">
-                STRATEGIST · COUNTERMEASURES
-              </span>
-              <p>{round.revised_strategy.rationale}</p>
-              <div className="chips">
-                {round.revised_strategy.countermeasures.map((fix) => (
-                  <span key={fix}>
-                    <Check size={12} />
-                    {fix.replaceAll("_", " ")}
-                  </span>
-                ))}
-              </div>
-            </article>
-            <details className="regression-details">
-              <summary>
-                Re-executed regression suite{" "}
-                <b>
-                  {round.regression.filter((result) => result.passed).length} /{" "}
-                  {round.regression.length} pass
-                </b>
-              </summary>
-              {round.regression.map((result) => (
-                <Evidence key={result.test_id} result={result} />
-              ))}
-            </details>
-          </section>
+    <section className="round" aria-labelledby={`round-${round.number}`}>
+      <h2 id={`round-${round.number}`} className="round-divider">
+        <span>Round {round.number}</span>
+        <small>attacking plan v{round.planVersion}</small>
+        <i aria-hidden="true" />
+      </h2>
+      <PlanCard round={round} />
+      <article className="message nemesis">
+        <span className="eyebrow rose-text">
+          <Swords size={14} aria-hidden="true" />
+          Nemesis · challenge
+        </span>
+        <h3>{round.hypothesis}</h3>
+        <p>{round.rationale}</p>
+        <div className="chips">
+          {round.tests.map((row) => (
+            <span className="chip rose" key={row.testId}>
+              {row.testId}
+            </span>
+          ))}
+        </div>
+      </article>
+      <div className="verification">
+        <span className="eyebrow emerald-text">
+          <ShieldCheck size={14} aria-hidden="true" />
+          Verifier · executed evidence
+        </span>
+        {round.tests.map((row) => (
+          <article
+            key={row.testId}
+            className={`test-card ${row.result ? (row.result.passed ? "pass" : "fail") : "run"}`}
+          >
+            <header className="test-card-head">
+              <h3>
+                <TestHeader row={row} />
+              </h3>
+            </header>
+            <TestDetails round={round} row={row} level={4} />
+          </article>
         ))}
       </div>
-      <aside className="panel report-panel">
-        <span className="eyebrow">DECISION INTELLIGENCE REPORT</span>
-        <h2>
-          Stronger.
-          <br />
-          Not invincible.
-        </h2>
-        <p>{run.report.scope ?? "The report is still being assembled."}</p>
-        <hr />
-        <h3>Final regression</h3>
-        {run.final_regression.map((result) => (
-          <div className="report-check" key={result.test_id}>
-            <ShieldCheck
-              size={16}
-              className={result.passed ? "emerald-text" : "rose-text"}
-            />
-            <span>{result.test_id}</span>
-            <b>{result.passed ? "PASS" : "FAIL"}</b>
+      <Consequences items={round.consequences} />
+      {round.revision && (
+        <article className="message strategist">
+          <span className="eyebrow cyan-text">
+            <Compass size={14} aria-hidden="true" />
+            Strategist · countermeasures for plan v{round.planVersion + 1}
+          </span>
+          <p>{round.revision.rationale}</p>
+          <div className="chips">
+            {round.revision.countermeasures.map((id) => (
+              <span
+                className={carried.has(id) ? "chip" : "chip added"}
+                key={id}
+              >
+                {!carried.has(id) && <Plus size={13} aria-hidden="true" />}
+                {countermeasureLabel(id)}
+              </span>
+            ))}
           </div>
-        ))}
+          <p className="field-help">
+            Highlighted: added in this revision. The others were already in plan
+            v{round.planVersion}.
+          </p>
+        </article>
+      )}
+      {round.regression && (
+        <div className="rerun">
+          <span className="eyebrow emerald-text">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Re-executed against plan v
+            {round.revision ? round.planVersion + 1 : round.planVersion}
+          </span>
+          <ul className="rows">
+            {round.regression.map((result) => (
+              <li key={result.test_id}>
+                <Verdict result={result} />
+                <span className="test-id">{result.test_id}</span>
+                <span className="muted-text">seed {result.seed}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Report({ view }: { view: RunView }) {
+  const done = view.phase === "completed";
+  const reuse = lessonReuse(view);
+  const origins = [
+    ...new Set(
+      crossDomainLessons(view).map((lesson) => domainLabel(lesson.domain)),
+    ),
+  ];
+  return (
+    <aside
+      className="panel report-panel"
+      aria-label="Decision intelligence report"
+    >
+      <span className="eyebrow">Decision intelligence report</span>
+      <h2>
+        Stronger.
+        <br />
+        Not invincible.
+      </h2>
+      <p>
+        {view.report?.scope ??
+          "The report is assembled when the run completes."}
+      </p>
+      <section>
+        <h3>Final regression</h3>
+        {view.finalRegression.length ? (
+          <ul className="rows">
+            {view.finalRegression.map((result) => (
+              <li key={result.test_id}>
+                {result.passed ? (
+                  <CircleCheck
+                    size={16}
+                    aria-hidden="true"
+                    className="emerald-text"
+                  />
+                ) : (
+                  <CircleX size={16} aria-hidden="true" className="rose-text" />
+                )}
+                <span className="test-id">{result.test_id}</span>
+                <b>{result.passed ? "Pass" : "Fail"}</b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Nothing re-executed yet.</p>
+        )}
+      </section>
+      <section>
         <h3>Unresolved risks</h3>
         <p>
-          {run.report.unresolved?.length
-            ? run.report.unresolved.join(", ")
-            : run.status === "completed"
+          {view.report?.unresolved?.length
+            ? view.report.unresolved.join(", ")
+            : done
               ? "No failing checks among the scenarios executed."
-              : "TBD · simulation still running"}
+              : "Not known yet: the run is still executing."}
         </p>
+      </section>
+      <section>
         <h3>Outside the evidence</h3>
         <p>
-          {run.report.untested?.length
-            ? run.report.untested.join(", ")
-            : run.status === "completed"
-              ? "All supported domain scenarios were selected. Real-world risks remain outside this synthetic model."
-              : "TBD"}
+          {view.report?.untested?.length
+            ? `Never executed: ${view.report.untested.join(", ")}.`
+            : done
+              ? "Every catalog scenario for this domain was selected. Real-world risks remain outside this synthetic model."
+              : "Not known yet: the run is still executing."}
         </p>
-        <span className="fixture-label">
-          {run.source === "scripted"
-            ? "SCRIPTED AGENTS · REAL DETERMINISTIC CHECKS"
-            : `MODEL: ${run.model}`}
-        </span>
-      </aside>
+      </section>
+      {view.request.memory && (
+        <section>
+          <h3>Lessons</h3>
+          <p>
+            <BookOpen size={14} aria-hidden="true" className="violet-text" />{" "}
+            {view.retained.length
+              ? `${view.retained.length} verified ${view.retained.length === 1 ? "lesson" : "lessons"} stored in Hindsight.`
+              : done
+                ? "No lesson was stored by this run."
+                : "Lessons are stored after the final regression."}
+          </p>
+          {origins.length > 0 && (
+            <p>
+              Recalled from {origins.join(", ")}:{" "}
+              {reuse.filter((entry) => entry.matches.length).length} of{" "}
+              {reuse.length} failure{" "}
+              {reuse.length === 1 ? "class was" : "classes were"} executed again
+              here.
+              {reuse
+                .flatMap((entry) => entry.matches)
+                .map((match) => (
+                  <span key={match.testId} className="chip violet reuse-chip">
+                    {match.testId}
+                  </span>
+                ))}
+            </p>
+          )}
+        </section>
+      )}
+      <span className="badge scripted">
+        {view.source === "scripted"
+          ? "Scripted agents · real deterministic checks"
+          : `Model: ${view.model}`}
+      </span>
+    </aside>
+  );
+}
+
+export function Battle({
+  run,
+  onStudio,
+}: {
+  run: RunSession;
+  onStudio: () => void;
+}) {
+  const { view, chapter } = run;
+  if (!view || !view.rounds.length)
+    return (
+      <StateCard
+        icon={Swords}
+        center
+        title={
+          view ? "Round 1 is being prepared" : "The conversation hasn’t started"
+        }
+        hint={
+          view
+            ? "The transcript fills in as the Verifier reports each result."
+            : "Every attack, execution and countermeasure is recorded here, in order."
+        }
+        actions={
+          view ? undefined : (
+            <>
+              <button className="primary" onClick={() => run.startRecorded()}>
+                Watch the recorded demo
+              </button>
+              <button className="secondary" onClick={onStudio}>
+                Write your own decision
+              </button>
+            </>
+          )
+        }
+      >
+        {chapter?.notice ??
+          (view
+            ? "Nemesis is choosing the first attack."
+            : "Open the recorded demo, or launch a simulation from the Studio.")}
+      </StateCard>
+    );
+  return (
+    <div className="battle">
+      <div className="transcript">
+        {view.rounds.map((round) => (
+          <RoundSection key={round.number} round={round} />
+        ))}
+      </div>
+      <Report view={view} />
     </div>
   );
 }

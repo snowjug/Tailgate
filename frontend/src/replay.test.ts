@@ -1,31 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { recordedPrefix, recordedRun } from "./replay";
+import { recordedRun, recordedStory } from "./replay";
 
 describe("honest recorded replay", () => {
-  it("uses executed scripted evidence and does not reveal the report early", () => {
-    const run = recordedRun("ecommerce");
-    expect(run.source).toBe("scripted");
-    expect(run.rounds).toHaveLength(3);
-    const beginning = recordedPrefix(run, 0);
-    expect(beginning.rounds).toEqual([]);
-    expect(beginning.final_regression).toEqual([]);
-    expect(beginning.report).toEqual({});
-    const full = recordedPrefix(run, run.events.length);
-    expect(full.status).toBe("completed");
-    expect(
-      full.final_regression.every((result) => result.executed && result.passed),
-    ).toBe(true);
-    beginning.request.decision = "mutated fixture";
+  it("replays executed scripted evidence, labelled as scripted", () => {
+    const [ecommerce, ticketing] = recordedStory();
+    for (const run of [ecommerce, ticketing]) {
+      expect(run.source).toBe("scripted");
+      expect(run.status).toBe("completed");
+      expect(run.rounds).toHaveLength(3);
+      expect(
+        run.final_regression.every(
+          (result) => result.executed && result.passed,
+        ),
+      ).toBe(true);
+    }
+    ecommerce.request.decision = "mutated fixture";
     expect(recordedRun("ecommerce").request.decision).not.toBe(
       "mutated fixture",
     );
   });
 
-  it("records cross-domain experience rather than inventing a memory for replay", () => {
-    const run = recordedRun("ticketing");
-    expect(run.lessons.some((lesson) => lesson.domain === "ecommerce")).toBe(
-      true,
+  it("tells one story: the lessons e-commerce retained are the ones ticketing recalls", () => {
+    const [ecommerce, ticketing] = recordedStory();
+    expect(ecommerce.request.memory && ticketing.request.memory).toBe(true);
+    expect(ecommerce.retained).toHaveLength(3);
+    expect(ticketing.lessons.map((lesson) => lesson.id).sort()).toEqual(
+      [...ecommerce.retained].sort(),
     );
-    expect(run.request.memory).toBe(true);
+    expect(ticketing.lessons.every((l) => l.domain === "ecommerce")).toBe(true);
   });
 });

@@ -1,6 +1,14 @@
-import { FlaskConical, ArrowRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  CloudOff,
+  FlaskConical,
+  Info,
+  Loader,
+  TriangleAlert,
+} from "lucide-react";
+import { useEffect, useId, useState } from "react";
 import { api } from "../api";
+import { describeError, type FriendlyError } from "../lib/errors";
 import { formatMetric } from "../metrics";
 import type { Benchmark, Health } from "../types";
 
@@ -15,12 +23,14 @@ const metrics: [string, string][] = [
 ];
 
 export function Lab({ health }: { health: Health | null }) {
+  const ids = useId();
   const [benchmark, setBenchmark] = useState<Benchmark | null>(null);
   const [id, setId] = useState(
     () => localStorage.getItem("tailgate-benchmark") ?? "",
   );
-  const [error, setError] = useState("");
+  const [error, setError] = useState<FriendlyError | null>(null);
   const [busy, setBusy] = useState(false);
+  const online = health !== null;
   const pending =
     benchmark?.status === "queued" || benchmark?.status === "running";
 
@@ -30,8 +40,8 @@ export function Lab({ health }: { health: Health | null }) {
       api
         .benchmark(benchmark.id)
         .then(setBenchmark)
-        .catch((err: Error) => {
-          setError(err.message);
+        .catch((err: unknown) => {
+          setError(describeError(err, "benchmark"));
           setBenchmark((previous) =>
             previous ? { ...previous, status: "failed" } : null,
           );
@@ -42,12 +52,12 @@ export function Lab({ health }: { health: Health | null }) {
 
   async function load() {
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       setBenchmark(await api.benchmark(id));
       localStorage.setItem("tailgate-benchmark", id);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Benchmark unavailable");
+      setError(describeError(err, "benchmark"));
       setBenchmark(null);
     } finally {
       setBusy(false);
@@ -56,16 +66,14 @@ export function Lab({ health }: { health: Health | null }) {
 
   async function start(provider: "scripted" | "groq") {
     setBusy(true);
-    setError("");
+    setError(null);
     try {
       const record = await api.createBenchmark(provider);
       setBenchmark(record);
       setId(record.id);
       localStorage.setItem("tailgate-benchmark", record.id);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Benchmark could not start",
-      );
+      setError(describeError(err, "benchmark"));
     } finally {
       setBusy(false);
     }
@@ -75,54 +83,69 @@ export function Lab({ health }: { health: Health | null }) {
     benchmark?.source === "groq" &&
     benchmark.memory_backend === "hindsight" &&
     benchmark.status === "completed";
+  const realReady = Boolean(
+    health?.real_model_configured && health.memory_configured,
+  );
+  const missing = [
+    !health?.real_model_configured && "GROQ_API_KEY",
+    !health?.memory_configured && "HINDSIGHT_API_KEY",
+  ].filter(Boolean);
+
   return (
-    <div className="lab-layout">
-      <div className="panel lab-hero">
+    <div className="lab">
+      <section className="panel lab-hero" aria-labelledby={`${ids}-hero`}>
         <div>
-          <span className="eyebrow violet-text">MEASURE. DON’T CLAIM.</span>
-          <h2>
-            Does remembering
-            <br />
-            make a difference?
-          </h2>
+          <span className="eyebrow violet-text">Measure. Don’t claim.</span>
+          <h2 id={`${ids}-hero`}>Does remembering make a difference?</h2>
           <p>
-            Same model. Same scenario. Same budget.
-            <br />
-            The only difference is access to verified experience.
+            Same model. Same scenario. Same budget. The only difference is
+            access to verified experience.
           </p>
         </div>
-        <div className="comparison-symbol">
+        <div className="comparison-symbol" aria-hidden="true">
           <span>OFF</span>
-          <ArrowRight size={28} />
+          <ArrowRight size={26} />
           <b>ON</b>
         </div>
-      </div>
-      <div className="panel metric-panel">
-        <div className="panel-heading">
-          <FlaskConical className="violet-text" size={21} />
+      </section>
+
+      <section className="panel metric-panel" aria-labelledby={`${ids}-table`}>
+        <div className="metric-head">
+          <FlaskConical className="violet-text" size={22} aria-hidden="true" />
           <div>
-            <h3>Memory OFF vs Memory ON</h3>
+            <h3 id={`${ids}-table`}>Memory OFF vs Memory ON</h3>
             <p>
               {real
                 ? "Real model · mean [min, max] across recorded repetitions"
-                : "Unmeasured model performance. No synthetic improvement claims."}
+                : "Nothing has been measured with a real model yet."}
             </p>
           </div>
           <span className={`badge ${real ? "emerald" : "amber"}`}>
-            {real ? "MEASURED" : "AWAITING EVIDENCE"}
+            {real ? "Measured" : "Awaiting evidence"}
           </span>
         </div>
+        {!real && (
+          <p className="why-tbd">
+            <Info size={16} aria-hidden="true" />
+            TBD means not measured. These cells fill only from a real Groq model
+            run against real Hindsight, with every raw record saved. Scripted
+            runs test the harness and never fill them.
+          </p>
+        )}
         <div className="table-scroll">
           <table>
+            <caption className="sr-only">
+              Memory OFF compared with Memory ON for seven evaluation metrics
+            </caption>
             <thead>
               <tr>
-                <th>Evaluation metric</th>
-                <th>
-                  <span className="dot muted-bg" />
+                <th scope="col">Evaluation metric</th>
+                <th scope="col">
+                  <span className="dot off" aria-hidden="true" />
                   Memory OFF
                 </th>
-                <th>
-                  <span className="dot violet-bg" />
+                <th scope="col">
+                  <span className="dot on" aria-hidden="true" />
                   Memory ON
                 </th>
               </tr>
@@ -130,7 +153,7 @@ export function Lab({ health }: { health: Health | null }) {
             <tbody>
               {metrics.map(([key, label]) => (
                 <tr key={key}>
-                  <td>{label}</td>
+                  <th scope="row">{label}</th>
                   <td className={real ? "" : "tbd"}>
                     {formatMetric(real ? benchmark.summary?.off[key] : null)}
                   </td>
@@ -146,12 +169,13 @@ export function Lab({ health }: { health: Health | null }) {
           Source:{" "}
           {real
             ? benchmark.id
-            : "TBD · a real Groq + Hindsight experiment is required"}
+            : "none yet · a real Groq + Hindsight experiment is required"}
         </p>
-      </div>
-      <div className="panel experiment-panel">
-        <div>
-          <h3>Reproduce the experiment.</h3>
+      </section>
+
+      <section className="panel experiment" aria-labelledby={`${ids}-exp`}>
+        <div className="experiment-copy">
+          <h3 id={`${ids}-exp`}>Reproduce the experiment.</h3>
           <p>
             E-commerce seeds the lesson. Ticket booking tests transfer. Every
             raw run is saved, including failures.
@@ -160,57 +184,90 @@ export function Lab({ health }: { health: Health | null }) {
         <div className="experiment-actions">
           <button
             className="primary"
-            disabled={
-              !health?.real_model_configured ||
-              !health.memory_configured ||
-              busy ||
-              pending
-            }
+            disabled={!realReady || busy || pending}
+            aria-describedby={`${ids}-why`}
             onClick={() => void start("groq")}
           >
             Run real benchmark
-            <ArrowRight size={16} />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
           <button
             className="secondary"
-            disabled={!health || busy || pending}
+            disabled={!online || busy || pending}
             onClick={() => void start("scripted")}
           >
             Test scripted harness
           </button>
         </div>
+        <p className="field-help" id={`${ids}-why`}>
+          {!online
+            ? "Both buttons need the backend, which is offline right now."
+            : realReady
+              ? "The real benchmark calls Groq and Hindsight and takes a while. Every repetition is saved under results/."
+              : `The real benchmark is unavailable: this server lacks ${missing.join(" and ")}. The scripted harness only checks the plumbing.`}
+        </p>
         <form
+          className="load-benchmark"
           onSubmit={(event) => {
             event.preventDefault();
             void load();
           }}
-          className="load-benchmark"
         >
-          <input
-            aria-label="Benchmark ID"
-            placeholder="Load a recorded benchmark ID"
-            value={id}
-            onChange={(event) => setId(event.target.value)}
-          />
-          <button className="secondary" disabled={!id || busy || pending}>
+          <div>
+            <label htmlFor={`${ids}-id`}>Load a recorded benchmark</label>
+            <input
+              id={`${ids}-id`}
+              placeholder="Benchmark ID, e.g. groq-… or scripted-…"
+              value={id}
+              onChange={(event) => setId(event.target.value)}
+            />
+          </div>
+          <button
+            className="secondary"
+            disabled={!id || !online || busy || pending}
+          >
             Load evidence
           </button>
         </form>
-        {benchmark && (
-          <p className="notice">
+        {pending && (
+          <p className="progress" role="status">
+            <Loader size={16} aria-hidden="true" className="spin" />
+            Benchmark {benchmark?.status}… checking once a second.
+          </p>
+        )}
+        {benchmark && !pending && (
+          <p className="notice" role="status">
             {benchmark.source === "scripted" &&
               "SCRIPTED · not model output or memory-improvement evidence. "}
-            {benchmark.status}
+            Status: {benchmark.status}
             {benchmark.notice ? ` · ${benchmark.notice}` : ""}
-            {benchmark.error ? ` · ${benchmark.error}` : ""}
           </p>
+        )}
+        {benchmark?.error && (
+          <div className="alert" role="alert">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <div>
+              <strong>The benchmark did not complete</strong>
+              <p>{benchmark.error}</p>
+            </div>
+          </div>
         )}
         {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
+          <div className="alert" role="alert">
+            {error.offline ? (
+              <CloudOff size={18} aria-hidden="true" />
+            ) : (
+              <TriangleAlert size={18} aria-hidden="true" />
+            )}
+            <div>
+              <strong>{error.title}</strong>
+              <p>
+                {error.message} {error.hint}
+              </p>
+            </div>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

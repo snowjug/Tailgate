@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+import { recordedStory } from "../replay";
+import { CHAPTER_HOLD_MS, dwell, revealDelay } from "./pacing";
+import {
+  emptySession,
+  isFinished,
+  mergeEvents,
+  newChapter,
+  sessionReducer,
+  type Session,
+} from "./session";
+
+const [ecommerce, ticketing] = recordedStory();
+
+function started(): Session {
+  return sessionReducer(emptySession, {
+    type: "begin",
+    origin: "recorded",
+    story: true,
+    chapters: [
+      newChapter("ecommerce", "E-commerce", { record: ecommerce }),
+      newChapter("ticketing", "Ticket booking", { record: ticketing }),
+    ],
+  });
+}
+
+describe("pacing", () => {
+  const events = ecommerce.events;
+
+  it("holds each step for roughly 600-900 ms and never longer than a beat", () => {
+    for (const event of events.slice(0, -1)) {
+      expect(dwell(event, undefined)).toBeLessThanOrEqual(900);
+      expect(dwell(event, undefined)).toBeGreaterThanOrEqual(0);
+    }
+    expect(CHAPTER_HOLD_MS).toBeGreaterThan(900);
+  });
+
+  it("waits out the remaining hold for a burst but never delays a late event", () => {
+    const first = events.findIndex((event) => event.kind === "test_result");
+    const revealed = first + 1;
+    const hold = dwell(events[first], events[first + 1]);
+    expect(revealDelay(events, revealed, 1000, 1000)).toBe(hold);
+    expect(revealDelay(events, revealed, 1000, 1000 + hold - 200)).toBe(200);
+    expect(revealDelay(events, revealed, 1000, 60_000)).toBe(0);
+  });
+
+  it("shows the first event immediately and has nothing to wait for at the end", () => {
+    expect(revealDelay(events, 0, 0, 5)).toBe(0);
+    expect(revealDelay(events, events.length, 0, 5)).toBe(0);
+  });
+});
+
+describe("sessionReducer", () => {
+  it("reveals one paced step at a time and never past what has arrived", () => {
+    let state = started();
+    state = sessionReducer(state, { type: "reveal", index: 0, upTo: 3 });
+    expect(state.chapters[0].revealed).toBe(3);
+    state = sessionReducer(state, { type: "reveal", index: 0, upTo: 2 });
+    expect(state.chapters[0].revealed).toBe(3);
+    state = sessionReducer(state, { type: "reveal", index: 0, upTo: 9999 });
+    expect(state.chapters[0].revealed).toBe(ecommerce.events.length);
+    expect(isFinished(state.chapters[0])).toBe(true);
+    expect(isFinished(state.chapters[1])).toBe(false);
+  });
+
+  it("skip jumps a recorded story straight to the end of the last chapter", () => {
+    const state = sessionReducer(
+      sessionReducer(started(), { type: "pause", paused: true }),
+      { type: "skip" },
+    );
+    expect(state.fast).toBe(true);
+    expect(state.paused).toBe(false);
+    expect(state.active).toBe(1);
+    expect(state.chapters.every(isFinished)).toBe(true);
+  });
+
+  it("skip on a live run only fast-forwards the chapter being watched", () => {
+    let state = sessionReducer(emptySession, {
+      type: "begin",
+      origin: "live",
+      story: true,
+      chapters: [
+        newChapter("a", "A", { record: { ...ecommerce, status: "running" } }),
+        newChapter("b", "B"),
+      ],
+    });
+    state = sessionReducer(state, { type: "skip" });
+    expect(state.fast).toBe(true);
+    expect(state.active).toBe(0);
+    expect(state.chapters[0].revealed).toBe(ecommerce.events.length);
+    expect(state.chapters[1].revealed).toBe(0);
+  });
+
+  it("merges streamed events by sequence without duplicates", () => {
+    const head = ecommerce.events.slice(0, 3);
+    const merged = mergeEvents(head, [
+      head[2],
+      ...ecommerce.events.slice(3, 5),
+    ]);
+    expect(merged.map((event) => event.sequence)).toEqual([0, 1, 2, 3, 4]);
+
+    let state = sessionReducer(emptySession, {
+      type: "begin",
+      origin: "live",
+      story: false,
+      chapters: [newChapter("run", "Run")],
+    });
+    state = sessionReducer(state, {
+      type: "attach",
+      index: 0,
+      record: { ...ecommerce, status: "queued", events: [] },
+    });
+    expect(state.chapters[0].liveId).toBe(ecommerce.id);
+    state = sessionReducer(state, {
+      type: "events",
+      index: 0,
+      events: [ecommerce.events[1], ecommerce.events[0]],
+    });
+    expect(state.chapters[0].record?.events.map((e) => e.sequence)).toEqual([
+      0, 1,
+    ]);
+  });
+
+  it("only selects chapters that exist and have started", () => {
+    let state = sessionReducer(emptySession, {
+      type: "begin",
+      origin: "live",
+      story: true,
+      chapters: [
+        newChapter("a", "A", { record: ecommerce }),
+        newChapter("b", "B"),
+      ],
+    });
+    state = sessionReducer(state, { type: "select", index: 1 });
+    expect(state.active).toBe(0);
+    state = sessionReducer(state, { type: "starting", index: 1 });
+    state = sessionReducer(state, { type: "select", index: 1 });
+    expect(state.active).toBe(1);
+    state = sessionReducer(state, { type: "pause", paused: true });
+    expect(state.paused).toBe(true);
+  });
+
+  it("auto-play follows the story forward but browsing back never drags the viewer on", () => {
+    let state = started();
+    expect(state.frontier).toBe(0);
+    state = sessionReducer(state, { type: "advance", index: 1 });
+    expect([state.active, state.frontier]).toEqual([1, 1]);
+    state = sessionReducer(state, { type: "select", index: 0 });
+    expect([state.active, state.frontier]).toEqual([0, 1]);
+    state = sessionReducer(state, { type: "skip" });
+    expect([state.active, state.frontier]).toEqual([1, 1]);
+  });
+});

@@ -1,0 +1,37 @@
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+
+  /* Brand palette. Amber is reserved for TBD. */
+  --bg: #0a1019;
+  --cyan: #22d3ee;
+  --rose: #f43f5e;
+  --violet: #8b5cf6;
+  --emerald: #10b981;
+  --amber: #f59e0b;
+
+  /* Surfaces */
+  --bg-raised: #0d1522;
+  --panel: #111b2b;
+  --inset: #0b121e;
+  --line: #25344a;
+  --control: #5d7195;
+
+  /* Text: every pair is checked against WCAG AA in contrast.test.ts */
+  --text: #e8eef7;
+  --text-2: #b9c5d6;
+  --muted: #97a6bb;
+  --on-cyan: #04222b;
+
+  /* Brand colours lightened where they are used as small text */
+  --rose-text: #fb7185;
+  --violet-text: #a78bfa;
+  --emerald-text: #34d399;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cyan);
+}

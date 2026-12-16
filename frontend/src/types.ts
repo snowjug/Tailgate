@@ -27,6 +27,7 @@ export interface TestResult {
   passed: boolean;
   invariant: string;
   evidence: Record<string, string | number | boolean>;
+  violations?: string[];
   trace: string[];
   seed: number;
   countermeasures: string[];
@@ -50,17 +51,25 @@ export interface Experience {
   test_id: string;
 }
 
+export interface Attack {
+  test_ids: string[];
+  hypothesis: string;
+  rationale: string;
+}
+
+export interface Consequence {
+  label: "hypothetical";
+  stakeholders: { stakeholder: string; consequence: string }[];
+}
+
 export interface Round {
   number: number;
   strategy: Strategy;
-  attack: { test_ids: string[]; hypothesis: string; rationale: string };
+  attack: Attack;
   results: TestResult[];
   revised_strategy: Strategy;
   regression: TestResult[];
-  consequences: {
-    label: "hypothetical";
-    stakeholders: { stakeholder: string; consequence: string }[];
-  }[];
+  consequences: Consequence[];
 }
 
 export interface RunRecord {

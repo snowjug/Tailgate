@@ -1,0 +1,220 @@
+import type {
+  Consequence,
+  Decision,
+  Experience,
+  Provider,
+  RunEvent,
+  RunRecord,
+  Strategy,
+  TestResult,
+} from "../types";
+import {
+  attackOf,
+  consequenceOf,
+  messageOf,
+  recalledOf,
+  resultOf,
+  resultsOf,
+  retainedOf,
+  roundOf,
+  strategyOf,
+} from "./events";
+
+export interface TestRow {
+  testId: string;
+  result: TestResult | null;
+  rerun: TestResult | null;
+}
+
+export interface RoundView {
+  number: number;
+  planVersion: number;
+  plan: Strategy;
+  hypothesis: string;
+  rationale: string;
+  tests: TestRow[];
+  consequences: Consequence[];
+  revision: Strategy | null;
+  added: string[];
+  regression: TestResult[] | null;
+}
+
+export type RunPhase =
+  "queued" | "running" | "completed" | "failed" | "interrupted";
+
+export interface RunView {
+  id: string;
+  request: Decision;
+  source: Provider;
+  model: string;
+  phase: RunPhase;
+  events: RunEvent[];
+  opening: Strategy | null;
+  recalled: { lessons: Experience[]; reflection: string } | null;
+  rounds: RoundView[];
+  retained: { experienceId: string; testId: string }[];
+  errors: string[];
+  report: RunRecord["report"] | null;
+  finalRegression: TestResult[];
+  finalPlan: Strategy | null;
+  planVersion: number;
+}
+
+function unique<T>(items: T[]): T[] {
+  return [...new Set(items)];
+}
+
+function phaseOf(
+  record: RunRecord,
+  revealed: number,
+  completion: RunEvent | undefined,
+): RunPhase {
+  if (completion)
+    return completion.data.status === "failed" ? "failed" : "completed";
+  const drained = revealed >= record.events.length;
+  if (drained && ["failed", "interrupted"].includes(record.status))
+    return record.status as RunPhase;
+  return revealed === 0 && record.status === "queued" ? "queued" : "running";
+}
+
+export function deriveRun(
+  record: RunRecord | null,
+  revealed: number,
+): RunView | null {
+  if (!record) return null;
+  const events = record.events.slice(0, revealed);
+  const rounds: RoundView[] = [];
+  const retained: RunView["retained"] = [];
+  const errors: string[] = [];
+  let opening: Strategy | null = null;
+  let plan: Strategy | null = null;
+  let version = 0;
+  let recalled: RunView["recalled"] = null;
+  let report: RunView["report"] = null;
+  let latestRegression: TestResult[] = [];
+  let completion: RunEvent | undefined;
+
+  for (const event of events) {
+    const number = roundOf(event);
+    const round = rounds.find((entry) => entry.number === number);
+    switch (event.kind) {
+      case "recalled":
+        recalled = recalledOf(event);
+        break;
+      case "strategy": {
+        const strategy = strategyOf(event);
+        if (strategy) {
+          opening ??= strategy;
+          plan = strategy;
+          version = Math.max(version, 1);
+        }
+        break;
+      }
+      case "attack": {
+        const attack = attackOf(event);
+        if (attack && number !== null && plan) {
+          rounds.push({
+            number,
+            planVersion: version,
+            plan,
+            hypothesis: attack.hypothesis,
+            rationale: attack.rationale,
+            tests: attack.test_ids.map((testId) => ({
+              testId,
+              result: null,
+              rerun: null,
+            })),
+            consequences: [],
+            revision: null,
+            added: [],
+            regression: null,
+          });
+        }
+        break;
+      }
+      case "test_result": {
+        const result = resultOf(event);
+        if (!result || !round) break;
+        const row = round.tests.find(
+          (entry) => entry.testId === result.test_id,
+        );
+        if (row) row.result = result;
+        else round.tests.push({ testId: result.test_id, result, rerun: null });
+        break;
+      }
+      case "swarm": {
+        const consequence = consequenceOf(event);
+        if (consequence && round) round.consequences.push(consequence);
+        break;
+      }
+      case "revision": {
+        const revised = strategyOf(event);
+        if (revised && round && plan) {
+          const before = plan.countermeasures;
+          round.revision = revised;
+          round.added = revised.countermeasures.filter(
+            (id) => !before.includes(id),
+          );
+          plan = revised;
+          version += 1;
+        }
+        break;
+      }
+      case "regression": {
+        const results = resultsOf(event);
+        latestRegression = results;
+        if (!round) break;
+        round.regression = results;
+        for (const row of round.tests)
+          row.rerun =
+            results.find((entry) => entry.test_id === row.testId) ?? null;
+        break;
+      }
+      case "retained": {
+        const stored = retainedOf(event);
+        if (stored) retained.push(stored);
+        break;
+      }
+      case "error": {
+        const message = messageOf(event);
+        if (message) errors.push(message);
+        break;
+      }
+      case "completed": {
+        completion = event;
+        const value = event.data.report;
+        if (typeof value === "object" && value !== null)
+          report = value as RunRecord["report"];
+        const failure = messageOf(event);
+        if (failure) errors.push(failure);
+        break;
+      }
+    }
+  }
+
+  const complete = completion !== undefined;
+  const settled =
+    revealed >= record.events.length &&
+    ["failed", "interrupted"].includes(record.status);
+  if (complete || settled) errors.push(...record.errors);
+  return {
+    id: record.id,
+    request: record.request,
+    source: record.source,
+    model: record.model,
+    phase: phaseOf(record, revealed, completion),
+    events,
+    opening,
+    recalled,
+    rounds,
+    retained,
+    errors: unique(errors),
+    report,
+    finalRegression:
+      complete && record.final_regression?.length
+        ? record.final_regression
+        : latestRegression,
+    finalPlan: complete ? (record.final_strategy ?? plan) : plan,
+    planVersion: version,
+  };
+}
