@@ -6,7 +6,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 
 | Milestone | State |
 |---|---|
-| M0 Skeleton | not started |
+| M0 Skeleton | complete |
 | M1 Simulators and Verifier | not started |
 | M2 LLM, agents, orchestrator | not started |
 | M3 Hindsight memory | not started |
@@ -25,4 +25,9 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 
 ## Log
 
-_No entries yet._
+### 2026-12-16 - M0 Skeleton
+
+- Added the Python package, environment-backed secret-safe settings, dependency manifest,
+  isolated virtual environment workflow, and `make install`, `lint`, `test`, `verify`, `dev`.
+- Validation: `make verify` passed; raw output: `results/verification/M0.log`.
+- Next: deterministic simulators and executable verifier scenarios (M1).

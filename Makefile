@@ -1,0 +1,22 @@
+PYTHON := .venv/bin/python
+
+.PHONY: install verify lint test dev frontend-check
+install:
+	python3 -m venv .venv
+	$(PYTHON) -m pip install -e '.[dev]'
+	@if [ -f frontend/package.json ]; then cd frontend && npm ci; fi
+
+lint:
+	.venv/bin/ruff check tailgate tests
+	.venv/bin/ruff format --check tailgate tests
+
+test:
+	$(PYTHON) -m pytest -m "not live"
+
+frontend-check:
+	@if [ -f frontend/package.json ]; then cd frontend && npm run verify; fi
+
+verify: lint test frontend-check
+
+dev:
+	$(PYTHON) -m uvicorn tailgate.api:app --host 0.0.0.0 --port 8000 --reload
