@@ -9,7 +9,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M0 Skeleton | complete |
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
-| M3 Hindsight memory | not started |
+| M3 Hindsight memory | complete, including live Hindsight round-trip |
 | M4 Benchmark | not started |
 | M5 API | not started |
 | M6 Frontend | not started |
@@ -29,7 +29,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 
 - Added the Python package, environment-backed secret-safe settings, dependency manifest,
   isolated virtual environment workflow, and `make install`, `lint`, `test`, `verify`, `dev`.
-- Validation: `make verify` passed; raw output: `results/verification/M0.log`.
+- Validation: `make verify` passed (1 test); raw output: `results/verification/M0.log`.
 - Next: deterministic simulators and executable verifier scenarios (M1).
 
 ### 2026-12-16 - M1 Simulators and Verifier
@@ -40,7 +40,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   Fix mappings are verifier-only documentation and are not agent prompt inputs.
 - Property tests cover baseline failures, minimal fixes, seed/order independence, and
   regressions after removing a previously working guarantee.
-- Validation: `make verify`; raw output: `results/verification/M1.log`.
+- Validation: `make verify` passed (28 tests); raw output: `results/verification/M1.log`.
 - Next: provider, roles, orchestration, event persistence (M2).
 
 ### 2026-12-16 - M2 LLM, agents, orchestrator
@@ -51,5 +51,18 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   reports unresolved/untested risks, and isolates provider/memory step errors.
 - SQLite stores complete run/event records and marks unfinished runs interrupted on restart.
 - The Historian boundary rejects invented evidence by replaying deterministic verification.
-- Validation: `make verify`; raw output: `results/verification/M2.log`.
+- Validation: `make verify` passed (34 tests); raw output: `results/verification/M2.log`.
 - Next: real Hindsight adapter and isolated live round-trip/filter tests (M3).
+
+### 2026-12-16 - M3 Hindsight memory
+
+- Implemented the installed Hindsight SDK's retain, recall, reflect, bank lifecycle and close APIs.
+- Every retained paragraph includes replay-validated evidence, fix additions (or unresolved),
+  seed/run/test metadata, verified/domain/failure tags, and a domain-neutral lesson.
+- Recall and reflection use strict verified-only filters; recall also checks returned tags.
+  Cross-domain recall deliberately does not restrict results to the new scenario's domain.
+- Validation: offline `make verify` and isolated real Hindsight test; raw records/logs under
+  `results/integration/` and `results/verification/M3*.log`.
+- Offline tests passed (37); live test passed (1), including retain, verified-only recall,
+  reflect, exclusion of a deliberately unverified document, and disposable-bank deletion.
+- Next: fair benchmark harness, derived metrics, guarded README updater (M4).
