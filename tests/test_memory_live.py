@@ -4,10 +4,13 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from groq_mock import MockGroq, groq
 
 from tailgate.agents.historian import Historian
+from tailgate.benchmark import Backends, BenchmarkRequest, run_pair
 from tailgate.config import Settings
 from tailgate.memory.hindsight import HindsightMemory
+from tailgate.models import Run
 from tailgate.verifier.catalog import REQUIRED_FIXES
 from tailgate.verifier.engine import execute
 
@@ -133,3 +136,32 @@ def test_real_api_transfers_verified_experience_across_runs(tmp_path):
             cleanup.delete_bank()
         finally:
             cleanup.close()
+
+
+def test_benchmark_pair_uses_real_hindsight_banks_with_a_mock_model_and_deletes_them(tmp_path):
+    settings = Settings()
+    if not settings.hindsight_api_key.get_secret_value():
+        pytest.skip("HINDSIGHT_API_KEY is absent")
+    identifier = f"live-pair-{uuid4().hex[:8]}"
+    backends = Backends(
+        "mock-transport",
+        "hindsight",
+        lambda seed: groq(MockGroq()),
+        lambda bank: HindsightMemory(bank, settings),
+    )
+    folder = tmp_path / identifier
+    folder.mkdir()
+    pair = run_pair(
+        identifier, folder, BenchmarkRequest(provider="groq", repetitions=5), backends, 0, 1
+    )
+    on = Run.model_validate_json((folder / pair["on"]).read_text())
+    assert on.lessons and on.retained and not on.errors
+    assert {lesson["domain"] for lesson in on.lessons} == {"ecommerce"}
+    for arm in ("off", "on"):
+        probe = HindsightMemory(f"tg-bench-{identifier}-0-1-{arm}", settings)
+        try:
+            with pytest.raises(Exception) as gone:
+                probe.recall("anything")
+            assert getattr(gone.value, "status", None) == 404
+        finally:
+            probe.close()

@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check browser demo
+.PHONY: install verify lint test dev frontend-check browser demo bench
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -26,3 +26,6 @@ browser:
 
 demo:
 	$(PYTHON) -m tailgate.demo
+
+bench:
+	$(PYTHON) -m tailgate.benchmark --provider groq --repetitions 5 --update-readme

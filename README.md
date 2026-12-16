@@ -665,16 +665,20 @@ stay local; never commit `.env`. Memory ON uses Hindsight; choosing Groq require
 its key and never silently falls back to scripted output.
 
 ```bash
-make dev                                           # Backend only; interactive API at /docs
-.venv/bin/python -m pytest -m live                   # Real isolated Hindsight integration
+make dev                                            # Backend only; interactive API at /docs
+make bench                                          # Real fair benchmark: 5 pairs, validate, update README table
+.venv/bin/python -m pytest -m live                  # Real isolated Hindsight integration
 .venv/bin/python -m tailgate.benchmark --provider scripted --repetitions 1
-.venv/bin/python -m tailgate.benchmark --provider groq --repetitions 5
-.venv/bin/python -m tailgate.benchmark --update-readme --benchmark-id REAL_BENCHMARK_ID
+.venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --validate
+.venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --update-readme
 ```
 
-The real benchmark requires both service credentials. It writes raw evidence
-under `results/`, uses disposable banks, and only publishes validated real-model
-mean/range results. Without a Groq key the README and Lab metrics remain `TBD`.
+`make bench` needs both service credentials and stops with a clear message, without
+creating any file, when one is missing. It writes raw evidence and SHA-256 checksums under
+`results/`, uses disposable banks, retries only infrastructure-invalid pairs (every discard is
+recorded in the manifest), re-validates the evidence, and only then publishes mean/range
+results. Mock-transport or scripted output is refused at that last step. Without a Groq key
+the README and Lab metrics remain `TBD`.
 The local demo is not an authenticated public deployment.
 
 See [progress and blockers](docs/PROGRESS.md), [API](docs/API.md),

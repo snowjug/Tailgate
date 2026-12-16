@@ -90,3 +90,49 @@ def test_api_executes_and_persists_labelled_scripted_benchmark(client):
         client.post("/api/benchmark", json={"provider": "groq", "repetitions": 5}).status_code
         == 503
     )
+
+
+def test_evidence_endpoint_publishes_nothing_unless_real_model_evidence_validates(client):
+    assert client.get("/api/evidence").json()["available"] is False
+    job = client.post("/api/benchmark", json={"provider": "scripted", "repetitions": 1}).json()
+    assert wait_for(client, f"/api/benchmark/{job['id']}")["status"] == "completed"
+    assert client.get("/api/evidence").json()["available"] is False
+
+
+class FakeMemory:
+    failure: Exception | None = None
+
+    def __init__(self, bank, settings):
+        pass
+
+    def recall(self, query):
+        if self.failure:
+            raise self.failure
+        return []
+
+    def close(self):
+        pass
+
+
+class Missing(Exception):
+    status = 404
+
+
+@pytest.mark.parametrize(
+    "failure,expected",
+    [(None, 200), (Missing(), 200), (RuntimeError("secret detail"), 503)],
+)
+def test_memory_endpoint_distinguishes_an_empty_vault_from_an_outage(
+    tmp_path, monkeypatch, failure, expected
+):
+    FakeMemory.failure = failure
+    monkeypatch.setattr("tailgate.api.HindsightMemory", FakeMemory)
+    settings = Settings(
+        runs_dir=tmp_path / "runs", results_dir=tmp_path / "results", hindsight_api_key="k"
+    )
+    with TestClient(create_app(settings)) as keyed:
+        response = keyed.get("/api/memory")
+    assert response.status_code == expected
+    assert "secret detail" not in response.text
+    if expected == 200:
+        assert response.json()["available"] is True and response.json()["experiences"] == []

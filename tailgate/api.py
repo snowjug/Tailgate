@@ -9,7 +9,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from tailgate.benchmark import BenchmarkRequest, run_benchmark
+from tailgate.benchmark import BenchmarkRequest, run_benchmark, validate_evidence
 from tailgate.config import Settings
 from tailgate.llm.groq import GroqLLM
 from tailgate.llm.scripted import ScriptedLLM
@@ -154,20 +154,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not config.hindsight_api_key.get_secret_value():
             return {"available": False, "experiences": [], "reason": "HINDSIGHT_API_KEY is absent."}
         memory = HindsightMemory(config.hindsight_bank, config)
+        bank = {"bank": config.hindsight_bank, "source": "hindsight"}
         try:
             lessons = memory.recall(query)
-            return {
-                "available": True,
-                "bank": config.hindsight_bank,
-                "source": "hindsight",
-                "experiences": [lesson.model_dump() for lesson in lessons],
-            }
-        except Exception:
+            return {"available": True, **bank, "experiences": [x.model_dump() for x in lessons]}
+        except Exception as exc:
+            if getattr(exc, "status", None) == 404:
+                # The persistent bank is created by the first Memory ON run.
+                return {"available": True, **bank, "experiences": [], "bank_exists": False}
             raise HTTPException(
                 503, "Hindsight recall unavailable; no experiences were invented."
             ) from None
         finally:
             memory.close()
+
+    @app.get("/api/evidence")
+    def get_evidence() -> dict[str, object]:
+        """The newest benchmark that passes full validation as real-model evidence."""
+        newest: dict[str, object] | None = None
+        for path in sorted(config.results_dir.glob("*/manifest.json")):
+            try:
+                manifest = json.loads(path.read_text())
+                validate_evidence(path.parent)
+            except (ValueError, KeyError, TypeError, OSError):
+                continue
+            if newest is None or str(manifest["created_at"]) > str(newest["created_at"]):
+                newest = manifest
+        if newest is None:
+            return {
+                "available": False,
+                "reason": "No validated real-model benchmark is published under results/.",
+            }
+        return {"available": True, "benchmark": newest}
 
     def execute_benchmark(job_id: str, benchmark: BenchmarkRequest) -> None:
         store.save_benchmark(job_id, {"id": job_id, "status": "running"})
