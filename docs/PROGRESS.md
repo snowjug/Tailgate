@@ -10,7 +10,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
-| M4 Benchmark | harness, pacing and resume complete; the real run is described under "Benchmark status" |
+| M4 Benchmark | complete: harness, pacing, resume and one real run (5 paired repetitions, see "Benchmark status") |
 | M5 API | complete |
 | M6 Frontend | complete |
 | M7 Polish | complete |
@@ -180,7 +180,18 @@ disposable bank. Interrupting (Ctrl-C or SIGTERM) marks the manifest `paused`.
 five repetitions fit in about 85 to 90 requests. One real Strategist call (calibration) showed 100 requests per day and
 8,000 tokens per minute.
 
-**Status**: see the latest entry of the log below.
+**Status: measured.** `make bench` ran on 2026-12-16 (17:49 to 17:57 UTC): `openai/gpt-oss-120b`, 5 paired
+repetitions, 112 model requests, 0 discarded attempts, validated by `validate_evidence`; raw records and checksums in
+`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`, write-up in [BENCHMARK.md](BENCHMARK.md). The README table and note were
+written by the tool from that evidence. Result (mean [min, max], OFF vs ON): known failure modes 4 [4, 4] vs 2 [2, 2];
+failure detection rate 0.853 [0.667, 1] vs 0.58 [0.5, 0.6]; cross-domain transfer 0 vs 1; regression tests passed
+3.4 [3, 4] vs 2.8 [2, 3]; rounds required `TBD` (censored). **Memory ON did not outperform OFF**: it transferred the
+lesson in round 1 but then re-tested tests the orchestrator already re-runs, so it explored fewer distinct failure modes.
+Caveats: temperature 0 (repetitions are nearly identical), one model, small sample. No prompt, seed or catalog was changed
+after seeing the numbers. 39 of the 112 requests were retries or repair prompts that this code version did not count;
+later commits count rate limits, server errors, network errors and repairs per benchmark.
+The provider refilled faster than the owner's 14.4-minute estimate (header at 26 of 100 after 112 requests in 8 minutes);
+the pacer follows the headers, so it adapts either way.
 
 ## Phase 2: audit, harden and elevate
 
@@ -205,6 +216,10 @@ is now locked in by a test.
 | LLM resilience: 429, 5xx, timeouts, invalid JSON, schema violations, tool-call errors | **gaps**: timeouts and connection errors were never retried, `Retry-After` was ignored, HTTP 400 `tool_use_failed` (Groq's function-calling error) aborted the step, a non-JSON 200 body or an empty `choices` list skipped the repair prompt, fenced JSON was rejected, and one failed first Strategist call failed the whole run. Now: classified `ProviderError`/`InvalidCompletion`, bounded exponential backoff with `Retry-After` (cap 30 s), tolerant JSON extraction, the rejected generation fed to the repair prompt, 2 repairs per model, then the fallback model, then a recorded `StepError` with no response bodies or keys; a failed first Strategist step degrades to the unmodified baseline plan and is recorded | `tests/test_llm.py` (httpx mock transports): 14 fault kinds injected at every request position of a full run leave the verified outcome unchanged, plus outage, role-loss and secret-leak tests | b010873 |
 | Benchmark readiness: `make bench` runs the full fair benchmark, writes raw evidence, validates it, updates the README only from real-model evidence | **gaps**: no `make bench`; one infrastructure hiccup (a fallback-model call or a recorded error) failed a whole multi-hour run; evidence could be edited after the fact; the CLI ignored `--benchmark-id` when running and printed tracebacks without keys. Now: `make bench` (5 pairs) with explicit evidence classes (`real-model`, `mock-transport`, `scripted`), SHA-256 checksums of every record, bounded per-repetition retries where each discarded attempt and its reason stay in the manifest and `discarded/`, a separate `--validate` step (checksums, seeds, fairness, same-model, error-free) that must pass before the README is touched, `GET /api/evidence` for the Lab, and a clear exit-2 message without keys | `tests/test_bench_pipeline.py`: the whole pipeline over a labelled mock Groq transport (5 fair pairs, tamper detection, mock evidence refused at the README step, scratch README rewritten only in metric cells and marked `(mock)`, CLI refusal without credentials, retry/discard bookkeeping); `tests/test_memory_live.py::test_benchmark_pair_uses_real_hindsight_banks_with_a_mock_model_and_deletes_them` (real Hindsight, mock model, banks confirmed deleted). README cells stay `TBD`: no `GROQ_API_KEY` | 8be3c13 |
 | Hindsight is used for more than retain/recall | **gap**: only retain, tag-filtered recall and reflect. Now: bank missions (reflect, retain, observations) and dispositions at creation, observation consolidation enabled, one idempotent `verified-only` directive applied to every reflection, reflection over world, experience and observation facts, stable document ids so a repeated executed failure upserts instead of duplicating, and a tag allowlist that drops any recalled fact carrying a foreign tag (for example a consolidation that merged verified and unverified sources) | unit tests in `tests/test_memory.py`; live (`pytest -m live`): bank config accepted, exactly one directive after repeated `create_bank`, re-retain replaces the document's facts (metadata shows only the latest run), observations are produced and carry the `verified` tag | 09dc706 |
+| Quota-aware real-model operation (about 100 requests per day, 8,000 tokens per minute, no qwen) | **gap**: no pacing, a rate limit counted as a failed attempt, a fixed qwen fallback, and every benchmark run spent requests on a seeding run for the arm that never reads memory plus Swarm and reflection calls. Now: a header-driven pacer with a 15-request reserve and shared state, `model_not_found` skips a model, a configurable fallback chain, ON-only seeding, no Swarm/reflect, baseline start, early stop, compact prompts, deterministic normalisers, and resumable checkpoints | `tests/test_pacer.py`; `tests/test_bench_pipeline.py` (a quota-simulating server answers 429 to any over-budget request: zero 429s, reserve never spent, an interrupted run resumes to identical metrics); `tests/test_orchestrator.py` (a process death at every call, resume without repeating calls) | 87ce820, 45415a1 |
+| Real measured benchmark | measured once (n = 5, honest negative result for Memory ON), published only through the evidence gate | `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`, [BENCHMARK.md](BENCHMARK.md) | 6ce7d16 |
+| UX: what Nemesis is doing now, why a test failed, story in 60 seconds, states, keyboard, contrast | **gap** (static log, raw JSON evidence, no live status): sticky live status, story ribbon, violated-clause evidence with before/after, designed empty, loading and error states, AA-tested tokens, 73 unit tests and 5 browser smoke tests | `frontend/`, `docs/SCREENSHOTS.md` | 73341be |
+| CI | **gap**: none. GitHub Actions runs `make verify` (lint, offline tests, build, browser smoke), no secrets | run 49864925867 green via the public API | 37b8b2e |
 | The unverified path is impossible by construction | holds, now guarded: forged objects built with `model_construct` are revalidated at the adapter, and an AST test fails if any code other than `HindsightMemory.retain` writes document content to the SDK or any other module imports the SDK | `test_adapter_revalidates_objects_built_without_validation`, `test_document_content_reaches_hindsight_only_through_the_verified_retain_method` | bf25122 |
 | Memory ON and OFF differ only in the recalled-lessons section | holds, now proven: every prompt of both arms is compared; the OFF arm never reads a populated memory | `test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section` | - |
 
