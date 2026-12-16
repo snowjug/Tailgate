@@ -616,11 +616,11 @@ The first domains are **e-commerce** and **ticket booking**. The architecture is
 - [x] Concept, architecture, demo script and benchmark protocol defined
 - [x] Brand identity: logo and banner
 - [x] 80-second explainer video, rendered from code
-- [ ] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
-- [ ] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
+- [x] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
+- [x] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
 - [ ] **Memory Benchmark:** measured Memory ON vs OFF comparison
-- [ ] E-commerce and ticket-booking scenarios end to end
-- [ ] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
+- [x] E-commerce and ticket-booking scenarios end to end
+- [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [ ] More domains: software engineering, DevOps, banking operations, aviation, logistics, business strategy
 
 <br>
@@ -640,6 +640,45 @@ Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Sta
 | Real-world impact | 10% | [The problem](#problem) · [Roadmap](#roadmap) |
 
 <br>
+
+## Getting started
+
+Requires Python 3.12+, Node 22.12+ and npm. From the repository root on `dev`:
+
+```bash
+make install
+make browser     # Chromium + Linux libraries for the browser checks; may require sudo
+make verify      # Python lint/tests, frontend lint/tests/typecheck/build, browser smoke
+make demo        # Starts the API and frontend; Ctrl+C stops both owned services
+```
+
+Open <http://localhost:5173>. **Recorded demo** works without a model, memory
+credentials, or a backend. **Enter the arena** runs the real deterministic
+Verifier through the local API, with clearly labelled scripted agents by default.
+Scripted outputs are not model reasoning or memory-improvement evidence.
+To run only the offline frontend: `cd frontend && npm run dev`.
+
+For real providers, copy `.env.example` to `.env` if it does not already exist
+and configure `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK`, and
+`GROQ_API_KEY`. Existing exported environment variables take precedence. Secrets
+stay local; never commit `.env`. Memory ON uses Hindsight; choosing Groq requires
+its key and never silently falls back to scripted output.
+
+```bash
+make dev                                           # Backend only; interactive API at /docs
+.venv/bin/python -m pytest -m live                   # Real isolated Hindsight integration
+.venv/bin/python -m tailgate.benchmark --provider scripted --repetitions 1
+.venv/bin/python -m tailgate.benchmark --provider groq --repetitions 5
+.venv/bin/python -m tailgate.benchmark --update-readme --benchmark-id REAL_BENCHMARK_ID
+```
+
+The real benchmark requires both service credentials. It writes raw evidence
+under `results/`, uses disposable banks, and only publishes validated real-model
+mean/range results. Without a Groq key the README and Lab metrics remain `TBD`.
+The local demo is not an authenticated public deployment.
+
+See [progress and blockers](docs/PROGRESS.md), [API](docs/API.md),
+[architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
 
 ## 💬 The pitch
 

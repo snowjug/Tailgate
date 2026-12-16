@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-12-16T15:39:27.749Z",
+  "source": "live-browser-against-local-api",
+  "provider": "scripted",
+  "run_id": "02efabd72c8d4b67b9364485aacb439d",
+  "run_status": "completed",
+  "executed_final_checks": 3,
+  "final_checks_passed": 3,
+  "unmeasured_cells_tbd": true,
+  "mobile_no_horizontal_overflow": true,
+  "page_errors": [],
+  "screenshots": [
+    "decision-studio",
+    "simulation-arena",
+    "battle-room",
+    "memory-vault",
+    "intelligence-lab",
+    "mobile-studio"
+  ]
+}

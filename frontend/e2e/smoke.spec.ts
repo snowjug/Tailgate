@@ -19,6 +19,7 @@ test("offline replay works across the five product screens without a backend", a
     { timeout: 15000 },
   );
   await expect(page.locator(".react-flow__node")).not.toHaveCount(0);
+  await expect(page.locator(".react-flow__node").last()).toBeVisible();
   await page.getByRole("button", { name: "Battle Room", exact: true }).click();
   await expect(
     page.getByText("EC-LOAD-TIMEOUT", { exact: true }).first(),

@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check
+.PHONY: install verify lint test dev frontend-check browser demo
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -20,3 +20,9 @@ verify: lint test frontend-check
 
 dev:
 	$(PYTHON) -m uvicorn tailgate.api:app --host 0.0.0.0 --port 8000 --reload
+
+browser:
+	cd frontend && npx playwright install --with-deps chromium
+
+demo:
+	$(PYTHON) -m tailgate.demo

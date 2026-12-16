@@ -118,13 +118,23 @@ export function Vault({
             </div>
             <h3>{experience.lesson}</h3>
             <p>{experience.text}</p>
-            <div className="transfer-link">
-              <span>{experience.domain}</span>
-              <ArrowRight size={17} />
-              <span>
-                {experience.domain === "ecommerce" ? "ticketing" : "ecommerce"}
-              </span>
-            </div>
+            {[
+              "async-payment-after-reservation-expiry",
+              "duplicate-event",
+            ].includes(experience.failure_class) && (
+              <div
+                className="transfer-link"
+                title="Shared catalog failure class; applicability remains a hypothesis until executed."
+              >
+                <span>{experience.domain}</span>
+                <ArrowRight size={17} />
+                <span>
+                  {experience.domain === "ecommerce"
+                    ? "ticketing"
+                    : "ecommerce"}
+                </span>
+              </div>
+            )}
             <div className="memory-meta">
               <span>{experience.failure_class}</span>
               <code>{experience.test_id || experience.id}</code>

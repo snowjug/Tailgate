@@ -13,7 +13,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M4 Benchmark | harness complete; real model evidence blocked |
 | M5 API | complete |
 | M6 Frontend | complete |
-| M7 Polish | not started |
+| M7 Polish | complete |
 
 ## Blockers
 
@@ -22,6 +22,10 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 ## Decisions
 
 - Hindsight Cloud (`https://api.hindsight.ai`) is the memory backend; the key is supplied through the environment.
+- The verifier models synthetic systems, not production load; only its supported catalog is executable.
+- Scripted agents and in-process benchmark memory are labelled fixtures, never real-model evidence.
+- The app uses a single local API worker, SQLite snapshots, and reconnectable persisted SSE.
+- Screenshots live in `docs/screenshots/`, leaving the protected design assets and video untouched.
 
 ## Log
 
@@ -108,3 +112,35 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   dependency was updated before commit to resolve its installation audit findings.
 - Verified: 44 Python tests, 4 Vitest tests, and 1 Playwright test (counts from the M6 log).
 - Next: running demo, screenshots outside protected assets, final architecture/setup docs (M7).
+
+### 2026-12-16 - M7 Polish
+
+- Added `make demo`: readiness-checked owned API/frontend processes, port-collision refusal,
+  graceful shutdown, and `make browser` for reproducible browser prerequisites.
+- Added README Getting started using exercised commands, architecture/trust-boundary docs,
+  and real UI screenshots under `docs/screenshots/` (protected asset/video files untouched).
+- Exercised the running browser through live API submission, SSE updates, final regressions,
+  replay transfer, evidence gating, and mobile layout. Raw record/assertions: `results/demo/`.
+- The final live tests also verified memory across newly opened SDK clients and real
+  API worker threads: e-commerce failures were retained, then recalled by a separate
+  ticketing run and the Memory Vault. Both disposable banks were deleted successfully.
+- Corrected the Vault so cross-domain links appear only for a shared supported failure
+  class, rather than implying every old lesson has a matching target-domain test.
+- Ticked only the implemented roadmap items. The measured benchmark remains unchecked
+  because no Groq credential was supplied; the additional-domain roadmap is also unchanged.
+- Final validation: `make verify` passed: 44 Python tests, 5 Vitest tests, 1 Playwright
+  offline/mobile smoke, frontend strict typecheck/build and both stacks' lint/format checks.
+  Raw log: `results/verification/M7.log`.
+- Real Hindsight tests: 2 passed (`results/verification/M7-live.log`), with raw service/run
+  records under `results/integration/`. Dependency audit has no reported vulnerabilities
+  (`results/verification/M7-npm-audit.json`). Upstream SDK/TestClient deprecation warnings
+  remain non-fatal and are visible in the raw logs.
+- All implementation milestones are delivered. The only outstanding evidence milestone
+  is the real-model benchmark, blocked by the absent Groq key; no outcome was fabricated.
+
+## Running the demo
+
+Use `make install`, `make browser`, `make verify`, then `make demo`.
+The UI is at <http://localhost:5173>, API docs at <http://localhost:8000/docs>.
+The build agent leaves the responsive demo running for review. The README's Getting started
+section documents offline replay, real-provider setup, and benchmark reproduction.

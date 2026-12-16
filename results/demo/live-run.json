@@ -1,0 +1,1177 @@
+{
+  "id": "02efabd72c8d4b67b9364485aacb439d",
+  "created_at": "2026-12-16T15:39:20.226971+00:00",
+  "completed_at": "2026-12-16T15:39:21.201129+00:00",
+  "request": {
+    "decision": "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
+    "objectives": "Maximize successful orders while keeping payment and allocation states consistent.",
+    "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+    "domain": "ecommerce",
+    "memory": false,
+    "provider": "scripted",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2
+  },
+  "source": "scripted",
+  "model": "scripted",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-LOAD-TIMEOUT"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.9,
+            "retries": 9000,
+            "valid": false
+          },
+          "trace": [
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "trace": [
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-RESERVATION-EXPIRY"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "allocations": 2,
+            "refunded": false,
+            "payment_state_consistent": false,
+            "valid": false
+          },
+          "trace": [
+            "1.0000: hold expires and stock returns",
+            "2.0000: another customer buys returned stock",
+            "3.6394: late payment confirmation"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "trace": [
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "allocations": 1,
+            "refunded": true,
+            "payment_state_consistent": true,
+            "valid": true
+          },
+          "trace": [
+            "1.0000: hold expires and stock returns",
+            "2.0000: another customer buys returned stock",
+            "3.6394: late payment confirmation"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-DUPLICATE-CALLBACK"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "orders": 3,
+            "allocations": 2,
+            "valid": false
+          },
+          "trace": [
+            "0.6394: provider confirmation",
+            "0.6394: redelivery of identical event",
+            "0.6394: new event for same payment",
+            "1.6394: allocation worker A commits snapshot",
+            "1.6394: allocation worker B commits snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_reservation_updates",
+          "capacity_increase",
+          "dedupe_events",
+          "idempotency_keys",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "trace": [
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "allocations": 1,
+            "refunded": true,
+            "payment_state_consistent": true,
+            "valid": true
+          },
+          "trace": [
+            "1.0000: hold expires and stock returns",
+            "2.0000: another customer buys returned stock",
+            "3.6394: late payment confirmation"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "orders": 1,
+            "allocations": 1,
+            "valid": true
+          },
+          "trace": [
+            "0.6394: provider confirmation",
+            "0.6394: redelivery of identical event",
+            "0.6394: new event for same payment",
+            "1.6394: allocation worker A commits snapshot",
+            "1.6394: allocation worker B commits snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-16T15:39:20.233434+00:00",
+      "data": {
+        "source": "scripted",
+        "model": "scripted",
+        "request": {
+          "decision": "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
+          "objectives": "Maximize successful orders while keeping payment and allocation states consistent.",
+          "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+          "domain": "ecommerce",
+          "memory": false,
+          "provider": "scripted",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "strategy",
+      "timestamp": "2026-12-16T15:39:20.242786+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "attack",
+      "timestamp": "2026-12-16T15:39:20.250181+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "EC-LOAD-TIMEOUT"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "test_result",
+      "timestamp": "2026-12-16T15:39:20.521625+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.9,
+            "retries": 9000,
+            "valid": false
+          },
+          "trace": [
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival",
+            "0.0000: payment arrival"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "swarm",
+      "timestamp": "2026-12-16T15:39:20.526555+00:00",
+      "data": {
+        "round": 1,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "revision",
+      "timestamp": "2026-12-16T15:39:20.530800+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "regression",
+      "timestamp": "2026-12-16T15:39:20.728257+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": true,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 4000,
+              "timeout_rate": 0,
+              "retries": 0,
+              "valid": true
+            },
+            "trace": [
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "capacity_increase",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "attack",
+      "timestamp": "2026-12-16T15:39:20.743195+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "EC-RESERVATION-EXPIRY"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-16T15:39:20.751182+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "allocations": 2,
+            "refunded": false,
+            "payment_state_consistent": false,
+            "valid": false
+          },
+          "trace": [
+            "1.0000: hold expires and stock returns",
+            "2.0000: another customer buys returned stock",
+            "3.6394: late payment confirmation"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "swarm",
+      "timestamp": "2026-12-16T15:39:20.759106+00:00",
+      "data": {
+        "round": 2,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "revision",
+      "timestamp": "2026-12-16T15:39:20.766472+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "regression",
+      "timestamp": "2026-12-16T15:39:20.860915+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": true,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 4000,
+              "timeout_rate": 0,
+              "retries": 0,
+              "valid": true
+            },
+            "trace": [
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "capacity_increase",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No oversell; payment and fulfilment states agree",
+            "evidence": {
+              "allocations": 1,
+              "refunded": true,
+              "payment_state_consistent": true,
+              "valid": true
+            },
+            "trace": [
+              "1.0000: hold expires and stock returns",
+              "2.0000: another customer buys returned stock",
+              "3.6394: late payment confirmation"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "capacity_increase",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "attack",
+      "timestamp": "2026-12-16T15:39:20.865937+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "test_result",
+      "timestamp": "2026-12-16T15:39:20.872475+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "orders": 3,
+            "allocations": 2,
+            "valid": false
+          },
+          "trace": [
+            "0.6394: provider confirmation",
+            "0.6394: redelivery of identical event",
+            "0.6394: new event for same payment",
+            "1.6394: allocation worker A commits snapshot",
+            "1.6394: allocation worker B commits snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "swarm",
+      "timestamp": "2026-12-16T15:39:20.878272+00:00",
+      "data": {
+        "round": 3,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "revision",
+      "timestamp": "2026-12-16T15:39:20.882542+00:00",
+      "data": {
+        "round": 3,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "regression",
+      "timestamp": "2026-12-16T15:39:21.047724+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": true,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 4000,
+              "timeout_rate": 0,
+              "retries": 0,
+              "valid": true
+            },
+            "trace": [
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival",
+              "0.0000: payment arrival"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No oversell; payment and fulfilment states agree",
+            "evidence": {
+              "allocations": 1,
+              "refunded": true,
+              "payment_state_consistent": true,
+              "valid": true
+            },
+            "trace": [
+              "1.0000: hold expires and stock returns",
+              "2.0000: another customer buys returned stock",
+              "3.6394: late payment confirmation"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One order and one allocation per payment",
+            "evidence": {
+              "orders": 1,
+              "allocations": 1,
+              "valid": true
+            },
+            "trace": [
+              "0.6394: provider confirmation",
+              "0.6394: redelivery of identical event",
+              "0.6394: new event for same payment",
+              "1.6394: allocation worker A commits snapshot",
+              "1.6394: allocation worker B commits snapshot"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "completed",
+      "timestamp": "2026-12-16T15:39:21.201157+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "scripted",
+          "discovered_failures": [
+            "EC-LOAD-TIMEOUT",
+            "EC-RESERVATION-EXPIRY",
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "unresolved": [],
+          "untested": [],
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [],
+  "reflection": "",
+  "retained": [],
+  "final_regression": [
+    {
+      "test_id": "EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "passed": true,
+      "invariant": "Timeout rate <= 1% and no retry storm",
+      "evidence": {
+        "orders": 10000,
+        "capacity": 4000,
+        "timeout_rate": 0,
+        "retries": 0,
+        "valid": true
+      },
+      "trace": [
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival",
+        "0.0000: payment arrival"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No oversell; payment and fulfilment states agree",
+      "evidence": {
+        "allocations": 1,
+        "refunded": true,
+        "payment_state_consistent": true,
+        "valid": true
+      },
+      "trace": [
+        "1.0000: hold expires and stock returns",
+        "2.0000: another customer buys returned stock",
+        "3.6394: late payment confirmation"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One order and one allocation per payment",
+      "evidence": {
+        "orders": 1,
+        "allocations": 1,
+        "valid": true
+      },
+      "trace": [
+        "0.6394: provider confirmation",
+        "0.6394: redelivery of identical event",
+        "0.6394: new event for same payment",
+        "1.6394: allocation worker A commits snapshot",
+        "1.6394: allocation worker B commits snapshot"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Scripted plan; verifier determines outcomes.",
+    "countermeasures": [
+      "atomic_reservation_updates",
+      "capacity_increase",
+      "dedupe_events",
+      "idempotency_keys",
+      "payment_reconciliation",
+      "reservation_validation",
+      "state_transition_rules",
+      "waiting_queue"
+    ],
+    "rationale": "Authored fixture adds protections after executed failures."
+  },
+  "report": {
+    "source": "scripted",
+    "discovered_failures": [
+      "EC-LOAD-TIMEOUT",
+      "EC-RESERVATION-EXPIRY",
+      "EC-DUPLICATE-CALLBACK"
+    ],
+    "unresolved": [],
+    "untested": [],
+    "countermeasures": [
+      "atomic_reservation_updates",
+      "capacity_increase",
+      "dedupe_events",
+      "idempotency_keys",
+      "payment_reconciliation",
+      "reservation_validation",
+      "state_transition_rules",
+      "waiting_queue"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  }
+}
