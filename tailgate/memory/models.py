@@ -1,3 +1,5 @@
+import hashlib
+
 from pydantic import BaseModel, model_validator
 
 from tailgate.verifier.catalog import LESSONS
@@ -14,6 +16,12 @@ class Experience(BaseModel):
     test_id: str = ""
 
 
+def experience_id(failure: TestResult) -> str:
+    """The same executed failure always maps to the same document, so repeats upsert."""
+    key = f"{failure.test_id}|{failure.seed}|{','.join(failure.countermeasures)}"
+    return f"{failure.test_id}-{hashlib.sha256(key.encode()).hexdigest()[:10]}"
+
+
 class VerifiedExperience(BaseModel):
     """The only shape the memory boundary accepts: proof is recomputed, never trusted."""
 
@@ -28,7 +36,7 @@ class VerifiedExperience(BaseModel):
         cls, run_id: str, failure: TestResult, resolution: TestResult | None = None
     ) -> "VerifiedExperience":
         return cls(
-            id=f"{run_id}-{failure.test_id}",
+            id=experience_id(failure),
             run_id=run_id,
             failure=failure,
             resolution=resolution,
@@ -58,6 +66,6 @@ class VerifiedExperience(BaseModel):
             raise ValueError(
                 "Lesson text must be the verifier-authored lesson for the failure class"
             )
-        if self.id != f"{self.run_id}-{self.failure.test_id}":
-            raise ValueError("Experience id must be derived from the run and the executed test")
+        if self.id != experience_id(self.failure):
+            raise ValueError("Experience id must be derived from the executed test and strategy")
         return self

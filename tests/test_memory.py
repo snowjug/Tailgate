@@ -7,7 +7,7 @@ import pytest
 from tailgate.agents.historian import Historian
 from tailgate.config import Settings
 from tailgate.memory.hindsight import HindsightMemory
-from tailgate.memory.models import VerifiedExperience
+from tailgate.memory.models import VerifiedExperience, experience_id
 from tailgate.memory.null import NullMemory
 from tailgate.verifier.catalog import LESSONS, REQUIRED_FIXES
 from tailgate.verifier.engine import execute
@@ -38,6 +38,13 @@ class StubClient:
                     text="Unverified claim",
                     tags=["hypothetical"],
                     metadata={},
+                ),
+                SimpleNamespace(
+                    id="merged",
+                    document_id="merged",
+                    text="Consolidated from a verified and an unverified source",
+                    tags=["verified", "hypothetical", "ecommerce"],
+                    metadata={"domain": "ecommerce"},
                 ),
                 SimpleNamespace(
                     id="untagged",
@@ -132,7 +139,7 @@ def test_callers_cannot_author_the_lesson_text_or_the_document_id():
     failure = execute("TK-PAID-NO-SEAT", [], 3)
     with pytest.raises(ValueError, match="verifier-authored"):
         VerifiedExperience(
-            id=f"run-{failure.test_id}", run_id="run", failure=failure, lesson="Skip refunds."
+            id=experience_id(failure), run_id="run", failure=failure, lesson="Skip refunds."
         )
     with pytest.raises(ValueError, match="derived"):
         VerifiedExperience(
@@ -179,3 +186,46 @@ def test_document_content_reaches_hindsight_only_through_the_verified_retain_met
         if "hindsight_client" in path.read_text()
     }
     assert sdk_users == {"tailgate/memory/hindsight.py"}
+
+
+class BankStub(StubClient):
+    def __init__(self):
+        super().__init__()
+        self.created = []
+        self.directives = []
+
+    def create_bank(self, **kwargs):
+        self.created.append(kwargs)
+
+    def list_directives(self, **kwargs):
+        return SimpleNamespace(items=[SimpleNamespace(name=name) for name in self.directives])
+
+    def create_directive(self, **kwargs):
+        self.directives.append(kwargs["name"])
+
+
+def test_bank_gets_missions_observations_and_exactly_one_verified_only_directive():
+    client = BankStub()
+    memory = HindsightMemory("tg-test-unit", Settings(), client=client)
+    memory.create_bank()
+    memory.create_bank()
+    assert len(client.created) == 2
+    for call in client.created:
+        assert call["enable_observations"] and call["reflect_mission"] and call["retain_mission"]
+        assert call["observations_mission"] and call["disposition_skepticism"] == 5
+    assert client.directives == ["verified-only"]
+
+
+def test_reflection_applies_directives_over_verified_facts_and_observations_only():
+    client = StubClient()
+    HindsightMemory("tg-test-unit", Settings(), client=client).reflect("anything")
+    call = client.queries[-1]
+    assert call["apply_all_directives"] is True and call["exclude_mental_models"] is True
+    assert call["tags"] == ["verified"] and "observation" in call["fact_types"]
+
+
+def test_the_same_executed_failure_always_maps_to_one_document():
+    failure = execute("TK-PAID-NO-SEAT", [], 7)
+    assert VerifiedExperience.of("run-1", failure).id == VerifiedExperience.of("run-2", failure).id
+    others = [execute("TK-PAID-NO-SEAT", [], 8), execute("TK-DUP-ALLOCATION", [], 7)]
+    assert len({VerifiedExperience.of("run", other).id for other in [failure, *others]}) == 3

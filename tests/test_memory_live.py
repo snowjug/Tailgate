@@ -165,3 +165,46 @@ def test_benchmark_pair_uses_real_hindsight_banks_with_a_mock_model_and_deletes_
             assert getattr(gone.value, "status", None) == 404
         finally:
             probe.close()
+
+
+def test_missions_directive_upsert_and_tagged_observations_on_a_real_bank():
+    settings = Settings()
+    if not settings.hindsight_api_key.get_secret_value():
+        pytest.skip("HINDSIGHT_API_KEY is absent")
+    bank = f"tg-test-{uuid4().hex}"
+    memory = HindsightMemory(bank, settings)
+    client = memory.client
+    try:
+        memory.create_bank()
+        memory.create_bank()
+        assert [d.name for d in client.list_directives(bank_id=bank).items] == ["verified-only"]
+        failure = execute("TK-PAID-NO-SEAT", [], 5)
+        resolution = execute("TK-PAID-NO-SEAT", ["compensating_refund"], 5)
+        historian = Historian(memory)
+        first = historian.retain_verified("run-a", failure, resolution)
+
+        def stored_runs() -> set[str]:
+            # Fact extraction is LLM-driven, so counts vary; the upsert shows in the metadata.
+            facts = client.list_memories(bank_id=bank, document_id=first, type="world", limit=100)
+            return {(item.metadata or {}).get("run_id") for item in facts.items}
+
+        assert stored_runs() == {"run-a"}
+        assert historian.retain_verified("run-b", failure, resolution) == first
+        assert stored_runs() == {"run-b"}, "re-retaining the same experience must replace it"
+        observations = []
+        for _ in range(24):
+            observations = client.recall(
+                bank_id=bank, query="payment without a seat", types=["observation"]
+            ).results
+            if observations:
+                break
+            time.sleep(5)
+        assert observations, "Hindsight consolidated no observations"
+        assert all("verified" in (item.tags or []) for item in observations)
+        reflection = memory.reflect("Which failures should a seat booking platform be tested for?")
+        assert reflection.strip()
+    finally:
+        try:
+            memory.delete_bank()
+        finally:
+            memory.close()

@@ -6,6 +6,32 @@ from tailgate.config import Settings
 from tailgate.memory.models import Experience, VerifiedExperience
 from tailgate.verifier.catalog import catalog
 
+BANK_CONFIG = {
+    "reflect_mission": (
+        "You are the Historian of an adversarial decision-simulation platform. Answer only from "
+        "verified synthetic test evidence, cite test ids, and present every suggestion as a "
+        "hypothesis to be tested, never as a measured outcome."
+    ),
+    "retain_mission": (
+        "Extract the executed failure, the violated invariant, the verified countermeasures "
+        "and the domain-neutral lesson. Keep test ids and domains."
+    ),
+    "enable_observations": True,
+    "observations_mission": (
+        "Consolidate recurring verified failure patterns across business domains into "
+        "reusable, domain-neutral lessons."
+    ),
+    "disposition_skepticism": 5,
+    "disposition_literalism": 5,
+    "disposition_empathy": 1,
+}
+DIRECTIVE_NAME = "verified-only"
+DIRECTIVE = (
+    "Never present a countermeasure as effective unless the memory records that the verifier "
+    "confirmed it. Treat every suggestion as a hypothesis to test, and cite test ids."
+)
+FACT_TYPES = ["world", "experience", "observation"]
+
 
 class HindsightMemory:
     def __init__(self, bank_id: str, settings: Settings, client: Hindsight | None = None) -> None:
@@ -20,11 +46,16 @@ class HindsightMemory:
         )
 
     def create_bank(self) -> None:
-        self.client.create_bank(
-            bank_id=self.bank_id,
-            name="Tailgate verified simulations",
-            mission="Recall only executed synthetic failure evidence and transferable lessons.",
-        )
+        """Create or update the bank; safe to call on every run."""
+        self.client.create_bank(bank_id=self.bank_id, **BANK_CONFIG)
+        existing = self.client.list_directives(bank_id=self.bank_id)
+        if DIRECTIVE_NAME not in {item.name for item in existing.items}:
+            self.client.create_directive(
+                bank_id=self.bank_id,
+                name=DIRECTIVE_NAME,
+                content=DIRECTIVE,
+                priority=10,
+            )
 
     def delete_bank(self) -> None:
         if not self.bank_id.startswith(("tg-test-", "tg-bench-")):
@@ -75,11 +106,14 @@ class HindsightMemory:
             max_tokens=4096,
         )
         known_classes = {spec.failure_class for spec in catalog()}
+        admitted = {"verified", "ecommerce", "ticketing"} | known_classes
         experiences = []
         for result in response.results:
             tags = result.tags or []
-            # Defense in depth: do not trust a backend accidentally omitting the tag filter.
-            if "verified" not in tags:
+            # Defense in depth: do not trust a backend accidentally omitting the tag filter, and
+            # refuse anything that also carries a foreign tag (for example a consolidated fact
+            # that merged verified and unverified sources).
+            if "verified" not in tags or set(tags) - admitted:
                 continue
             metadata = result.metadata or {}
             source_domain = metadata.get("domain") or next(
@@ -108,7 +142,8 @@ class HindsightMemory:
             context="Only verified synthetic evidence; suggestions are hypotheses, not new facts.",
             tags=["verified"],
             tags_match="any_strict",
-            fact_types=["world", "experience"],
+            fact_types=FACT_TYPES,
+            apply_all_directives=True,
             exclude_mental_models=True,
             max_tokens=512,
         )
