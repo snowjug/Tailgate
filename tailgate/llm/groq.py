@@ -5,12 +5,30 @@ from collections.abc import Callable
 import httpx
 
 from tailgate.config import Settings
-from tailgate.llm.base import InvalidCompletion, Message, ProviderError
+from tailgate.llm.base import InvalidCompletion, Message, ModelUnavailable, ProviderError
+from tailgate.llm.pacer import Pacer
 
+BASE_URL = "https://api.groq.com/openai/v1/"
 MAX_ATTEMPTS = 4
+MAX_RATE_LIMIT_WAITS = 6
+MAX_COMPLETION_TOKENS = 1536
 BACKOFF_CAP_SECONDS = 30.0
-TRANSIENT_STATUS = {408, 409, 425, 429}
+TRANSIENT_STATUS = {408, 409, 425}
 GENERATION_FAILURES = {"tool_use_failed", "json_validate_failed"}
+UNAVAILABLE_CODES = {"model_not_found", "model_decommissioned", "model_not_active"}
+
+
+def compact(schema: object) -> object:
+    """Drop the verbose `title` annotations: they cost tokens on a small free-tier budget."""
+    if isinstance(schema, dict):
+        return {
+            key: compact(value)
+            for key, value in schema.items()
+            if not (key == "title" and isinstance(value, str))
+        }
+    if isinstance(schema, list):
+        return [compact(item) for item in schema]
+    return schema
 
 
 class GroqLLM:
@@ -20,65 +38,110 @@ class GroqLLM:
         self,
         settings: Settings,
         *,
-        secondary: bool = False,
+        models: list[str] | None = None,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.time,
         seed: int = 42,
+        pacer: Pacer | None = None,
+        client: httpx.Client | None = None,
     ) -> None:
         if not settings.groq_api_key.get_secret_value():
             raise ValueError("GROQ_API_KEY is required for real model runs")
-        self.model = settings.groq_fallback_model if secondary else settings.groq_model
+        chain = settings.groq_models if models is None else models
+        self.model = chain[0]
         self.seed = seed
         self.sleep = sleep
-        self.client = httpx.Client(
-            base_url="https://api.groq.com/openai/v1/",
+        self.pacer = pacer or Pacer(clock=clock, sleep=sleep)
+        self.owns_client = client is None
+        self.client = client or httpx.Client(
+            base_url=BASE_URL,
             headers={"Authorization": f"Bearer {settings.groq_api_key.get_secret_value()}"},
             timeout=60,
             transport=transport,
         )
         self.fallback = (
-            None
-            if secondary
-            else GroqLLM(settings, secondary=True, transport=transport, sleep=sleep, seed=seed)
+            GroqLLM(
+                settings,
+                models=chain[1:],
+                sleep=sleep,
+                clock=clock,
+                seed=seed,
+                pacer=self.pacer,
+                client=self.client,
+            )
+            if chain[1:]
+            else None
         )
 
-    def complete(
-        self, messages: list[Message], json_schema: dict[str, object] | None = None
-    ) -> str:
+    def request_body(
+        self, messages: list[Message], json_schema: dict[str, object] | None
+    ) -> dict[str, object]:
         instruction = (
-            [{"role": "system", "content": f"JSON schema: {json.dumps(json_schema)}"}]
+            [
+                {
+                    "role": "system",
+                    "content": "JSON schema: "
+                    + json.dumps(compact(json_schema), separators=(",", ":")),
+                }
+            ]
             if json_schema
             else []
         )
-        body = {
+        body: dict[str, object] = {
             "model": self.model,
             "messages": instruction + messages,
             "temperature": 0,
             "seed": self.seed,
+            "max_completion_tokens": MAX_COMPLETION_TOKENS,
             "response_format": {"type": "json_object"},
         }
-        last_failure = "no response"
-        for attempt in range(MAX_ATTEMPTS):
+        if self.model.startswith("openai/gpt-oss"):
+            body["reasoning_effort"] = "low"
+        return body
+
+    def complete(
+        self, messages: list[Message], json_schema: dict[str, object] | None = None
+    ) -> str:
+        if self.model in self.pacer.unusable:
+            raise ModelUnavailable(f"{self.model} is not available to this key")
+        instruction = self.request_body(messages, json_schema)
+        characters = sum(len(message["content"]) for message in instruction["messages"])  # type: ignore[attr-defined]
+        tokens = characters // 3 + MAX_COMPLETION_TOKENS
+        attempts = waits = 0
+        while True:
+            self.pacer.acquire(tokens)
             retry_after: str | None = None
             try:
-                response = self.client.post("chat/completions", json=body)
+                response = self.client.post("chat/completions", json=instruction)
             except httpx.RequestError as exc:
-                last_failure = type(exc).__name__
+                failure = type(exc).__name__
             else:
                 status = response.status_code
+                self.pacer.observe(
+                    response.headers,
+                    status=status,
+                    default_delay=min(BACKOFF_CAP_SECONDS, 2.0**waits),
+                )
                 if status < 400:
                     return self.content(response)
+                if status == 429:
+                    waits += 1
+                    if waits > MAX_RATE_LIMIT_WAITS:
+                        raise ProviderError("still rate limited after repeated waits")
+                    continue
+                if self.unavailable(response):
+                    self.pacer.mark_unusable(self.model)
+                    raise ModelUnavailable(f"{self.model} is not available to this key")
                 if status == 400:
                     return self.failed_generation(response)
                 if not (status >= 500 or status in TRANSIENT_STATUS):
                     raise ProviderError(f"HTTP {status}")
-                last_failure = f"HTTP {status}"
-                retry_after = response.headers.get("retry-after")
-            if attempt < MAX_ATTEMPTS - 1:
-                self.sleep(self.delay(attempt, retry_after))
-        raise ProviderError(
-            f"retry budget exhausted after {MAX_ATTEMPTS} attempts ({last_failure})"
-        )
+                failure, retry_after = f"HTTP {status}", response.headers.get("retry-after")
+            attempts += 1
+            if attempts >= MAX_ATTEMPTS:
+                raise ProviderError(f"retries exhausted after {MAX_ATTEMPTS} attempts ({failure})")
+            self.sleep(self.delay(attempts - 1, retry_after))
 
     @staticmethod
     def delay(attempt: int, retry_after: str | None) -> float:
@@ -87,6 +150,20 @@ class GroqLLM:
         except ValueError:
             requested = 0.0
         return min(BACKOFF_CAP_SECONDS, max(requested, 2.0**attempt))
+
+    @staticmethod
+    def error_code(response: httpx.Response) -> str:
+        try:
+            return str(response.json()["error"]["code"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return ""
+
+    @classmethod
+    def unavailable(cls, response: httpx.Response) -> bool:
+        code = cls.error_code(response)
+        return response.status_code in {400, 403, 404} and (
+            code in UNAVAILABLE_CODES or code.startswith("model_permission")
+        )
 
     @staticmethod
     def content(response: httpx.Response) -> str:
@@ -115,6 +192,5 @@ class GroqLLM:
         raise ProviderError("HTTP 400")
 
     def close(self) -> None:
-        self.client.close()
-        if self.fallback:
-            self.fallback.close()
+        if self.owns_client:
+            self.client.close()

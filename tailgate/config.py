@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     hindsight_bank: str = "tailgate"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = "openai/gpt-oss-120b"
-    groq_fallback_model: str = "qwen/qwen3-32b"
+    groq_fallback_model: str = "openai/gpt-oss-20b"
+    groq_fallback_models: str = ""
     runs_dir: Path = Path("runs")
     results_dir: Path = Path("results")
+
+    @property
+    def groq_models(self) -> list[str]:
+        """The primary model, then fallbacks in order (a comma-separated list wins)."""
+        fallbacks = self.groq_fallback_models or self.groq_fallback_model
+        names = [self.groq_model, *(name.strip() for name in fallbacks.split(","))]
+        return list(dict.fromkeys(name for name in names if name))

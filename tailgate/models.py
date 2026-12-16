@@ -24,6 +24,8 @@ class Decision(BaseModel):
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_rounds: int = Field(default=3, ge=1, le=3)
     tests_per_round: int = Field(default=2, ge=1, le=2)
+    swarm: bool = True
+    reflect: bool = True
 
 
 class Strategy(BaseModel):

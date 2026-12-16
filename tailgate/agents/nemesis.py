@@ -1,7 +1,34 @@
+from tailgate.agents.compact import history_view, lessons_view
+from tailgate.agents.strategist import slug
 from tailgate.llm.base import LLM, ask
 from tailgate.models import Attack, Decision, Strategy
 from tailgate.verifier.catalog import catalog
 from tailgate.verifier.engine import TestResult
+
+
+def normalizer(allowed: list[str], budget: int):
+    """Map spelling variants to catalog ids, drop unknown or repeated ids, honour the budget."""
+    known = {slug(name): name for name in allowed}
+
+    def clean(raw: dict[str, object]) -> list[str]:
+        value = raw.get("test_ids")
+        if isinstance(value, str):
+            value = [part for part in value.replace(";", ",").split(",") if part.strip()]
+        if not isinstance(value, list):
+            return []
+        mapped = [known.get(slug(item)) if isinstance(item, str) else None for item in value]
+        chosen = list(dict.fromkeys(name for name in mapped if name))
+        if not chosen:
+            return []  # nothing usable: leave it to validation and a repair prompt
+        notes = []
+        if dropped := [str(item) for item, name in zip(value, mapped, strict=True) if not name]:
+            notes.append(f"ignored unsupported tests: {dropped}")
+        if len(chosen) > budget:
+            notes.append(f"kept the first {budget} of {len(chosen)} tests (the test budget)")
+        raw["test_ids"] = chosen[:budget]
+        return notes
+
+    return clean
 
 
 def attack(
@@ -11,15 +38,16 @@ def attack(
     history: list[TestResult],
     lessons: list[dict[str, object]],
     reflection: str,
+    notes: list[str] | None = None,
 ) -> tuple[Attack, str]:
     entries = catalog(decision.domain)
-    allowed = {entry.id for entry in entries}
+    allowed = [entry.id for entry in entries]
 
     def validate(proposal: Attack) -> None:
         if (
             len(proposal.test_ids) > decision.tests_per_round
             or len(set(proposal.test_ids)) != len(proposal.test_ids)
-            or set(proposal.test_ids) - allowed
+            or set(proposal.test_ids) - set(allowed)
         ):
             raise ValueError("Choose distinct supported test IDs within the supplied test budget")
 
@@ -33,11 +61,13 @@ def attack(
             "constraints": decision.constraints,
             "current_plan": strategy.model_dump(),
             "catalog": [{"id": entry.id, "description": entry.description} for entry in entries],
-            "history": [result.model_dump() for result in history],
-            "recalled_lessons": lessons,
+            "history": [history_view(result) for result in history],
+            "recalled_lessons": lessons_view(lessons),
             "reflection": reflection,
             "test_budget": decision.tests_per_round,
         },
         Attack,
         validate,
+        normalizer(allowed, decision.tests_per_round),
+        notes,
     )

@@ -28,6 +28,14 @@ class ProviderError(Exception):
     """A provider failure described without response bodies, so it is safe to record."""
 
 
+class QuotaExhausted(ProviderError):
+    """The quota needs longer to refill than this caller is willing to wait."""
+
+
+class ModelUnavailable(ProviderError):
+    """The key cannot use this model (for example `model_not_found`); skip it."""
+
+
 class InvalidCompletion(ValueError):
     """The provider answered, but not with a usable completion; its text may still be repairable."""
 
@@ -48,8 +56,14 @@ def ask[T: BaseModel](
     payload: dict[str, object],
     response: type[T],
     validate: Callable[[T], None] | None = None,
+    normalize: Callable[[dict[str, object]], list[str]] | None = None,
+    notes: list[str] | None = None,
 ) -> tuple[T, str]:
-    """Run one role: validate, repair with the error, then fall back to the secondary model."""
+    """Run one role: validate, repair with the error, then fall back through the model chain.
+
+    `normalize` applies deterministic clean-ups to the parsed JSON (and reports them in `notes`)
+    so that a fixable slip costs no extra provider request.
+    """
     messages = [
         {
             "role": "system",
@@ -60,19 +74,34 @@ def ask[T: BaseModel](
                 "Preserve useful existing countermeasures when revising a plan."
             ),
         },
-        {"role": "user", "content": json.dumps({"role": role, **payload})},
+        {"role": "user", "content": json.dumps({"role": role, **payload}, separators=(",", ":"))},
     ]
     errors: list[str] = []
-    providers = [llm] + ([llm.fallback] if llm.fallback else [])
+    providers: list[LLM] = []
+    node: LLM | None = llm
+    while node is not None:
+        providers.append(node)
+        node = node.fallback
     for provider in providers:
         conversation = list(messages)
         for _ in range(MAX_REPAIRS + 1):
             text = "{}"
             try:
                 text = provider.complete(conversation, response.model_json_schema())
-                result = response.model_validate_json(json_candidate(text))
+                candidate = json_candidate(text)
+                adjustments: list[str] = []
+                if normalize:
+                    parsed = json.loads(candidate)
+                    if not isinstance(parsed, dict):
+                        raise ValueError("Return one JSON object")
+                    adjustments = normalize(parsed)
+                    result = response.model_validate(parsed)
+                else:
+                    result = response.model_validate_json(candidate)
                 if validate:
                     validate(result)
+                if notes is not None:
+                    notes.extend(adjustments)
                 return result, provider.model
             except InvalidCompletion as exc:
                 text, detail = exc.text or text, str(exc)
@@ -80,6 +109,9 @@ def ask[T: BaseModel](
                 detail = json.dumps(exc.errors(include_input=False, include_url=False))
             except ValueError as exc:
                 detail = str(exc)
+            except QuotaExhausted as exc:
+                errors.append(f"{provider.model}: {role} {exc}")
+                raise StepError("; ".join(errors)) from None
             except ProviderError as exc:
                 errors.append(f"{provider.model}: {role} provider request failed ({exc})")
                 break

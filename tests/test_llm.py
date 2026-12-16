@@ -9,6 +9,7 @@ from groq_mock import (
     FAKE_KEY,
     FAULTS,
     SECRET_BODY,
+    FakeClock,
     MockGroq,
     fenced,
     groq,
@@ -35,44 +36,65 @@ TRANSIENT = {
 
 @pytest.mark.parametrize("fault", TRANSIENT.values(), ids=TRANSIENT.keys())
 def test_complete_retries_transient_failures_with_backoff(fault):
-    mock, pauses = MockGroq({0: fault}), []
-    llm = groq(mock, pauses)
+    mock, clock = MockGroq({0: fault}), FakeClock()
+    llm = groq(mock, clock)
     try:
         assert json.loads(llm.complete([{"role": "user", "content": '{"role": "Strategist"}'}]))
     finally:
         llm.close()
     assert len(mock.requests) == 2
-    assert pauses == [1.0]
+    assert clock.sleeps == [1.0]
 
 
-def test_retry_after_is_honoured_and_capped_and_bad_values_are_ignored():
-    for header, expected in [("2", 2.0), ("9999", 30.0), ("soon", 1.0)]:
-        pauses = []
-        llm = groq(MockGroq({0: status(429, **{"retry-after": header})}), pauses)
+def test_retry_after_is_waited_out_in_full_and_bad_values_fall_back_to_backoff():
+    for header, total in [("2", 2.0), ("900", 900.0), ("soon", 1.0)]:
+        clock = FakeClock()
+        llm = groq(MockGroq({0: status(429, **{"retry-after": header})}), clock)
         llm.complete([{"role": "user", "content": '{"role": "Strategist"}'}])
         llm.close()
-        assert pauses == [expected], header
+        assert sum(clock.sleeps) == total, header
+        assert max(clock.sleeps) <= 300.0
+
+
+def test_a_rate_limit_wait_is_not_a_failed_attempt():
+    mock, clock = (
+        MockGroq({index: status(429, **{"retry-after": "1"}) for index in range(5)}),
+        FakeClock(),
+    )
+    llm = groq(mock, clock)
+    assert json.loads(llm.complete([{"role": "user", "content": '{"role": "Strategist"}'}]))
+    llm.close()
+    assert len(mock.requests) == 6 and sum(clock.sleeps) == 5.0
+
+
+def test_endless_rate_limiting_ends_in_a_sanitized_provider_error():
+    mock, clock = MockGroq(always=status(429, **{"retry-after": "1"})), FakeClock()
+    llm = groq(mock, clock)
+    with pytest.raises(ProviderError, match="rate limited") as caught:
+        llm.complete([{"role": "user", "content": "{}"}])
+    llm.close()
+    assert len(mock.requests) == 7 and SECRET_BODY not in str(caught.value)
 
 
 def test_retries_are_bounded_exponential_and_never_leak_the_response_body():
-    mock, pauses = MockGroq(always=status(503)), []
-    llm = groq(mock, pauses)
+    mock, clock = MockGroq(always=status(503)), FakeClock()
+    llm = groq(mock, clock)
     with pytest.raises(ProviderError) as caught:
         llm.complete([{"role": "user", "content": "{}"}])
     llm.close()
     assert len(mock.requests) == 4
-    assert pauses == [1.0, 2.0, 4.0]
+    assert clock.sleeps == [1.0, 2.0, 4.0]
     assert SECRET_BODY not in str(caught.value) and FAKE_KEY not in str(caught.value)
 
 
 @pytest.mark.parametrize("code", [401, 403, 404, 422])
 def test_non_transient_client_errors_are_not_retried(code):
-    mock, pauses = MockGroq(always=status(code)), []
-    llm = groq(mock, pauses)
+    mock, clock = MockGroq(always=status(code)), FakeClock()
+    llm = groq(mock, clock)
     with pytest.raises(ProviderError, match=f"HTTP {code}"):
         llm.complete([{"role": "user", "content": "{}"}])
     llm.close()
-    assert len(mock.requests) == 1 and pauses == []
+    assert len(mock.requests) == 1 and clock.sleeps == []
 
 
 def test_bad_request_without_a_rejected_generation_is_not_retried():
@@ -133,12 +155,12 @@ def test_persistently_invalid_output_falls_back_to_the_secondary_model():
 
 
 def test_primary_outage_falls_back_after_its_retry_budget():
-    mock, pauses = MockGroq(by_model={"primary": status(503)}), []
-    llm = groq(mock, pauses)
+    mock, clock = MockGroq(by_model={"primary": status(503)}), FakeClock()
+    llm = groq(mock, clock)
     result, model = ask(llm, "Strategist", {}, Strategy)
     llm.close()
     assert model == "secondary" and result.plan_summary
-    assert mock.models == ["primary"] * 4 + ["secondary"] and pauses == [1.0, 2.0, 4.0]
+    assert mock.models == ["primary"] * 4 + ["secondary"] and clock.sleeps == [1.0, 2.0, 4.0]
 
 
 def test_total_outage_raises_one_sanitized_step_error():
@@ -151,8 +173,8 @@ def test_total_outage_raises_one_sanitized_step_error():
     assert SECRET_BODY not in str(caught.value) and FAKE_KEY not in str(caught.value)
 
 
-def ticketing_run(mock, pauses=None):
-    llm = groq(mock, pauses)
+def ticketing_run(mock):
+    llm = groq(mock)
     try:
         decision = Decision(decision="Launch a ticket platform holding seats", domain="ticketing")
         return Orchestrator(llm, NullMemory()).run(decision)

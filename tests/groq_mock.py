@@ -17,6 +17,21 @@ SECRET_BODY = "provider-secret-body"
 FAKE_KEY = "test-placeholder-key"
 
 
+class FakeClock:
+    """Shared by the pacer, the client and mock providers so that waiting costs no real time."""
+
+    def __init__(self, start: float = 1_700_000_000.0) -> None:
+        self.now = start
+        self.sleeps: list[float] = []
+
+    def time(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
 def chat(content: str | None = None, **message: object) -> httpx.Response:
     return httpx.Response(200, json={"choices": [{"message": {"content": content, **message}}]})
 
@@ -131,9 +146,12 @@ class MockGroq:
         return [request["model"] for request in self.requests]
 
 
-def groq(mock: MockGroq, pauses: list[float] | None = None) -> GroqLLM:
+def groq(mock: MockGroq, clock: FakeClock | None = None, **options: object) -> GroqLLM:
+    clock = clock or FakeClock()
     return GroqLLM(
         Settings(groq_api_key=FAKE_KEY, groq_model="primary", groq_fallback_model="secondary"),
         transport=httpx.MockTransport(mock),
-        sleep=(pauses if pauses is not None else []).append,
+        sleep=clock.sleep,
+        clock=clock.time,
+        **options,
     )
