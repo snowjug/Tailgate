@@ -35,7 +35,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 <br><br>
 
-[Overview](#overview) &nbsp;·&nbsp; [Problem](#problem) &nbsp;·&nbsp; [Three worlds](#three-worlds) &nbsp;·&nbsp; [Agents](#agents) &nbsp;·&nbsp; [Architecture](#architecture) &nbsp;·&nbsp; [Evolution loop](#evolution-loop) &nbsp;·&nbsp; [Demo](#demo) &nbsp;·&nbsp; [Memory ON vs OFF](#memory-benchmark) &nbsp;·&nbsp; [Hindsight](#hindsight) &nbsp;·&nbsp; [Experiences](#experiences) &nbsp;·&nbsp; [Tech stack](#tech-stack) &nbsp;·&nbsp; [MVP](#mvp) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Hackathon](#hackathon)
+[Overview](#overview) &nbsp;·&nbsp; [Watch](#watch) &nbsp;·&nbsp; [Problem](#problem) &nbsp;·&nbsp; [Three worlds](#three-worlds) &nbsp;·&nbsp; [Agents](#agents) &nbsp;·&nbsp; [Architecture](#architecture) &nbsp;·&nbsp; [Evolution loop](#evolution-loop) &nbsp;·&nbsp; [Demo](#demo) &nbsp;·&nbsp; [Memory ON vs OFF](#memory-benchmark) &nbsp;·&nbsp; [Hindsight](#hindsight) &nbsp;·&nbsp; [Experiences](#experiences) &nbsp;·&nbsp; [Tech stack](#tech-stack) &nbsp;·&nbsp; [MVP](#mvp) &nbsp;·&nbsp; [Roadmap](#roadmap) &nbsp;·&nbsp; [Hackathon](#hackathon)
 
 </div>
 
@@ -69,6 +69,55 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 > [!NOTE]
 > **Status: hackathon MVP in progress.** This README is the project's design and pitch. The architecture, demo script and benchmark protocol are the build plan. Benchmark cells are deliberately `TBD` and will only ever be filled with numbers measured from real runs.
+
+<br>
+
+<a id="watch"></a>
+
+## 🎥 Watch: how Tailgate works in 80 seconds
+
+<div align="center">
+
+<a href="https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4"><img src="docs/video/preview.webp" alt="Preview of the Tailgate explainer video: the logo builds, a Strategist plan is attacked by Nemesis, the Verifier proves the failure, and Hindsight carries the lesson into a new domain." width="100%"></a>
+
+<br>
+
+<a href="https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4"><img alt="Watch the 80 second explainer" src="https://img.shields.io/badge/WATCH-THE_80_SECOND_EXPLAINER-F43F5E?style=for-the-badge&labelColor=0A1019&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik04IDV2MTRsMTEtN3oiLz48L3N2Zz4%3D"></a>
+
+<sub>Click the preview or the button to open the full 1080p video in your browser's player. The preview above is a short silent loop cut from it. Prefer the file itself? <a href="docs/video/tailgate-explainer.mp4">Open the MP4 in the repo</a>.</sub>
+
+</div>
+
+<br>
+
+| Time | Chapter | What you will see |
+|:---:|---|---|
+| [0:00](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=0) | **Title** | The logo builds itself and the promise lands: *fail in simulation, win in reality* |
+| [0:05](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=4.9) | **The problem** | The same failure repeats across three teams, then the question flips from "will it work?" to "how could it fail?" |
+| [0:14](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=13.7) | **The cast** | Four AI roles and one deterministic judge, and the rule that only verified results become memory |
+| [0:21](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=20.9) | **The adversarial loop** | Three rounds of the Flash Sale demo: Nemesis attacks, the Swarm foresees, the Verifier proves, the Strategist counters |
+| [0:54](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=53.9) | **Memory ON vs OFF** | A new domain, a recalled lesson, a fair comparison and the metrics we will measure |
+| [1:09](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=68.7) | **The experience** | The five planned MVP surfaces |
+| [1:13](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=72.9) | **Outro** | *It learns how to challenge them better.* |
+
+> [!NOTE]
+> The video illustrates the intended behavior. The three rounds are the illustrative Flash Sale script, the product screens are planned, and every metric still reads `TBD`. Actual outcomes always come from the running test harness.
+
+<details>
+<summary><b>Make it yourself</b> (the video is code: an HTML timeline rendered frame by frame)</summary>
+
+<br>
+
+The explainer is a [GSAP](https://gsap.com/) timeline in [`docs/video/`](docs/video). Every frame is a pure function of time, so it renders identically on any machine.
+
+```bash
+pip install playwright imageio-ffmpeg
+python docs/video/render.py --channel msedge     # or chrome; writes tailgate-explainer.mp4 and preview.webp
+```
+
+To watch it live without rendering, open [`docs/video/explainer.html`](docs/video/explainer.html) in a browser (space pauses, the arrow keys skip). It loads its fonts and GSAP from CDNs, so it needs a network connection.
+
+</details>
 
 <br>
 
@@ -566,6 +615,7 @@ The first domains are **e-commerce** and **ticket booking**. The architecture is
 
 - [x] Concept, architecture, demo script and benchmark protocol defined
 - [x] Brand identity: logo and banner
+- [x] 80-second explainer video, rendered from code
 - [ ] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
 - [ ] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
 - [ ] **Memory Benchmark:** measured Memory ON vs OFF comparison

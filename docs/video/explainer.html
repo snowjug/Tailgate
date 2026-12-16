@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tailgate · how it works</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden}
+:root{
+  --bg:#0A1019;--ink:#F1F5F9;--mute:#94A3B8;--dim:#64748B;--line:#2B3A52;
+  --cy:#22D3EE;--ro:#F43F5E;--vi:#8B5CF6;--vil:#A78BFA;--em:#10B981;--am:#F59E0B;
+  --card1:#18253F;--card2:#111B2E;
+}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;margin:-360px 0 0 -640px;transform:scale(var(--s,1));transform-origin:50% 50%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Inter','Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+em{font-style:normal}
+.ro{color:var(--ro)}.cy{color:var(--cy)}.vi{color:var(--vil)}.gr{color:var(--em)}.am{color:var(--am)}
+.mono{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace}
+
+/* ---------- backdrop ---------- */
+#bg{position:absolute;inset:0;background:linear-gradient(135deg,#04070D 0%,#0A1019 55%,#101C30 100%)}
+#bg .dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.07) 1.2px,transparent 1.6px);background-size:28px 28px;background-position:2px 2px}
+.glow{position:absolute;border-radius:50%}
+#g1{width:900px;height:700px;left:560px;top:-260px;background:radial-gradient(closest-side,rgba(34,211,238,.20),rgba(34,211,238,.06) 55%,transparent)}
+#g2{width:700px;height:560px;left:-200px;top:420px;background:radial-gradient(closest-side,rgba(244,63,94,.16),transparent)}
+#g3{width:760px;height:560px;left:760px;top:420px;background:radial-gradient(closest-side,rgba(139,92,246,.18),transparent)}
+.pt{position:absolute;left:0;top:0;border-radius:50%}
+#prog{position:absolute;left:0;bottom:0;width:100%;height:4px;background:linear-gradient(90deg,#F43F5E,#22D3EE,#8B5CF6);transform-origin:0 50%;z-index:50}
+#brand{position:absolute;right:64px;top:30px;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:800;letter-spacing:.26em;color:#CBD5E1;z-index:40}
+#brand svg{width:34px;height:33px}
+
+/* ---------- shared pieces ---------- */
+.scene{position:absolute;inset:0;visibility:hidden}
+.eyebrow{position:absolute;left:64px;top:38px;display:flex;align-items:center;gap:12px;font-size:15px;font-weight:800;letter-spacing:.2em;color:var(--cy);text-transform:uppercase}
+.eyebrow b{color:var(--dim);font-weight:700}
+.badge{display:inline-flex;align-items:center;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.16em;border:1.3px solid;text-transform:uppercase}
+.badge.am{color:var(--am);border-color:rgba(245,158,11,.7);background:rgba(245,158,11,.1)}
+.h1{position:absolute;left:64px;font-weight:800;letter-spacing:-.02em;line-height:1.08}
+.sub{position:absolute;left:64px;color:var(--mute);font-weight:500}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.16em;margin-bottom:-.16em}
+.wi{display:inline-block}
+.card{position:absolute;border-radius:20px;border:1.5px solid var(--line);background:linear-gradient(180deg,var(--card1),var(--card2));box-shadow:0 18px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.05)}
+.card.cy{border-color:rgba(34,211,238,.55);box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 34px rgba(34,211,238,.14),inset 0 1px 0 rgba(255,255,255,.05)}
+.card.ro{border-color:rgba(244,63,94,.55);box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 34px rgba(244,63,94,.14),inset 0 1px 0 rgba(255,255,255,.05)}
+.card.vi{border-color:rgba(139,92,246,.6);box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 34px rgba(139,92,246,.16),inset 0 1px 0 rgba(255,255,255,.05)}
+.card.gr{border-color:rgba(16,185,129,.55);box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 34px rgba(16,185,129,.14),inset 0 1px 0 rgba(255,255,255,.05)}
+.chip{display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;border:1.3px solid var(--line);background:rgba(23,35,56,.88);font-weight:600;white-space:nowrap}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.aico{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:2px solid;background:#0F172A;flex:none}
+.aico .ic{width:22px;height:22px;color:#F1F5F9}
+.aico.cy{border-color:var(--cy)}.aico.ro{border-color:var(--ro)}.aico.vi{border-color:var(--vi)}.aico.gr{border-color:var(--em)}
+
+/* ---------- scene 1: title ---------- */
+#s1 .stack{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:6px}
+#s1-logo{position:relative;width:176px;height:171px;margin-bottom:24px}
+#logo{position:relative;width:176px;height:171px;display:block}
+.ring{position:absolute;left:50%;top:50%;width:176px;height:176px;margin:-88px 0 0 -88px;border-radius:50%;border:2px solid var(--cy)}
+#wordmark{position:relative;font-size:112px;font-weight:900;letter-spacing:.06em;line-height:1;white-space:nowrap;padding:0 0 12px .06em}
+#wordmark span{display:inline-block;background:linear-gradient(180deg,#fff 18%,#B5C2D7 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#wm-line{width:420px;height:4px;border-radius:2px;margin-top:4px;background:linear-gradient(90deg,transparent,#F43F5E,#22D3EE,#8B5CF6,transparent);transform-origin:50% 50%}
+#tag1{font-size:38px;font-weight:700;margin-top:22px;letter-spacing:-.01em}
+#tag2{font-size:26px;font-weight:500;color:var(--mute);margin-top:10px}
+#tag2 b{color:var(--ro);font-weight:700}
+.pill{display:inline-flex;align-items:center;gap:10px;padding:9px 22px;border-radius:999px;border:1.3px solid #334155;background:rgba(23,35,56,.85);font-size:17px;font-weight:600;color:#E2E8F0}
+.pill i{font-style:normal;font-weight:400;color:var(--mute)}
+.pill .ic{width:20px;height:20px;color:var(--vil)}
+#s1 .pill{margin-top:30px}
+.orb{position:absolute;left:0;top:0;border-radius:50%}
+
+/* ---------- scene 2: problem ---------- */
+#s2 .h1{top:84px;font-size:62px}
+#s2 .sub{top:232px;font-size:28px}
+#s2-track{position:absolute;left:64px;width:1152px;top:328px;height:2px;background:repeating-linear-gradient(90deg,#3A4A63 0 8px,transparent 8px 16px);transform-origin:0 50%}
+.node{position:absolute;top:320px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--ro)}
+.inc{top:356px;width:340px;height:186px;padding:20px 24px}
+.inc .when{font-size:13px;letter-spacing:.14em;color:var(--mute);font-weight:700}
+.inc .row{display:flex;align-items:center;gap:14px;margin-top:14px}
+.inc .x{width:46px;height:46px;flex:none;border-radius:50%;background:rgba(244,63,94,.14);border:1.8px solid var(--ro);color:var(--ro);display:grid;place-items:center}
+.inc .x .ic{width:22px;height:22px;stroke-width:2.6}
+.inc .t{font-size:22px;font-weight:700;line-height:1.2}
+.inc .why{margin-top:16px;font-size:16px;color:var(--mute);font-weight:500}
+#s2-same{position:absolute;left:0;right:0;top:588px;text-align:center;font-size:36px;font-weight:700}
+#s2-q{position:absolute;inset:0}
+#q1{position:absolute;left:0;right:0;top:188px;text-align:center;font-size:54px;font-weight:700;color:#7C8BA3}
+#q1 span{position:relative;display:inline-block}
+#q1 i{position:absolute;left:-10px;right:-10px;top:56%;height:5px;background:var(--ro);border-radius:3px;transform-origin:0 50%}
+#q2{position:absolute;left:0;right:0;top:292px;text-align:center;font-size:70px;font-weight:800;letter-spacing:-.02em;line-height:1.12}
+em.hl{position:relative;display:inline-block}
+em.hl i.ul{position:absolute;left:0;right:0;bottom:-.02em;height:.085em;background:currentColor;border-radius:4px;transform-origin:0 50%}
+#q3{position:absolute;left:0;right:0;top:474px;display:flex;justify-content:center;gap:20px}
+#q3 .chip{font-size:24px;padding:12px 26px}
+
+/* ---------- scene 3: cast ---------- */
+#s3 .h1{top:84px;font-size:60px}
+#s3-bus{position:absolute;left:184px;width:912px;top:346px;height:3px;border-radius:2px;background:linear-gradient(90deg,#22D3EE,#F43F5E,#22D3EE,#10B981,#8B5CF6);opacity:.85;transform-origin:0 50%}
+.role{top:292px;width:208px;height:268px;padding:22px 16px 18px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.role .ico{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;border:2.2px solid;background:#0F172A;margin-bottom:14px;flex:none}
+.role .ico .ic{width:30px;height:30px;color:#F1F5F9}
+.role .nm{font-size:25px;font-weight:800;letter-spacing:-.01em}
+.role .ds{margin-top:8px;font-size:16.5px;line-height:1.36;color:var(--mute);font-weight:500}
+.role .tg{margin-top:auto;font-size:11.5px;font-weight:800;letter-spacing:.15em;padding:4px 12px;border-radius:999px;border:1.3px solid}
+.tg.cy{color:var(--cy);border-color:rgba(34,211,238,.6)}.tg.gr{color:var(--em);border-color:rgba(16,185,129,.7)}.tg.vi{color:var(--vil);border-color:rgba(139,92,246,.7)}
+#s3-rule{position:absolute;left:0;right:0;top:604px;display:flex;justify-content:center;align-items:center;gap:14px;font-size:30px;font-weight:600}
+#s3-rule .ic{width:30px;height:30px;color:var(--em)}
+#s3-note{position:absolute;left:0;right:0;top:652px;text-align:center;font-size:18px;color:var(--mute);font-weight:500}
+
+/* ---------- scene 4: the loop ---------- */
+#s4 .eyebrow{gap:14px}
+#s4-title{position:absolute;left:64px;top:68px}
+#s4-title h3{font-size:27px;font-weight:800;letter-spacing:-.01em}
+#s4-title p{margin-top:4px;font-size:16px;color:var(--mute);font-weight:500}
+#s4-round{position:absolute;right:64px;top:76px;width:520px;height:50px;text-align:right}
+#s4-round .r{position:absolute;right:0;top:0;font-size:14.5px;font-weight:800;letter-spacing:.16em;color:var(--ro);text-transform:uppercase;white-space:nowrap}
+#s4-round .r em{color:var(--mute);font-weight:600;letter-spacing:.08em}
+#s4-dots{position:absolute;right:0;top:30px;display:flex;gap:8px}
+#s4-dots i{width:26px;height:5px;border-radius:3px;background:#2B3A52}
+.actor{top:140px;width:260px;height:300px;padding:20px 20px}
+#nem{left:64px}#str{left:956px}
+.ah{display:flex;align-items:center;gap:12px}
+.ah .an{font-size:15px;font-weight:800;letter-spacing:.16em;line-height:1.15}
+.ah .an small{display:block;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--mute);margin-top:2px}
+.bub{position:relative;margin-top:18px;height:200px}
+.q{position:absolute;left:0;top:0;right:0;font-size:21px;font-weight:600;line-height:1.32}
+#plan{left:380px;top:140px;width:520px;height:300px;padding:18px 20px}
+#plan .ph{display:flex;align-items:center;gap:12px;height:34px}
+#plan .ph b{font-size:15px;letter-spacing:.18em;font-weight:800}
+.ver{position:relative;width:34px;height:24px}
+.ver span{position:absolute;inset:0;display:grid;place-items:center;border-radius:8px;border:1.3px solid #475569;font-size:13px;font-weight:800;color:#CBD5E1;background:#0F172A}
+.status{position:relative;margin-left:auto;width:140px;height:28px}
+.s{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.14em;white-space:nowrap}
+.s.idle{background:rgba(148,163,184,.12);color:var(--mute);border:1.3px solid #475569}
+.s.atk{background:rgba(244,63,94,.16);color:var(--ro);border:1.3px solid var(--ro)}
+.s.fail{background:var(--ro);color:#fff;border:1.3px solid var(--ro)}
+.s.ok{background:rgba(16,185,129,.16);color:var(--em);border:1.3px solid var(--em)}
+#layers{position:absolute;left:20px;right:20px;top:66px}
+.ly{position:relative;height:46px;margin-bottom:9px}
+.slot{position:absolute;inset:0;border:1.5px dashed #34455F;border-radius:12px}
+.fill{position:absolute;inset:0;display:flex;align-items:center;padding:0 14px 0 20px;border-radius:12px;font-size:15.5px;font-weight:600;background:rgba(15,23,42,.94);border:1.5px solid #2B3A52;overflow:hidden;white-space:nowrap}
+.fill::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--cy)}
+.fill.fx::before{background:var(--em)}
+#beam{position:absolute;left:0;top:0;width:44px;height:6px;border-radius:3px;background:linear-gradient(90deg,transparent,#F43F5E);box-shadow:0 0 18px 4px rgba(244,63,94,.55)}
+#shield{position:absolute;left:0;top:0;width:34px;height:34px;color:var(--em);filter:drop-shadow(0 0 10px rgba(16,185,129,.7))}
+#flash{position:absolute;left:350px;top:196px;width:60px;height:188px;border-radius:30px;background:radial-gradient(closest-side,rgba(244,63,94,.7),transparent)}
+.panel{top:466px;height:224px;padding:16px 22px}
+#swarm{left:64px;width:560px}#verifier{left:656px;width:560px}
+.panel .ph{display:flex;align-items:center;gap:12px;height:34px;font-size:15px;font-weight:800;letter-spacing:.16em}
+.panel .ph small{font-size:14.5px;font-weight:500;letter-spacing:0;color:var(--mute)}
+.panel .ph .aico{width:34px;height:34px}.panel .ph .aico .ic{width:17px;height:17px}
+#avs{position:absolute;left:24px;top:68px;width:150px;display:grid;grid-template-columns:repeat(4,26px);gap:14px 14px}
+#avs i{width:26px;height:26px;border-radius:50%}
+#sw-lists{position:absolute;left:206px;right:20px;top:60px;height:150px}
+.sl{position:absolute;inset:0}
+.sl div{display:flex;align-items:center;gap:10px;height:34px;font-size:17px;font-weight:600}
+.sl div::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ro);flex:none;box-shadow:0 0 10px rgba(244,63,94,.8)}
+#cons{position:absolute;left:22px;right:22px;top:58px;height:150px}
+.con{position:absolute;inset:0;font-family:'JetBrains Mono',Consolas,monospace;font-size:15.5px;line-height:24px;font-weight:500;white-space:pre;color:#CBD5E1}
+.con div{height:24px}
+.pass{color:var(--em)}.fail{color:var(--ro)}.cmd{color:var(--cy)}.dimt{color:var(--dim)}
+#hind{left:64px;width:1152px;top:466px;height:224px;padding:16px 24px}
+#hind .ph{color:var(--vil)}
+.hc{position:absolute;top:66px;width:346px;height:136px;padding:16px 20px;border-radius:16px;border:1.5px solid rgba(139,92,246,.55);background:rgba(36,22,63,.7)}
+.hc small{display:block;font-size:12.5px;font-weight:800;letter-spacing:.16em;color:var(--vil)}
+.hc p{margin-top:10px;font-size:19px;font-weight:600;line-height:1.3}
+#report{left:64px;top:140px;width:1152px;height:550px;padding:26px 36px}
+#report h4{font-size:32px;font-weight:800;letter-spacing:-.01em}
+#report .rs{margin-top:4px;font-size:16px;color:var(--mute);font-weight:500}
+#rep-items{position:absolute;left:36px;right:36px;top:112px;display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
+.ri{display:flex;align-items:center;gap:16px;height:72px;padding:0 22px;border-radius:16px;background:rgba(15,23,42,.9);border:1.5px solid #2B3A52;font-size:23px;font-weight:700}
+.ri .ck{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(16,185,129,.15);border:1.8px solid var(--em);color:var(--em);flex:none}
+.ri .ck .ic{width:18px;height:18px;stroke-width:3}
+.ri.mem{border-color:rgba(139,92,246,.7);background:rgba(36,22,63,.75)}
+.ri.mem .ck{background:rgba(139,92,246,.18);border-color:var(--vi);color:var(--vil)}
+#rep-foot{position:absolute;left:36px;right:36px;bottom:26px;font-size:18px;color:var(--mute);font-weight:500}
+
+/* ---------- scene 5: memory ---------- */
+#s5 .h1{top:84px;font-size:58px}
+#s5-sub{top:222px;font-size:22px;max-width:780px;line-height:1.4}
+.pane{top:300px;height:384px;padding:20px 22px}
+#off{left:64px;width:430px;border-color:#334155}
+#on{left:526px;width:690px}
+.pane .ph{display:flex;align-items:center;gap:12px;height:34px;font-size:14.5px;font-weight:800;letter-spacing:.16em}
+.pane .ph small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--mute);margin-left:2px}
+#off .ph{color:#94A3B8}
+#on .ph{color:var(--vil)}
+.vault{position:absolute;left:22px;right:22px;top:68px;height:118px;border-radius:16px;border:1.8px dashed #3A4A63;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim);font-size:19px;font-weight:600}
+.dotsrow{display:flex;gap:8px}
+.dotsrow i{width:9px;height:9px;border-radius:50%;background:#64748B}
+.ph-chip{position:absolute;left:22px;right:22px;height:36px;border-radius:12px;border:1.5px dashed #3A4A63;display:flex;align-items:center;padding:0 14px;color:var(--dim);font-size:15px;font-weight:600}
+#off-cap{position:absolute;left:22px;right:22px;bottom:18px;font-size:17px;color:var(--mute);font-weight:500}
+.rc{position:absolute;left:22px;right:22px;top:66px;height:72px;border-radius:14px;border:1.5px solid rgba(139,92,246,.6);background:rgba(36,22,63,.75);display:flex;align-items:center;gap:14px;padding:0 18px;font-size:17.5px;font-weight:600;line-height:1.3}
+.rc code{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:#DDD6FE;background:rgba(139,92,246,.28);padding:5px 10px;border-radius:8px;flex:none}
+.ls{position:absolute;left:22px;right:22px;top:166px;height:80px;border-radius:14px;border:1.5px solid rgba(16,185,129,.6);background:rgba(16,56,43,.55);display:flex;align-items:center;gap:14px;padding:0 18px;font-size:18px;font-weight:600;line-height:1.3}
+.ls .ic{color:var(--em);width:28px;height:28px}
+.ar{position:absolute;left:50%;width:22px;height:22px;margin-left:-11px;color:var(--vil)}
+.tag{position:absolute;right:18px;top:-12px;padding:3px 11px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.17em;line-height:1.2;background:#1A1233;border:1.3px solid rgba(139,92,246,.85);color:#C4B5FD}
+.tag.gr{background:#0C2A22;border-color:rgba(16,185,129,.85);color:#6EE7B7}
+.micro{position:absolute;left:64px;top:296px;font-size:12px;font-weight:800;letter-spacing:.2em;color:var(--dim)}
+.tc{position:absolute;height:36px;width:206px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1.4px solid rgba(244,63,94,.6);background:rgba(244,63,94,.1);color:#FDA4AF;font-size:14.5px;font-weight:700;white-space:nowrap}
+.phase{position:absolute;inset:0;visibility:hidden}
+#fair-h{position:absolute;left:0;right:0;top:100px;text-align:center;font-size:58px;font-weight:800;letter-spacing:-.02em}
+#fair-chips{position:absolute;left:76px;top:232px;width:1128px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px 24px}
+.fc{display:flex;align-items:center;gap:14px;height:70px;padding:0 22px;border-radius:16px;background:rgba(15,23,42,.9);border:1.5px solid #2B3A52;font-size:24px;font-weight:700}
+.fc .ck{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(16,185,129,.15);border:1.8px solid var(--em);color:var(--em);flex:none}
+.fc .ck .ic{width:17px;height:17px;stroke-width:3}
+#fair-switch{position:absolute;left:0;right:0;top:440px;display:flex;justify-content:center;align-items:center;gap:22px;font-size:26px;font-weight:800;letter-spacing:.12em}
+.sw{position:relative;width:96px;height:48px;border-radius:24px;border:2px solid #475569;background:#0F172A}
+.sw .knob{position:absolute;left:5px;top:5px;width:34px;height:34px;border-radius:50%;background:#94A3B8}
+.sw .fillbg{position:absolute;inset:0;border-radius:24px;background:linear-gradient(90deg,#8B5CF6,#A78BFA)}
+#fair-switch .lab{position:relative;width:70px;height:34px;font-size:26px}
+#fair-switch .lab b{position:absolute;left:0;top:0;line-height:34px}
+#fair-p{position:absolute;left:0;right:0;top:536px;text-align:center;font-size:34px;font-weight:700}
+#met-h{position:absolute;left:0;right:0;top:78px;text-align:center;font-size:52px;font-weight:800;letter-spacing:-.02em}
+#tbl{position:absolute;left:230px;top:168px;width:820px}
+.tr{display:grid;grid-template-columns:1fr 150px 150px;align-items:center;height:48px;padding:0 22px;border-bottom:1px solid #22304A;font-size:21px;font-weight:600}
+.tr.th{height:44px;font-size:14px;letter-spacing:.18em;font-weight:800;color:var(--mute);border-bottom:1.5px solid #3A4A63}
+.tr div:nth-child(n+2){text-align:center}
+.tbd{display:inline-block;padding:3px 14px;border-radius:8px;background:rgba(245,158,11,.12);border:1.3px solid rgba(245,158,11,.7);color:var(--am);font-size:15px;font-weight:800;letter-spacing:.12em}
+#met-p{position:absolute;left:0;right:0;top:632px;display:flex;justify-content:center;align-items:center;gap:12px;font-size:24px;font-weight:600;color:#CBD5E1}
+#met-p .ic{color:var(--am)}
+
+/* ---------- scene 6: surfaces ---------- */
+#s6 .h1{top:84px;font-size:58px}
+.tile{top:286px;width:208px;height:300px;padding:18px 18px 16px;display:flex;flex-direction:column}
+.tile svg.wf{width:172px;height:108px;display:block;flex:none}
+.tile .tn{margin-top:16px;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.tile .td{margin-top:8px;font-size:15.5px;line-height:1.4;color:var(--mute);font-weight:500}
+
+/* ---------- scene 7: outro ---------- */
+#s7 .la{position:absolute;left:0;right:0;top:262px;text-align:center;font-size:44px;font-weight:700}
+#s7 .lb{position:absolute;left:0;right:0;top:332px;text-align:center;font-size:62px;font-weight:800;letter-spacing:-.02em}
+#s7 .lb .g{background:linear-gradient(90deg,#22D3EE,#A78BFA 60%,#F43F5E);-webkit-background-clip:text;background-clip:text;color:transparent}
+#fin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:4px}
+#fin svg.big{width:150px;height:146px;margin-bottom:20px}
+#fin .wm{font-size:74px;font-weight:900;letter-spacing:.06em;line-height:1;padding-left:.06em;background:linear-gradient(180deg,#fff 18%,#B5C2D7 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#fin .tg1{margin-top:14px;font-size:34px;font-weight:700}
+#fin .url{margin-top:26px;font-size:22px;font-weight:700;color:var(--cy);border-color:rgba(34,211,238,.6)}
+#fin .pill{margin-top:16px;font-size:16px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="dots"></div><div class="glow" id="g1"></div><div class="glow" id="g2"></div><div class="glow" id="g3"></div><div id="pts"></div></div>
+  <div id="brand"><svg viewBox="0 0 168 163"><use href="#logo-sym"/></svg><span>TAILGATE</span></div>
+
+  <!-- 1 · title -->
+  <section class="scene" id="s1">
+    <div class="stack">
+      <div id="s1-logo">
+        <div class="ring"></div><div class="ring"></div>
+        <svg id="logo" viewBox="0 0 168 163">
+          <defs><clipPath id="tileclip"><rect width="168" height="163" rx="37"/></clipPath></defs>
+          <rect id="lg-tile" width="168" height="163" rx="37" fill="#0A1019" stroke="url(#ringg)" stroke-width="1.6"/>
+          <rect id="lg-bar" x="27.75" y="33.75" width="111.5" height="12.5" fill="#22D3EE"/>
+          <rect id="lg-stem" x="77.25" y="45.5" width="12.5" height="85.5" fill="#22D3EE"/>
+          <path id="lg-bl" d="M34.11 64V124.63H59.5" fill="none" stroke="#64748B" stroke-width="5.75"/>
+          <path id="lg-br" d="M132.89 64V124.63H107.5" fill="none" stroke="#64748B" stroke-width="5.75"/>
+          <path id="lg-al" d="M83.5 68.35L56.5 96.5" fill="none" stroke="#F43F5E" stroke-width="5.65"/>
+          <path id="lg-ar" d="M83.5 68.35L110.5 96.5" fill="none" stroke="#F43F5E" stroke-width="5.65"/>
+          <g clip-path="url(#tileclip)"><g transform="rotate(18 84 81)"><rect id="lg-glint" x="-70" y="-30" width="46" height="230" fill="url(#glintg)"/></g></g>
+        </svg>
+        <i class="orb" id="orb1" style="width:12px;height:12px;background:#F43F5E;box-shadow:0 0 18px 4px rgba(244,63,94,.6)"></i>
+        <i class="orb" id="orb2" style="width:12px;height:12px;background:#22D3EE;box-shadow:0 0 18px 4px rgba(34,211,238,.6)"></i>
+      </div>
+      <div id="wordmark"></div>
+      <div id="wm-line"></div>
+      <div id="tag1">Fail in simulation. Win in reality.</div>
+      <div id="tag2">An adversary that <b>never forgets.</b></div>
+      <div class="pill"><svg class="ic"><use href="#i-hist"/></svg>Powered by Hindsight<i>·  Devnovate 4.0, Hyderabad</i></div>
+    </div>
+  </section>
+
+  <!-- 2 · the problem -->
+  <section class="scene" id="s2">
+    <div class="eyebrow"><b>01</b>The problem</div>
+    <h2 class="h1" id="s2-h">Organizations have<br><em class="ro">terrible memories.</em></h2>
+    <p class="sub" id="s2-sub">So they repeat the same expensive mistakes.</p>
+    <div id="s2-track"></div>
+    <div class="micro" id="s2-micro">AN ILLUSTRATIVE TIMELINE</div>
+    <i class="node" style="left:251px"></i><i class="node" style="left:631px"></i><i class="node" style="left:1011px"></i>
+    <div class="card inc" style="left:90px"><div class="when">QUARTER 1 · TEAM A</div><div class="row"><span class="x"><svg class="ic"><use href="#i-x"/></svg></span><div class="t">Duplicate orders after a sale</div></div><div class="why">Never stress-tested</div></div>
+    <div class="card inc" style="left:470px"><div class="when">QUARTER 3 · TEAM B</div><div class="row"><span class="x"><svg class="ic"><use href="#i-x"/></svg></span><div class="t">Duplicate orders after a sale</div></div><div class="why">The lesson stayed with Team A</div></div>
+    <div class="card inc" style="left:850px"><div class="when">NEXT YEAR · TEAM C</div><div class="row"><span class="x"><svg class="ic"><use href="#i-x"/></svg></span><div class="t">Duplicate orders after a sale</div></div><div class="why">The AI assistant remembered nothing</div></div>
+    <div id="s2-same">Same failure. <em class="ro">Forgotten every time.</em></div>
+    <div id="s2-q">
+      <div id="q1"><span>Will this decision work?<i></i></span></div>
+      <div id="q2">How could this decision <em class="hl ro">fail?<i class="ul"></i></em></div>
+      <div id="q3"><span class="chip">Who is affected?</span><span class="chip">Has this happened before?</span><span class="chip">What if the fix breaks something else?</span></div>
+    </div>
+  </section>
+
+  <!-- 3 · the cast -->
+  <section class="scene" id="s3">
+    <div class="eyebrow"><b>02</b>The cast</div>
+    <h2 class="h1" id="s3-h">Four AI roles.<br>One <em class="gr">deterministic</em> judge.</h2>
+    <div id="s3-bus"></div>
+    <div class="card role cy" style="left:80px"><div class="ico" style="border-color:#22D3EE"><svg class="ic"><use href="#i-strat"/></svg></div><div class="nm">Strategist</div><div class="ds">Plans the decision, then revises it after every attack</div><span class="tg cy">AI ROLE</span></div>
+    <div class="card role ro" style="left:308px"><div class="ico" style="border-color:#F43F5E"><svg class="ic"><use href="#i-nem"/></svg></div><div class="nm">Nemesis</div><div class="ds">Hunts for weaknesses and re-attacks every fix</div><span class="tg cy">AI ROLE</span></div>
+    <div class="card role cy" style="left:536px"><div class="ico" style="border-color:#22D3EE"><svg class="ic"><use href="#i-swarm"/></svg></div><div class="nm">Swarm</div><div class="ds">Synthetic stakeholders reveal the fallout</div><span class="tg cy">AI ROLE</span></div>
+    <div class="card role gr" style="left:764px"><div class="ico" style="border-color:#10B981"><svg class="ic"><use href="#i-ver"/></svg></div><div class="nm">Verifier</div><div class="ds">Runs real tests and proves what actually fails</div><span class="tg gr">DETERMINISTIC</span></div>
+    <div class="card role vi" style="left:992px"><div class="ico" style="border-color:#8B5CF6"><svg class="ic"><use href="#i-hist"/></svg></div><div class="nm">Historian</div><div class="ds">Recalls and retains lessons in Hindsight</div><span class="tg vi">AI ROLE · MEMORY</span></div>
+    <div id="s3-rule"><svg class="ic"><use href="#i-lock"/></svg><span>Agents propose and attack. <em class="gr">Only verified results</em> become memory.</span></div>
+    <div id="s3-note">Hypothetical outcomes are never stored as verified facts.</div>
+  </section>
+
+  <!-- 4 · the adversarial loop -->
+  <section class="scene" id="s4">
+    <div class="eyebrow"><b>03</b>The adversarial loop <span class="badge am">Illustrative demo</span></div>
+    <div id="s4-title"><h3>Operation Festival Flash Sale</h3><p>50% festival discount · 10,000 expected orders · existing payment and inventory stack</p></div>
+    <div id="s4-round">
+      <span class="r" id="rr1">Round 1 · <em>The initial failure</em></span>
+      <span class="r" id="rr2">Round 2 · <em>The fix creates a new problem</em></span>
+      <span class="r" id="rr3">Round 3 · <em>The adversary evolves</em></span>
+      <div id="s4-dots"><i id="d1"></i><i id="d2"></i><i id="d3"></i></div>
+    </div>
+
+    <div class="card actor ro" id="nem">
+      <div class="ah"><span class="aico ro"><svg class="ic"><use href="#i-nem"/></svg></span><span class="an">NEMESIS<small>asks</small></span></div>
+      <div class="bub"><span class="q" id="nq1"></span><span class="q" id="nq2"></span><span class="q" id="nq3"></span></div>
+    </div>
+    <div class="card" id="plan">
+      <div class="ph"><b>THE PLAN</b><div class="ver"><span id="v1">v1</span><span id="v2">v2</span><span id="v3">v3</span></div>
+        <div class="status"><span class="s idle" id="st-idle">IDLE</span><span class="s atk" id="st-atk">UNDER ATTACK</span><span class="s fail" id="st-fail">FAILED</span><span class="s ok" id="st-ok">HARDENED</span></div></div>
+      <div id="layers">
+        <div class="ly"><div class="slot"></div><div class="fill" id="ly0">Launch on existing payment infrastructure</div></div>
+        <div class="ly"><div class="slot"></div><div class="fill fx" id="ly1">Waiting queue + more payment capacity</div></div>
+        <div class="ly"><div class="slot"></div><div class="fill fx" id="ly2">Reservation validation · reconciliation · state rules</div></div>
+        <div class="ly"><div class="slot"></div><div class="fill fx" id="ly3">Idempotency keys · dedupe events · atomic updates</div></div>
+      </div>
+    </div>
+    <div class="card actor cy" id="str">
+      <div class="ah"><span class="aico cy"><svg class="ic"><use href="#i-strat"/></svg></span><span class="an">STRATEGIST<small>counters</small></span></div>
+      <div class="bub"><span class="q" id="sq1"></span><span class="q" id="sq2"></span><span class="q" id="sq3"></span></div>
+    </div>
+    <div id="flash"></div>
+    <div id="beam"></div>
+    <svg id="shield" viewBox="-12 -12 24 24"><use href="#i-shield"/></svg>
+
+    <div class="card panel" id="swarm">
+      <div class="ph"><span class="aico cy"><svg class="ic"><use href="#i-swarm"/></svg></span>THE SWARM<small>foresees</small></div>
+      <div id="avs"></div>
+      <div id="sw-lists">
+        <div class="sl" id="sl1"><div>Payment timeouts</div><div>Customers retry failed payments</div><div>Support requests rise</div><div>Carts get abandoned</div></div>
+        <div class="sl" id="sl2"><div>Payment lands after the hold expired</div><div>Same stock sold to two customers</div><div>Payment and fulfilment disagree</div></div>
+        <div class="sl" id="sl3"><div>Duplicate orders are created</div><div>Inventory is allocated wrongly</div><div>Refunds and reconciliation drift</div></div>
+      </div>
+    </div>
+    <div class="card panel" id="verifier">
+      <div class="ph"><span class="aico gr"><svg class="ic"><use href="#i-ver"/></svg></span>THE VERIFIER<small>executes</small></div>
+      <div id="cons">
+        <div class="con" id="con1"><div id="c1a"></div><div id="c1b"></div><div id="c1c"></div></div>
+        <div class="con" id="con2"><div id="c2a"></div><div id="c2b"></div><div id="c2c"></div><div id="c2d"></div></div>
+        <div class="con" id="con3"><div id="c3a"></div><div id="c3b"></div><div id="c3c"></div><div id="c3d"></div><div id="c3e"></div></div>
+      </div>
+    </div>
+    <div class="card panel vi" id="hind">
+      <div class="ph"><span class="aico vi"><svg class="ic"><use href="#i-hist"/></svg></span>HINDSIGHT RETAINS<small>only what the Verifier confirmed</small></div>
+      <div class="hc" style="left:24px"><small>VERIFIED FAILURE</small><p>Payment confirmed after the reservation expired</p></div>
+      <div class="hc" style="left:403px"><small>COUNTERMEASURE</small><p>Reservation validation · reconciliation · state rules</p></div>
+      <div class="hc" style="left:782px"><small>LESSON</small><p>Payment completion must follow the reservation lifecycle</p></div>
+    </div>
+
+    <div class="card vi" id="report">
+      <h4>Decision Intelligence Report</h4>
+      <div class="rs">What Tailgate hands back after the final round (illustrative)</div>
+      <div id="rep-items">
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Failure modes discovered</div>
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Stakeholder consequences</div>
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Verified test results</div>
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Recommended countermeasures</div>
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Alternative strategies</div>
+        <div class="ri"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Unresolved risks</div>
+        <div class="ri mem"><span class="ck"><svg class="ic"><use href="#i-hist"/></svg></span>Lessons retained in Hindsight</div>
+      </div>
+      <div id="rep-foot">Actual outcomes always come from the running test harness.</div>
+    </div>
+  </section>
+
+  <!-- 5 · memory on vs off -->
+  <section class="scene" id="s5">
+    <div class="eyebrow"><b>04</b>Memory ON vs memory OFF</div>
+    <h2 class="h1" id="s5-h">New domain.<br>Same lesson.</h2>
+    <p class="sub" id="s5-sub">A ticket-booking platform holds seats while customers pay. The goal: no duplicate bookings and no inconsistent payment states.</p>
+    <div class="card pane" id="off">
+      <div class="ph"><svg class="ic"><use href="#i-lock"/></svg>MEMORY OFF<small>reasons from scratch</small></div>
+      <div class="vault"><span>No prior experience</span><div class="dotsrow"><i></i><i></i><i></i></div></div>
+      <div class="ph-chip" style="top:210px">? first test idea</div>
+      <div class="ph-chip" style="top:256px">? second test idea</div>
+      <div id="off-cap">Starts from zero, every time.</div>
+    </div>
+    <div class="card pane vi" id="on">
+      <div class="ph"><svg class="ic"><use href="#i-hist"/></svg>MEMORY ON<small>the Historian recalls from Hindsight</small></div>
+      <div class="rc" id="rc"><span class="tag">RECALL</span><code>FLASH-003</code><span>Payment confirmation arrived after an inventory reservation expired</span></div>
+      <svg class="ic ar" id="ar1" style="top:142px"><use href="#i-down"/></svg>
+      <div class="ls" id="ls"><span class="tag gr">REFLECT</span><svg class="ic"><use href="#i-bulb"/></svg><span>Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.</span></div>
+      <svg class="ic ar" id="ar2" style="top:250px"><use href="#i-down"/></svg>
+      <div class="tc" style="left:22px;top:282px">Pay after seat expiry</div>
+      <div class="tc" style="left:242px;top:282px">Duplicate allocations</div>
+      <div class="tc" style="left:462px;top:282px">Repeated callbacks</div>
+      <div class="tc" style="left:22px;top:326px">Paid, seat not held</div>
+      <div class="tc" style="left:242px;top:326px">Cancel vs book race</div>
+    </div>
+    <div class="phase" id="fair">
+      <div id="fair-h">A fair comparison.</div>
+      <div id="fair-chips">
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same LLM</div>
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same scenario</div>
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same agent instructions</div>
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same initial evidence</div>
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same test budget</div>
+        <div class="fc"><span class="ck"><svg class="ic"><use href="#i-check"/></svg></span>Same maximum rounds</div>
+      </div>
+      <div id="fair-switch"><span>MEMORY</span><div class="sw"><i class="fillbg"></i><i class="knob"></i></div><div class="lab"><b class="vi" id="lab-on">ON</b><b id="lab-off" style="color:#64748B">OFF</b></div></div>
+      <div id="fair-p">The only difference: <em class="vi">persistent experience.</em></div>
+    </div>
+    <div class="phase" id="metrics">
+      <div id="met-h">What we will measure.</div>
+      <div id="tbl">
+        <div class="tr th"><div>METRIC</div><div>MEMORY OFF</div><div>MEMORY ON</div></div>
+        <div class="tr"><div>Known failure modes discovered</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Failure detection rate</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Repeated failed approaches</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Valid executable tests</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Regression tests passed</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Rounds required</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+        <div class="tr"><div>Cross-domain lesson transfer</div><div><span class="tbd">TBD</span></div><div><span class="tbd">TBD</span></div></div>
+      </div>
+      <div id="met-p"><svg class="ic"><use href="#i-flask"/></svg>Measured during real runs. Never fabricated.</div>
+    </div>
+  </section>
+
+  <!-- 6 · surfaces -->
+  <section class="scene" id="s6">
+    <div class="eyebrow"><b>05</b>The experience <span class="badge am">Planned MVP screens</span></div>
+    <h2 class="h1" id="s6-h">Five surfaces.<br>One feedback loop.</h2>
+    <div class="card tile cy" style="left:80px">
+      <svg class="wf" viewBox="0 0 172 108"><rect x="1" y="1" width="170" height="106" rx="10" fill="#0F172A" stroke="#2B3A52"/><rect x="14" y="16" width="90" height="8" rx="4" fill="#22D3EE"/><rect x="14" y="34" width="144" height="10" rx="5" fill="#26364F"/><rect x="14" y="52" width="144" height="10" rx="5" fill="#26364F"/><rect x="14" y="70" width="96" height="10" rx="5" fill="#26364F"/><rect x="108" y="86" width="50" height="14" rx="7" fill="#22D3EE"/></svg>
+      <div class="tn">Decision Studio</div><div class="td">Enter a decision, objectives, constraints and evidence</div></div>
+    <div class="card tile cy" style="left:308px">
+      <svg class="wf" viewBox="0 0 172 108"><rect x="1" y="1" width="170" height="106" rx="10" fill="#0F172A" stroke="#2B3A52"/><path d="M30 54 H70 M70 54 L112 26 M70 54 L112 54 M70 54 L112 84 M112 26 L148 26 M112 84 L148 70" stroke="#3A4A63" stroke-width="2.5" fill="none"/><circle cx="30" cy="54" r="9" fill="#22D3EE"/><circle cx="70" cy="54" r="7" fill="#22D3EE"/><circle cx="112" cy="26" r="7" fill="#22D3EE"/><circle cx="112" cy="54" r="7" fill="#F43F5E"/><circle cx="112" cy="84" r="7" fill="#22D3EE"/><circle cx="148" cy="26" r="6" fill="#10B981"/><circle cx="148" cy="70" r="6" fill="#F43F5E"/></svg>
+      <div class="tn">Simulation Arena</div><div class="td">Watch agents branch and discover failures in a graph</div></div>
+    <div class="card tile ro" style="left:536px">
+      <svg class="wf" viewBox="0 0 172 108"><rect x="1" y="1" width="170" height="106" rx="10" fill="#0F172A" stroke="#2B3A52"/><rect x="14" y="14" width="94" height="26" rx="10" fill="rgba(244,63,94,.28)" stroke="#F43F5E"/><rect x="64" y="46" width="94" height="26" rx="10" fill="rgba(34,211,238,.22)" stroke="#22D3EE"/><rect x="14" y="78" width="94" height="22" rx="10" fill="rgba(244,63,94,.28)" stroke="#F43F5E"/></svg>
+      <div class="tn">Battle Room</div><div class="td">See Nemesis challenge the Strategist, round by round</div></div>
+    <div class="card tile vi" style="left:764px">
+      <svg class="wf" viewBox="0 0 172 108"><rect x="1" y="1" width="170" height="106" rx="10" fill="#0F172A" stroke="#2B3A52"/><rect x="18" y="58" width="100" height="34" rx="9" fill="rgba(139,92,246,.18)" stroke="#8B5CF6"/><rect x="30" y="38" width="100" height="34" rx="9" fill="rgba(139,92,246,.28)" stroke="#8B5CF6"/><rect x="42" y="18" width="100" height="34" rx="9" fill="rgba(139,92,246,.45)" stroke="#A78BFA"/><circle cx="130" cy="30" r="4" fill="#DDD6FE"/></svg>
+      <div class="tn">Memory Vault</div><div class="td">Browse retained experiences and cross-domain links</div></div>
+    <div class="card tile gr" style="left:992px">
+      <svg class="wf" viewBox="0 0 172 108"><rect x="1" y="1" width="170" height="106" rx="10" fill="#0F172A" stroke="#2B3A52"/><rect x="34" y="52" width="36" height="42" rx="6" fill="#475569"/><rect x="104" y="30" width="36" height="64" rx="6" fill="#8B5CF6"/><text x="52" y="42" fill="#F59E0B" font-size="14" font-weight="800" text-anchor="middle" font-family="Inter,sans-serif">TBD</text><text x="122" y="22" fill="#F59E0B" font-size="14" font-weight="800" text-anchor="middle" font-family="Inter,sans-serif">TBD</text></svg>
+      <div class="tn">Intelligence Lab</div><div class="td">Compare Memory ON vs OFF using real test results</div></div>
+  </section>
+
+  <!-- 7 · outro -->
+  <section class="scene" id="s7">
+    <div class="la" id="s7a">Tailgate doesn't merely simulate decisions.</div>
+    <div class="lb" id="s7b"><span class="g">It learns how to challenge them better.</span></div>
+    <div id="fin">
+      <svg class="big" id="fin-logo" viewBox="0 0 168 163"><use href="#logo-sym"/></svg>
+      <div class="wm" id="fin-wm">TAILGATE</div>
+      <div class="tg1" id="fin-tg">Fail in simulation. Win in reality.</div>
+      <div class="chip url" id="fin-url">github.com/snowjug/Tailgate</div>
+      <div class="pill" id="fin-pill"><svg class="ic"><use href="#i-hist"/></svg>Powered by Hindsight<i>·  Devnovate 4.0, Hyderabad</i></div>
+    </div>
+  </section>
+
+  <div id="prog"></div>
+</div>
+
+<!-- icon, gradient and logo sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".7"/><stop offset=".5" stop-color="#8B5CF6" stop-opacity=".3"/><stop offset="1" stop-color="#F43F5E" stop-opacity=".7"/></linearGradient>
+    <linearGradient id="glintg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <symbol id="logo-sym" viewBox="0 0 168 163">
+      <rect width="168" height="163" rx="37" fill="#0A1019" stroke="url(#ringg)" stroke-width="1.6"/>
+      <path d="M27.75 33.75H139.25V46.25H89.75V131H77.25V46.25H27.75Z" fill="#22D3EE"/>
+      <path d="M34.11 64V124.63H59.5M132.89 64V124.63H107.5" fill="none" stroke="#64748B" stroke-width="5.75"/>
+      <path d="M56.5 96.5 83.5 68.35M110.5 96.5 83.5 68.35" fill="none" stroke="#F43F5E" stroke-width="5.65"/>
+    </symbol>
+    <symbol id="i-strat" viewBox="-12 -12 24 24"><circle r="10"/><path d="M5.5 -5.5 L2 2 L-5.5 5.5 L-2 -2 Z"/></symbol>
+    <symbol id="i-nem" viewBox="-12 -12 24 24"><path d="M-8 -8 L4.5 4.5 M1.5 7.5 L7.5 1.5 M4.5 4.5 L8.5 8.5"/><path d="M8 -8 L-4.5 4.5 M-1.5 7.5 L-7.5 1.5 M-4.5 4.5 L-8.5 8.5"/></symbol>
+    <symbol id="i-swarm" viewBox="-12 -12 24 24"><path d="M0 -7.5 L-7.5 6.5 H7.5 Z"/><circle cx="0" cy="-7.5" r="3" fill="#0F172A"/><circle cx="-7.5" cy="6.5" r="3" fill="#0F172A"/><circle cx="7.5" cy="6.5" r="3" fill="#0F172A"/></symbol>
+    <symbol id="i-ver" viewBox="-12 -12 24 24"><circle r="10"/><path d="M-4.5 0.5 L-1.3 4 L5.2 -3.4"/></symbol>
+    <symbol id="i-hist" viewBox="-12 -12 24 24"><path d="M1 -6.5 L-8.5 0 L1 6.5 Z M10.5 -6.5 L1 0 L10.5 6.5 Z" transform="translate(-1 0)"/></symbol>
+    <symbol id="i-check" viewBox="-12 -12 24 24"><path d="M-6 0.5 L-2 4.5 L6.5 -4.5"/></symbol>
+    <symbol id="i-x" viewBox="-12 -12 24 24"><path d="M-6 -6 L6 6 M6 -6 L-6 6"/></symbol>
+    <symbol id="i-lock" viewBox="-12 -12 24 24"><rect x="-6.5" y="-1" width="13" height="9.5" rx="2.2"/><path d="M-3.8 -1 V-4.2 A3.8 3.8 0 0 1 3.8 -4.2 V-1"/></symbol>
+    <symbol id="i-shield" viewBox="-12 -12 24 24"><path d="M0 -9.5 L8 -6.5 V0 C8 5 4.5 8 0 9.8 C-4.5 8 -8 5 -8 0 V-6.5 Z" fill="rgba(16,185,129,.28)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M-3.2 0.2 L-0.8 2.8 L3.6 -2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-down" viewBox="-12 -12 24 24"><path d="M0 -7 V7 M-5.5 1.5 L0 7 L5.5 1.5"/></symbol>
+    <symbol id="i-bulb" viewBox="-12 -12 24 24"><path d="M-3.6 7.5 H3.6 M-2.4 10.2 H2.4"/><path d="M-5.6 -2.4 A6 6 0 1 1 5.6 -2.4 C5.6 0.8 3 2 3 5 H-3 C-3 2 -5.6 0.8 -5.6 -2.4 Z" transform="translate(0 -2)"/></symbol>
+    <symbol id="i-flask" viewBox="-12 -12 24 24"><path d="M-3.6 -9 H3.6 M-2.4 -9 V-2 L-8 7.5 C-8.6 8.8 -7.8 10 -6.4 10 H6.4 C7.8 10 8.6 8.8 8 7.5 L2.4 -2 V-9"/><path d="M-5 3.5 H5"/></symbol>
+  </defs>
+</svg>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="timeline.js"></script>
+</body>
+</html>
