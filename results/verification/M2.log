@@ -1,0 +1,18 @@
+.venv/bin/ruff check tailgate tests
+All checks passed!
+.venv/bin/ruff format --check tailgate tests
+28 files already formatted
+.venv/bin/python -m pytest -m "not live"
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/tgdev/Tailgate
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collected 34 items
+
+tests/test_config.py .                                                   [  2%]
+tests/test_orchestrator.py ......                                        [ 20%]
+tests/test_verifier.py ...........................                       [100%]
+
+============================== 34 passed in 2.70s ==============================

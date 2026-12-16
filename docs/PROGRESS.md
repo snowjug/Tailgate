@@ -8,7 +8,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 |---|---|
 | M0 Skeleton | complete |
 | M1 Simulators and Verifier | complete |
-| M2 LLM, agents, orchestrator | not started |
+| M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | not started |
 | M4 Benchmark | not started |
 | M5 API | not started |
@@ -42,3 +42,14 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   regressions after removing a previously working guarantee.
 - Validation: `make verify`; raw output: `results/verification/M1.log`.
 - Next: provider, roles, orchestration, event persistence (M2).
+
+### 2026-12-16 - M2 LLM, agents, orchestrator
+
+- Added JSON-validated role boundaries, bounded JSON repair and secondary-model fallback,
+  Groq transient-error backoff, function-call argument tolerance, and a labelled scripted fixture.
+- The orchestrator executes attacks and revised-plan regressions, emits persisted events,
+  reports unresolved/untested risks, and isolates provider/memory step errors.
+- SQLite stores complete run/event records and marks unfinished runs interrupted on restart.
+- The Historian boundary rejects invented evidence by replaying deterministic verification.
+- Validation: `make verify`; raw output: `results/verification/M2.log`.
+- Next: real Hindsight adapter and isolated live round-trip/filter tests (M3).

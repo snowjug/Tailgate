@@ -1,0 +1,84 @@
+from datetime import UTC, datetime
+from typing import Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, Field
+
+from tailgate.verifier.catalog import Domain
+from tailgate.verifier.engine import TestResult
+
+
+def timestamp() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class Decision(BaseModel):
+    decision: str = Field(min_length=8, max_length=4000)
+    objectives: str = Field(
+        default="Keep payments and resource allocations consistent.", max_length=2000
+    )
+    constraints: str = Field(default="Use existing infrastructure where possible.", max_length=2000)
+    domain: Domain = "ecommerce"
+    memory: bool = False
+    provider: Literal["scripted", "groq"] = "scripted"
+    seed: int = Field(default=42, ge=0, le=2**31 - 1)
+    max_rounds: int = Field(default=3, ge=1, le=3)
+    tests_per_round: int = Field(default=2, ge=1, le=2)
+
+
+class Strategy(BaseModel):
+    plan_summary: str = Field(min_length=1)
+    countermeasures: list[str]
+    rationale: str = Field(min_length=1)
+
+
+class Attack(BaseModel):
+    test_ids: list[str] = Field(min_length=1, max_length=2)
+    hypothesis: str = Field(min_length=1)
+    rationale: str = Field(min_length=1)
+
+
+class Stakeholder(BaseModel):
+    stakeholder: str
+    consequence: str
+
+
+class Consequences(BaseModel):
+    stakeholders: list[Stakeholder]
+    label: Literal["hypothetical"] = "hypothetical"
+
+
+class Event(BaseModel):
+    sequence: int
+    kind: str
+    timestamp: str = Field(default_factory=timestamp)
+    data: dict[str, object]
+
+
+class Round(BaseModel):
+    number: int
+    strategy: Strategy
+    attack: Attack
+    results: list[TestResult]
+    revised_strategy: Strategy
+    regression: list[TestResult]
+    consequences: list[Consequences] = Field(default_factory=list)
+
+
+class Run(BaseModel):
+    id: str = Field(default_factory=lambda: uuid4().hex)
+    created_at: str = Field(default_factory=timestamp)
+    completed_at: str | None = None
+    request: Decision
+    source: Literal["scripted", "groq"]
+    model: str
+    status: Literal["queued", "running", "completed", "failed", "interrupted"] = "queued"
+    rounds: list[Round] = Field(default_factory=list)
+    events: list[Event] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+    lessons: list[dict[str, object]] = Field(default_factory=list)
+    reflection: str = ""
+    retained: list[str] = Field(default_factory=list)
+    final_regression: list[TestResult] = Field(default_factory=list)
+    final_strategy: Strategy | None = None
+    report: dict[str, object] = Field(default_factory=dict)

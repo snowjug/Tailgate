@@ -1,0 +1,142 @@
+from collections.abc import Callable
+
+from tailgate.agents import nemesis, strategist, swarm
+from tailgate.agents.historian import Historian
+from tailgate.llm.base import LLM, StepError
+from tailgate.memory.base import Memory
+from tailgate.memory.null import NullMemory
+from tailgate.models import Decision, Event, Round, Run, timestamp
+from tailgate.store import Store
+from tailgate.verifier.catalog import catalog
+from tailgate.verifier.engine import TestResult, execute, run_regression
+
+
+class Orchestrator:
+    def __init__(self, llm: LLM, memory: Memory, store: Store | None = None) -> None:
+        self.llm = llm
+        self.memory = memory
+        self.store = store
+
+    def run(
+        self,
+        decision: Decision,
+        run: Run | None = None,
+        on_event: Callable[[Event], None] | None = None,
+    ) -> Run:
+        record = run or Run(
+            request=decision,
+            source=self.llm.source,
+            model=self.llm.model,
+        )
+        active_memory = self.memory if decision.memory else NullMemory()
+        historian = Historian(active_memory)
+
+        def emit(kind: str, **data: object) -> None:
+            event = Event(sequence=len(record.events), kind=kind, data=data)
+            record.events.append(event)
+            if self.store:
+                self.store.save(record)
+            if on_event:
+                on_event(event)
+
+        def error(stage: str, exc: Exception) -> None:
+            detail = str(exc) if isinstance(exc, StepError) else type(exc).__name__
+            record.errors.append(f"{stage}: {detail}")
+            emit("error", stage=stage, message=record.errors[-1])
+
+        record.status = "running"
+        emit("started", source=record.source, model=record.model, request=decision.model_dump())
+        try:
+            if decision.memory:
+                try:
+                    lessons, reflection = historian.lessons_for(decision.decision, decision.domain)
+                    record.lessons = [lesson.model_dump() for lesson in lessons]
+                    record.reflection = reflection
+                    emit("recalled", lessons=record.lessons, reflection=reflection)
+                except Exception as exc:
+                    error("memory recall", exc)
+            current, model = strategist.plan(self.llm, decision, None, [])
+            emit("strategy", plan=current.model_dump(), model=model)
+            history: list[TestResult] = []
+            seen: list[str] = []
+            discovered: dict[str, TestResult] = {}
+            for number in range(1, decision.max_rounds + 1):
+                try:
+                    proposal, model = nemesis.attack(
+                        self.llm, decision, current, history, record.lessons, record.reflection
+                    )
+                except StepError as exc:
+                    error("Nemesis", exc)
+                    continue
+                emit("attack", round=number, attack=proposal.model_dump(), model=model)
+                results = [
+                    execute(test, current.countermeasures, decision.seed)
+                    for test in proposal.test_ids
+                ]
+                history.extend(results)
+                seen.extend(proposal.test_ids)
+                failures = [result for result in results if not result.passed]
+                consequences = []
+                for result in results:
+                    emit("test_result", round=number, result=result.model_dump())
+                for failure in failures:
+                    discovered.setdefault(failure.test_id, failure)
+                    try:
+                        impact, model = swarm.consequences(self.llm, current, failure)
+                        consequences.append(impact)
+                        emit("swarm", round=number, impact=impact.model_dump(), model=model)
+                    except StepError as exc:
+                        error("Swarm", exc)
+                revised = current
+                if failures:
+                    try:
+                        revised, model = strategist.plan(self.llm, decision, current, failures)
+                        emit("revision", round=number, plan=revised.model_dump(), model=model)
+                    except StepError as exc:
+                        error("Strategist revision", exc)
+                regression = run_regression(revised.countermeasures, seen, decision.seed)
+                emit("regression", round=number, results=[r.model_dump() for r in regression])
+                record.rounds.append(
+                    Round(
+                        number=number,
+                        strategy=current,
+                        attack=proposal,
+                        results=results,
+                        revised_strategy=revised,
+                        regression=regression,
+                        consequences=consequences,
+                    )
+                )
+                current = revised
+            # Final coverage executes only selected tests. Unselected catalog tests remain unknown.
+            record.final_strategy = current
+            record.final_regression = run_regression(current.countermeasures, seen, decision.seed)
+            if decision.memory:
+                for test_id, failure in discovered.items():
+                    resolution = next(
+                        (r for r in record.final_regression if r.test_id == test_id and r.passed),
+                        None,
+                    )
+                    try:
+                        identifier = historian.retain_verified(record.id, failure, resolution)
+                        record.retained.append(identifier)
+                        emit("retained", experience_id=identifier, test_id=test_id)
+                    except Exception as exc:
+                        error("memory retain", exc)
+            unknown = [spec.id for spec in catalog(decision.domain) if spec.id not in seen]
+            record.report = {
+                "source": record.source,
+                "discovered_failures": list(discovered),
+                "unresolved": [r.test_id for r in record.final_regression if not r.passed],
+                "untested": unknown,
+                "countermeasures": current.countermeasures,
+                "consequences_label": "hypothetical",
+                "scope": "Synthetic deterministic system, not a production safety guarantee.",
+            }
+            record.status = "completed" if record.rounds else "failed"
+        except Exception as exc:
+            error("run", exc)
+            record.status = "failed"
+        record.completed_at = timestamp()
+        emit("completed", status=record.status, report=record.report)
+        return record
