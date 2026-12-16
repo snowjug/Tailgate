@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { storyProgress } from "../lib/narrative";
+import { lowQuota } from "../lib/quota";
 import {
   DEFAULT_CONSTRAINTS,
   DEFAULT_OBJECTIVES,
@@ -18,6 +19,7 @@ import {
   decisionFor,
 } from "../lib/scenarios";
 import type { Decision, Domain, Health, Provider } from "../types";
+import { QuotaNote } from "./QuotaNote";
 import { StoryRibbon } from "./StoryRibbon";
 
 export type Connection = "checking" | "ready" | "offline";
@@ -140,6 +142,8 @@ export function Studio({
               constraints,
               provider,
               memory: memory && memoryReady,
+              // Narrating stakeholder consequences costs a model request per failure.
+              ...(provider === "groq" ? { swarm: false } : {}),
             }),
           );
         }}
@@ -245,9 +249,10 @@ export function Studio({
               <option value="groq">
                 {online && !health.real_model_configured
                   ? "Groq (unavailable)"
-                  : "Groq · real model"}
+                  : `Groq · ${health?.models?.[0] ?? "real model"}`}
               </option>
             </select>
+            <QuotaNote quota={health?.quota} />
           </div>
           <label className="toggle" htmlFor={`${ids}-memory`}>
             <input
@@ -269,6 +274,34 @@ export function Studio({
             </span>
           </label>
         </div>
+        {provider === "groq" && !modelMissing && online && (
+          <p className="field-help">
+            Real-model runs skip the Swarm narration to save free-tier requests.
+          </p>
+        )}
+        {provider === "groq" && !modelMissing && lowQuota(health?.quota) && (
+          <div className="alert" role="status">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <div>
+              <strong>Only a few model requests are left today</strong>
+              <p>
+                About {Math.round(health?.quota?.remaining ?? 0)} requests
+                remain, and the owner keeps a reserve for the demo. A real-model
+                run may stop with a quota message. The scripted agents need no
+                quota.
+              </p>
+              <div className="alert-actions">
+                <button
+                  type="button"
+                  className="secondary compact"
+                  onClick={() => setProvider("scripted")}
+                >
+                  Use the scripted agents
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {modelMissing && (
           <div className="alert" role="status">
             <TriangleAlert size={18} aria-hidden="true" />

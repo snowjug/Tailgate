@@ -421,6 +421,7 @@ main:focus {
 }
 .ribbon.full {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .ribbon.full .ribbon-step {
@@ -436,21 +437,33 @@ main:focus {
   color: var(--cyan);
 }
 .ribbon.full .ribbon-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
+  display: grid;
+  min-width: 0;
 }
 .ribbon.full .ribbon-label {
   font-size: 15px;
   font-weight: 650;
 }
 .ribbon.full .ribbon-blurb {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.status-wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-style: italic;
   color: var(--muted);
 }
 
+@media (max-width: 520px) {
+  .ribbon.full {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 1100px) {
   .sandbox-tag {
     display: none;

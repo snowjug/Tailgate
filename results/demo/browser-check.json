@@ -1,20 +1,36 @@
 {
-  "timestamp": "2026-12-16T15:39:27.749Z",
+  "timestamp": "2026-12-16T18:30:26.646Z",
   "source": "live-browser-against-local-api",
   "provider": "scripted",
-  "run_id": "02efabd72c8d4b67b9364485aacb439d",
+  "run_id": "88e5ad15032341faa685cef200b8ba8e",
   "run_status": "completed",
   "executed_final_checks": 3,
   "final_checks_passed": 3,
-  "unmeasured_cells_tbd": true,
+  "intelligence_lab_evidence": "available",
   "mobile_no_horizontal_overflow": true,
   "page_errors": [],
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 720
+    },
+    "phone": {
+      "width": 390,
+      "height": 844
+    }
+  },
   "screenshots": [
     "decision-studio",
+    "arena-live-status",
     "simulation-arena",
     "battle-room",
+    "story-reuse",
     "memory-vault",
     "intelligence-lab",
-    "mobile-studio"
+    "mobile-studio",
+    "mobile-arena",
+    "mobile-battle-room",
+    "mobile-memory-vault",
+    "mobile-intelligence-lab"
   ]
 }

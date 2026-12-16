@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { recordedRun } from "../replay";
-import { nowStatus, storyProgress } from "./narrative";
+import {
+  baselineRecord,
+  withConvergence,
+  withResume,
+} from "../testing/records";
+import { BASELINE_NOTE, nowStatus, storyProgress } from "./narrative";
 import { deriveRun } from "./runView";
 
 const ticketing = recordedRun("ticketing");
@@ -109,6 +114,185 @@ describe("nowStatus", () => {
   });
 });
 
+describe("nowStatus with the baseline plan", () => {
+  const baseline = baselineRecord("ticketing");
+  const quiet = {
+    ...baseline,
+    request: { ...baseline.request, memory: false },
+  };
+  quiet.events = baseline.events.filter((item) => item.kind !== "recalled");
+
+  it("says the first plan needs no model, instead of waiting for a Strategist", () => {
+    expect(at(baseline, 2)).toMatchObject({
+      actor: "system",
+      headline: BASELINE_NOTE,
+      step: "decision",
+    });
+    expect(BASELINE_NOTE).toBe(
+      "Baseline plan: the decision as submitted, no model call",
+    );
+    expect(at(quiet, 1)).toMatchObject({
+      actor: "system",
+      headline: BASELINE_NOTE,
+      detail: "Memory is OFF for this run.",
+    });
+  });
+
+  it("still chooses the attack right after the plan, and labels the plan as baseline", () => {
+    const after = at(baseline, 3);
+    expect(after.headline).toBe(
+      "Nemesis is choosing an attack against plan v1",
+    );
+    expect(after.outcome).toEqual({ tone: "neutral", text: BASELINE_NOTE });
+    expect(after.step).toBe("attack");
+  });
+
+  it("keeps the Strategist for records that asked for it, or predate the baseline", () => {
+    const asked = {
+      ...ticketing,
+      request: { ...ticketing.request, initial_plan: "strategist" as const },
+    };
+    expect(at(asked, 2).headline).toBe(
+      "Strategist is drafting the opening plan",
+    );
+    expect(at(ticketing, 2).headline).toBe(
+      "Strategist is drafting the opening plan",
+    );
+  });
+
+  it("reports a failed Strategist step as a baseline fallback, not a model plan", () => {
+    const degraded = {
+      ...ticketing,
+      events: ticketing.events.map((item) =>
+        item.kind === "strategy"
+          ? { ...item, data: { ...item.data, model: "degraded" } }
+          : item,
+      ),
+    };
+    expect(at(degraded, 3).outcome?.text).toMatch(/Strategist step failed/);
+  });
+});
+
+describe("nowStatus when a run converges or resumes", () => {
+  const converged = withConvergence(baselineRecord("ticketing"));
+  const last = converged.events.length;
+  const at$ = (record: typeof converged, kind: string) =>
+    nowStatus(
+      deriveRun(
+        record,
+        record.events.findIndex((item) => item.kind === kind) + 1,
+      ),
+    );
+
+  it("announces convergence and keeps the story going to the lesson and the report", () => {
+    const status = at$(converged, "converged");
+    expect(status).toMatchObject({
+      round: 3,
+      converged: true,
+      place: null,
+      outcome: {
+        tone: "good",
+        text: "Converged in round 3: all 5 catalog tests ran and pass",
+      },
+    });
+    expect(status.headline).toBe(
+      "Historian is storing a verified lesson in Hindsight (1 of 4)",
+    );
+    const later = nowStatus(
+      deriveRun(
+        converged,
+        converged.events.findIndex((item) => item.kind === "retained") + 1,
+      ),
+    );
+    expect(later.place).toBe("Converged in round 3");
+  });
+
+  it("counts rounds while a run is still going", () => {
+    expect(at(ticketing, 3).place).toBe("Round 1 of 3");
+    expect(at(ticketing, 10).place).toBe("Round 2 of 3");
+  });
+
+  it("finishes cleanly with the convergence stated in the summary", () => {
+    const done = nowStatus(deriveRun(converged, last));
+    expect(done.headline).toBe(
+      "Run complete · plan v3 passes 5 of 5 executed checks",
+    );
+    expect(done.detail).toBe(
+      "Converged in round 3: all 5 catalog tests ran and pass.",
+    );
+  });
+
+  it("ends a clean run without a converged event as before", () => {
+    const plain = nowStatus(deriveRun(baselineRecord("ticketing"), 99));
+    expect(plain.detail).toBe(
+      "Every failure the Verifier found was fixed and re-verified.",
+    );
+  });
+
+  it("does not announce a third round once convergence follows the second", () => {
+    const early = baselineRecord("ecommerce");
+    const events = [...early.events];
+    const regression = events.findIndex(
+      (item) => item.kind === "regression" && item.data.round === 2,
+    );
+    events.splice(regression + 1, 0, {
+      sequence: 0,
+      kind: "converged",
+      timestamp: "",
+      data: { round: 2, tests: 2 },
+    });
+    const record = {
+      ...early,
+      events: events.map((e, i) => ({ ...e, sequence: i })),
+    };
+    expect(nowStatus(deriveRun(record, regression + 1)).headline).toBe(
+      "Nemesis is choosing an attack against plan v3",
+    );
+    const after = nowStatus(deriveRun(record, regression + 2));
+    expect(after).toMatchObject({ converged: true, round: 2 });
+    expect(after.headline).toBe(
+      "Historian is storing a verified lesson in Hindsight (1 of 2)",
+    );
+  });
+
+  it("shows a resume as a small marker and carries on with the next round", () => {
+    const resumed = withResume(baselineRecord("ticketing"), 1);
+    const status = at$(resumed, "resumed");
+    expect(status.headline).toBe(
+      "Nemesis is choosing an attack against plan v2",
+    );
+    expect(status.round).toBe(2);
+    expect(status.outcome).toEqual({
+      tone: "neutral",
+      text: "Resumed after round 1: continuing where the run stopped",
+    });
+  });
+
+  it("shows a friendly reason for a failed run, never the raw step error", () => {
+    const failed = {
+      ...ticketing,
+      status: "failed" as const,
+      errors: [
+        "Nemesis: openai/gpt-oss-120b: Nemesis Groq free-tier quota is used up; about 3h12m0s until the next request is possible",
+      ],
+      events: [
+        ticketing.events[0],
+        {
+          sequence: 1,
+          kind: "completed",
+          timestamp: "",
+          data: { status: "failed" },
+        },
+      ],
+    };
+    const status = nowStatus(deriveRun(failed, 2));
+    expect(status.headline).toBe("The run failed");
+    expect(status.detail).toBe(
+      "The next model request is possible in about 3 h 12 min.",
+    );
+  });
+});
+
 describe("storyProgress", () => {
   const states = (steps: ReturnType<typeof storyProgress>) =>
     steps.map((step) => `${step.id}:${step.state}`);
@@ -119,10 +303,23 @@ describe("storyProgress", () => {
       "decision:pending",
       "attack:pending",
       "proof:pending",
+      "fix:pending",
       "lesson:pending",
       "reuse:pending",
     ]);
     expect(steps.find((step) => step.current)?.id).toBe("attack");
+  });
+
+  it("only credits a fix once the Verifier re-ran the failure and it passed", () => {
+    const failing = deriveRun(ecommerce, 6);
+    expect(states(storyProgress([failing], null)).slice(2, 4)).toEqual([
+      "proof:done",
+      "fix:pending",
+    ]);
+    const fixed = deriveRun(ecommerce, 8);
+    const steps = storyProgress([fixed], null);
+    expect(states(steps).slice(2, 4)).toEqual(["proof:done", "fix:done"]);
+    expect(steps[3].caption).toBe("1 fix verified");
   });
 
   it("only credits a lesson once a verified one is stored, and reuse once it crosses domains", () => {
@@ -131,14 +328,15 @@ describe("storyProgress", () => {
       "decision:done",
       "attack:done",
       "proof:done",
+      "fix:done",
       "lesson:done",
       "reuse:pending",
     ]);
     const second = deriveRun(ticketing, ticketing.events.length);
     const story = storyProgress([first, second], null);
     expect(states(story).every((entry) => entry.endsWith(":done"))).toBe(true);
-    expect(story[4].caption).toBe("3 lessons from E-commerce");
-    expect(story[3].caption).toBe("7 lessons stored");
+    expect(story[5].caption).toBe("3 lessons from E-commerce");
+    expect(story[4].caption).toBe("7 lessons stored");
   });
 
   it("does not claim steps a Memory OFF run cannot reach", () => {
@@ -150,7 +348,43 @@ describe("storyProgress", () => {
       ),
     };
     const steps = storyProgress([deriveRun(off, off.events.length)], null);
-    expect(states(steps).slice(3)).toEqual(["lesson:off", "reuse:off"]);
-    expect(steps[3].caption).toBe("Needs Memory ON");
+    expect(states(steps).slice(4)).toEqual(["lesson:off", "reuse:off"]);
+    expect(steps[4].caption).toBe("Needs Memory ON");
+  });
+
+  it("says so when a finished run had nothing to fix or to store", () => {
+    const clean = baselineRecord("ticketing");
+    const passing = {
+      ...clean,
+      events: clean.events
+        .map((item) =>
+          item.kind === "test_result"
+            ? {
+                ...item,
+                data: {
+                  ...item.data,
+                  result: {
+                    ...(item.data.result as object),
+                    passed: true,
+                    violations: [],
+                  },
+                },
+              }
+            : item,
+        )
+        .filter((item) => item.kind !== "retained"),
+    };
+    const steps = storyProgress(
+      [deriveRun(passing, passing.events.length)],
+      null,
+    );
+    expect(steps[3]).toMatchObject({
+      state: "off",
+      caption: "Nothing needed fixing",
+    });
+    expect(steps[4]).toMatchObject({
+      state: "off",
+      caption: "Nothing to store",
+    });
   });
 });

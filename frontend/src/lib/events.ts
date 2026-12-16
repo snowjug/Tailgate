@@ -93,3 +93,34 @@ export function messageOf(event: RunEvent): string {
   if (typeof message === "string") return message;
   return typeof error === "string" ? error : "";
 }
+
+export type PlanSource = "baseline" | "model" | "degraded";
+
+// The default first plan is the decision as submitted and involves no model call.
+export function planSourceOf(event: RunEvent): PlanSource {
+  if (event.data.source === "baseline") return "baseline";
+  return event.data.model === "degraded" ? "degraded" : "model";
+}
+
+export function adjustmentsOf(event: RunEvent): string[] {
+  const notes = event.data.adjustments;
+  return Array.isArray(notes)
+    ? notes.filter(
+        (note): note is string => typeof note === "string" && note !== "",
+      )
+    : [];
+}
+
+export function resumedOf(event: RunEvent): number {
+  const { rounds_done: done } = event.data;
+  return typeof done === "number" ? done : 0;
+}
+
+export function convergedOf(
+  event: RunEvent,
+): { round: number; tests: number } | null {
+  const { round, tests } = event.data;
+  return typeof round === "number" && typeof tests === "number"
+    ? { round, tests }
+    : null;
+}

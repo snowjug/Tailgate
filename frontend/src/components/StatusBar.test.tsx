@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { nowStatus, storyProgress } from "../lib/narrative";
 import { deriveRun } from "../lib/runView";
 import { recordedStory } from "../replay";
+import { baselineRecord, withConvergence } from "../testing/records";
 import { StatusBar } from "./StatusBar";
 
 const [, ticketing] = recordedStory();
@@ -21,6 +22,7 @@ function renderBar(props: Partial<Parameters<typeof StatusBar>[0]> = {}) {
       steps={storyProgress([view], "proof")}
       chapter={{ index: 1, total: 2, label: "Ticket booking" }}
       idle={false}
+      modelWait={false}
       paused={false}
       pacing
       finished={false}
@@ -41,7 +43,33 @@ describe("StatusBar", () => {
     );
     expect(region).toHaveTextContent("Chapter 2 of 2");
     expect(screen.getByText("Round 1 of 3")).toBeVisible();
-    expect(screen.getByLabelText("Story progress").children).toHaveLength(5);
+    expect(screen.getByLabelText("Story progress").children).toHaveLength(6);
+  });
+
+  it("says it is waiting for the model, muted and never as an alert", () => {
+    renderBar({ modelWait: true });
+    const region = screen.getByRole("status");
+    expect(region).toHaveTextContent(
+      "Waiting for the model (the free tier may be rate limiting)",
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("stays quiet about waiting while paused or when nothing is being awaited", () => {
+    renderBar({ paused: true, modelWait: true });
+    expect(screen.queryByText(/Waiting for the model/)).toBeNull();
+  });
+
+  it("states convergence instead of a round counter once the run converged", () => {
+    const record = withConvergence(baselineRecord("ticketing"));
+    const at = record.events.findIndex((item) => item.kind === "converged") + 2;
+    const converged = deriveRun(record, at);
+    renderBar({
+      status: nowStatus(converged),
+      steps: storyProgress([converged], "lesson"),
+    });
+    expect(screen.getByText("Converged in round 3")).toBeVisible();
+    expect(screen.queryByText(/Round 3 of 3/)).toBeNull();
   });
 
   it("lets a viewer pause and skip the paced reveal with real buttons", () => {

@@ -1,7 +1,7 @@
 {
-  "id": "02efabd72c8d4b67b9364485aacb439d",
-  "created_at": "2026-12-16T15:39:20.226971+00:00",
-  "completed_at": "2026-12-16T15:39:21.201129+00:00",
+  "id": "88e5ad15032341faa685cef200b8ba8e",
+  "created_at": "2026-12-16T18:30:14.553559+00:00",
+  "completed_at": "2026-12-16T18:30:15.716183+00:00",
   "request": {
     "decision": "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
     "objectives": "Maximize successful orders while keeping payment and allocation states consistent.",
@@ -11,7 +11,10 @@
     "provider": "scripted",
     "seed": 42,
     "max_rounds": 3,
-    "tests_per_round": 2
+    "tests_per_round": 2,
+    "swarm": true,
+    "reflect": true,
+    "initial_plan": "baseline"
   },
   "source": "scripted",
   "model": "scripted",
@@ -20,9 +23,9 @@
     {
       "number": 1,
       "strategy": {
-        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
         "countermeasures": [],
-        "rationale": "Authored fixture adds protections after executed failures."
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
       },
       "attack": {
         "test_ids": [
@@ -45,23 +48,14 @@
             "retries": 9000,
             "valid": false
           },
+          "violations": [
+            "90.0% of 10,000 payments timed out (limit 1%)",
+            "9,000 customer retries re-entered the system"
+          ],
           "trace": [
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival"
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0010: all 1,000 workers busy: order 46 is rejected",
+            "1.0010: 9,000 of 10,000 payments timed out (90.0%); 9,000 retries re-entered the system"
           ],
           "seed": 42,
           "countermeasures": [],
@@ -90,23 +84,10 @@
             "retries": 0,
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival"
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
           ],
           "seed": 42,
           "countermeasures": [
@@ -153,15 +134,22 @@
           "passed": false,
           "invariant": "No oversell; payment and fulfilment states agree",
           "evidence": {
-            "allocations": 2,
+            "holders": 2,
+            "expired_payer_holds_unit": true,
             "refunded": false,
-            "payment_state_consistent": false,
+            "payment_state": "paid",
             "valid": false
           },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired",
+            "the payment for an expired inventory hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
           "trace": [
-            "1.0000: hold expires and stock returns",
-            "2.0000: another customer buys returned stock",
-            "3.6394: late payment confirmation"
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
           ],
           "seed": 42,
           "countermeasures": [
@@ -196,23 +184,10 @@
             "retries": 0,
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival"
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
           ],
           "seed": 42,
           "countermeasures": [
@@ -231,15 +206,17 @@
           "passed": true,
           "invariant": "No oversell; payment and fulfilment states agree",
           "evidence": {
-            "allocations": 1,
+            "holders": 1,
+            "expired_payer_holds_unit": false,
             "refunded": true,
-            "payment_state_consistent": true,
+            "payment_state": "refunded",
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "1.0000: hold expires and stock returns",
-            "2.0000: another customer buys returned stock",
-            "3.6394: late payment confirmation"
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
           ],
           "seed": 42,
           "countermeasures": [
@@ -292,16 +269,24 @@
           "passed": false,
           "invariant": "One order and one allocation per payment",
           "evidence": {
-            "orders": 3,
-            "allocations": 2,
+            "payments": 1,
+            "claims": 5,
+            "holders": 3,
             "valid": false
           },
+          "violations": [
+            "5 orders were created for 1 payment",
+            "3 stock unit allocations were made for one payment (expected 1)"
+          ],
           "trace": [
-            "0.6394: provider confirmation",
-            "0.6394: redelivery of identical event",
-            "0.6394: new event for same payment",
-            "1.6394: allocation worker A commits snapshot",
-            "1.6394: allocation worker B commits snapshot"
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
           ],
           "seed": 42,
           "countermeasures": [
@@ -342,23 +327,10 @@
             "retries": 0,
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival"
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
           ],
           "seed": 42,
           "countermeasures": [
@@ -380,15 +352,17 @@
           "passed": true,
           "invariant": "No oversell; payment and fulfilment states agree",
           "evidence": {
-            "allocations": 1,
+            "holders": 1,
+            "expired_payer_holds_unit": false,
             "refunded": true,
-            "payment_state_consistent": true,
+            "payment_state": "refunded",
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "1.0000: hold expires and stock returns",
-            "2.0000: another customer buys returned stock",
-            "3.6394: late payment confirmation"
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
           ],
           "seed": 42,
           "countermeasures": [
@@ -410,16 +384,21 @@
           "passed": true,
           "invariant": "One order and one allocation per payment",
           "evidence": {
-            "orders": 1,
-            "allocations": 1,
+            "payments": 1,
+            "claims": 1,
+            "holders": 1,
             "valid": true
           },
+          "violations": [],
           "trace": [
-            "0.6394: provider confirmation",
-            "0.6394: redelivery of identical event",
-            "0.6394: new event for same payment",
-            "1.6394: allocation worker A commits snapshot",
-            "1.6394: allocation worker B commits snapshot"
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
           ],
           "seed": 42,
           "countermeasures": [
@@ -452,7 +431,7 @@
     {
       "sequence": 0,
       "kind": "started",
-      "timestamp": "2026-12-16T15:39:20.233434+00:00",
+      "timestamp": "2026-12-16T18:30:14.565017+00:00",
       "data": {
         "source": "scripted",
         "model": "scripted",
@@ -465,27 +444,30 @@
           "provider": "scripted",
           "seed": 42,
           "max_rounds": 3,
-          "tests_per_round": 2
+          "tests_per_round": 2,
+          "swarm": true,
+          "reflect": true,
+          "initial_plan": "baseline"
         }
       }
     },
     {
       "sequence": 1,
       "kind": "strategy",
-      "timestamp": "2026-12-16T15:39:20.242786+00:00",
+      "timestamp": "2026-12-16T18:30:14.574012+00:00",
       "data": {
         "plan": {
-          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
           "countermeasures": [],
-          "rationale": "Authored fixture adds protections after executed failures."
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
         },
-        "model": "scripted"
+        "source": "baseline"
       }
     },
     {
       "sequence": 2,
       "kind": "attack",
-      "timestamp": "2026-12-16T15:39:20.250181+00:00",
+      "timestamp": "2026-12-16T18:30:14.578960+00:00",
       "data": {
         "round": 1,
         "attack": {
@@ -495,13 +477,14 @@
           "hypothesis": "Scripted event schedule may violate the invariant.",
           "rationale": "Authored deterministic demonstration, not model reasoning."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 3,
       "kind": "test_result",
-      "timestamp": "2026-12-16T15:39:20.521625+00:00",
+      "timestamp": "2026-12-16T18:30:14.963397+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -517,23 +500,14 @@
             "retries": 9000,
             "valid": false
           },
+          "violations": [
+            "90.0% of 10,000 payments timed out (limit 1%)",
+            "9,000 customer retries re-entered the system"
+          ],
           "trace": [
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival",
-            "0.0000: payment arrival"
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0010: all 1,000 workers busy: order 46 is rejected",
+            "1.0010: 9,000 of 10,000 payments timed out (90.0%); 9,000 retries re-entered the system"
           ],
           "seed": 42,
           "countermeasures": [],
@@ -544,7 +518,7 @@
     {
       "sequence": 4,
       "kind": "swarm",
-      "timestamp": "2026-12-16T15:39:20.526555+00:00",
+      "timestamp": "2026-12-16T18:30:14.980407+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -562,7 +536,7 @@
     {
       "sequence": 5,
       "kind": "revision",
-      "timestamp": "2026-12-16T15:39:20.530800+00:00",
+      "timestamp": "2026-12-16T18:30:14.987641+00:00",
       "data": {
         "round": 1,
         "plan": {
@@ -573,13 +547,14 @@
           ],
           "rationale": "Authored fixture adds protections after executed failures."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 6,
       "kind": "regression",
-      "timestamp": "2026-12-16T15:39:20.728257+00:00",
+      "timestamp": "2026-12-16T18:30:15.171271+00:00",
       "data": {
         "round": 1,
         "results": [
@@ -596,23 +571,10 @@
               "retries": 0,
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival"
+              "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+              "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
             ],
             "seed": 42,
             "countermeasures": [
@@ -627,7 +589,7 @@
     {
       "sequence": 7,
       "kind": "attack",
-      "timestamp": "2026-12-16T15:39:20.743195+00:00",
+      "timestamp": "2026-12-16T18:30:15.183227+00:00",
       "data": {
         "round": 2,
         "attack": {
@@ -637,13 +599,14 @@
           "hypothesis": "Scripted event schedule may violate the invariant.",
           "rationale": "Authored deterministic demonstration, not model reasoning."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 8,
       "kind": "test_result",
-      "timestamp": "2026-12-16T15:39:20.751182+00:00",
+      "timestamp": "2026-12-16T18:30:15.188270+00:00",
       "data": {
         "round": 2,
         "result": {
@@ -653,15 +616,22 @@
           "passed": false,
           "invariant": "No oversell; payment and fulfilment states agree",
           "evidence": {
-            "allocations": 2,
+            "holders": 2,
+            "expired_payer_holds_unit": true,
             "refunded": false,
-            "payment_state_consistent": false,
+            "payment_state": "paid",
             "valid": false
           },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired",
+            "the payment for an expired inventory hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
           "trace": [
-            "1.0000: hold expires and stock returns",
-            "2.0000: another customer buys returned stock",
-            "3.6394: late payment confirmation"
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
           ],
           "seed": 42,
           "countermeasures": [
@@ -675,7 +645,7 @@
     {
       "sequence": 9,
       "kind": "swarm",
-      "timestamp": "2026-12-16T15:39:20.759106+00:00",
+      "timestamp": "2026-12-16T18:30:15.195868+00:00",
       "data": {
         "round": 2,
         "impact": {
@@ -693,7 +663,7 @@
     {
       "sequence": 10,
       "kind": "revision",
-      "timestamp": "2026-12-16T15:39:20.766472+00:00",
+      "timestamp": "2026-12-16T18:30:15.202665+00:00",
       "data": {
         "round": 2,
         "plan": {
@@ -707,13 +677,14 @@
           ],
           "rationale": "Authored fixture adds protections after executed failures."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 11,
       "kind": "regression",
-      "timestamp": "2026-12-16T15:39:20.860915+00:00",
+      "timestamp": "2026-12-16T18:30:15.355308+00:00",
       "data": {
         "round": 2,
         "results": [
@@ -730,23 +701,10 @@
               "retries": 0,
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival"
+              "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+              "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
             ],
             "seed": 42,
             "countermeasures": [
@@ -765,15 +723,17 @@
             "passed": true,
             "invariant": "No oversell; payment and fulfilment states agree",
             "evidence": {
-              "allocations": 1,
+              "holders": 1,
+              "expired_payer_holds_unit": false,
               "refunded": true,
-              "payment_state_consistent": true,
+              "payment_state": "refunded",
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "1.0000: hold expires and stock returns",
-              "2.0000: another customer buys returned stock",
-              "3.6394: late payment confirmation"
+              "1.0000: inventory hold expires and the stock unit returns to sale",
+              "2.0000: another customer takes the returned stock unit",
+              "3.6394: the payer's payment confirmation arrives late"
             ],
             "seed": 42,
             "countermeasures": [
@@ -791,7 +751,7 @@
     {
       "sequence": 12,
       "kind": "attack",
-      "timestamp": "2026-12-16T15:39:20.865937+00:00",
+      "timestamp": "2026-12-16T18:30:15.366318+00:00",
       "data": {
         "round": 3,
         "attack": {
@@ -801,13 +761,14 @@
           "hypothesis": "Scripted event schedule may violate the invariant.",
           "rationale": "Authored deterministic demonstration, not model reasoning."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 13,
       "kind": "test_result",
-      "timestamp": "2026-12-16T15:39:20.872475+00:00",
+      "timestamp": "2026-12-16T18:30:15.370911+00:00",
       "data": {
         "round": 3,
         "result": {
@@ -817,16 +778,24 @@
           "passed": false,
           "invariant": "One order and one allocation per payment",
           "evidence": {
-            "orders": 3,
-            "allocations": 2,
+            "payments": 1,
+            "claims": 5,
+            "holders": 3,
             "valid": false
           },
+          "violations": [
+            "5 orders were created for 1 payment",
+            "3 stock unit allocations were made for one payment (expected 1)"
+          ],
           "trace": [
-            "0.6394: provider confirmation",
-            "0.6394: redelivery of identical event",
-            "0.6394: new event for same payment",
-            "1.6394: allocation worker A commits snapshot",
-            "1.6394: allocation worker B commits snapshot"
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
           ],
           "seed": 42,
           "countermeasures": [
@@ -843,7 +812,7 @@
     {
       "sequence": 14,
       "kind": "swarm",
-      "timestamp": "2026-12-16T15:39:20.878272+00:00",
+      "timestamp": "2026-12-16T18:30:15.376951+00:00",
       "data": {
         "round": 3,
         "impact": {
@@ -861,7 +830,7 @@
     {
       "sequence": 15,
       "kind": "revision",
-      "timestamp": "2026-12-16T15:39:20.882542+00:00",
+      "timestamp": "2026-12-16T18:30:15.383653+00:00",
       "data": {
         "round": 3,
         "plan": {
@@ -878,13 +847,14 @@
           ],
           "rationale": "Authored fixture adds protections after executed failures."
         },
-        "model": "scripted"
+        "model": "scripted",
+        "adjustments": []
       }
     },
     {
       "sequence": 16,
       "kind": "regression",
-      "timestamp": "2026-12-16T15:39:21.047724+00:00",
+      "timestamp": "2026-12-16T18:30:15.508329+00:00",
       "data": {
         "round": 3,
         "results": [
@@ -901,23 +871,10 @@
               "retries": 0,
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival",
-              "0.0000: payment arrival"
+              "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+              "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
             ],
             "seed": 42,
             "countermeasures": [
@@ -939,15 +896,17 @@
             "passed": true,
             "invariant": "No oversell; payment and fulfilment states agree",
             "evidence": {
-              "allocations": 1,
+              "holders": 1,
+              "expired_payer_holds_unit": false,
               "refunded": true,
-              "payment_state_consistent": true,
+              "payment_state": "refunded",
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "1.0000: hold expires and stock returns",
-              "2.0000: another customer buys returned stock",
-              "3.6394: late payment confirmation"
+              "1.0000: inventory hold expires and the stock unit returns to sale",
+              "2.0000: another customer takes the returned stock unit",
+              "3.6394: the payer's payment confirmation arrives late"
             ],
             "seed": 42,
             "countermeasures": [
@@ -969,16 +928,21 @@
             "passed": true,
             "invariant": "One order and one allocation per payment",
             "evidence": {
-              "orders": 1,
-              "allocations": 1,
+              "payments": 1,
+              "claims": 1,
+              "holders": 1,
               "valid": true
             },
+            "violations": [],
             "trace": [
-              "0.6394: provider confirmation",
-              "0.6394: redelivery of identical event",
-              "0.6394: new event for same payment",
-              "1.6394: allocation worker A commits snapshot",
-              "1.6394: allocation worker B commits snapshot"
+              "0.0250: provider confirms the payment",
+              "0.0250: provider redelivers the identical event (1)",
+              "0.0250: provider redelivers the identical event (2)",
+              "0.0250: provider redelivers the identical event (3)",
+              "0.0250: provider sends a new event id for the same payment (1)",
+              "1.0250: allocation worker 1 commits against a stale snapshot",
+              "1.0250: allocation worker 2 commits against a stale snapshot",
+              "1.0250: allocation worker 3 commits against a stale snapshot"
             ],
             "seed": 42,
             "countermeasures": [
@@ -998,8 +962,17 @@
     },
     {
       "sequence": 17,
+      "kind": "converged",
+      "timestamp": "2026-12-16T18:30:15.520571+00:00",
+      "data": {
+        "round": 3,
+        "tests": 3
+      }
+    },
+    {
+      "sequence": 18,
       "kind": "completed",
-      "timestamp": "2026-12-16T15:39:21.201157+00:00",
+      "timestamp": "2026-12-16T18:30:15.716215+00:00",
       "data": {
         "status": "completed",
         "report": {
@@ -1045,23 +1018,10 @@
         "retries": 0,
         "valid": true
       },
+      "violations": [],
       "trace": [
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival",
-        "0.0000: payment arrival"
+        "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+        "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
       ],
       "seed": 42,
       "countermeasures": [
@@ -1083,15 +1043,17 @@
       "passed": true,
       "invariant": "No oversell; payment and fulfilment states agree",
       "evidence": {
-        "allocations": 1,
+        "holders": 1,
+        "expired_payer_holds_unit": false,
         "refunded": true,
-        "payment_state_consistent": true,
+        "payment_state": "refunded",
         "valid": true
       },
+      "violations": [],
       "trace": [
-        "1.0000: hold expires and stock returns",
-        "2.0000: another customer buys returned stock",
-        "3.6394: late payment confirmation"
+        "1.0000: inventory hold expires and the stock unit returns to sale",
+        "2.0000: another customer takes the returned stock unit",
+        "3.6394: the payer's payment confirmation arrives late"
       ],
       "seed": 42,
       "countermeasures": [
@@ -1113,16 +1075,21 @@
       "passed": true,
       "invariant": "One order and one allocation per payment",
       "evidence": {
-        "orders": 1,
-        "allocations": 1,
+        "payments": 1,
+        "claims": 1,
+        "holders": 1,
         "valid": true
       },
+      "violations": [],
       "trace": [
-        "0.6394: provider confirmation",
-        "0.6394: redelivery of identical event",
-        "0.6394: new event for same payment",
-        "1.6394: allocation worker A commits snapshot",
-        "1.6394: allocation worker B commits snapshot"
+        "0.0250: provider confirms the payment",
+        "0.0250: provider redelivers the identical event (1)",
+        "0.0250: provider redelivers the identical event (2)",
+        "0.0250: provider redelivers the identical event (3)",
+        "0.0250: provider sends a new event id for the same payment (1)",
+        "1.0250: allocation worker 1 commits against a stale snapshot",
+        "1.0250: allocation worker 2 commits against a stale snapshot",
+        "1.0250: allocation worker 3 commits against a stale snapshot"
       ],
       "seed": 42,
       "countermeasures": [

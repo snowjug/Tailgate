@@ -121,9 +121,8 @@
 }
 .settings {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 14px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 .settings select {
   font-size: 14px;

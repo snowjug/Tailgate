@@ -1,6 +1,7 @@
 import { ApiError } from "../api";
 
-export type ErrorContext = "run" | "memory" | "benchmark" | "health";
+export type ErrorContext =
+  "run" | "memory" | "benchmark" | "health" | "evidence";
 
 export interface FriendlyError {
   title: string;
@@ -46,6 +47,13 @@ export function describeError(
       hint: "Run a simulation with Memory ON to create the bank, or try again in a moment.",
       offline: false,
     };
+  if (context === "evidence" && status === 404)
+    return {
+      title: "This backend has no benchmark evidence endpoint",
+      message: "It is older than this screen, so nothing can be shown here.",
+      hint: "Restart the API from the current code (make dev).",
+      offline: false,
+    };
   if (status === 404)
     return {
       title:
@@ -75,6 +83,22 @@ export function describeError(
   };
 }
 
+// The backend writes waits like "3h12m0s"; people read "3 h 12 min".
+export function readableWait(text: string): string {
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(text.trim());
+  if (!match || !match[0]) return text;
+  const [, hours, minutes, seconds] = match;
+  const parts = [
+    hours && `${Number(hours)} h`,
+    minutes && Number(minutes) > 0 && `${Number(minutes)} min`,
+    !hours && seconds && Number(seconds) > 0 && `${Number(seconds)} s`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ") : "0 s";
+}
+
+const clamp = (text: string, limit = 280) =>
+  text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+
 // Run-level errors carry the failing stage, e.g. "memory recall: StepError".
 export function describeRunError(message: string): FriendlyError {
   if (/^memory recall/i.test(message))
@@ -99,9 +123,36 @@ export function describeRunError(message: string): FriendlyError {
       hint: "Check the backend logs and the provider settings, then start again.",
       offline: false,
     };
+  const quota = /free-tier quota is used up(?:; about (\S+) until)?/i.exec(
+    message,
+  );
+  if (quota)
+    return {
+      title: "The Groq free-tier quota is used up",
+      message: quota[1]
+        ? `The next model request is possible in about ${readableWait(quota[1])}.`
+        : "No model request is possible right now.",
+      hint: "Nothing was invented. Use the scripted agents, which need no quota, or try again after the quota refills.",
+      offline: false,
+    };
+  if (/still rate limited/i.test(message))
+    return {
+      title: "The model kept rate limiting the run",
+      message:
+        "Groq refused the requests repeatedly, so this step could not finish.",
+      hint: "Wait a little and try again, or use the scripted agents.",
+      offline: false,
+    };
+  if (/not available to this key/i.test(message))
+    return {
+      title: "The model is not available to this API key",
+      message: clamp(message),
+      hint: "Check the model name and the key in the backend settings.",
+      offline: false,
+    };
   return {
     title: "A step reported a problem",
-    message,
+    message: clamp(message),
     hint: "The deterministic checks that did run are still valid.",
     offline: false,
   };

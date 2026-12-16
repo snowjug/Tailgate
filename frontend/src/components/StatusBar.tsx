@@ -2,6 +2,7 @@ import {
   BookOpen,
   CircleCheck,
   CircleX,
+  Clock,
   Compass,
   Info,
   Pause,
@@ -34,6 +35,7 @@ interface Props {
   steps: StoryStep[];
   chapter: { index: number; total: number; label: string } | null;
   idle: boolean;
+  modelWait: boolean;
   paused: boolean;
   pacing: boolean;
   finished: boolean;
@@ -48,6 +50,7 @@ export function StatusBar({
   steps,
   chapter,
   idle,
+  modelWait,
   paused,
   pacing,
   finished,
@@ -58,10 +61,7 @@ export function StatusBar({
 }: Props) {
   const { label, icon: Icon } = ACTORS[status.actor];
   const OutcomeIcon = status.outcome ? OUTCOME_ICON[status.outcome.tone] : null;
-  const place =
-    status.round && status.rounds
-      ? `Round ${status.round} of ${status.rounds}`
-      : null;
+  const place = status.place;
 
   return (
     <section
@@ -88,6 +88,12 @@ export function StatusBar({
           </strong>
           {status.detail && (
             <span className="status-detail">{status.detail}</span>
+          )}
+          {modelWait && !paused && (
+            <span className="status-wait">
+              <Clock size={13} aria-hidden="true" />
+              Waiting for the model (the free tier may be rate limiting)
+            </span>
           )}
           <span className="sr-only">
             {chapter && `Chapter ${chapter.index + 1} of ${chapter.total}. `}

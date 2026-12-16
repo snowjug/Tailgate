@@ -1,5 +1,6 @@
-import type { Domain, TestResult } from "../types";
+import type { Decision, Domain, TestResult } from "../types";
 import { sentence } from "./labels";
+import type { RoundView } from "./runView";
 
 export interface EvidenceStat {
   key: string;
@@ -147,4 +148,15 @@ export function addedCountermeasures(
   return after
     ? after.countermeasures.filter((id) => !before.countermeasures.includes(id))
     : [];
+}
+
+export type SwarmState = "none" | "shown" | "off" | "pending" | "missing";
+
+// What the hypothetical-consequences panel of a round should say. Absence is never blank.
+export function swarmState(request: Decision, round: RoundView): SwarmState {
+  const failed = round.tests.some((row) => row.result && !row.result.passed);
+  if (!failed) return "none";
+  if (request.swarm === false) return "off";
+  if (round.consequences.length) return "shown";
+  return round.regression ? "missing" : "pending";
 }

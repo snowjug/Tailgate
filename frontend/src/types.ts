@@ -12,6 +12,10 @@ export interface Decision {
   seed: number;
   max_rounds: number;
   tests_per_round: number;
+  // Added by the backend later than the rest; records made before then omit them.
+  swarm?: boolean;
+  reflect?: boolean;
+  initial_plan?: "baseline" | "strategist";
 }
 
 export interface Strategy {
@@ -104,14 +108,76 @@ export interface Benchmark {
   id: string;
   status: string;
   source?: Provider;
+  evidence?: string;
   memory_backend?: string;
   notice?: string;
   error?: string;
   summary?: Record<"off" | "on", Record<string, MetricRange | null>>;
 }
 
+export interface Quota {
+  limit: number;
+  remaining: number;
+  tokens_per_minute: number | null;
+  as_of: number;
+}
+
 export interface Health {
   status: string;
   real_model_configured: boolean;
   memory_configured: boolean;
+  models?: string[];
+  quota?: Quota | null;
+}
+
+export interface Running {
+  id: string;
+  status: "running" | "paused";
+  pairs_done: number;
+  repetitions: number;
+  requests_used: number;
+  waiting: string | null;
+  updated_at: string;
+}
+
+export interface Protocol {
+  seeding?: string;
+  swarm?: boolean;
+  reflect?: boolean;
+  early_stop?: string;
+  reserve_requests?: number;
+}
+
+export interface Manifest {
+  id: string;
+  created_at: string;
+  completed_at?: string;
+  status?: string;
+  evidence: string;
+  request: {
+    provider: Provider;
+    repetitions: number;
+    seed: number;
+    attempts?: number;
+  };
+  models: string[];
+  max_rounds?: number;
+  tests_per_round?: number;
+  pairs: { seed: string; on: string; off: string }[];
+  discarded: { repetition: number; attempt: number; reason: string }[];
+  requests_used: number;
+  summary: Record<"off" | "on", Record<string, MetricRange | null>>;
+  protocol?: Protocol;
+  progress?: {
+    quota?: Quota | null;
+    waited_seconds?: number;
+    waiting?: string | null;
+  };
+}
+
+export interface Evidence {
+  available: boolean;
+  reason?: string;
+  benchmark?: Manifest;
+  running?: Running | null;
 }

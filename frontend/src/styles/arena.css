@@ -262,11 +262,21 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.canvas.list .gnode-sub {
+.canvas.list .gnode-sub,
+.gnode.k-memory .gnode-sub,
+.gnode.k-outcome .gnode-sub {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
+}
+.canvas.graph .gnode.k-plan .gnode-sub b {
+  display: block;
+  margin: 0;
+}
+.gnode.k-memory .gnode-sub b,
+.gnode.k-outcome .gnode-sub b {
+  display: none;
 }
 .gnode-reuse {
   display: inline-flex;
@@ -276,70 +286,73 @@
   font-weight: 600;
   color: var(--violet-text);
 }
-.gnode.failed,
-.gnode.unresolved {
+.gnode.s-failed,
+.gnode.s-unresolved {
   border-color: var(--rose);
   background: #f43f5e17;
 }
-.gnode.failed svg,
-.gnode.failed b,
-.gnode.unresolved svg,
-.gnode.unresolved b {
+.gnode.s-failed svg,
+.gnode.s-failed b,
+.gnode.s-unresolved svg,
+.gnode.s-unresolved b {
   color: var(--rose-text);
 }
-.gnode.fixed,
-.gnode.passed,
-.gnode.verified {
+.gnode.s-fixed,
+.gnode.s-passed,
+.gnode.s-verified,
+.gnode.s-converged {
   border-color: var(--emerald);
   background: #10b9811a;
 }
-.gnode.fixed svg,
-.gnode.fixed b,
-.gnode.passed svg,
-.gnode.passed b,
-.gnode.verified svg,
-.gnode.verified b {
+.gnode.s-fixed svg,
+.gnode.s-fixed b,
+.gnode.s-passed svg,
+.gnode.s-passed b,
+.gnode.s-verified svg,
+.gnode.s-verified b,
+.gnode.s-converged svg,
+.gnode.s-converged b {
   color: var(--emerald-text);
 }
-.gnode.running,
-.gnode.verifying,
-.gnode.drafting {
+.gnode.s-running,
+.gnode.s-verifying,
+.gnode.s-drafting {
   border-style: dashed;
   border-color: var(--cyan);
   background: #22d3ee0f;
 }
-.gnode.running svg,
-.gnode.verifying svg,
-.gnode.drafting svg,
-.gnode.running b,
-.gnode.verifying b,
-.gnode.drafting b {
+.gnode.s-running svg,
+.gnode.s-verifying svg,
+.gnode.s-drafting svg,
+.gnode.s-running b,
+.gnode.s-verifying b,
+.gnode.s-drafting b {
   color: var(--cyan);
 }
-.gnode.plan.open {
+.gnode.k-plan.s-open {
   border-color: var(--cyan);
   background: #22d3ee14;
 }
-.gnode.plan.open svg,
-.gnode.plan.open b {
+.gnode.k-plan.s-open svg,
+.gnode.k-plan.s-open b {
   color: var(--cyan);
 }
-.gnode.superseded {
+.gnode.s-superseded {
   border-color: var(--control);
   color: var(--text-2);
 }
-.gnode.recalled,
-.gnode.stored {
+.gnode.s-recalled,
+.gnode.s-stored {
   border-color: var(--violet);
   background: #8b5cf61f;
 }
-.gnode.recalled svg,
-.gnode.recalled b,
-.gnode.stored svg,
-.gnode.stored b {
+.gnode.s-recalled svg,
+.gnode.s-recalled b,
+.gnode.s-stored svg,
+.gnode.s-stored b {
   color: var(--violet-text);
 }
-.gnode.empty {
+.gnode.s-empty {
   border-style: dashed;
   border-color: var(--violet);
 }
@@ -366,6 +379,10 @@
 }
 .react-flow__edge.fix .react-flow__edge-path {
   stroke: var(--cyan);
+  stroke-width: 1.8;
+}
+.react-flow__edge.converge .react-flow__edge-path {
+  stroke: var(--emerald-text);
   stroke-width: 1.8;
 }
 .react-flow__edge.memory .react-flow__edge-path {
@@ -641,6 +658,19 @@
 }
 .hypothesis b {
   color: var(--text);
+}
+.hypothesis.empty-note p {
+  font-size: 14px;
+  color: var(--text-2);
+}
+.adjustments {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.adjustments span {
+  font-weight: 600;
+  color: var(--text-2);
 }
 .test-id {
   font-weight: 650;

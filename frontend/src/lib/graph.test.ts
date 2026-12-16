@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordedStory } from "../replay";
+import { baselineRecord, withConvergence } from "../testing/records";
 import { buildGraph, focusNode } from "./graph";
 import { deriveRun } from "./runView";
 
@@ -91,5 +92,54 @@ describe("focusNode", () => {
     expect(focusNode(first, buildGraph(first))?.id).toBe(
       "test-1-EC-LOAD-TIMEOUT",
     );
+  });
+});
+
+describe("buildGraph at the start of a baseline run", () => {
+  it("shows the plan as the decision itself, not as a model draft", () => {
+    const record = baselineRecord("ticketing");
+    const started = buildGraph(deriveRun(record, 1));
+    expect(byId(started, "plan-1")).toMatchObject({
+      state: "drafting",
+      subtitle: "Decision as submitted",
+    });
+    const opened = buildGraph(
+      deriveRun(
+        record,
+        record.events.findIndex((item) => item.kind === "strategy") + 1,
+      ),
+    );
+    expect(byId(opened, "plan-1")).toMatchObject({
+      state: "open",
+      subtitle: "No protections yet",
+    });
+  });
+});
+
+describe("buildGraph when a run converges", () => {
+  const record = withConvergence(baselineRecord("ticketing"));
+  const graph = buildGraph(deriveRun(record, record.events.length));
+
+  it("adds a result node saying why the run stopped, under the plan it passed against", () => {
+    const node = graph.nodes.find((entry) => entry.id === "converged");
+    expect(node).toMatchObject({
+      kind: "outcome",
+      state: "converged",
+      title: "Converged",
+      subtitle: "Round 3: all 5 catalog tests pass",
+    });
+    expect(graph.edges.some((edge) => edge.kind === "converge")).toBe(true);
+    const positions = graph.nodes.map((entry) => `${entry.x}:${entry.y}`);
+    expect(new Set(positions).size).toBe(positions.length);
+  });
+
+  it("leads the inspector to the result when it is the latest step", () => {
+    const at = record.events.findIndex((item) => item.kind === "converged") + 1;
+    expect(buildGraph(deriveRun(record, at)).latest).toBe("converged");
+    expect(
+      buildGraph(deriveRun(baselineRecord("ticketing"), 99)).nodes.some(
+        (entry) => entry.kind === "outcome",
+      ),
+    ).toBe(false);
   });
 });

@@ -49,6 +49,20 @@ function shooter(page) {
   };
 }
 
+// The Lab shows numbers only from server-validated real-model evidence; otherwise every
+// cell must read TBD. Either way it must have settled before it is photographed.
+async function settledLab(page) {
+  await page.locator('.lab:not([data-evidence="loading"])').waitFor();
+  const state = await page.locator(".lab").getAttribute("data-evidence");
+  if (state === "available") {
+    await page.locator(".evidence-caption").waitFor();
+  } else if (state === "unavailable") {
+    if ((await page.getByText("TBD", { exact: true }).count()) !== 14)
+      throw new Error("Unmeasured benchmark cells must remain TBD");
+  } else throw new Error(`The Lab could not load evidence (${state})`);
+  return state;
+}
+
 // The paced reveal holds each step for under a second; waiting for the status text and
 // shooting at once catches the viewer-visible moment without freezing the app.
 const waitForStatus = (page, pattern) =>
@@ -71,6 +85,7 @@ const scrollToFailure = (page) =>
 
 const browser = await chromium.launch();
 let record;
+let labEvidence;
 let mobileFits = true;
 try {
   // Desktop, live run against the real API (scripted agents, Memory OFF).
@@ -138,8 +153,7 @@ try {
   await page.locator(".transfer-link").first().waitFor();
   await shoot("memory-vault");
   await nav(page, "Intelligence Lab");
-  if ((await page.getByText("TBD", { exact: true }).count()) !== 14)
-    throw new Error("Unmeasured benchmark cells must remain TBD");
+  labEvidence = await settledLab(page);
   await shoot("intelligence-lab");
   await context.close();
 
@@ -170,6 +184,7 @@ try {
   await shootPhone("mobile-memory-vault");
   mobileFits &&= await fits(mobile.page);
   await nav(mobile.page, "Intelligence Lab");
+  await settledLab(mobile.page);
   await shootPhone("mobile-intelligence-lab");
   mobileFits &&= await fits(mobile.page);
   await mobile.context.close();
@@ -188,7 +203,7 @@ try {
         executed_final_checks: record.final_regression.length,
         final_checks_passed: record.final_regression.filter((r) => r.passed)
           .length,
-        unmeasured_cells_tbd: true,
+        intelligence_lab_evidence: labEvidence,
         mobile_no_horizontal_overflow: mobileFits,
         page_errors: errors,
         viewports: { desktop, phone },

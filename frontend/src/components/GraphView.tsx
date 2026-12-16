@@ -36,6 +36,7 @@ const KIND_ICON: Record<GraphNode["kind"], LucideIcon> = {
   test: ShieldCheck,
   memory: BookOpen,
   lesson: BookOpen,
+  outcome: CircleCheck,
 };
 
 const STATE_ICON: Partial<Record<NodeState, LucideIcon>> = {
@@ -44,6 +45,7 @@ const STATE_ICON: Partial<Record<NodeState, LucideIcon>> = {
   fixed: CircleCheck,
   passed: CircleCheck,
   verified: CircleCheck,
+  converged: CircleCheck,
   running: Loader,
   verifying: Loader,
   drafting: Loader,
@@ -64,7 +66,7 @@ export function NodeCard({ node, selected, fresh, onSelect }: CardProps) {
     <button
       type="button"
       id={`node-${node.id}`}
-      className={`gnode ${node.kind} ${node.state}${selected ? " selected" : ""}${fresh ? " fresh" : ""}`}
+      className={`gnode k-${node.kind} s-${node.state}${selected ? " selected" : ""}${fresh ? " fresh" : ""}`}
       aria-pressed={selected}
       aria-label={describeNode(node)}
       onClick={() => onSelect(node.id)}
@@ -121,6 +123,14 @@ function StoryNode({ data }: NodeProps<Node<FlowData, "story">>) {
             style={{ left: 14 }}
           />
         </>
+      )}
+      {node.kind === "outcome" && (
+        <Handle
+          type="target"
+          position={Position.Left}
+          id="in"
+          isConnectable={false}
+        />
       )}
       {node.kind === "test" && (
         <>
@@ -181,6 +191,7 @@ const MARKER: Record<string, string> = {
   attack: "#fb7185",
   fix: "#22d3ee",
   memory: "#a78bfa",
+  converge: "#34d399",
 };
 
 export function FlowCanvas({
@@ -302,7 +313,8 @@ export function BranchList({
             {graph.nodes
               .filter(
                 (node) =>
-                  node.kind === "test" && node.ref.version === plan.ref.version,
+                  (node.kind === "test" || node.kind === "outcome") &&
+                  node.ref.version === plan.ref.version,
               )
               .map((node) => (
                 <li key={node.id}>{card(node)}</li>

@@ -5,6 +5,7 @@ import {
   addedCountermeasures,
   evidenceStats,
   formatEvidenceValue,
+  swarmState,
   traceSteps,
   violationsOf,
 } from "./explain";
@@ -135,5 +136,31 @@ describe("addedCountermeasures", () => {
       "idempotency_keys",
     ]);
     expect(addedCountermeasures(before, null)).toEqual([]);
+  });
+});
+
+describe("swarmState", () => {
+  const ticketingRecord = recordedRun("ticketing");
+  const full = deriveRun(ticketingRecord, ticketingRecord.events.length)!;
+
+  it("shows the hypothetical consequences when the Swarm narrated the failures", () => {
+    expect(swarmState(full.request, full.rounds[0])).toBe("shown");
+  });
+
+  it("says narration was off instead of leaving the panel blank", () => {
+    const off = { ...full.request, swarm: false };
+    expect(swarmState(off, full.rounds[0])).toBe("off");
+  });
+
+  it("is silent for rounds without a failure and while the Swarm may still be writing", () => {
+    expect(swarmState(full.request, full.rounds[2])).toBe("none");
+    const midway = deriveRun(ticketingRecord, 5)!;
+    const bare = { ...midway.rounds[0], consequences: [] };
+    expect(swarmState(midway.request, bare)).toBe("pending");
+  });
+
+  it("flags a failure the Swarm produced nothing for once the round is over", () => {
+    const missing = { ...full.rounds[0], consequences: [] };
+    expect(swarmState(full.request, missing)).toBe("missing");
   });
 });

@@ -24,7 +24,7 @@ import { StateCard } from "./StateCard";
 
 type Recall =
   | { status: "loading" }
-  | { status: "ready"; experiences: Experience[] }
+  | { status: "ready"; experiences: Experience[]; bankExists: boolean }
   | { status: "unavailable"; reason: string }
   | { status: "failed"; error: FriendlyError };
 
@@ -83,7 +83,11 @@ export function Vault({
         if (mine !== latest.current) return;
         setRecall(
           response.available
-            ? { status: "ready", experiences: response.experiences }
+            ? {
+                status: "ready",
+                experiences: response.experiences,
+                bankExists: response.bank_exists !== false,
+              }
             : {
                 status: "unavailable",
                 reason: response.reason ?? "Memory is not configured.",
@@ -216,7 +220,9 @@ export function Vault({
           </>
         }
       >
-        The Hindsight bank holds no verified lessons yet.
+        {recall.status === "ready" && !recall.bankExists
+          ? "The Hindsight bank does not exist yet. The first Memory ON run creates it."
+          : "The Hindsight bank holds no verified lessons yet."}
       </StateCard>
     );
   }

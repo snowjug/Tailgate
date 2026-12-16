@@ -4,7 +4,7 @@ import { countermeasureLabel, domainLabel } from "./labels";
 import { crossDomainLessons } from "./lessons";
 import type { RunView } from "./runView";
 
-export type NodeKind = "plan" | "test" | "memory" | "lesson";
+export type NodeKind = "plan" | "test" | "memory" | "lesson" | "outcome";
 
 export type NodeState =
   | "drafting"
@@ -19,7 +19,8 @@ export type NodeState =
   | "passed"
   | "recalled"
   | "empty"
-  | "stored";
+  | "stored"
+  | "converged";
 
 export interface NodeRef {
   kind: NodeKind;
@@ -46,7 +47,7 @@ export interface GraphEdge {
   id: string;
   source: string;
   target: string;
-  kind: "attack" | "fix" | "memory";
+  kind: "attack" | "fix" | "memory" | "converge";
 }
 
 export interface Graph {
@@ -61,7 +62,8 @@ const TEST_WIDTH = 164;
 const LESSON_WIDTH = 150;
 const COLUMN = 206;
 const GAP = 12;
-const PLAN_HEIGHT = 58;
+const PLAN_HEIGHT = 74;
+const OUTCOME_HEIGHT = 74;
 const MEMORY_TOP = PLAN_HEIGHT + 2 * GAP;
 
 // Nodes are measured by the browser; these estimates only space rows so nothing overlaps.
@@ -110,6 +112,9 @@ function latestNode(view: RunView, ids: Set<string>): string | null {
         if (stored) candidate = `lesson-${stored.experienceId}`;
         break;
       }
+      case "converged":
+        candidate = "converged";
+        break;
       case "strategy":
         candidate = planId(1);
         break;
@@ -160,7 +165,9 @@ export function buildGraph(view: RunView | null): Graph {
             ? view.opening.countermeasures.length
               ? `${view.opening.countermeasures.length} protections`
               : "No protections yet"
-            : "Strategist is drafting"
+            : view.request.initial_plan === "baseline"
+              ? "Decision as submitted"
+              : "Strategist is drafting"
           : added.map((id) => `+ ${countermeasureLabel(id)}`).join(", ") ||
             "No new protections",
       x: (version - 1) * COLUMN,
@@ -264,6 +271,30 @@ export function buildGraph(view: RunView | null): Graph {
     });
   }
 
+  if (view.converged) {
+    const column = Math.max(1, view.planVersion);
+    const y = nextY.get(column) ?? top + PLAN_HEIGHT + GAP;
+    nodes.push({
+      id: "converged",
+      kind: "outcome",
+      state: "converged",
+      title: "Converged",
+      subtitle: `Round ${view.converged.round}: all ${view.converged.tests} catalog tests pass`,
+      x: (column - 1) * COLUMN + TEST_INDENT,
+      y,
+      width: TEST_WIDTH,
+      ref: { kind: "outcome", version: column },
+      reused: null,
+    });
+    edges.push({
+      id: "converge-edge",
+      source: planId(column),
+      target: "converged",
+      kind: "converge",
+    });
+    bottom = Math.max(bottom, y + OUTCOME_HEIGHT);
+  }
+
   view.retained.forEach((stored, index) => {
     nodes.push({
       id: `lesson-${stored.experienceId}`,
@@ -304,6 +335,7 @@ export const STATE_WORD: Record<NodeState, string> = {
   recalled: "Recalled",
   empty: "Empty",
   stored: "Stored",
+  converged: "Converged",
 };
 
 export function describeNode(node: GraphNode): string {
@@ -312,6 +344,7 @@ export function describeNode(node: GraphNode): string {
     test: "Test",
     memory: "Memory",
     lesson: "Lesson",
+    outcome: "Result",
   }[node.kind];
   const colon = node.state === "failed" ? ":" : "";
   return `${kind} ${node.title}. ${STATE_WORD[node.state]}${colon} ${node.subtitle}.${node.reused ? ` A lesson from ${node.reused} applies.` : ""}`;

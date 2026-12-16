@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { recordedRun } from "../replay";
+import {
+  baselineRecord,
+  withConvergence,
+  withNotes,
+  withResume,
+} from "../testing/records";
 import { deriveRun } from "./runView";
 
 describe("deriveRun", () => {
@@ -91,5 +97,75 @@ describe("deriveRun", () => {
       "memory recall: StepError",
       "Run setup failed (HindsightError).",
     ]);
+  });
+});
+
+describe("deriveRun with the current event contract", () => {
+  it("knows the first plan was the baseline and carries no model for it", () => {
+    const view = deriveRun(baselineRecord("ticketing"), 99)!;
+    expect(view.openingSource).toBe("baseline");
+    expect(view.rounds[0].planSource).toBe("baseline");
+    expect(view.rounds[1].planSource).toBe("model");
+    expect(deriveRun(recordedRun("ticketing"), 99)?.openingSource).toBe(
+      "model",
+    );
+  });
+
+  it("keeps deterministic clean-ups on the step they belong to", () => {
+    const notes = ["ignored unsupported tests: ['EC-NOPE']"];
+    const view = deriveRun(withNotes(baselineRecord("ticketing"), notes), 99)!;
+    expect(view.rounds[0].attackNotes).toEqual(notes);
+    expect(view.rounds[0].revisionNotes).toEqual(notes);
+    expect(view.rounds[2].revisionNotes).toEqual([]);
+    expect(view.openingNotes).toEqual([]);
+  });
+
+  it("records the round the run converged in and ends before max_rounds", () => {
+    const view = deriveRun(withConvergence(baselineRecord("ticketing")), 99)!;
+    expect(view.converged).toEqual({ round: 3, tests: 5 });
+    expect(deriveRun(baselineRecord("ticketing"), 99)?.converged).toBeNull();
+  });
+
+  it("marks where a killed run was resumed", () => {
+    const record = withResume(baselineRecord("ticketing"), 1);
+    const next = record.events.findIndex((item) => item.kind === "resumed");
+    const waiting = deriveRun(record, next + 1)!;
+    expect(waiting.resumes).toEqual([1]);
+    expect(waiting.pendingResume).toBe(1);
+    const view = deriveRun(record, 99)!;
+    expect(view.pendingResume).toBeNull();
+    expect(view.rounds[1].resumedAfter).toBe(1);
+    expect(view.rounds[0].resumedAfter).toBeNull();
+  });
+
+  it("lets the replayed round replace the half-finished one it restarted", () => {
+    const record = baselineRecord("ticketing");
+    const second = record.events.findIndex(
+      (item) => item.kind === "attack" && item.data.round === 2,
+    );
+    const killed = record.events.slice(second, second + 2);
+    const events = [
+      ...record.events.slice(0, second + 2),
+      { ...record.events[0], kind: "resumed", data: { rounds_done: 1 } },
+      ...record.events.slice(second),
+    ].map((item, sequence) => ({ ...item, sequence }));
+    expect(killed.map((item) => item.kind)).toEqual(["attack", "test_result"]);
+    const view = deriveRun({ ...record, events }, events.length)!;
+    expect(view.rounds.map((round) => round.number)).toEqual([1, 2, 3]);
+    expect(view.rounds[1].tests.every((row) => row.result)).toBe(true);
+    expect(view.planVersion).toBe(3);
+    expect(view.rounds[1].planVersion).toBe(2);
+  });
+
+  it("counts a lesson once even if its retention was repeated after a resume", () => {
+    const record = baselineRecord("ticketing");
+    const first = record.events.findIndex((item) => item.kind === "retained");
+    const events = [
+      ...record.events.slice(0, first + 1),
+      record.events[first],
+      ...record.events.slice(first + 1),
+    ].map((item, sequence) => ({ ...item, sequence }));
+    const view = deriveRun({ ...record, events }, events.length)!;
+    expect(view.retained).toHaveLength(4);
   });
 });

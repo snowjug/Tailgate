@@ -10,12 +10,13 @@ import { createElement, useState, type ReactNode } from "react";
 import {
   addedCountermeasures,
   evidenceStats,
+  swarmState,
   traceSteps,
   violationsOf,
 } from "../lib/explain";
 import { countermeasureLabel, failureClassLabel } from "../lib/labels";
 import type { RoundView, TestRow } from "../lib/runView";
-import type { Consequence, TestResult } from "../types";
+import type { Decision, TestResult } from "../types";
 
 export function Section({
   level,
@@ -214,23 +215,52 @@ function BeforeAfter({
   );
 }
 
-export function Consequences({ items }: { items: Consequence[] }) {
-  const stakeholders = items.flatMap((item) => item.stakeholders);
-  if (!stakeholders.length) return null;
+export function Consequences({
+  round,
+  request,
+}: {
+  round: RoundView;
+  request: Decision;
+}) {
+  const state = swarmState(request, round);
+  if (state === "none" || state === "pending") return null;
+  const stakeholders = round.consequences.flatMap((item) => item.stakeholders);
   return (
-    <aside className="hypothesis" aria-label="Hypothetical consequences">
+    <aside
+      className={`hypothesis${state === "shown" ? "" : " empty-note"}`}
+      aria-label="Hypothetical consequences"
+    >
       <span className="eyebrow">
         <FlaskConical size={14} aria-hidden="true" />
         Swarm · hypothetical, not measured
       </span>
-      <ul>
-        {stakeholders.map((person, index) => (
-          <li key={index}>
-            <b>{person.stakeholder}:</b> {person.consequence}
-          </li>
-        ))}
-      </ul>
+      {state === "shown" ? (
+        <ul>
+          {stakeholders.map((person, index) => (
+            <li key={index}>
+              <b>{person.stakeholder}:</b> {person.consequence}
+            </li>
+          ))}
+        </ul>
+      ) : state === "off" ? (
+        <p>
+          Swarm narration was off for this run, so no stakeholder consequences
+          were written. Skipping it saves model requests.
+        </p>
+      ) : (
+        <p>No hypothetical consequences were produced for this failure.</p>
+      )}
     </aside>
+  );
+}
+
+// Deterministic clean-ups the server applied to a model's output, kept visible, never hidden.
+export function Adjustments({ notes }: { notes: string[] }) {
+  if (!notes.length) return null;
+  return (
+    <p className="adjustments">
+      <span>Automatic clean-up:</span> {notes.join(" · ")}
+    </p>
   );
 }
 

@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { api } from "../api";
 import { describeError } from "../lib/errors";
 import { nowStatus, storyProgress } from "../lib/narrative";
-import { CHAPTER_HOLD_MS, revealDelay } from "../lib/pacing";
+import { CHAPTER_HOLD_MS, isWaitingForModel, revealDelay } from "../lib/pacing";
 import { storyDecisions } from "../lib/scenarios";
 import { deriveRun } from "../lib/runView";
 import {
@@ -57,6 +64,46 @@ export function useRunSession() {
     () => storyProgress(views, status.step),
     [views, status.step],
   );
+
+  // Silence is the only sign of a rate-limit wait: the backend sends no event while it sleeps.
+  const received = chapter?.record?.events.length ?? 0;
+  const runKey = chapter?.record?.id ?? chapter?.key ?? "";
+  const [clock, setClock] = useState(() => ({
+    last: Date.now(),
+    now: Date.now(),
+  }));
+  useEffect(() => {
+    const at = Date.now();
+    setClock({ last: at, now: at });
+  }, [runKey, received]);
+  const following = Boolean(chapter?.liveId);
+  const caughtUp = chapter?.record ? chapter.revealed >= received : false;
+  const watching =
+    view !== null &&
+    isWaitingForModel({
+      source: view.source,
+      phase: view.phase,
+      following,
+      caughtUp,
+      idleMs: Number.POSITIVE_INFINITY,
+    });
+  useEffect(() => {
+    if (!watching) return;
+    const timer = window.setInterval(
+      () => setClock((previous) => ({ ...previous, now: Date.now() })),
+      2000,
+    );
+    return () => window.clearInterval(timer);
+  }, [watching]);
+  const modelWait =
+    view !== null &&
+    isWaitingForModel({
+      source: view.source,
+      phase: view.phase,
+      following,
+      caughtUp,
+      idleMs: clock.now - clock.last,
+    });
 
   const launch = useCallback(async (index: number, decision: Decision) => {
     dispatch({ type: "starting", index });
@@ -255,6 +302,7 @@ export function useRunSession() {
     views,
     status,
     steps,
+    modelWait,
     advancing,
     revealedEverything,
     startRecorded,

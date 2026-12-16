@@ -9,15 +9,20 @@ import type {
   TestResult,
 } from "../types";
 import {
+  adjustmentsOf,
   attackOf,
   consequenceOf,
+  convergedOf,
   messageOf,
+  planSourceOf,
   recalledOf,
   resultOf,
   resultsOf,
+  resumedOf,
   retainedOf,
   roundOf,
   strategyOf,
+  type PlanSource,
 } from "./events";
 
 export interface TestRow {
@@ -30,13 +35,17 @@ export interface RoundView {
   number: number;
   planVersion: number;
   plan: Strategy;
+  planSource: PlanSource;
   hypothesis: string;
   rationale: string;
+  attackNotes: string[];
   tests: TestRow[];
   consequences: Consequence[];
   revision: Strategy | null;
+  revisionNotes: string[];
   added: string[];
   regression: TestResult[] | null;
+  resumedAfter: number | null;
 }
 
 export type RunPhase =
@@ -50,8 +59,13 @@ export interface RunView {
   phase: RunPhase;
   events: RunEvent[];
   opening: Strategy | null;
+  openingSource: PlanSource | null;
+  openingNotes: string[];
   recalled: { lessons: Experience[]; reflection: string } | null;
   rounds: RoundView[];
+  converged: { round: number; tests: number } | null;
+  resumes: number[];
+  pendingResume: number | null;
   retained: { experienceId: string; testId: string }[];
   errors: string[];
   report: RunRecord["report"] | null;
@@ -87,8 +101,13 @@ export function deriveRun(
   const retained: RunView["retained"] = [];
   const errors: string[] = [];
   let opening: Strategy | null = null;
+  let openingSource: PlanSource | null = null;
+  let openingNotes: string[] = [];
   let plan: Strategy | null = null;
   let version = 0;
+  let converged: RunView["converged"] = null;
+  const resumes: number[] = [];
+  let pendingResume: number | null = null;
   let recalled: RunView["recalled"] = null;
   let report: RunView["report"] = null;
   let latestRegression: TestResult[] = [];
@@ -104,7 +123,11 @@ export function deriveRun(
       case "strategy": {
         const strategy = strategyOf(event);
         if (strategy) {
-          opening ??= strategy;
+          if (!opening) {
+            opening = strategy;
+            openingSource = planSourceOf(event);
+            openingNotes = adjustmentsOf(event);
+          }
           plan = strategy;
           version = Math.max(version, 1);
         }
@@ -113,12 +136,21 @@ export function deriveRun(
       case "attack": {
         const attack = attackOf(event);
         if (attack && number !== null && plan) {
+          // A resumed run replays the round it was killed in: the new attempt replaces it.
+          const earlier = rounds.findIndex((entry) => entry.number === number);
+          if (earlier >= 0) {
+            const [stale] = rounds.splice(earlier);
+            plan = stale.plan;
+            version = stale.planVersion;
+          }
           rounds.push({
             number,
             planVersion: version,
             plan,
+            planSource: version === 1 ? (openingSource ?? "model") : "model",
             hypothesis: attack.hypothesis,
             rationale: attack.rationale,
+            attackNotes: adjustmentsOf(event),
             tests: attack.test_ids.map((testId) => ({
               testId,
               result: null,
@@ -126,9 +158,12 @@ export function deriveRun(
             })),
             consequences: [],
             revision: null,
+            revisionNotes: [],
             added: [],
             regression: null,
+            resumedAfter: pendingResume,
           });
+          pendingResume = null;
         }
         break;
       }
@@ -152,6 +187,7 @@ export function deriveRun(
         if (revised && round && plan) {
           const before = plan.countermeasures;
           round.revision = revised;
+          round.revisionNotes = adjustmentsOf(event);
           round.added = revised.countermeasures.filter(
             (id) => !before.includes(id),
           );
@@ -172,7 +208,20 @@ export function deriveRun(
       }
       case "retained": {
         const stored = retainedOf(event);
-        if (stored) retained.push(stored);
+        if (
+          stored &&
+          !retained.some((entry) => entry.experienceId === stored.experienceId)
+        )
+          retained.push(stored);
+        break;
+      }
+      case "converged":
+        converged = convergedOf(event);
+        break;
+      case "resumed": {
+        const done = resumedOf(event);
+        resumes.push(done);
+        pendingResume = done;
         break;
       }
       case "error": {
@@ -205,8 +254,13 @@ export function deriveRun(
     phase: phaseOf(record, revealed, completion),
     events,
     opening,
+    openingSource,
+    openingNotes,
     recalled,
     rounds,
+    converged,
+    resumes,
+    pendingResume,
     retained,
     errors: unique(errors),
     report,

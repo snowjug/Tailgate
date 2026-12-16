@@ -4,6 +4,7 @@ import {
   CircleX,
   Compass,
   Plus,
+  RotateCw,
   ShieldCheck,
   Swords,
 } from "lucide-react";
@@ -11,18 +12,31 @@ import { countermeasureLabel, domainLabel } from "../lib/labels";
 import { crossDomainLessons, lessonReuse } from "../lib/lessons";
 import type { RoundView, RunView } from "../lib/runView";
 import type { RunSession } from "../session/useRunSession";
-import { Consequences, TestDetails, TestHeader, Verdict } from "./Evidence";
+import {
+  Adjustments,
+  Consequences,
+  TestDetails,
+  TestHeader,
+  Verdict,
+} from "./Evidence";
 import { StateCard } from "./StateCard";
 
-function PlanCard({ round }: { round: RoundView }) {
+function PlanCard({ round, notes }: { round: RoundView; notes: string[] }) {
   const protections = round.plan.countermeasures;
+  const baseline = round.planSource === "baseline";
+  const degraded = round.planSource === "degraded";
   return (
     <article className="message strategist">
       <span className="eyebrow cyan-text">
         <Compass size={14} aria-hidden="true" />
-        Strategist · plan v{round.planVersion}
+        {baseline || degraded ? "Baseline plan" : "Strategist"} · plan v
+        {round.planVersion}
       </span>
-      <h3>{round.plan.plan_summary}</h3>
+      <h3>
+        {baseline
+          ? "The decision as submitted: no model call"
+          : round.plan.plan_summary}
+      </h3>
       <p>{round.plan.rationale}</p>
       <div className="chips">
         {protections.length ? (
@@ -35,12 +49,26 @@ function PlanCard({ round }: { round: RoundView }) {
           <span className="chip">No protections yet</span>
         )}
       </div>
+      <Adjustments notes={notes} />
     </article>
   );
 }
 
-function RoundSection({ round }: { round: RoundView }) {
+function ResumeMarker({ after }: { after: number }) {
+  return (
+    <p className="resume-marker">
+      <RotateCw size={14} aria-hidden="true" />
+      <b>Run resumed after round {after}.</b> It continued from its saved
+      record.
+    </p>
+  );
+}
+
+function RoundSection({ round, view }: { round: RoundView; view: RunView }) {
   const carried = new Set(round.plan.countermeasures);
+  const { converged } = view;
+  const stoppedEarly =
+    converged?.round === round.number && round.number < view.request.max_rounds;
   return (
     <section className="round" aria-labelledby={`round-${round.number}`}>
       <h2 id={`round-${round.number}`} className="round-divider">
@@ -48,7 +76,13 @@ function RoundSection({ round }: { round: RoundView }) {
         <small>attacking plan v{round.planVersion}</small>
         <i aria-hidden="true" />
       </h2>
-      <PlanCard round={round} />
+      {round.resumedAfter !== null && (
+        <ResumeMarker after={round.resumedAfter} />
+      )}
+      <PlanCard
+        round={round}
+        notes={round.planVersion === 1 ? view.openingNotes : []}
+      />
       <article className="message nemesis">
         <span className="eyebrow rose-text">
           <Swords size={14} aria-hidden="true" />
@@ -63,6 +97,7 @@ function RoundSection({ round }: { round: RoundView }) {
             </span>
           ))}
         </div>
+        <Adjustments notes={round.attackNotes} />
       </article>
       <div className="verification">
         <span className="eyebrow emerald-text">
@@ -83,7 +118,7 @@ function RoundSection({ round }: { round: RoundView }) {
           </article>
         ))}
       </div>
-      <Consequences items={round.consequences} />
+      <Consequences round={round} request={view.request} />
       {round.revision && (
         <article className="message strategist">
           <span className="eyebrow cyan-text">
@@ -106,6 +141,7 @@ function RoundSection({ round }: { round: RoundView }) {
             Highlighted: added in this revision. The others were already in plan
             v{round.planVersion}.
           </p>
+          <Adjustments notes={round.revisionNotes} />
         </article>
       )}
       {round.regression && (
@@ -124,6 +160,22 @@ function RoundSection({ round }: { round: RoundView }) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {converged?.round === round.number && (
+        <div className="converged" role="status">
+          <CircleCheck size={18} aria-hidden="true" />
+          <div>
+            <b>
+              Converged in round {converged.round}: all {converged.tests}{" "}
+              catalog tests ran and pass
+            </b>
+            <p>
+              {stoppedEarly
+                ? `The run stopped early: rounds ${converged.round + 1} to ${view.request.max_rounds} were not needed.`
+                : "Every catalog test of this domain has now been executed and passes."}
+            </p>
+          </div>
         </div>
       )}
     </section>
@@ -175,6 +227,12 @@ function Report({ view }: { view: RunView }) {
           </ul>
         ) : (
           <p>Nothing re-executed yet.</p>
+        )}
+        {view.converged && (
+          <p className="field-help">
+            Converged in round {view.converged.round}: all{" "}
+            {view.converged.tests} catalog tests ran and pass.
+          </p>
         )}
       </section>
       <section>
@@ -279,8 +337,11 @@ export function Battle({
     <div className="battle">
       <div className="transcript">
         {view.rounds.map((round) => (
-          <RoundSection key={round.number} round={round} />
+          <RoundSection key={round.number} round={round} view={view} />
         ))}
+        {view.pendingResume !== null && (
+          <ResumeMarker after={view.pendingResume} />
+        )}
       </div>
       <Report view={view} />
     </div>

@@ -169,13 +169,28 @@ export default function App() {
     document.title = `${current.label} · Tailgate`;
   }, [current.label]);
 
-  const navigate = useCallback((id: Screen) => {
-    setScreen(id);
-    window.scrollTo({ top: 0 });
-    requestAnimationFrame(() =>
-      heading.current?.focus({ preventScroll: true }),
-    );
+  // The free-tier quota estimate refills over time, so the Studio asks again when it opens.
+  const refreshHealth = useCallback(() => {
+    api
+      .health()
+      .then((data) => {
+        setHealth(data);
+        setConnection("ready");
+      })
+      .catch(() => undefined);
   }, []);
+
+  const navigate = useCallback(
+    (id: Screen) => {
+      if (id === "studio") refreshHealth();
+      setScreen(id);
+      window.scrollTo({ top: 0 });
+      requestAnimationFrame(() =>
+        heading.current?.focus({ preventScroll: true }),
+      );
+    },
+    [refreshHealth],
+  );
 
   function launch(decision: Decision) {
     run.startRun(decision);
@@ -299,7 +314,7 @@ export default function App() {
             </button>
           </div>
         </header>
-        {!(screen === "studio" && idle) && (
+        {!(idle && (screen === "studio" || screen === "lab")) && (
           <StatusBar
             status={run.status}
             steps={run.steps}
@@ -313,6 +328,7 @@ export default function App() {
                 : null
             }
             idle={idle}
+            modelWait={run.modelWait}
             paused={session.paused && pacing}
             pacing={pacing}
             finished={run.revealedEverything && session.origin === "recorded"}

@@ -1,6 +1,7 @@
 import type {
   Benchmark,
   Decision,
+  Evidence,
   Experience,
   Health,
   RunRecord,
@@ -65,9 +66,13 @@ export const api = {
       body: JSON.stringify(decision),
     }),
   memory: (query: string) =>
-    request<{ available: boolean; experiences: Experience[]; reason?: string }>(
-      `/memory?query=${encodeURIComponent(query)}`,
-    ),
+    request<{
+      available: boolean;
+      experiences: Experience[];
+      reason?: string;
+      bank_exists?: boolean;
+    }>(`/memory?query=${encodeURIComponent(query)}`),
+  evidence: () => request<Evidence>("/evidence"),
   benchmark: (id: string) =>
     request<Benchmark>(`/benchmark/${encodeURIComponent(id)}`),
   createBenchmark: (provider: string) =>

@@ -89,6 +89,41 @@
   font-size: 13.5px;
   font-weight: 400;
 }
+.resume-marker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  border: 1px dashed #8b5cf6aa;
+  border-radius: var(--radius-sm);
+  background: #8b5cf614;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.resume-marker svg {
+  color: var(--violet-text);
+}
+.resume-marker b {
+  color: var(--text);
+}
+.converged {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid #10b98199;
+  border-radius: var(--radius-sm);
+  background: #10b98114;
+}
+.converged svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--emerald-text);
+}
+.converged p {
+  font-size: 14px;
+}
 .rerun {
   display: grid;
   gap: 8px;

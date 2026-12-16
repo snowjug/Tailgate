@@ -13,6 +13,8 @@ const DWELL_MS: Record<string, number> = {
   regression: 900,
   retained: 700,
   error: 600,
+  resumed: 700,
+  converged: 900,
   completed: 0,
 };
 
@@ -21,6 +23,8 @@ export const CHAPTER_HOLD_MS = 1800;
 export function dwell(event: RunEvent, next: RunEvent | undefined): number {
   if (event.kind === "test_result" && next?.kind === "test_result") return 550;
   if (event.kind === "swarm" && next?.kind === "swarm") return 250;
+  // The status after a re-run predicts another round; do not hold that guess on screen.
+  if (event.kind === "regression" && next?.kind === "converged") return 300;
   return DWELL_MS[event.kind] ?? 700;
 }
 
@@ -36,5 +40,33 @@ export function revealDelay(
   return Math.max(
     0,
     lastRevealAt + dwell(events[revealed - 1], events[revealed]) - now,
+  );
+}
+
+export const MODEL_WAIT_MS = 20_000;
+
+interface WaitInput {
+  source: "scripted" | "groq";
+  phase: "queued" | "running" | "completed" | "failed" | "interrupted";
+  following: boolean;
+  caughtUp: boolean;
+  idleMs: number;
+}
+
+// A real model on the free tier may be held back by rate limits. The only signal is silence:
+// nothing new has arrived for a while although every received event has been shown.
+export function isWaitingForModel({
+  source,
+  phase,
+  following,
+  caughtUp,
+  idleMs,
+}: WaitInput): boolean {
+  return (
+    source === "groq" &&
+    following &&
+    caughtUp &&
+    (phase === "queued" || phase === "running") &&
+    idleMs >= MODEL_WAIT_MS
   );
 }

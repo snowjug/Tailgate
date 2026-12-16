@@ -18,6 +18,7 @@ import type { Graph, GraphNode } from "../lib/graph";
 import { lessonReuse, uniqueLessons } from "../lib/lessons";
 import type { RunView } from "../lib/runView";
 import {
+  Adjustments,
   Consequences,
   Section,
   TestDetails,
@@ -72,7 +73,17 @@ function PlanDetails({
         ) : (
           <p>No protections yet: this is the plan as submitted.</p>
         )}
+        {version === 1 && view.openingSource === "baseline" && (
+          <p className="field-help">
+            <b>Baseline plan:</b> the decision as submitted, no model call.
+          </p>
+        )}
         {plan && <p className="field-help">{plan.rationale}</p>}
+        <Adjustments
+          notes={
+            version === 1 ? view.openingNotes : (created?.revisionNotes ?? [])
+          }
+        />
       </Section>
       {created?.regression && (
         <Section level={3} title="Re-verified against this plan">
@@ -200,6 +211,28 @@ function MemoryDetails({
   );
 }
 
+function OutcomeDetails({ view }: { view: RunView }) {
+  const { converged } = view;
+  if (!converged) return null;
+  const early = converged.round < view.request.max_rounds;
+  return (
+    <>
+      <p>
+        By round {converged.round}, every one of the {converged.tests} catalog
+        tests for this domain had been executed, and all of them pass against
+        plan v{view.planVersion}.
+      </p>
+      <p className="field-help">
+        {early
+          ? `The run stopped in round ${converged.round} of ${view.request.max_rounds}: further rounds had nothing left to attack.`
+          : "This was the last round the run was allowed."}{" "}
+        Passing every catalog test says nothing about risks outside the
+        synthetic model.
+      </p>
+    </>
+  );
+}
+
 function LessonDetails({ view, node }: { view: RunView; node: GraphNode }) {
   const round = view.rounds.find((entry) =>
     entry.tests.some((row) => row.testId === node.ref.testId),
@@ -228,6 +261,7 @@ const KIND: Record<GraphNode["kind"], { label: string; icon: LucideIcon }> = {
   test: { label: "Verifier test", icon: ShieldCheck },
   memory: { label: "Hindsight memory", icon: BookOpen },
   lesson: { label: "Stored lesson", icon: BookOpen },
+  outcome: { label: "Run result", icon: CircleCheck },
 };
 
 export function Inspector({
@@ -270,9 +304,12 @@ export function Inspector({
           </div>
           <TestDetails round={round} row={row} level={3} />
           {row.result && !row.result.passed && (
-            <Consequences items={round.consequences} />
+            <Consequences round={round} request={view.request} />
           )}
+          <Adjustments notes={round.attackNotes} />
         </>
+      ) : node.kind === "outcome" ? (
+        <OutcomeDetails view={view} />
       ) : node.kind === "plan" ? (
         <PlanDetails
           view={view}
