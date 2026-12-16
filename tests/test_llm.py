@@ -313,3 +313,12 @@ def test_a_repaired_step_says_so_in_its_notes():
     ask(llm, "Strategist", {}, Strategy, notes=notes)
     llm.close()
     assert len(mock.requests) == 2 and notes[0].startswith("1 repair request(s) needed:")
+
+
+def test_provider_trouble_is_counted_by_kind_for_the_record():
+    mock = MockGroq({0: status(429), 1: FAULTS["timeout"], 2: status(503)})
+    llm = groq(mock)
+    llm.complete([{"role": "user", "content": '{"role": "Strategist"}'}])
+    llm.close()
+    assert llm.pacer.incidents == {"rate_limited": 1, "network_error": 1, "server_error": 1}
+    assert llm.pacer.requests == 4

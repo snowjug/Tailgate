@@ -86,8 +86,14 @@ class Pacer:
         self.quota = Quota()
         self.waited = 0.0
         self.requests = 0
+        self.incidents: dict[str, int] = {}
         self.lock = threading.Lock()
         self.load()
+
+    def incident(self, kind: str) -> None:
+        """Count provider trouble (rate_limited, server_error, network_error) for the record."""
+        with self.lock:
+            self.incidents[kind] = self.incidents.get(kind, 0) + 1
 
     @property
     def unusable(self) -> set[str]:

@@ -116,6 +116,7 @@ class GroqLLM:
                 response = self.client.post("chat/completions", json=instruction)
             except httpx.RequestError as exc:
                 failure = type(exc).__name__
+                self.pacer.incident("network_error")
             else:
                 status = response.status_code
                 self.pacer.observe(
@@ -126,6 +127,7 @@ class GroqLLM:
                 if status < 400:
                     return self.content(response)
                 if status == 429:
+                    self.pacer.incident("rate_limited")
                     waits += 1
                     if waits > MAX_RATE_LIMIT_WAITS:
                         raise ProviderError("still rate limited after repeated waits")
@@ -137,6 +139,7 @@ class GroqLLM:
                     return self.failed_generation(response)
                 if not (status >= 500 or status in TRANSIENT_STATUS):
                     raise ProviderError(f"HTTP {status}")
+                self.pacer.incident("server_error")
                 failure, retry_after = f"HTTP {status}", response.headers.get("retry-after")
             attempts += 1
             if attempts >= MAX_ATTEMPTS:

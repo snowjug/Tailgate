@@ -476,16 +476,18 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 
 | Metric | 🔕 Memory OFF | 🔔 Memory ON |
 |---|:---:|:---:|
-| Known failure modes discovered | `TBD` | `TBD` |
-| Failure detection rate | `TBD` | `TBD` |
-| Repeated failed approaches | `TBD` | `TBD` |
-| Valid executable tests | `TBD` | `TBD` |
-| Regression tests passed | `TBD` | `TBD` |
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] |
 | Rounds required | `TBD` | `TBD` |
-| Cross-domain lesson transfer | `TBD` | `TBD` |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] |
 
-> [!WARNING]
-> Nothing in this table has been measured yet. All results must be recorded during actual execution. Improvement percentages and benchmark results are never fabricated.
+<!-- benchmark-note:start -->
+> [!NOTE]
+> Measured, not estimated: `openai/gpt-oss-120b` on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (0 infrastructure retries recorded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean [min, max]. Repetitions share nearly the same model behaviour, so the ranges understate real variability and the sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the recalled-lessons section. Raw records and checksums: `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+<!-- benchmark-note:end -->
 
 <br>
 
@@ -618,7 +620,7 @@ The first domains are **e-commerce** and **ticket booking**. The architecture is
 - [x] 80-second explainer video, rendered from code
 - [x] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
 - [x] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
-- [ ] **Memory Benchmark:** measured Memory ON vs OFF comparison
+- [x] **Memory Benchmark:** measured Memory ON vs OFF comparison
 - [x] E-commerce and ticket-booking scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [ ] More domains: software engineering, DevOps, banking operations, aviation, logistics, business strategy
@@ -681,8 +683,8 @@ results. Mock-transport or scripted output is refused at that last step. Without
 the README and Lab metrics remain `TBD`.
 The local demo is not an authenticated public deployment.
 
-See [progress and blockers](docs/PROGRESS.md), [API](docs/API.md),
-[architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
+See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),
+[API](docs/API.md), [architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
 
 ## 💬 The pitch
 

@@ -329,6 +329,7 @@ def run_benchmark(
             progress["requests_this_session"] = pacer.requests
             progress["quota"] = pacer.snapshot()
             progress["waited_seconds"] = round(pacer.waited)
+            progress["provider_incidents"] = dict(pacer.incidents)
             manifest["requests_used"] = int(manifest["requests_before"]) + pacer.requests  # type: ignore[call-overload]
         manifest["updated_at"] = timestamp()
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
@@ -499,8 +500,8 @@ def readme_note(manifest: dict[str, object], records: dict[str, list[Run]]) -> s
     models = sorted({run.model for runs in records.values() for run in runs})
     limits = manifest.get("progress", {}).get("quota") or {}  # type: ignore[union-attr]
     quota = (
-        f"{limits['limit']:.0f} requests per day, "
-        f"{limits['tokens_per_minute']:.0f} tokens per minute"
+        f"{limits['limit']:,.0f} requests per day, "
+        f"{limits['tokens_per_minute']:,.0f} tokens per minute"
         if limits.get("limit") and limits.get("tokens_per_minute")
         else "about 100 requests per day, 8,000 tokens per minute"
     )
@@ -514,9 +515,11 @@ def readme_note(manifest: dict[str, object], records: dict[str, list[Run]]) -> s
     return (
         f"{NOTE_START}\n> [!NOTE]\n> {label}{', '.join(f'`{m}`' for m in models)} on the Groq free "
         f"tier ({quota}), {pairs} paired repetitions ({discarded} infrastructure retries "
-        f"recorded), up to 3 rounds with 2 tests per round. Cells are mean [min, max]; a small "
-        f"sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the "
-        f"recalled-lessons section. Raw records and checksums: `results/{manifest['id']}/`.\n"
+        f"recorded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean "
+        f"[min, max]. Repetitions share nearly the same model behaviour, so the ranges "
+        f"understate real variability and the sample is indicative, not conclusive. Memory ON and "
+        f"OFF prompts differ only in the recalled-lessons section. Raw records and checksums: "
+        f"`results/{manifest['id']}/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).\n"
         f"{NOTE_END}\n"
     )
 

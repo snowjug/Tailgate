@@ -108,6 +108,7 @@ def test_the_protocol_spends_only_strategist_and_nemesis_calls_within_the_free_t
     assert set(mock.calls) == {"Strategist", "Nemesis"}
     assert len(mock.requests) <= 21 * 5
     assert manifest["requests_used"] == len(mock.requests)
+    assert manifest["progress"]["provider_incidents"] == {}
     assert max(len(json.dumps(request["messages"])) for request in mock.requests) < 6000
 
 
@@ -144,6 +145,7 @@ def test_labelled_rehearsal_rewrites_only_metric_cells_and_the_managed_note(rehe
     for fragment in ("MOCK TRANSPORT rehearsal, not evidence", "`primary`", "5 paired repetitions"):
         assert fragment in note
     assert "results/rehearsal/" in note and "8,000 tokens per minute" in note
+    assert "temperature 0" in note and "understate real variability" in note
     update_readme(results / "rehearsal", readme, allow_mock=True)
     assert readme.read_text() == text and text.count("benchmark-note:start") == 1
 

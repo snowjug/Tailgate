@@ -1,0 +1,159 @@
+{
+  "id": "groq-ffcfecf0cc12480eb84dc225eb0179c9",
+  "created_at": "2026-12-16T17:49:31.763383+00:00",
+  "source": "groq",
+  "evidence": "real-model",
+  "memory_backend": "hindsight",
+  "request": {
+    "provider": "groq",
+    "repetitions": 5,
+    "seed": 42,
+    "attempts": 3
+  },
+  "status": "completed",
+  "temperature": 0,
+  "max_rounds": 3,
+  "tests_per_round": 2,
+  "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+  ],
+  "protocol": {
+    "seeding": "Memory ON arm only, e-commerce",
+    "swarm": false,
+    "reflect": false,
+    "early_stop": "once every catalog test has run and passed",
+    "reserve_requests": 15
+  },
+  "pairs": [
+    {
+      "seed": "0-on-ecommerce.json",
+      "on": "0-on-ticketing.json",
+      "off": "0-off-ticketing.json"
+    },
+    {
+      "seed": "1-on-ecommerce.json",
+      "on": "1-on-ticketing.json",
+      "off": "1-off-ticketing.json"
+    },
+    {
+      "seed": "2-on-ecommerce.json",
+      "on": "2-on-ticketing.json",
+      "off": "2-off-ticketing.json"
+    },
+    {
+      "seed": "3-on-ecommerce.json",
+      "on": "3-on-ticketing.json",
+      "off": "3-off-ticketing.json"
+    },
+    {
+      "seed": "4-on-ecommerce.json",
+      "on": "4-on-ticketing.json",
+      "off": "4-off-ticketing.json"
+    }
+  ],
+  "discarded": [],
+  "files": {
+    "0-off-ticketing.json": "5b5428d52dc6628b17407353d7ebb0a432031e252c7b3d61ab0d1d47dfe56280",
+    "0-on-ecommerce.json": "fa013451caeedcd7805e4698d25b58ff87caee731b93743a0b7e797e96595d5a",
+    "0-on-ticketing.json": "939d02c6a4966aca91adff8bd756a5f3de113d8484ae1bdd3c511b5eb37e8fcc",
+    "1-off-ticketing.json": "06e50918f25dbf65d8d7bb0acc55ce58bc6bbc0ba291f214d6226f3ca20543ab",
+    "1-on-ecommerce.json": "b0ac6288403ee4720cecdb59da9fedcb6f0f6ad63a1bb831842515f267ed3bb9",
+    "1-on-ticketing.json": "e2ef4f221b3925f59a6e610478a9a7b359428e1e9066ebf82233cc1a7a05067c",
+    "2-off-ticketing.json": "9312ca1067021bdb801102be3091da6030cb589a3e0700815c459bbf81f6b78d",
+    "2-on-ecommerce.json": "f990595934919105189a902b9affa9d26da694c21a41f154778c416cc6376a7a",
+    "2-on-ticketing.json": "c7db0b18443d6d8bac19edcde7805f2b42197f2bb75f96ff47627aae1ffb7088",
+    "3-off-ticketing.json": "60410c38b49dce5879e785b2fd7008808fa83cd7eef9b1b09eec73dd957b1a61",
+    "3-on-ecommerce.json": "8425658dabf31144bbd13e05fdd807f399dd18adc367749dd01f70dcd253a460",
+    "3-on-ticketing.json": "a5543214728c06f2457e7be95f846f169c39177adf19b167d8f74012d25736c1",
+    "4-off-ticketing.json": "23c8734f3f5e739d96b7b70fc261855f437678751f943664c5d91f81bbf1bfbf",
+    "4-on-ecommerce.json": "1d112f5080f6253895665384c77499edd68c7de5794ab8f2c45764cf986fb31f",
+    "4-on-ticketing.json": "a1cd63e48a203310b3003f56d6c97358f69cf0ca9e9276a7ea341a60319f15a2"
+  },
+  "summary": {
+    "off": {
+      "known_failure_modes": {
+        "mean": 4,
+        "min": 4,
+        "max": 4
+      },
+      "failure_detection_rate": {
+        "mean": 0.8533333333333334,
+        "min": 0.6666666666666666,
+        "max": 1.0
+      },
+      "repeated_failed_approaches": {
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "valid_executable_tests": {
+        "mean": 4.8,
+        "min": 4,
+        "max": 6
+      },
+      "regression_tests_passed": {
+        "mean": 3.4,
+        "min": 3,
+        "max": 4
+      },
+      "rounds_required": null,
+      "cross_domain_transfer": {
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      }
+    },
+    "on": {
+      "known_failure_modes": {
+        "mean": 2,
+        "min": 2,
+        "max": 2
+      },
+      "failure_detection_rate": {
+        "mean": 0.58,
+        "min": 0.5,
+        "max": 0.6
+      },
+      "repeated_failed_approaches": {
+        "mean": 0,
+        "min": 0,
+        "max": 0
+      },
+      "valid_executable_tests": {
+        "mean": 5.2,
+        "min": 5,
+        "max": 6
+      },
+      "regression_tests_passed": {
+        "mean": 2.8,
+        "min": 2,
+        "max": 3
+      },
+      "rounds_required": null,
+      "cross_domain_transfer": {
+        "mean": 1,
+        "min": 1,
+        "max": 1
+      }
+    }
+  },
+  "notice": "Real model on deterministic synthetic systems.",
+  "in_progress": null,
+  "requests_before": 0,
+  "requests_used": 112,
+  "progress": {
+    "waiting": null,
+    "requests_this_session": 112,
+    "quota": {
+      "limit": 100.0,
+      "remaining": 26,
+      "tokens_per_minute": 8000.0,
+      "as_of": 1797443864.7003517
+    },
+    "waited_seconds": 301,
+    "repetitions_done": 5
+  },
+  "updated_at": "2026-12-16T17:57:46.511793+00:00",
+  "completed_at": "2026-12-16T17:57:46.511771+00:00"
+}
