@@ -1,0 +1,119 @@
+from typing import Literal
+
+from pydantic import BaseModel
+
+Domain = Literal["ecommerce", "ticketing"]
+
+
+class TestSpec(BaseModel):
+    id: str
+    domain: Domain
+    failure_class: str
+    description: str
+    invariant: str
+
+
+def catalog(domain: Domain | None = None) -> list[TestSpec]:
+    specs = [
+        TestSpec(
+            id="EC-LOAD-TIMEOUT",
+            domain="ecommerce",
+            failure_class="capacity-overload",
+            description="A burst of orders arrives at a finite-capacity payment processor.",
+            invariant="Timeout rate <= 1% and no retry storm",
+        ),
+        TestSpec(
+            id="EC-RESERVATION-EXPIRY",
+            domain="ecommerce",
+            failure_class="async-payment-after-reservation-expiry",
+            description="Payment confirms after an inventory hold has expired and stock is resold.",
+            invariant="No oversell; payment and fulfilment states agree",
+        ),
+        TestSpec(
+            id="EC-DUPLICATE-CALLBACK",
+            domain="ecommerce",
+            failure_class="duplicate-event",
+            description="Concurrent workers receive repeated and distinct payment confirmations.",
+            invariant="One order and one allocation per payment",
+        ),
+        TestSpec(
+            id="TK-PAY-AFTER-EXPIRY",
+            domain="ticketing",
+            failure_class="async-payment-after-reservation-expiry",
+            description="A payment arrives after its seat hold expires and the seat is resold.",
+            invariant="No double booking; payment and reservation states agree",
+        ),
+        TestSpec(
+            id="TK-DUP-ALLOCATION",
+            domain="ticketing",
+            failure_class="concurrent-allocation",
+            description="Two customers concurrently attempt to book the same available seat.",
+            invariant="At most one booking per seat",
+        ),
+        TestSpec(
+            id="TK-REPEATED-CALLBACK",
+            domain="ticketing",
+            failure_class="duplicate-event",
+            description="The payment provider redelivers callbacks for the same payment.",
+            invariant="One booking per payment",
+        ),
+        TestSpec(
+            id="TK-PAID-NO-SEAT",
+            domain="ticketing",
+            failure_class="payment-without-resource",
+            description="Payment succeeds while the seat reservation fails.",
+            invariant="A paid customer gets a seat or an automatic refund",
+        ),
+        TestSpec(
+            id="TK-CANCEL-BOOK-RACE",
+            domain="ticketing",
+            failure_class="race",
+            description="Cancellation, new booking and delayed confirmation interleave.",
+            invariant="Seat ownership agrees with active bookings; no lost updates",
+        ),
+    ]
+    return [spec for spec in specs if domain is None or spec.domain == domain]
+
+
+def countermeasures(domain: Domain) -> list[str]:
+    shared = [
+        "reservation_validation",
+        "payment_reconciliation",
+        "state_transition_rules",
+        "idempotency_keys",
+        "dedupe_events",
+    ]
+    if domain == "ecommerce":
+        return shared + ["waiting_queue", "capacity_increase", "atomic_reservation_updates"]
+    return shared + ["atomic_seat_updates", "compensating_refund"]
+
+
+# Verifier documentation, never supplied to LLM roles. Each set is minimal, not a verdict.
+REQUIRED_FIXES: dict[str, frozenset[str]] = {
+    "EC-LOAD-TIMEOUT": frozenset({"waiting_queue", "capacity_increase"}),
+    "EC-RESERVATION-EXPIRY": frozenset(
+        {
+            "reservation_validation",
+            "payment_reconciliation",
+            "state_transition_rules",
+        }
+    ),
+    "EC-DUPLICATE-CALLBACK": frozenset(
+        {
+            "idempotency_keys",
+            "dedupe_events",
+            "atomic_reservation_updates",
+        }
+    ),
+    "TK-PAY-AFTER-EXPIRY": frozenset(
+        {
+            "reservation_validation",
+            "payment_reconciliation",
+            "state_transition_rules",
+        }
+    ),
+    "TK-DUP-ALLOCATION": frozenset({"atomic_seat_updates"}),
+    "TK-REPEATED-CALLBACK": frozenset({"idempotency_keys", "dedupe_events"}),
+    "TK-PAID-NO-SEAT": frozenset({"compensating_refund"}),
+    "TK-CANCEL-BOOK-RACE": frozenset({"atomic_seat_updates", "state_transition_rules"}),
+}

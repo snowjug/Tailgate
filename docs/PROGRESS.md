@@ -7,7 +7,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | Milestone | State |
 |---|---|
 | M0 Skeleton | complete |
-| M1 Simulators and Verifier | not started |
+| M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | not started |
 | M3 Hindsight memory | not started |
 | M4 Benchmark | not started |
@@ -31,3 +31,14 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   isolated virtual environment workflow, and `make install`, `lint`, `test`, `verify`, `dev`.
 - Validation: `make verify` passed; raw output: `results/verification/M0.log`.
 - Next: deterministic simulators and executable verifier scenarios (M1).
+
+### 2026-12-16 - M1 Simulators and Verifier
+
+- Implemented seeded, ordered event timelines for processor saturation, expiry, callback
+  duplication, concurrent seat allocation, compensation, and cancellation races.
+- Countermeasures alter admission, state transitions, deduplication, and conditional writes.
+  Fix mappings are verifier-only documentation and are not agent prompt inputs.
+- Property tests cover baseline failures, minimal fixes, seed/order independence, and
+  regressions after removing a previously working guarantee.
+- Validation: `make verify`; raw output: `results/verification/M1.log`.
+- Next: provider, roles, orchestration, event persistence (M2).
