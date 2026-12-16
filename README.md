@@ -114,8 +114,7 @@ Rather than asking *"Will this decision work?"*, Tailgate asks:
   <tr>
     <td width="33%" valign="top">
 
-**🐝 Swarm** &nbsp;<sub>multi-agent simulation</sub><br>
-<sub>Inspired by [snowjug/Swarm](https://github.com/snowjug/Swarm)</sub>
+**🐝 Swarm** &nbsp;<sub>multi-agent simulation</sub>
 
 - Synthetic stakeholder agents
 - Multiple simulation rounds
