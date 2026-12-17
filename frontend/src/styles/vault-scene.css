@@ -1,0 +1,382 @@
+/* The constellation: an SVG map of the bank. Fills are gradients defined in the component. */
+.vault .v-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.vault .v-stage[data-drawer="open"] {
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+.vault .v-scene {
+  position: relative;
+  min-height: 360px;
+  border: 1px solid var(--v-hairline);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      color-mix(in srgb, var(--violet) 10%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+        circle at 1px 1px,
+        color-mix(in srgb, white 7%, transparent) 1px,
+        transparent 1.5px
+      )
+      0 0 / 24px 24px,
+    var(--bg-raised);
+}
+.vault .v-frame {
+  position: relative;
+  width: 100%;
+}
+.vault .v-svg {
+  display: block;
+  max-width: 100%;
+}
+
+.vault .v-cluster {
+  transition: transform var(--v-slow) var(--v-out);
+}
+.vault .v-orbit {
+  fill: none;
+  stroke: color-mix(in srgb, white 22%, transparent);
+  stroke-dasharray: 2 7;
+  stroke-linecap: round;
+}
+.vault .v-orbit-outer {
+  stroke: color-mix(in srgb, var(--cyan) 30%, transparent);
+}
+
+/* Gradient stops */
+.vault .v-stop-orb-core {
+  stop-color: color-mix(in srgb, var(--violet-text) 50%, white);
+}
+.vault .v-stop-orb-mid {
+  stop-color: var(--violet-text);
+}
+.vault .v-stop-orb-edge {
+  stop-color: color-mix(in srgb, var(--violet) 75%, black);
+}
+.vault .v-stop-halo-core {
+  stop-color: var(--violet);
+  stop-opacity: 0.55;
+}
+.vault .v-stop-halo-edge {
+  stop-color: var(--violet);
+  stop-opacity: 0;
+}
+.vault .v-stop-obs-core {
+  stop-color: color-mix(in srgb, var(--cyan) 55%, white);
+}
+.vault .v-stop-obs-edge {
+  stop-color: color-mix(in srgb, var(--cyan) 85%, black);
+}
+.vault .v-stop-glass-top {
+  stop-color: color-mix(in srgb, white 16%, var(--panel));
+}
+.vault .v-stop-glass-bottom {
+  stop-color: var(--panel);
+}
+
+/* Centre of a cluster: the failure class */
+.vault .v-core-disc {
+  fill: color-mix(in srgb, var(--violet) 16%, var(--panel));
+  stroke: var(--v-violet-line);
+}
+.vault .v-core-icon {
+  color: var(--violet-text);
+}
+.vault .v-core-label {
+  fill: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Nodes */
+.vault .v-node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--v-base) var(--v-out);
+}
+.vault .v-hit {
+  fill: transparent;
+}
+.vault .v-focus {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--v-fast) var(--v-out);
+}
+.vault .v-node:focus-visible .v-focus,
+.vault .v-node.is-selected .v-focus {
+  opacity: 1;
+}
+.vault .v-node.is-dim {
+  opacity: 0.28;
+}
+.vault .v-orb,
+.vault .v-halo,
+.vault .v-tile .v-glass,
+.vault .v-obs-gem {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--v-fast) var(--v-out),
+    opacity var(--v-fast) var(--v-out),
+    stroke var(--v-fast) var(--v-out);
+}
+.vault .v-halo {
+  opacity: 0.8;
+}
+.vault .v-lesson:hover .v-orb,
+.vault .v-lesson:focus-visible .v-orb,
+.vault .v-lesson.is-selected .v-orb {
+  transform: scale(1.2);
+}
+.vault .v-lesson:hover .v-halo,
+.vault .v-lesson:focus-visible .v-halo,
+.vault .v-lesson.is-selected .v-halo {
+  opacity: 1;
+  transform: scale(1.3);
+}
+.vault .v-orb-check {
+  color: var(--bg);
+  pointer-events: none;
+}
+.vault .v-obs-gem {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--cyan) 70%, transparent));
+  stroke: color-mix(in srgb, var(--cyan) 60%, transparent);
+}
+.vault .v-observation:hover .v-obs-gem,
+.vault .v-observation:focus-visible .v-obs-gem,
+.vault .v-observation.is-selected .v-obs-gem {
+  transform: rotate(45deg) scale(1.3);
+}
+.vault .v-glass {
+  stroke: var(--v-hairline);
+}
+.vault .v-tile-icon {
+  color: var(--text-2);
+  pointer-events: none;
+}
+.vault .v-tile:hover .v-glass,
+.vault .v-tile.is-selected .v-glass {
+  stroke: var(--cyan);
+}
+.vault .v-tile:hover .v-tile-icon,
+.vault .v-tile.is-selected .v-tile-icon {
+  color: var(--text);
+}
+.vault .v-chip-bg {
+  stroke: var(--v-emerald-line);
+}
+.vault .v-chip:hover .v-chip-bg,
+.vault .v-chip.is-selected .v-chip-bg {
+  stroke: var(--emerald-text);
+}
+.vault .v-chip-dot {
+  fill: var(--emerald);
+}
+.vault .v-chip-text {
+  fill: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* Links: faint until a node is pointed at, then the ones it touches light up */
+.vault .v-link {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1;
+  transition:
+    opacity var(--v-base) var(--v-out),
+    stroke-width var(--v-fast) var(--v-out);
+}
+.vault .v-link-verified-in {
+  stroke: color-mix(in srgb, var(--violet-text) 34%, transparent);
+}
+.vault .v-link-verified-by {
+  stroke: color-mix(in srgb, var(--emerald) 40%, transparent);
+}
+.vault .v-link-source {
+  stroke: color-mix(in srgb, var(--cyan) 40%, transparent);
+}
+.vault .v-pulse .v-link {
+  stroke: color-mix(in srgb, var(--violet-text) 50%, transparent);
+}
+.vault .v-link.is-lit,
+.vault .v-pulse.is-lit .v-link {
+  stroke-width: 2;
+}
+.vault .v-link.is-dim,
+.vault .v-pulse.is-dim {
+  opacity: 0.16;
+}
+
+/* A recall: dashes flow from the lesson to where a stored run reused it, a dot rides along */
+.vault .v-flow {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  animation: v-march var(--v-scene) linear infinite;
+}
+.vault .v-link-recall .v-flow {
+  stroke: var(--text-2);
+  stroke-opacity: 0.75;
+}
+.vault .v-dot {
+  fill: var(--text);
+  opacity: 0;
+  stroke: var(--cyan);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px var(--cyan));
+}
+@keyframes v-march {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* Hover card */
+.vault .v-tip {
+  position: absolute;
+  z-index: 5;
+  max-width: 260px;
+  padding: 8px 12px;
+  border: 1px solid var(--v-hairline);
+  border-radius: 12px;
+  background: var(--v-glass);
+  box-shadow: var(--v-shadow);
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 24px));
+}
+.vault .v-tip[data-below] {
+  transform: translate(-50%, 24px);
+}
+.vault .v-tip p {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.vault .v-tip span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The verified-only directive, in the corner of the scene */
+.vault .v-lock {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--v-violet-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--violet) 10%, var(--bg-raised));
+  color: var(--violet-text);
+  transition:
+    border-color var(--v-fast) var(--v-out),
+    background-color var(--v-fast) var(--v-out);
+}
+.vault .v-lock code {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.vault .v-lock:hover {
+  border-color: var(--violet-text);
+  background: color-mix(in srgb, var(--violet) 18%, var(--bg-raised));
+}
+
+/* The same bank as a list */
+.vault .v-list {
+  display: grid;
+  gap: 24px;
+  padding: 56px 16px 16px;
+}
+.vault .v-list section {
+  display: grid;
+  gap: 8px;
+}
+.vault .v-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+.vault .v-list ul {
+  display: grid;
+  gap: 8px;
+}
+.vault .v-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--inset);
+  color: var(--text);
+  text-align: left;
+  transition:
+    border-color var(--v-fast) var(--v-out),
+    background-color var(--v-fast) var(--v-out);
+}
+.vault .v-row:hover {
+  border-color: var(--cyan);
+}
+.vault .v-row:active {
+  transform: translateY(1px);
+}
+.vault .v-row.is-selected {
+  border-color: var(--cyan);
+  background: var(--v-cyan-wash);
+}
+.vault .v-row > svg:first-child {
+  flex: none;
+}
+.vault .v-row-lesson > svg:first-child {
+  color: var(--violet-text);
+}
+.vault .v-row-observation > svg:first-child {
+  color: var(--cyan);
+}
+.vault .v-row-text {
+  display: -webkit-box;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 1099px) {
+  .vault .v-stage[data-drawer="open"] {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: min(70vh, 640px);
+  }
+}
+@media (max-width: 699px) {
+  .vault .v-lock code {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vault .v-dot {
+    display: none;
+  }
+}

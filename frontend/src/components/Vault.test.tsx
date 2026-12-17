@@ -1,31 +1,72 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveRun } from "../lib/runView";
-import { recordedStory } from "../replay";
+import { recordedRun, recordedStory } from "../replay";
+import {
+  bankLesson,
+  observation,
+  reuseRun,
+  snapshot,
+  withMemoryOps,
+} from "../testing/memory";
+import type { BankSnapshot } from "../types";
 import { Vault } from "./Vault";
 
-afterEach(() => vi.unstubAllGlobals());
+const motion = vi.hoisted(() => ({
+  revealScene: vi.fn<
+    (root: SVGSVGElement, fresh: ReadonlySet<string>) => () => void
+  >(() => () => undefined),
+  startPulses: vi.fn(() => () => undefined),
+  countTo: vi.fn(() => () => undefined),
+  growBars: vi.fn(() => () => undefined),
+}));
+vi.mock("../motion/vault", () => motion);
 
 const story = recordedStory().map((record) =>
   deriveRun(record, record.events.length),
 );
 const noop = () => undefined;
 
+function stubMedia(reduced: boolean, compact = false) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("reduced-motion") ? reduced : compact,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+beforeEach(() => {
+  stubMedia(true);
+  vi.clearAllMocks();
+});
+afterEach(() => vi.unstubAllGlobals());
+
 function renderVault(props: Partial<Parameters<typeof Vault>[0]> = {}) {
-  return render(
+  const onOpenStep = vi.fn();
+  const view = render(
     <Vault
       replay={false}
       online
-      view={story[1]}
+      view={null}
       views={story}
       onRecorded={noop}
       onStudio={noop}
+      onOpenStep={onOpenStep}
       {...props}
     />,
   );
+  return { ...view, onOpenStep };
 }
 
-function stubMemory(status: number, body: unknown) {
+function answer(status: number, body: unknown) {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue({
@@ -36,79 +77,357 @@ function stubMemory(status: number, body: unknown) {
   );
 }
 
+// A bank with one lesson reused by a ticketing run that executed the same failure class again.
+function liveBank(): BankSnapshot {
+  const first = bankLesson();
+  const second = bankLesson({
+    document_id: "TK-PAID-NO-SEAT-1",
+    domain: "ticketing",
+    failure_class: "payment-without-resource",
+    test_id: "TK-PAID-NO-SEAT",
+    lesson:
+      "A payment without its promised resource needs automatic compensation.",
+    seed: 7,
+    run_id: "run-two",
+    facts: [
+      { id: "f2", type: "experience", text: "Verifier executed seed 7." },
+    ],
+    observation_ids: ["obs-1"],
+  });
+  return snapshot({
+    lessons: [first, second],
+    observations: [
+      observation({
+        source_document_ids: [first.document_id],
+        tags: ["capacity-overload", "ecommerce", "verified"],
+      }),
+    ],
+    reuse: {
+      runs_examined: 2,
+      by_document: {
+        [first.document_id]: [
+          reuseRun({
+            tests: [{ test_id: "TK-X", round: 1, failed: true, fixed: true }],
+          }),
+        ],
+        [second.document_id]: [reuseRun({ run_id: "recall-only", tests: [] })],
+      },
+    },
+  });
+}
+
 describe("recorded Vault", () => {
-  it("links only failure classes the Verifier ran again, not every historical lesson", () => {
-    const { container } = renderVault({ replay: true });
-    expect(container.querySelectorAll(".memory-card")).toHaveLength(3);
-    expect(container.querySelectorAll(".transfer-link")).toHaveLength(2);
-    const capacity = screen
-      .getByRole("heading", {
-        name: "Bound demand admission to sustainable processing capacity.",
-      })
-      .closest("article");
-    expect(capacity?.querySelector(".transfer-link")).toBeNull();
+  it("draws the recorded lessons as nodes and the recalls that really happened as links", () => {
+    renderVault({ replay: true });
     expect(
-      screen.getByText(/scripted memory fixture, not a live Hindsight query/),
+      screen.getByRole("heading", {
+        name: "The lesson outlives the scenario.",
+      }),
     ).toBeInTheDocument();
+    expect(screen.getAllByTestId("lesson-node")).toHaveLength(3);
+    expect(screen.getAllByTestId("transfer-link")).toHaveLength(2);
+    expect(screen.getAllByTestId("recall-link")).toHaveLength(1);
+    expect(screen.getByTestId("vault-constellation")).toBeInTheDocument();
   });
 
-  it("says nothing was recalled yet while the first chapter is still playing", () => {
-    renderVault({ replay: true, view: story[0], views: [story[0], null] });
+  it("labels the fixture as recorded and scripted, never as live", () => {
+    renderVault({ replay: true });
+    const recorded = screen.getByTitle(
+      /scripted memory fixture, not a live Hindsight query/,
+    );
+    expect(recorded).toHaveTextContent(/recorded/i);
+    expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
     expect(
-      screen.getByText("No lesson has been recalled yet in this recording"),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Directive and missions" }),
+    ).toBeNull();
+  });
+
+  it("says no lesson exists yet while the first chapter is still playing", () => {
+    renderVault({ replay: true, views: [story[0], null] });
+    expect(screen.getByText("No lessons yet")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("lesson-node")).toHaveLength(0);
   });
 });
 
 describe("live Vault states", () => {
-  it("does not invent lessons while the backend is offline", () => {
-    const { container } = renderVault({ online: false });
-    expect(screen.getByText("The backend is offline")).toBeInTheDocument();
-    expect(container.querySelectorAll(".memory-card")).toHaveLength(0);
-    expect(screen.getByLabelText("Search verified memories")).toBeDisabled();
+  it("invents nothing while the backend is offline", () => {
+    renderVault({ online: false });
+    expect(screen.getByText("Backend offline")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("lesson-node")).toHaveLength(0);
+    expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
   });
 
-  it("explains an unreachable Hindsight and offers a retry", async () => {
-    stubMemory(503, { detail: "Hindsight recall unavailable" });
+  it("says Hindsight did not answer, offers a retry and claims nothing live", async () => {
+    answer(503, {
+      detail: "Hindsight bank unavailable; nothing was invented.",
+    });
     renderVault();
     expect(
       await screen.findByText("Hindsight did not answer"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Nothing was invented/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Nothing invented/);
     expect(screen.getByRole("button", { name: /Try again/ })).toBeEnabled();
+    expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
+    expect(screen.queryAllByTestId("lesson-node")).toHaveLength(0);
   });
 
-  it("explains missing configuration instead of showing an empty list", async () => {
-    stubMemory(200, {
-      available: false,
-      experiences: [],
-      reason: "HINDSIGHT_API_KEY is absent.",
-    });
+  it("retries the read when asked", async () => {
+    answer(503, { detail: "unavailable" });
+    renderVault();
+    fireEvent.click(await screen.findByRole("button", { name: /Try again/ }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  });
+
+  it("explains missing configuration in the drawer, not on the card", async () => {
+    answer(200, { available: false, reason: "HINDSIGHT_API_KEY is absent." });
     renderVault();
     expect(
-      await screen.findByText("Memory is not configured"),
+      await screen.findByText("Memory not configured"),
     ).toBeInTheDocument();
-    expect(screen.getByText("HINDSIGHT_API_KEY is absent.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "How to enable" }));
+    expect(
+      within(screen.getByTestId("vault-drawer")).getByText(".env.example"),
+    ).toBeVisible();
   });
 
-  it("shows an honest empty bank, then real lessons grouped by failure class", async () => {
-    stubMemory(200, { available: true, experiences: [] });
+  it("tells a bank that does not exist yet from an empty one", async () => {
+    answer(200, snapshot({ bank_exists: false, lessons: [] }));
     const first = renderVault();
-    expect(
-      await screen.findByText("Nothing recalled. Nothing invented."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("No bank yet")).toBeInTheDocument();
     first.unmount();
+    answer(200, snapshot({ lessons: [] }));
+    renderVault();
+    expect(await screen.findByText("No lessons yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Run with Memory ON" }),
+    ).toBeEnabled();
+  });
+});
 
-    const [lesson] = story[1]!.recalled!.lessons;
-    stubMemory(200, {
-      available: true,
-      experiences: [lesson, { ...lesson, text: "a second fact, same lesson" }],
+describe("the live bank", () => {
+  async function open() {
+    answer(200, liveBank());
+    const view = renderVault();
+    await screen.findAllByTestId("lesson-node");
+    return view;
+  }
+
+  it("shows every verified lesson, with totals from the bank", async () => {
+    await open();
+    expect(screen.getAllByTestId("lesson-node")).toHaveLength(2);
+    expect(
+      screen.getByTitle(/Read from the real Hindsight bank/),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("count-lessons")).toHaveTextContent("2");
+    expect(screen.getByTestId("count-observations")).toHaveTextContent("1");
+    expect(screen.getByTestId("count-reuses")).toHaveTextContent("2");
+    expect(
+      screen.getByRole("button", { name: "Directive and missions" }),
+    ).toHaveTextContent("verified-only");
+  });
+
+  it("draws a recall only where a stored run reused a lesson", async () => {
+    await open();
+    expect(screen.getAllByTestId("transfer-link")).toHaveLength(1);
+    expect(screen.getAllByTestId("recall-link")).toHaveLength(1);
+    const links = document.querySelectorAll("[data-pulse]");
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link.querySelector(".v-dot")).not.toBeNull();
+  });
+
+  it("opens a drawer with the lesson verbatim and its provenance, and Escape returns focus", async () => {
+    await open();
+    const node = screen.getByRole("button", {
+      name: /Lesson: Bound demand admission to sustainable processing capacity/,
     });
-    const { container } = renderVault({ view: null });
-    await waitFor(() =>
-      expect(container.querySelectorAll(".memory-card")).toHaveLength(1),
+    node.focus();
+    fireEvent.click(node);
+    const drawer = screen.getByTestId("vault-drawer");
+    expect(
+      within(drawer).getByText(
+        "Bound demand admission to sustainable processing capacity.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(drawer).getByText("EC-LOAD-TIMEOUT-f323261338"),
+    ).toBeVisible();
+    expect(within(drawer).getByText("42")).toBeVisible();
+    expect(within(drawer).getByText("capacity-overload")).toBeVisible();
+    expect(within(drawer).getByText("Reused by")).toBeVisible();
+    expect(drawer).toHaveFocus();
+    fireEvent.keyDown(drawer, { key: "Escape" });
+    expect(screen.queryByTestId("vault-drawer")).toBeNull();
+    expect(node).toHaveFocus();
+  });
+
+  it("moves between related nodes from the drawer and copies a document id", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    await open();
+    fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
+    const drawer = screen.getByTestId("vault-drawer");
+    fireEvent.click(
+      within(drawer).getByRole("button", { name: "Copy document id" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Recall lessons" }));
-    expect(container.querySelectorAll(".transfer-link")).toHaveLength(0);
+    expect(writeText).toHaveBeenCalledWith("EC-LOAD-TIMEOUT-f323261338");
+    fireEvent.click(
+      within(drawer).getByRole("button", { name: /EC-LOAD-TIMEOUT$/ }),
+    );
+    expect(screen.getByTestId("vault-drawer")).toHaveTextContent(
+      "Verified lessons",
+    );
+    await act(async () => undefined);
+  });
+
+  it("shows the directive and the missions exactly as stored, and says when one is not set", async () => {
+    await open();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Directive and missions" }),
+    );
+    const drawer = screen.getByTestId("vault-drawer");
+    expect(within(drawer).getByText("verified-only")).toBeVisible();
+    expect(
+      within(drawer).getByText(
+        "Never present a countermeasure as effective unless it was verified.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(drawer).getByText(
+        "Answer only from verified synthetic test evidence.",
+      ),
+    ).toBeVisible();
+    expect(within(drawer).getByText("Not set")).toBeVisible();
+  });
+
+  it("offers the same bank as a list that opens the same drawer", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    expect(screen.queryByTestId("vault-constellation")).toBeNull();
+    const list = screen.getByTestId("vault-list");
+    fireEvent.click(
+      within(list).getAllByRole("button", { name: /Bound demand/ })[0],
+    );
+    expect(screen.getByTestId("vault-drawer")).toHaveTextContent(
+      "EC-LOAD-TIMEOUT-f323261338",
+    );
+  });
+
+  it("scrolls the node above the bottom sheet on a phone", async () => {
+    stubMedia(true, true);
+    const scrollBy = vi.fn();
+    window.scrollBy = scrollBy;
+    await open();
+    fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
+    expect(scrollBy).toHaveBeenCalled();
+  });
+});
+
+describe("motion carries meaning", () => {
+  it("is skipped entirely when the viewer prefers reduced motion", async () => {
+    answer(200, liveBank());
+    renderVault();
+    await screen.findAllByTestId("lesson-node");
+    expect(motion.revealScene).not.toHaveBeenCalled();
+    expect(motion.startPulses).not.toHaveBeenCalled();
+  });
+
+  it("reveals the scene and sets recalls travelling otherwise", async () => {
+    stubMedia(false);
+    answer(200, liveBank());
+    renderVault();
+    await screen.findAllByTestId("lesson-node");
+    await waitFor(() => expect(motion.revealScene).toHaveBeenCalled());
+    const fresh = motion.revealScene.mock.calls.at(-1)![1];
+    expect(fresh.size).toBeGreaterThan(5);
+    expect(motion.startPulses).toHaveBeenCalled();
+  });
+});
+
+describe("this run's memory activity", () => {
+  const memoryOn = (source: "hindsight" | "scripted" = "hindsight") =>
+    deriveRun(
+      withMemoryOps(recordedRun("ticketing"), source),
+      withMemoryOps(recordedRun("ticketing"), source).events.length,
+    );
+
+  async function strip(props: Partial<Parameters<typeof Vault>[0]> = {}) {
+    answer(200, snapshot({ lessons: [] }));
+    const view = renderVault(props);
+    await screen.findByText("No lessons yet");
+    return view;
+  }
+
+  it("shows one glyph per recorded call, in order, with bars as tall as the calls were slow", async () => {
+    await strip({ view: memoryOn() });
+    const glyphs = screen.getAllByTestId("op-glyph");
+    expect(glyphs.map((g) => g.getAttribute("data-op"))).toEqual([
+      "create_bank",
+      "recall",
+      "reflect",
+      "retain",
+      "retain",
+      "retain",
+      "retain",
+    ]);
+    const heights = glyphs.map((g) =>
+      parseInt(g.querySelector<HTMLElement>(".v-op-bar")!.style.height, 10),
+    );
+    const slowest = heights.indexOf(Math.max(...heights));
+    expect(glyphs[slowest].getAttribute("data-op")).toBe("reflect");
+    expect(Math.max(...heights)).toBe(64);
+    expect(screen.getByTestId("ops-strip")).toBeInTheDocument();
+  });
+
+  it("labels a scripted fixture and never draws it as a Hindsight call", async () => {
+    await strip({ view: memoryOn("scripted") });
+    for (const glyph of screen.getAllByTestId("op-glyph")) {
+      expect(glyph).toHaveAttribute("data-source", "scripted");
+      expect(glyph).toHaveClass("is-scripted");
+      expect(glyph.querySelector<HTMLElement>(".v-op-bar")!.style.height).toBe(
+        "",
+      );
+    }
+    expect(
+      screen.getAllByTitle(/no Hindsight call was made/).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("opens a call in the drawer and links to the step it fed", async () => {
+    const view = memoryOn();
+    const { onOpenStep } = await strip({ view });
+    fireEvent.click(screen.getAllByTestId("op-glyph")[3]);
+    const drawer = screen.getByTestId("vault-drawer");
+    expect(drawer).toHaveTextContent("Retain");
+    expect(within(drawer).getByText("tg-test-ui")).toBeVisible();
+    fireEvent.click(
+      within(drawer).getByRole("button", { name: /Open TK-PAY-AFTER-EXPIRY/ }),
+    );
+    expect(onOpenStep).toHaveBeenCalledWith({
+      screen: "arena",
+      nodeId: "test-1-TK-PAY-AFTER-EXPIRY",
+      label: "TK-PAY-AFTER-EXPIRY",
+    });
+  });
+
+  it("says Memory is off for a run that used no memory", async () => {
+    const off = deriveRun(recordedRun("ticketing"), 99)!;
+    await strip({
+      view: { ...off, request: { ...off.request, memory: false } },
+    });
+    expect(screen.getByText("Memory is off")).toBeInTheDocument();
+    expect(screen.queryByTestId("ops-strip")).toBeNull();
+  });
+
+  it("says an old record has no log instead of inventing one", async () => {
+    await strip({ view: deriveRun(recordedRun("ticketing"), 99) });
+    expect(screen.getByText("Older record, no log")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("op-glyph")).toHaveLength(0);
+  });
+
+  it("says there is no run yet before any run exists", async () => {
+    await strip({ view: null });
+    expect(screen.getByText("No run yet")).toBeInTheDocument();
   });
 });

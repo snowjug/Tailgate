@@ -1,32 +1,35 @@
 import {
-  ArrowRight,
-  BookOpen,
   CloudOff,
+  KeyRound,
+  Lock,
+  LockOpen,
+  Orbit,
+  PackageOpen,
+  Play,
   RefreshCw,
-  Search,
   ServerOff,
 } from "lucide-react";
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
 } from "react";
-import { api } from "../api";
-import { describeError, type FriendlyError } from "../lib/errors";
-import { domainLabel, failureClassLabel } from "../lib/labels";
-import { groupLessons, lessonReuse, uniqueLessons } from "../lib/lessons";
+import { fromRecording } from "../lib/bank";
+import { opsOf, opsState, type StepTarget } from "../lib/memoryOps";
 import type { RunView } from "../lib/runView";
-import type { Experience } from "../types";
-import { StateCard } from "./StateCard";
-
-type Recall =
-  | { status: "loading" }
-  | { status: "ready"; experiences: Experience[]; bankExists: boolean }
-  | { status: "unavailable"; reason: string }
-  | { status: "failed"; error: FriendlyError };
+import { useBank } from "../session/useBank";
+import { useMediaQuery } from "../session/useMediaQuery";
+import { usePrefersReducedMotion } from "../session/usePrefersReducedMotion";
+import { Constellation } from "./vault/Constellation";
+import { ConstellationList } from "./vault/ConstellationList";
+import { describeSelection } from "./vault/details";
+import { Drawer } from "./vault/Drawer";
+import { OpsStrip } from "./vault/OpsStrip";
+import { VaultHeader, type SceneMode } from "./vault/VaultHeader";
+import { VaultSkeleton, VaultState } from "./vault/VaultState";
 
 interface Props {
   replay: boolean;
@@ -35,30 +38,11 @@ interface Props {
   views: (RunView | null)[];
   onRecorded: () => void;
   onStudio: () => void;
+  // Without it the drawer simply offers no link into the Arena or the Battle Room.
+  onOpenStep?: (target: StepTarget) => void;
 }
 
-const DEFAULT_QUERY = "Verified failures and cross-domain lessons";
-
-function Skeletons() {
-  return (
-    <div className="memory-grid" aria-hidden="true">
-      {[0, 1].map((key) => (
-        <div className="panel memory-skeleton" key={key}>
-          <div className="skeleton" style={{ height: 22, width: "40%" }} />
-          <div className="skeleton" style={{ height: 18, marginTop: 18 }} />
-          <div
-            className="skeleton"
-            style={{ height: 18, marginTop: 8, width: "80%" }}
-          />
-          <div
-            className="skeleton"
-            style={{ height: 14, marginTop: 24, width: "55%" }}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
+const COMPACT = "(max-width: 1099px)";
 
 export function Vault({
   replay,
@@ -67,283 +51,220 @@ export function Vault({
   views,
   onRecorded,
   onStudio,
+  onOpenStep,
 }: Props) {
-  const ids = useId();
-  const [query, setQuery] = useState(DEFAULT_QUERY);
-  const [recall, setRecall] = useState<Recall>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const live = !replay && online;
+  const settled = view
+    ? ["completed", "failed", "interrupted"].includes(view.phase)
+    : false;
+  const { state, refresh } = useBank(live, `${view?.id ?? ""}:${settled}`);
+  const recorded = useMemo(() => fromRecording(views), [views]);
+  const rows = useMemo(() => opsOf(view?.events ?? []), [view]);
+  const [mode, setMode] = useState<SceneMode>("constellation");
+  const [selection, setSelection] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
+  const compact = useMediaQuery(COMPACT);
+  const reduced = usePrefersReducedMotion();
 
-  const latest = useRef(0);
-  const load = useCallback((text: string) => {
-    const mine = ++latest.current;
-    setRecall({ status: "loading" });
-    api
-      .memory(text)
-      .then((response) => {
-        if (mine !== latest.current) return;
-        setRecall(
-          response.available
-            ? {
-                status: "ready",
-                experiences: response.experiences,
-                bankExists: response.bank_exists !== false,
-              }
-            : {
-                status: "unavailable",
-                reason: response.reason ?? "Memory is not configured.",
-              },
-        );
-      })
-      .catch((error: unknown) => {
-        if (mine === latest.current)
-          setRecall({
-            status: "failed",
-            error: describeError(error, "memory"),
-          });
-      });
-  }, []);
-
-  useEffect(() => {
-    if (replay || !online) return;
-    load(DEFAULT_QUERY);
-    return () => {
-      latest.current += 1;
-    };
-  }, [replay, online, load, view?.id, view?.phase, attempt]);
-
-  const recorded = useMemo(
-    () =>
-      uniqueLessons(views.flatMap((entry) => entry?.recalled?.lessons ?? [])),
-    [views],
-  );
-  const experiences = replay
+  const data = replay
     ? recorded
-    : recall.status === "ready"
-      ? recall.experiences
-      : [];
-  const groups = groupLessons(experiences);
-  const reuse = views.flatMap((entry) =>
-    entry
-      ? lessonReuse(entry).map((item) => ({
-          ...item,
-          target: entry.request.domain,
-        }))
-      : [],
-  );
+    : state.phase === "ready" || state.phase === "loading"
+      ? state.data
+      : null;
+  const bank = replay
+    ? recorded.bank
+    : state.phase === "ready"
+      ? state.bank
+      : null;
 
-  let body;
-  if (replay) {
-    body = groups.length ? null : (
-      <StateCard
-        icon={BookOpen}
-        title="No lesson has been recalled yet in this recording"
-        hint="The ticket-booking chapter recalls the lessons that the e-commerce chapter stored."
-        actions={
-          <button className="secondary" onClick={onRecorded}>
-            Replay the story
-          </button>
-        }
-      >
-        Lessons appear here the moment Hindsight returns them.
-      </StateCard>
+  const open = useCallback((key: string, element: Element) => {
+    opener.current = element;
+    setSelection(key);
+  }, []);
+  const close = useCallback(() => {
+    const target =
+      (selection &&
+        root.current?.querySelector(`[data-opener="${selection}"]`)) ||
+      opener.current;
+    opener.current = null;
+    setSelection(null);
+    if (target instanceof HTMLElement || target instanceof SVGElement)
+      target.focus({ preventScroll: true });
+  }, [selection]);
+  const openPlain = useCallback((key: string) => setSelection(key), []);
+
+  // On a phone the sheet covers the lower part of the screen, so bring the node above it.
+  useEffect(() => {
+    if (!selection || !compact) return;
+    const node = root.current?.querySelector(`[data-opener="${selection}"]`);
+    if (!node) return;
+    const top = node.getBoundingClientRect().top;
+    if (top > window.innerHeight * 0.3 || top < 120)
+      window.scrollBy({
+        top: top - 160,
+        behavior: reduced ? "auto" : "smooth",
+      });
+  }, [selection, compact, reduced]);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && selection) {
+      event.stopPropagation();
+      close();
+    }
+  };
+
+  const described = selection
+    ? describeSelection(selection, {
+        data,
+        bank,
+        rows,
+        view,
+        onSelect: openPlain,
+        onOpenStep,
+      })
+    : null;
+
+  const directive = data?.directives[0];
+  const stage = (() => {
+    if (replay && !recorded.lessons.length)
+      return (
+        <VaultState
+          icon={Orbit}
+          title="No lessons yet"
+          action={{ label: "Replay the story", onClick: onRecorded }}
+        />
+      );
+    if (!replay && !online)
+      return (
+        <VaultState
+          icon={CloudOff}
+          title="Backend offline"
+          action={{
+            label: "Open recorded demo",
+            onClick: onRecorded,
+            icon: Play,
+          }}
+        />
+      );
+    if (!replay && state.phase === "loading" && !data) return <VaultSkeleton />;
+    if (!replay && state.phase === "unavailable")
+      return (
+        <VaultState
+          icon={KeyRound}
+          title="Memory not configured"
+          action={{
+            label: "How to enable",
+            onClick: () => setSelection("howto:unconfigured"),
+          }}
+          secondary={{ label: "Watch demo", onClick: onRecorded, icon: Play }}
+        />
+      );
+    if (!replay && state.phase === "failed")
+      return (
+        <VaultState
+          icon={ServerOff}
+          tone="rose"
+          title="Hindsight did not answer"
+          note="Nothing invented"
+          action={{ label: "Try again", onClick: refresh, icon: RefreshCw }}
+          secondary={{ label: "Watch demo", onClick: onRecorded, icon: Play }}
+        />
+      );
+    if (!data)
+      return (
+        <VaultState
+          icon={PackageOpen}
+          title="No bank yet"
+          action={{
+            label: "Run with Memory ON",
+            onClick: onStudio,
+            icon: Play,
+          }}
+          info={{
+            label: "Why there is no bank",
+            onClick: () => setSelection("howto:nobank"),
+          }}
+        />
+      );
+    if (!data.lessons.length)
+      return (
+        <VaultState
+          icon={Orbit}
+          title="No lessons yet"
+          action={{
+            label: "Run with Memory ON",
+            onClick: onStudio,
+            icon: Play,
+          }}
+        />
+      );
+    return mode === "list" ? (
+      <ConstellationList data={data} selected={selection} onOpen={open} />
+    ) : (
+      <Constellation data={data} selected={selection} onOpen={open} />
     );
-  } else if (!online) {
-    body = (
-      <StateCard
-        icon={CloudOff}
-        title="The backend is offline"
-        hint="Live memory is read from Hindsight through the backend, so nothing can be shown or invented right now."
-        actions={
-          <button className="primary" onClick={onRecorded}>
-            See recorded lessons in the demo
-          </button>
-        }
-      >
-        Start the API with make dev, or open the recorded demo, which carries a
-        lesson from e-commerce to ticket booking offline.
-      </StateCard>
-    );
-  } else if (recall.status === "loading") {
-    body = <Skeletons />;
-  } else if (recall.status === "unavailable") {
-    body = (
-      <StateCard
-        icon={ServerOff}
-        title="Memory is not configured"
-        hint="Set HINDSIGHT_API_KEY and restart the backend to enable it. Until then Tailgate stores and recalls nothing."
-        actions={
-          <button className="secondary" onClick={onRecorded}>
-            See recorded lessons in the demo
-          </button>
-        }
-      >
-        {recall.reason}
-      </StateCard>
-    );
-  } else if (recall.status === "failed") {
-    body = (
-      <StateCard
-        icon={ServerOff}
-        tone="error"
-        title={recall.error.title}
-        hint={recall.error.hint}
-        actions={
-          <>
-            <button className="primary" onClick={() => setAttempt(attempt + 1)}>
-              <RefreshCw size={16} aria-hidden="true" />
-              Try again
-            </button>
-            <button className="secondary" onClick={onRecorded}>
-              See recorded lessons in the demo
-            </button>
-          </>
-        }
-      >
-        {recall.error.message}
-      </StateCard>
-    );
-  } else if (!groups.length) {
-    body = (
-      <StateCard
-        icon={BookOpen}
-        center
-        title="Nothing recalled. Nothing invented."
-        hint="Only failures the Verifier executed, with a re-verified fix, are ever stored."
-        actions={
-          <>
-            <button className="primary" onClick={onStudio}>
-              Run a simulation with Memory ON
-            </button>
-            <button className="secondary" onClick={onRecorded}>
-              Watch the recorded demo
-            </button>
-          </>
-        }
-      >
-        {recall.status === "ready" && !recall.bankExists
-          ? "The Hindsight bank does not exist yet. The first Memory ON run creates it."
-          : "The Hindsight bank holds no verified lessons yet."}
-      </StateCard>
-    );
-  }
+  })();
 
   return (
-    <div className="vault">
-      <section className="panel vault-intro" aria-labelledby={`${ids}-intro`}>
-        <span className="state-icon" aria-hidden="true">
-          <BookOpen size={22} />
-        </span>
-        <div>
-          <span className="eyebrow violet-text">
-            Experience, not just storage
-          </span>
-          <h2 id={`${ids}-intro`}>The lesson outlives the scenario.</h2>
-          <p>
-            Only executed failures and re-verified countermeasures enter memory.
-            A lesson is reused where the same failure class appears, not as a
-            canned answer.
-          </p>
+    <div className="vault" ref={root} onKeyDown={onKeyDown}>
+      <VaultHeader
+        data={data}
+        bank={bank}
+        provenance={
+          replay ? "recorded" : state.phase === "ready" ? "live" : null
+        }
+        refreshing={state.phase === "ready" && state.refreshing}
+        mode={mode}
+        onMode={setMode}
+        onAbout={() => setSelection("about")}
+        onReads={() => setSelection("reads")}
+        onRefresh={live ? refresh : null}
+      />
+      <OpsStrip
+        rows={rows}
+        state={opsState(view, rows)}
+        view={view}
+        selected={selection}
+        onOpen={open}
+        onRecorded={onRecorded}
+      />
+      <div className="v-stage" data-drawer={described ? "open" : undefined}>
+        <div className="v-scene">
+          {stage}
+          {data && data.origin === "live" && (
+            <button
+              type="button"
+              className="v-lock"
+              data-opener="lock"
+              aria-label="Directive and missions"
+              title="Directive and missions"
+              onClick={(event) => open("lock", event.currentTarget)}
+            >
+              {directive ? (
+                <Lock size={16} aria-hidden="true" />
+              ) : (
+                <LockOpen size={16} aria-hidden="true" />
+              )}
+              <code>{directive ? directive.name : "no directive"}</code>
+            </button>
+          )}
         </div>
-      </section>
-      <form
-        className="search-bar"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!replay && online) load(query);
-        }}
-      >
-        <div>
-          <label htmlFor={`${ids}-q`} className="sr-only">
-            Search verified memories
-          </label>
-          <input
-            id={`${ids}-q`}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            disabled={replay || !online}
-          />
-        </div>
-        <button
-          className="secondary"
-          disabled={replay || !online || recall.status === "loading"}
-        >
-          <Search size={16} aria-hidden="true" />
-          {recall.status === "loading" && !replay && online
-            ? "Recalling…"
-            : "Recall lessons"}
-        </button>
-      </form>
-      <p className="field-help" role="status">
-        {replay
-          ? "Recorded lessons · scripted memory fixture, not a live Hindsight query."
-          : online && recall.status === "ready"
-            ? "Verified-only recall · persistent Hindsight bank."
-            : ""}
-      </p>
-      {body}
-      {groups.length > 0 && (
-        <div className="memory-grid">
-          {groups.map((group) => {
-            const reused = reuse.find(
-              (entry) =>
-                entry.lesson.failure_class === group.failureClass &&
-                entry.matches.length > 0,
-            );
-            const matches = reused?.matches ?? [];
-            return (
-              <article
-                className="panel memory-card"
-                key={group.failureClass || group.lesson}
-              >
-                <div className="memory-card-head">
-                  <span className="badge violet">Verified experience</span>
-                  {group.domains.length > 1 && (
-                    <span className="chip violet">
-                      Proven in {group.domains.length} domains
-                    </span>
-                  )}
-                </div>
-                <h3>{group.lesson}</h3>
-                <p className="muted-text">
-                  {failureClassLabel(group.failureClass)}
-                </p>
-                <ul className="origins">
-                  {group.domains.map((entry) => (
-                    <li key={entry.domain}>
-                      <span className="chip">{domainLabel(entry.domain)}</span>
-                      {entry.testIds.map((id) => (
-                        <code key={id}>{id}</code>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-                {reused && (
-                  <div className="transfer-link">
-                    <span className="chip violet">
-                      {domainLabel(reused.lesson.domain)}
-                    </span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                    <span className="chip violet">
-                      {domainLabel(reused.target)}
-                    </span>
-                    <p>
-                      Verified again here:{" "}
-                      {matches
-                        .map(
-                          (match) =>
-                            `${match.testId} ${match.failed ? "failed" : "passed"}${match.fixed ? " then was fixed" : ""} in round ${match.round}`,
-                        )
-                        .join("; ")}
-                      .
-                    </p>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+        {described && (
+          <>
+            <div className="v-scrim" aria-hidden="true" onClick={close} />
+            <Drawer
+              selection={selection ?? ""}
+              title={described.title}
+              icon={described.icon}
+              tone={described.tone}
+              onClose={close}
+            >
+              {described.body}
+            </Drawer>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,210 @@
+/* Operations strip: one glyph per recorded memory call, a bar as tall as the call was slow. */
+.vault .v-ops {
+  display: grid;
+  gap: 12px;
+  padding: 16px 24px 20px;
+}
+.vault .v-ops-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.vault .v-ops-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.vault .v-ops-head .chip code {
+  font-size: 12px;
+}
+.vault .v-ops-head .v-mini {
+  margin-left: auto;
+}
+.vault .v-sums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.vault .v-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid
+    color-mix(in srgb, var(--op, var(--control)) 40%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--op, var(--control)) 10%, transparent);
+  color: var(--op-text, var(--text-2));
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.vault .v-sum b {
+  color: var(--text);
+  font-weight: 650;
+}
+.vault .v-sum.v-tone-rose {
+  --op: var(--rose);
+  --op-text: var(--rose-text);
+}
+
+.vault .v-op-neutral {
+  --op: var(--control);
+  --op-text: var(--text-2);
+}
+.vault .v-op-violet {
+  --op: var(--violet);
+  --op-text: var(--violet-text);
+}
+.vault .v-op-cyan {
+  --op: var(--cyan);
+  --op-text: var(--cyan);
+}
+.vault .v-op-blend {
+  --op: var(--violet);
+  --op-text: var(--cyan);
+}
+
+.vault .v-strip {
+  display: flex;
+  align-items: flex-end;
+  min-height: 112px;
+}
+.vault .v-strip li {
+  flex: 1 1 0;
+  max-width: 104px;
+  min-width: 0;
+  padding: 0 4px;
+}
+.vault .v-op {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  transition:
+    background-color var(--v-fast) var(--v-out),
+    border-color var(--v-fast) var(--v-out);
+}
+.vault .v-op:hover {
+  background: color-mix(in srgb, var(--op) 9%, transparent);
+}
+.vault .v-op:active {
+  transform: translateY(1px);
+}
+.vault .v-op.is-selected {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--op) 12%, transparent);
+}
+.vault .v-op-ms {
+  min-height: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vault .v-op-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+.vault .v-op-bar {
+  width: 14px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--op) 70%, white),
+    var(--op)
+  );
+  box-shadow: 0 0 16px color-mix(in srgb, var(--op) 40%, transparent);
+  transform-origin: bottom;
+}
+.vault .v-op-blend .v-op-bar {
+  background: linear-gradient(180deg, var(--cyan), var(--violet));
+}
+.vault .v-op-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--op) 60%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--op) 14%, var(--panel));
+  color: var(--op-text);
+  transition: box-shadow var(--v-fast) var(--v-out);
+}
+.vault .v-op:hover .v-op-disc,
+.vault .v-op.is-selected .v-op-disc {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--op) 45%, transparent);
+}
+.vault .v-op-x {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--rose-text);
+}
+
+/* A failed call is rose, and its bar says so */
+.vault .v-op.is-failed {
+  --op: var(--rose);
+  --op-text: var(--rose-text);
+}
+
+/* A scripted fixture made no call: hatched, with no latency to measure */
+.vault .v-op.is-scripted .v-op-bar {
+  height: 8px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--control) 0 3px,
+    transparent 3px 6px
+  );
+  box-shadow: none;
+}
+.vault .v-op.is-scripted .v-op-disc {
+  border-style: dashed;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, white 8%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+  color: var(--text-2);
+}
+
+@media (max-width: 699px) {
+  .vault .v-ops {
+    padding: 16px;
+  }
+  .vault .v-sums {
+    margin-left: 0;
+  }
+  .vault .v-op-ms {
+    display: none;
+  }
+  .vault .v-strip li {
+    padding: 0 2px;
+  }
+  .vault .v-op-disc {
+    width: 28px;
+    height: 28px;
+  }
+  .vault .v-op-disc svg:first-child {
+    width: 16px;
+    height: 16px;
+  }
+}
