@@ -1,7 +1,7 @@
 export type Domain = "ecommerce" | "ticketing" | "devops";
 export type Provider = "scripted" | "groq";
 export type Screen = "studio" | "arena" | "battle" | "vault" | "lab";
-export type Connection = "checking" | "ready" | "offline";
+export type Connection = "checking" | "ready" | "offline" | "static";
 
 export interface Decision {
   decision: string;

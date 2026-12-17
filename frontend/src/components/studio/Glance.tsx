@@ -2,7 +2,7 @@ import { BookOpen, BrainCircuit, RefreshCw, Server } from "lucide-react";
 import { quotaDetail, quotaLine, lowQuota } from "../../lib/quota";
 import type { Connection, Health, Quota } from "../../types";
 
-type State = "ok" | "bad" | "wait";
+type State = "ok" | "bad" | "wait" | "off";
 
 function Ring({ quota }: { quota: Quota }) {
   const radius = 11;
@@ -35,15 +35,20 @@ export function Glance({
   onRetry: () => void;
 }) {
   const online = connection === "ready" && health !== null;
+  const unreached: State = connection === "static" ? "off" : "wait";
   const backend: State =
-    connection === "ready" ? "ok" : connection === "offline" ? "bad" : "wait";
+    connection === "ready"
+      ? "ok"
+      : connection === "offline"
+        ? "bad"
+        : unreached;
   const memory: State = !online
-    ? "wait"
+    ? unreached
     : health.memory_configured
       ? "ok"
       : "bad";
   const model: State = !online
-    ? "wait"
+    ? unreached
     : health.real_model_configured
       ? "ok"
       : "bad";
@@ -53,19 +58,25 @@ export function Glance({
       ? "The backend is answering."
       : connection === "offline"
         ? "Can’t reach the backend. Live runs need it (make dev); the recorded demo does not."
-        : "Checking the backend.";
+        : connection === "static"
+          ? "This page has no backend. It replays committed records."
+          : "Checking the backend.";
+  const unknown =
+    connection === "static"
+      ? "Not available on the static page."
+      : "Unknown while the backend is not reached.";
   const memoryHint =
     memory === "ok"
       ? "Hindsight memory is available."
       : memory === "bad"
         ? "No Hindsight key on this server."
-        : "Unknown while the backend is not reached.";
+        : unknown;
   const modelHint =
     model === "ok"
       ? "A real model is available."
       : model === "bad"
         ? "No GROQ_API_KEY on this server, so only the scripted agents can run."
-        : "Unknown while the backend is not reached.";
+        : unknown;
 
   return (
     <ul className="glance" aria-label="System">

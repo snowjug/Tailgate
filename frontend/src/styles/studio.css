@@ -673,6 +673,9 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.launch-why[data-tone="info"] {
+  color: var(--text-2);
+}
 
 /* Shortcuts and the flow rail */
 .launch-foot {

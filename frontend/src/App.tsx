@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  FileClock,
   FlaskConical,
   GitBranch,
   Layers,
@@ -25,6 +26,7 @@ import { StatusBar } from "./components/StatusBar";
 import { Studio } from "./components/studio/Studio";
 import { Vault } from "./components/Vault";
 import { describeRunError } from "./lib/errors";
+import { STATIC } from "./static";
 import { useRunSession, type RunSession } from "./session/useRunSession";
 import type { Connection, Decision, Health, Screen } from "./types";
 
@@ -147,6 +149,11 @@ export default function App() {
   const { session, view, chapter } = run;
 
   const checkHealth = useCallback(() => {
+    if (STATIC) {
+      setHealth(null);
+      setConnection("static");
+      return;
+    }
     setConnection("checking");
     api
       .health()
@@ -169,6 +176,7 @@ export default function App() {
 
   // The free-tier quota estimate refills over time, so the Studio asks again when it opens.
   const refreshHealth = useCallback(() => {
+    if (STATIC) return;
     api
       .health()
       .then((data) => {
@@ -259,6 +267,8 @@ export default function App() {
               <Wifi size={16} aria-hidden="true" />
             ) : connection === "offline" ? (
               <WifiOff size={16} aria-hidden="true" />
+            ) : connection === "static" ? (
+              <FileClock size={16} aria-hidden="true" />
             ) : (
               <Loader size={16} aria-hidden="true" className="spin" />
             )}
@@ -267,7 +277,9 @@ export default function App() {
                 ? "Backend connected"
                 : connection === "offline"
                   ? "Backend offline"
-                  : "Checking backend…"}
+                  : connection === "static"
+                    ? "Static demo"
+                    : "Checking backend…"}
             </span>
             {connection === "offline" && (
               <button className="link-button" onClick={checkHealth}>
@@ -278,7 +290,9 @@ export default function App() {
           <p className="sidebar-note">
             {connection === "offline"
               ? "The recorded demo still works."
-              : "Fail in simulation. Win in reality."}
+              : connection === "static"
+                ? "Replays committed records."
+                : "Fail in simulation. Win in reality."}
           </p>
         </div>
       </aside>

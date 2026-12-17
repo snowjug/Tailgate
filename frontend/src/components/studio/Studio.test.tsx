@@ -145,4 +145,24 @@ describe("Studio when the backend or the model is missing", () => {
     expect(realModel()).not.toBeChecked();
     expect(launch()).toBeEnabled();
   });
+
+  it("on the static page, says so and keeps the recorded demo", () => {
+    render(
+      <Studio
+        health={null}
+        connection="static"
+        busy={false}
+        onLaunch={vi.fn()}
+        onRecorded={() => undefined}
+        onLiveStory={() => undefined}
+        onRetryConnection={() => undefined}
+      />,
+    );
+    expect(launch()).toBeDisabled();
+    expect(screen.getByText("Static demo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recorded demo" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Retry connection" }),
+    ).toBeNull();
+  });
 });

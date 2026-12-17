@@ -68,14 +68,18 @@ export function Studio({
   const reason = !online
     ? connection === "checking"
       ? "Checking the backend…"
-      : "The backend is offline, so live runs are unavailable."
+      : connection === "static"
+        ? "This page replays committed records. Live runs need the backend."
+        : "The backend is offline, so live runs are unavailable."
     : modelMissing
       ? "The real model is unavailable on this server."
       : "";
   const reasonShort = !online
     ? connection === "checking"
       ? "Checking"
-      : "Offline"
+      : connection === "static"
+        ? "Static demo"
+        : "Offline"
     : modelMissing
       ? "No model key"
       : "";
@@ -260,7 +264,16 @@ export function Studio({
             )}
             <span>{busy ? "Running" : "Launch"}</span>
           </button>
-          <span id={`${ids}-why`} className="launch-why" title={reason}>
+          <span
+            id={`${ids}-why`}
+            className="launch-why"
+            data-tone={
+              connection === "static" || connection === "checking"
+                ? "info"
+                : "error"
+            }
+            title={reason}
+          >
             <span aria-hidden="true">{reasonShort}</span>
             <span className="sr-only">{reason}</span>
           </span>
