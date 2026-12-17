@@ -35,5 +35,9 @@ jobs:
       - name: Install the browser for the smoke tests
         run: make browser
       # Ruff, offline pytest (no live tests, no secrets), ESLint, Prettier, Vitest, tsc build, Playwright.
-      - name: Verify
-        run: make verify
+      - name: Verify the app
+        run: make lint test frontend-check
+      # The GitHub Pages build, served from /Tailgate/ and driven in a real browser. Pages deploys
+      # every push to main, so a page that breaks has to fail here (and in pages.yml) first.
+      - name: Verify the static page
+        run: make static-check

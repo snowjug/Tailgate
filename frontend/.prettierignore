@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-static
+public/evidence
 playwright-report
 test-results
 package-lock.json

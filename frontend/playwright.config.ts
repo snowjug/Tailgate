@@ -7,6 +7,9 @@ const url = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
+  // A loaded CI runner is slower than this machine: generous limits cost time only when a test fails.
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   use: {
     baseURL: url,
     viewport: { width: 1440, height: 1000 },

@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check browser demo bench bench-v2
+.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -16,7 +16,15 @@ test:
 frontend-check:
 	@if [ -f frontend/package.json ]; then cd frontend && npm run verify; fi
 
-verify: lint test frontend-check
+# The GitHub Pages page: export the published evidence, build with VITE_STATIC=1 under /Tailgate/
+# and drive it in a real browser (no /api requests, no console errors, every screen, Verify in browser).
+static-check:
+	@if [ -f frontend/package.json ]; then \
+		$(PYTHON) -m tailgate.evidence --export-static frontend/public/evidence && \
+		cd frontend && npm run static; \
+	fi
+
+verify: lint test frontend-check static-check
 
 dev:
 	$(PYTHON) -m uvicorn tailgate.api:app --host 0.0.0.0 --port 8000 --reload

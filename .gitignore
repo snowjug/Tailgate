@@ -23,6 +23,7 @@ dist/
 # node
 node_modules/
 frontend/dist/
+frontend/dist-static/
 frontend/.vite/
 frontend/playwright-report/
 frontend/test-results/

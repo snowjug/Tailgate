@@ -66,6 +66,18 @@ jobs:
         run: |
           npm ci
           npm run build
+      # The gate: the folder that is about to be published is served from its real sub-path and
+      # driven in a browser. If it calls /api, logs an error or cannot verify its evidence, the
+      # deploy job never runs.
+      - name: Check the built page in a real browser
+        working-directory: frontend
+        env:
+          VITE_STATIC: "1"
+          TAILGATE_BASE: /${{ github.event.repository.name }}/
+          STATIC_OUT: dist
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test -c playwright.static.config.ts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

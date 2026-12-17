@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["vitest/globals", "@testing-library/jest-dom", "node"]
   },
-  "include": ["src", "e2e", "*.ts"]
+  "include": ["src", "e2e", "e2e-static", "*.ts"]
 }
