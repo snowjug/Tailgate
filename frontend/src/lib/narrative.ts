@@ -3,6 +3,12 @@ import { domainLabel } from "./labels";
 import { crossDomainLessons } from "./lessons";
 import type { RoundView, RunView } from "./runView";
 
+// Memory calls are telemetry for the memory timeline, not steps of the story.
+const storyEvents = (view: RunView) =>
+  view.events.filter(
+    (event) => event.kind !== "error" && event.kind !== "memory_op",
+  );
+
 export type Actor =
   | "system"
   | "historian"
@@ -119,7 +125,7 @@ function convergedText(view: RunView): string {
 }
 
 function latestOutcome(view: RunView): Outcome | null {
-  const real = view.events.filter((event) => event.kind !== "error");
+  const real = storyEvents(view);
   const last = real[real.length - 1];
   const round = view.rounds[view.rounds.length - 1];
   switch (last?.kind) {
@@ -189,7 +195,7 @@ function latestOutcome(view: RunView): Outcome | null {
 function finalizing(view: RunView, round: number | null): NowStatus {
   const failures = failedTests(view).length;
   const stored = view.retained.length;
-  const last = view.events.filter((event) => event.kind !== "error").at(-1);
+  const last = storyEvents(view).at(-1);
   const base = {
     outcome: latestOutcome(view),
     round: view.converged?.round ?? round,
@@ -252,7 +258,7 @@ function nextRound(view: RunView, base: Partial<NowStatus>): NowStatus {
 
 function running(view: RunView): NowStatus {
   const { request } = view;
-  const real = view.events.filter((event) => event.kind !== "error");
+  const real = storyEvents(view);
   const last = real[real.length - 1];
   const current: RoundView | undefined = view.rounds[view.rounds.length - 1];
   const base = {

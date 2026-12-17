@@ -29,6 +29,10 @@ def test_real_hindsight_roundtrip_and_unverified_exclusion():
         failure = execute(test_id, [], 42)
         resolution = execute(test_id, sorted(REQUIRED_FIXES[test_id]), 42)
         identifier = Historian(memory).retain_verified(bank, failure, resolution)
+        stored = memory.drain_operations()
+        assert [op.op for op in stored] == ["create_bank", "retain"]
+        assert stored[1].document_ids == [identifier] and stored[1].bank == bank
+        assert stored[1].tags == ["verified", "ecommerce", "async-payment-after-reservation-expiry"]
         memory.client.retain(
             bank_id=bank,
             document_id="unverified",
@@ -55,6 +59,13 @@ def test_real_hindsight_roundtrip_and_unverified_exclusion():
         reflection = memory.reflect(query)
         assert reflection.strip()
         assert "UNVERIFIED-QUARTZ" not in reflection
+        operations = memory.drain_operations()
+        assert all(op.ok and op.source == "hindsight" and op.bank == bank for op in operations)
+        assert all(op.latency_ms > 0 for op in operations), "latency is measured, not invented"
+        recalls = [op for op in operations if op.op == "recall"]
+        assert any(identifier in op.document_ids for op in recalls)
+        assert all(op.tags == ["verified"] for op in operations)
+        assert operations[-1].op == "reflect" and "verified-only" in operations[-1].detail
         evidence = {
             "source": "live-hindsight",
             "bank": bank,

@@ -22,8 +22,11 @@ from tailgate.benchmark import (
     METRIC_LABELS,
     Backends,
     BenchmarkRequest,
+    aggregate,
+    digest,
     find_unfinished,
     main,
+    registered_request,
     run_benchmark,
     update_readme,
     validate_evidence,
@@ -33,6 +36,7 @@ from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Run
+from tailgate.protocol import NEMESIS_V2, PROTOCOLS
 
 WARNING = [
     "> [!WARNING]",
@@ -44,23 +48,26 @@ TABLE = "\n".join(
     + ["", *WARNING, "", "Closing words stay untouched."]
 )
 REQUEST = BenchmarkRequest(provider="groq", repetitions=5)
+V2 = PROTOCOLS["v2"]
+V2_REQUEST = registered_request(V2)
+CLEAN = {"git_revision": "a" * 40, "git_clean": True, "dirty_paths": []}
 
 
-def settings_in(folder: Path) -> Settings:
+def settings_in(folder: Path, hindsight_key: str = "") -> Settings:
     return Settings(
         results_dir=folder / "results",
         runs_dir=folder / "runs",
         groq_api_key=FAKE_KEY,
-        hindsight_api_key="",
+        hindsight_api_key=hindsight_key,
     )
 
 
-def rehearsal_backends(server, clock, pacer=None) -> Backends:
+def rehearsal_backends(server, clock, pacer=None, temperature=0) -> Backends:
     pacer = pacer or Pacer(reserve=15, clock=clock.time, sleep=clock.sleep)
     return Backends(
         "mock-transport",
         "scripted",
-        lambda seed: groq(server, clock, seed=seed, pacer=pacer),
+        lambda seed: groq(server, clock, seed=seed, temperature=temperature, pacer=pacer),
         lambda bank: ScriptedMemory(),
         pacer,
     )
@@ -276,3 +283,238 @@ def test_retries_are_bounded_and_a_failed_benchmark_publishes_no_pair(tmp_path):
     manifest = json.loads((tmp_path / "down" / "manifest.json").read_text())
     assert manifest["status"] == "failed" and manifest["pairs"] == []
     assert [(d["repetition"], d["attempt"]) for d in manifest["discarded"]] == [(0, 1), (0, 2)]
+
+
+# ---- protocol v2: the same pipeline under its declared settings, provenance and gate ----
+
+
+def v2_backends(server, clock) -> Backends:
+    return rehearsal_backends(server, clock, temperature=V2.temperature)
+
+
+@pytest.fixture(scope="module")
+def rehearsal_v2(tmp_path_factory):
+    settings = settings_in(tmp_path_factory.mktemp("rehearsal-v2"))
+    mock = MockGroq()
+    manifest = run_benchmark(
+        V2_REQUEST, settings, "rehearsal-v2", v2_backends(mock, FakeClock()), provenance=CLEAN
+    )
+    return settings.results_dir, manifest, mock
+
+
+def test_a_v2_rehearsal_records_the_declared_settings_and_its_provenance(rehearsal_v2):
+    results, manifest, mock = rehearsal_v2
+    folder = results / "rehearsal-v2"
+    assert manifest["status"] == "completed" and manifest["evidence"] == "mock-transport"
+    assert manifest["protocol_version"] == "v2" and manifest["temperature"] == 0.6
+    assert manifest["nemesis_guidance"] == NEMESIS_V2
+    assert manifest["request"] == {
+        "provider": "groq",
+        "repetitions": 5,
+        "seed": 142,
+        "attempts": 3,
+        "protocol": "v2",
+    }
+    assert manifest["provenance"] == {**CLEAN, "preregistration_sha256": V2.registration_digest()}
+    assert all(body["temperature"] == 0.6 for body in mock.requests)
+    declared = [NEMESIS_V2 in json.dumps(body["messages"]) for body in mock.requests]
+    assert sum(declared) == mock.calls["Nemesis"] > 0
+    for index, pair in enumerate(manifest["pairs"]):
+        for key in ("seed", "on", "off"):
+            run = Run.model_validate_json((folder / pair[key]).read_text())
+            assert run.request.seed == 142 + index and run.request.protocol == "v2"
+    validate_evidence(folder, allow_mock=True)
+
+
+def test_v2_runs_only_with_its_registered_request(tmp_path):
+    for changed in (
+        {"seed": 7},
+        {"repetitions": 6},
+        {"attempts": 5},
+    ):
+        request = V2_REQUEST.model_copy(update=changed)
+        with pytest.raises(ValueError, match="pre-registered"):
+            run_benchmark(
+                request,
+                settings_in(tmp_path),
+                "off-script",
+                v2_backends(MockGroq(), FakeClock()),
+                provenance=CLEAN,
+            )
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.parametrize(
+    "provenance", [{**CLEAN, "git_clean": False}, {**CLEAN, "git_revision": None}, {}]
+)
+def test_real_v2_evidence_needs_a_clean_committed_checkout_before_any_request(tmp_path, provenance):
+    settings = settings_in(tmp_path, hindsight_key="not-used")
+    with pytest.raises(ValueError, match="clean, committed checkout"):
+        run_benchmark(V2_REQUEST, settings, "dirty", provenance=provenance)
+    assert not (tmp_path / "results").exists()
+
+
+def edited_copy(rehearsal_v2, tmp_path, change=None, *, record=None, real=False) -> Path:
+    """A copy of the rehearsal evidence with one change; `record` edits one raw record and
+    re-checksums it so only the gate rule under test can object."""
+    results, _, _ = rehearsal_v2
+    copy = tmp_path / "evidence"
+    shutil.copytree(results / "rehearsal-v2", copy)
+    manifest = json.loads((copy / "manifest.json").read_text())
+    if record:
+        name, edit = record
+        data = json.loads((copy / name).read_text())
+        edit(data)
+        (copy / name).write_text(json.dumps(data, indent=2) + "\n")
+        manifest["files"][name] = digest(copy / name)
+    if real:
+        manifest["evidence"], manifest["memory_backend"] = "real-model", "hindsight"
+    if change:
+        change(manifest)
+    (copy / "manifest.json").write_text(json.dumps(manifest))
+    return copy
+
+
+def set_in(path, value):
+    def change(manifest):
+        target = manifest
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+
+    return change
+
+
+GATE_REJECTIONS = {
+    "temperature": (set_in(["temperature"], 0), "declared protocol v2"),
+    "instruction sentence": (set_in(["nemesis_guidance"], ""), "declared protocol v2"),
+    "seed": (set_in(["request", "seed"], 7), "pre-registered"),
+    "repetitions": (set_in(["request", "repetitions"], 6), "pre-registered"),
+    "registration hash": (
+        set_in(["provenance", "preregistration_sha256"], "0" * 64),
+        "pre-registration changed",
+    ),
+    "summary": (
+        set_in(["summary", "on", "known_failure_modes", "mean"], 99),
+        "summary does not match",
+    ),
+    "protocol label": (set_in(["protocol_version"], "v1"), "inconsistent protocol"),
+    "unknown protocol": (set_in(["protocol_version"], "v3"), "inconsistent protocol"),
+}
+
+
+@pytest.mark.parametrize("rule", sorted(GATE_REJECTIONS))
+def test_the_gate_rejects_each_v2_departure_from_the_registration(rehearsal_v2, tmp_path, rule):
+    change, message = GATE_REJECTIONS[rule]
+    with pytest.raises(ValueError, match=message):
+        validate_evidence(edited_copy(rehearsal_v2, tmp_path, change), allow_mock=True)
+
+
+def test_the_gate_rejects_records_that_break_a_run_level_rule(rehearsal_v2, tmp_path):
+    def other_protocol(data):
+        data["request"]["protocol"] = "v1"
+
+    def memory_in_the_off_arm(data):
+        data["events"].append({"sequence": 99, "kind": "memory_op", "timestamp": "", "data": {}})
+
+    def unfinished_seeding(data):
+        data["status"] = "failed"
+
+    for name, edit, message in (
+        ("2-on-ticketing.json", other_protocol, "different protocol"),
+        ("3-off-ticketing.json", memory_in_the_off_arm, "OFF arm touched memory"),
+        ("1-on-ecommerce.json", unfinished_seeding, "seeding run"),
+    ):
+        copy = edited_copy(rehearsal_v2, tmp_path / name, record=(name, edit))
+        with pytest.raises(ValueError, match=message):
+            validate_evidence(copy, allow_mock=True)
+
+
+def test_real_model_v2_evidence_must_name_a_clean_revision(rehearsal_v2, tmp_path):
+    results, manifest, _ = rehearsal_v2
+    assert validate_evidence(edited_copy(rehearsal_v2, tmp_path / "ok", real=True))
+    for name, provenance in (
+        ("dirty", {**CLEAN, "git_clean": False}),
+        ("unknown", {**CLEAN, "git_clean": None}),
+        ("no-revision", {**CLEAN, "git_revision": None}),
+        ("short-revision", {**CLEAN, "git_revision": "abc123"}),
+    ):
+        change = set_in(
+            ["provenance"], {**provenance, "preregistration_sha256": V2.registration_digest()}
+        )
+        copy = edited_copy(rehearsal_v2, tmp_path / name, change, real=True)
+        with pytest.raises(ValueError, match="clean, committed checkout"):
+            validate_evidence(copy)
+
+
+def test_v1_evidence_keeps_validating_without_provenance_fields(rehearsal, tmp_path):
+    results, _, _ = rehearsal
+    copy = tmp_path / "v1"
+    shutil.copytree(results / "rehearsal", copy)
+    manifest = json.loads((copy / "manifest.json").read_text())
+    for key in ("protocol_version", "nemesis_guidance", "provenance"):
+        manifest.pop(key, None)
+    manifest["request"].pop("protocol")
+    (copy / "manifest.json").write_text(json.dumps(manifest))
+    assert [len(runs) for runs in validate_evidence(copy, allow_mock=True).values()] == [5, 5]
+
+
+def test_the_published_v1_evidence_still_passes_the_stricter_gate():
+    folder = Path("results/groq-ffcfecf0cc12480eb84dc225eb0179c9")
+    records = validate_evidence(folder)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert [len(runs) for runs in records.values()] == [5, 5]
+    assert manifest["summary"] == {arm: aggregate(runs) for arm, runs in records.items()}
+    assert "protocol_version" not in manifest, "v1 is published exactly as measured"
+
+
+def test_an_interrupted_v2_run_publishes_checksummed_pairs_and_resumes_on_the_same_code(
+    rehearsal_v2, tmp_path
+):
+    _, baseline, baseline_mock = rehearsal_v2
+    settings, clock = settings_in(tmp_path), FakeClock()
+    cut = len(baseline_mock.requests) * 3 // 5
+    first = MockGroq({cut: interrupt})
+    with pytest.raises(KeyboardInterrupt):
+        run_benchmark(V2_REQUEST, settings, "partial", v2_backends(first, clock), provenance=CLEAN)
+    folder = settings.results_dir / "partial"
+    paused = json.loads((folder / "manifest.json").read_text())
+    done = len(paused["pairs"])
+    assert paused["status"] == "paused" and 0 < done < 5
+    assert sorted(paused["files"]) == sorted(n for pair in paused["pairs"] for n in pair.values())
+    with pytest.raises(ValueError, match="completed real-model"):
+        validate_evidence(folder, allow_mock=True)
+    partial = validate_evidence(folder, allow_mock=True, partial=True)
+    assert [len(runs) for runs in partial.values()] == [done, done]
+    assert paused["summary"] == {arm: aggregate(runs) for arm, runs in partial.items()}
+    with pytest.raises(ValueError, match="same code revision"):
+        run_benchmark(
+            V2_REQUEST,
+            settings,
+            "partial",
+            v2_backends(MockGroq(), clock),
+            resume=True,
+            provenance={**CLEAN, "git_revision": "b" * 40},
+        )
+    resumed = run_benchmark(
+        V2_REQUEST,
+        settings,
+        "partial",
+        v2_backends(MockGroq(), clock),
+        resume=True,
+        provenance=CLEAN,
+    )
+    assert resumed["status"] == "completed" and resumed["summary"] == baseline["summary"]
+    validate_evidence(folder, allow_mock=True)
+
+
+def test_the_cli_runs_a_protocol_with_its_own_seed(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("RESULTS_DIR", str(tmp_path))
+    argv = ["--provider", "scripted", "--protocol", "v2", "--repetitions", "1"]
+    assert main([*argv, "--benchmark-id", "cli-v2"]) == 0
+    manifest = json.loads((tmp_path / "cli-v2" / "manifest.json").read_text())
+    assert manifest["request"]["seed"] == 142 and manifest["protocol_version"] == "v2"
+    assert manifest["evidence"] == "scripted" and "protocol=v2" in capsys.readouterr().out
+    readme = scratch_readme(tmp_path)
+    assert main(["--evidence", "cli-v2", "--update-readme", "--readme", str(readme)]) == 2
+    assert readme.read_text() == TABLE

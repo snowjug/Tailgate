@@ -9,6 +9,7 @@ from tailgate.config import Settings
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.models import VerifiedExperience, experience_id
 from tailgate.memory.null import NullMemory
+from tailgate.memory.scripted import ScriptedMemory
 from tailgate.verifier.catalog import LESSONS, REQUIRED_FIXES
 from tailgate.verifier.engine import execute
 
@@ -229,3 +230,79 @@ def test_the_same_executed_failure_always_maps_to_one_document():
     assert VerifiedExperience.of("run-1", failure).id == VerifiedExperience.of("run-2", failure).id
     others = [execute("TK-PAID-NO-SEAT", [], 8), execute("TK-DUP-ALLOCATION", [], 7)]
     assert len({VerifiedExperience.of("run", other).id for other in [failure, *others]}) == 3
+
+
+class Ticking:
+    """A clock that moves 0.25 s with every reading, so each call's latency is exactly 250 ms."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        self.now += 0.25
+        return self.now
+
+
+def test_every_backend_call_is_recorded_with_what_it_really_did():
+    memory = HindsightMemory("tg-test-ops", Settings(), client=BankStub(), clock=Ticking())
+    memory.create_bank()
+    failure = execute("EC-RESERVATION-EXPIRY", [], 7)
+    resolution = execute("EC-RESERVATION-EXPIRY", sorted(REQUIRED_FIXES[failure.test_id]), 7)
+    historian = Historian(memory)
+    historian.retain_verified("run-1", failure, resolution)
+    historian.lessons_for("A ticket platform", "ticketing")
+    operations = memory.drain_operations()
+    assert [op.op for op in operations] == ["create_bank", "retain", "recall", "reflect"]
+    assert all(op.source == "hindsight" and op.bank == "tg-test-ops" for op in operations)
+    assert all(op.ok and op.error is None and op.latency_ms == 250 for op in operations)
+    setup, retain, recall, reflect = operations
+    assert "`verified-only` directive created" in setup.detail
+    assert retain.tags == ["verified", "ecommerce", "async-payment-after-reservation-expiry"]
+    assert retain.document_ids == [experience_id(failure)]
+    assert recall.tags == ["verified"] and recall.query == "A ticket platform"
+    assert recall.document_ids == ["proof"] and recall.results == 1
+    assert "4 returned, 1 admitted" in recall.detail
+    assert reflect.tags == ["verified"] and "verified-only" in reflect.detail
+    assert memory.drain_operations() == [], "an operation is reported once"
+
+
+def test_a_failed_backend_call_is_recorded_without_the_providers_message():
+    class Failing(StubClient):
+        def retain(self, **kwargs):
+            error = RuntimeError("provider-secret-body")
+            error.status = 503
+            raise error
+
+    memory = HindsightMemory("tg-test-ops", Settings(), client=Failing(), clock=Ticking())
+    with pytest.raises(RuntimeError):
+        Historian(memory).retain_verified("run", execute("TK-PAID-NO-SEAT", [], 3))
+    [operation] = memory.drain_operations()
+    assert operation.op == "retain" and operation.ok is False and operation.latency_ms == 250
+    assert operation.error == "RuntimeError (HTTP 503)"
+    assert "provider-secret-body" not in operation.model_dump_json()
+
+
+def test_a_rejected_experience_leaves_no_operation_because_nothing_was_sent():
+    memory = HindsightMemory("tg-test-ops", Settings(), client=StubClient())
+    forged = VerifiedExperience.model_construct(
+        id="x", run_id="run", failure=execute("TK-PAID-NO-SEAT", []), resolution=None, lesson="No."
+    )
+    with pytest.raises(ValueError):
+        memory.retain(forged)
+    assert memory.drain_operations() == []
+
+
+def test_the_fixtures_report_their_own_operations_and_memory_off_reports_none():
+    scripted = ScriptedMemory()
+    Historian(scripted).retain_verified("run", execute("TK-PAID-NO-SEAT", [], 3))
+    scripted.recall("anything")
+    scripted.reflect("anything")
+    operations = scripted.drain_operations()
+    assert [op.op for op in operations] == ["retain", "recall", "reflect"]
+    assert {op.source for op in operations} == {"scripted"}
+    assert all("not Hindsight" in op.bank for op in operations)
+    assert operations[1].results == 1 and scripted.drain_operations() == []
+    off = NullMemory()
+    Historian(off).retain_verified("run", execute("TK-PAID-NO-SEAT", [], 3))
+    off.recall("anything")
+    assert off.drain_operations() == []

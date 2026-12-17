@@ -18,6 +18,7 @@ from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
+from tailgate.protocol import PROTOCOLS
 from tailgate.store import Store
 
 
@@ -56,7 +57,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         memory = None
         try:
             llm = (
-                GroqLLM(config, seed=record.request.seed, pacer=pacer)
+                GroqLLM(
+                    config,
+                    seed=record.request.seed,
+                    temperature=PROTOCOLS[record.request.protocol].temperature,
+                    pacer=pacer,
+                )
                 if record.source == "groq"
                 else ScriptedLLM()
             )

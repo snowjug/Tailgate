@@ -7,6 +7,7 @@ import {
 } from "../testing/records";
 import { BASELINE_NOTE, nowStatus, storyProgress } from "./narrative";
 import { deriveRun } from "./runView";
+import type { RunEvent } from "../types";
 
 const ticketing = recordedRun("ticketing");
 const ecommerce = recordedRun("ecommerce");
@@ -14,6 +15,27 @@ const at = (record: typeof ticketing, count: number) =>
   nowStatus(deriveRun(record, count));
 
 describe("nowStatus", () => {
+  it("treats memory calls as telemetry: they never change what is happening now", () => {
+    const memoryCall = (sequence: number): RunEvent => ({
+      sequence,
+      kind: "memory_op",
+      timestamp: "2026-12-17T00:00:00+00:00",
+      data: { op: "recall", source: "hindsight", ok: true, latency_ms: 42 },
+    });
+    const events = [
+      ticketing.events[0],
+      memoryCall(1),
+      memoryCall(2),
+      ...ticketing.events.slice(1),
+    ].map((event, sequence) => ({ ...event, sequence }));
+    const withCalls = { ...ticketing, events };
+    expect(nowStatus(deriveRun(withCalls, 3))).toEqual(at(ticketing, 1));
+    expect(nowStatus(deriveRun(withCalls, 4))).toEqual(at(ticketing, 2));
+    expect(deriveRun(withCalls, events.length)?.rounds).toEqual(
+      deriveRun(ticketing, ticketing.events.length)?.rounds,
+    );
+  });
+
   it("names the actor and step for every phase of the ticketing story", () => {
     expect(at(ticketing, 1)).toMatchObject({
       actor: "historian",

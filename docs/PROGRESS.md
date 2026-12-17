@@ -234,7 +234,20 @@ quota-bound and takes the longest), then the UI, then the product features, then
 - 2026-12-17 04:50 UTC, **benchmark v2 pre-registered** in [BENCHMARK_V2.md](BENCHMARK_V2.md) before any v2 request:
   hypothesis, the three declared changes (one Nemesis sentence, temperature 0.6, seeds 142 to 146), metrics and their
   directions, stop rules and the reporting plan. v1 stays published as measured. The quota file was last updated 10.7 hours
-  before this entry (24 requests left then); no v2 request has been sent.
+  before this entry (24 requests left then); no v2 request has been sent. Commit `56d2aac`.
+- 2026-12-17, **protocol v2 implemented** (code only, no model request): `tailgate/protocol.py` declares v1 and v2 in one place;
+  `Decision.protocol` selects the Nemesis sentence, `GroqLLM(temperature=...)` the temperature (v1 stays integer `0`, so
+  v1 requests are byte-identical: tested against the literal v1 instructions and the wire body). The manifest records
+  `protocol_version`, `temperature`, the exact sentence, the git revision and whether the tree was clean (output folders
+  ignored), and the SHA-256 of the registered part of the pre-registration (a test pins that hash). Real v2 refuses to start
+  unless it runs with its registered request from a clean, committed checkout, and a resume refuses a different revision.
+  Accepted pairs are checksummed and summarised as they finish, so partial evidence verifies too
+  (`validate_evidence(partial=True)`). The evidence gate now also recomputes the summary, checks the seeding runs, protocol
+  of every record and that the OFF arm never touched memory; the published v1 folder passes it unchanged. The Hindsight
+  adapter records every call it makes (`create_bank`, `retain`, `recall`, `reflect`) with bank, tags, document ids, measured
+  latency and outcome, and the orchestrator persists them as `memory_op` events linked to the step they fed (the live
+  Hindsight tests assert real, non-zero latencies; failures keep only the error type and HTTP status). 179 offline Python
+  tests (was 145), 164 unit tests, 6 browser smoke tests, 4 live Hindsight tests.
 
 ## Running the demo
 

@@ -2,6 +2,7 @@ from tailgate.agents.compact import history_view, lessons_view
 from tailgate.agents.strategist import slug
 from tailgate.llm.base import LLM, ask
 from tailgate.models import Attack, Decision, Strategy
+from tailgate.protocol import PROTOCOLS
 from tailgate.verifier.catalog import catalog
 from tailgate.verifier.engine import TestResult
 
@@ -70,4 +71,5 @@ def attack(
         validate,
         normalizer(allowed, decision.tests_per_round),
         notes,
+        PROTOCOLS[decision.protocol].nemesis_guidance,
     )

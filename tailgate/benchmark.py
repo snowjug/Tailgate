@@ -58,6 +58,8 @@ from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Decision, Run, timestamp
 from tailgate.orchestrator import Orchestrator, discoveries
+from tailgate.protocol import PROTOCOLS, Protocol, ProtocolVersion
+from tailgate.provenance import REVISION, code_provenance
 from tailgate.verifier.catalog import catalog
 
 METRIC_LABELS = {
@@ -76,6 +78,7 @@ DECISIONS = {
 Evidence = Literal["real-model", "mock-transport", "scripted"]
 MIN_REAL_PAIRS = 5
 RESERVE_REQUESTS = 15
+MEMORY_EVENTS = {"recalled", "retained", "memory_op"}
 NOTE_START, NOTE_END = "<!-- benchmark-note:start -->", "<!-- benchmark-note:end -->"
 UNMEASURED_WARNING = re.compile(
     r"> \[!WARNING\]\n> Nothing in this table has been measured yet\.[^\n]*\n"
@@ -87,6 +90,18 @@ class BenchmarkRequest(BaseModel):
     repetitions: int = Field(default=5, ge=1, le=20)
     seed: int = Field(default=42, ge=0, le=2**31 - 21)
     attempts: int = Field(default=3, ge=1, le=5)
+    protocol: ProtocolVersion = "v1"
+
+
+def registered_request(protocol: Protocol) -> BenchmarkRequest:
+    """The one request a protocol was pre-registered with (v1 predates registration)."""
+    return BenchmarkRequest(
+        provider="groq",
+        repetitions=protocol.repetitions,
+        seed=protocol.seed,
+        attempts=3,
+        protocol=protocol.version,
+    )
 
 
 @dataclass(frozen=True)
@@ -100,12 +115,19 @@ class Backends:
     pacer: Pacer | None = None
 
 
-def default_backends(provider: str, settings: Settings, pacer: Pacer | None = None) -> Backends:
+def default_backends(
+    provider: str,
+    settings: Settings,
+    pacer: Pacer | None = None,
+    protocol: Protocol = PROTOCOLS["v1"],
+) -> Backends:
     if provider == "groq":
         return Backends(
             "real-model",
             "hindsight",
-            lambda seed: GroqLLM(settings, seed=seed, pacer=pacer),
+            lambda seed: GroqLLM(
+                settings, seed=seed, temperature=protocol.temperature, pacer=pacer
+            ),
             lambda bank: HindsightMemory(bank, settings),
             pacer,
         )
@@ -194,6 +216,7 @@ def decision_for(domain: str, request: BenchmarkRequest, seed: int, memory: bool
         seed=seed,
         swarm=False,
         reflect=False,
+        protocol=request.protocol,
     )
 
 
@@ -206,6 +229,8 @@ def replay_retention(record: Run, memory: Memory) -> None:
             (r for r in record.final_regression if r.test_id == test_id and r.passed), None
         )
         historian.retain_verified(record.id, failure, fixed)
+    # Restoring a bank after an interruption is not an operation of any recorded run.
+    memory.drain_operations()
 
 
 def run_to_completion(
@@ -301,10 +326,17 @@ def run_benchmark(
     benchmark_id: str | None = None,
     backends: Backends | None = None,
     resume: bool = False,
+    provenance: dict[str, object] | None = None,
 ) -> dict[str, object]:
     real = request.provider == "groq"
+    protocol = PROTOCOLS[request.protocol]
     if real and request.repetitions < MIN_REAL_PAIRS:
         raise ValueError("Real benchmarks require at least five repetitions per arm")
+    if real and protocol.registration and request != registered_request(protocol):
+        raise ValueError(
+            f"Protocol {protocol.version} is pre-registered and runs only with "
+            f"{registered_request(protocol).model_dump()}"
+        )
     if (
         real
         and backends is None
@@ -320,6 +352,8 @@ def run_benchmark(
     folder = settings.results_dir / identifier
     manifest_path = folder / "manifest.json"
     manifest: dict[str, object]
+    code = provenance if provenance is not None else code_provenance()
+    registration = protocol.registration_digest()
 
     def save() -> None:
         pacer = backends.pacer if backends else None
@@ -351,11 +385,20 @@ def run_benchmark(
             if real
             else None
         )
-        backends = default_backends(request.provider, settings, pacer)
+        backends = default_backends(request.provider, settings, pacer, protocol)
+    if backends.evidence == "real-model" and protocol.registration:
+        if not (REVISION.fullmatch(str(code.get("git_revision"))) and code.get("git_clean")):
+            raise ValueError(
+                f"Protocol {protocol.version} evidence must come from a clean, committed checkout "
+                "(run it from a git worktree pinned at the registered commit)"
+            )
     if resume:
         manifest = json.loads(manifest_path.read_text())
         if manifest.get("request") != request.model_dump():
             raise ValueError("Resume needs the same benchmark request as the original run")
+        recorded = manifest.get("provenance", {}).get("git_revision")
+        if recorded and recorded != code.get("git_revision"):
+            raise ValueError("Resume needs the same code revision as the original run")
         manifest["status"] = "running"
         manifest["requests_before"] = manifest.get("requests_used", 0)
     else:
@@ -373,8 +416,11 @@ def run_benchmark(
             "evidence": backends.evidence,
             "memory_backend": backends.memory_backend,
             "request": request.model_dump(),
+            "protocol_version": protocol.version,
             "status": "running",
-            "temperature": 0,
+            "temperature": protocol.temperature,
+            "nemesis_guidance": protocol.nemesis_guidance,
+            "provenance": {**code, "preregistration_sha256": registration},
             "max_rounds": 3,
             "tests_per_round": 2,
             "models": settings.groq_models if real else [],
@@ -415,6 +461,17 @@ def run_benchmark(
         manifest["in_progress"] = {"repetition": repetition, "attempt": attempt + 1}
         save()
 
+    def seal() -> None:
+        """Checksum every accepted pair and summarise them, so partial evidence verifies too."""
+        arms: dict[str, list[Run]] = {"off": [], "on": []}
+        for pair in pairs:
+            for arm, records in arms.items():
+                records.append(Run.model_validate_json((folder / pair[arm]).read_text()))
+        manifest["files"] = {
+            name: digest(folder / name) for pair in pairs for name in sorted(pair.values())
+        }
+        manifest["summary"] = {arm: aggregate(records) for arm, records in arms.items()}
+
     save()
     try:
         for repetition in range(len(pairs), request.repetitions):
@@ -436,15 +493,9 @@ def run_benchmark(
                         raise
             manifest["in_progress"] = None
             progress["repetitions_done"] = len(pairs)
+            seal()
             save()
-        arms: dict[str, list[Run]] = {"off": [], "on": []}
-        for pair in pairs:
-            for arm, records in arms.items():
-                records.append(Run.model_validate_json((folder / pair[arm]).read_text()))
-        manifest["files"] = {
-            name: digest(folder / name) for pair in pairs for name in sorted(pair.values())
-        }
-        manifest["summary"] = {arm: aggregate(records) for arm, records in arms.items()}
+        seal()
         manifest["status"] = "completed"
         manifest["completed_at"] = timestamp()
     except KeyboardInterrupt:
@@ -461,24 +512,51 @@ def run_benchmark(
     return manifest
 
 
-def validate_evidence(folder: Path, *, allow_mock: bool = False) -> dict[str, list[Run]]:
-    """Reload published evidence and re-check everything a README number depends on."""
+def validate_evidence(
+    folder: Path, *, allow_mock: bool = False, partial: bool = False
+) -> dict[str, list[Run]]:
+    """Reload published evidence and re-check everything a published number depends on.
+
+    `partial` also accepts a benchmark that is still running or paused and checks only its accepted
+    pairs; the returned records are then not a finished benchmark.
+    """
     if not folder.is_dir():
         raise ValueError("Benchmark evidence directory does not exist")
     manifest = json.loads((folder / "manifest.json").read_text())
     classes = {"real-model", "mock-transport"} if allow_mock else {"real-model"}
     backend = "hindsight" if manifest.get("evidence") == "real-model" else "scripted"
+    statuses = {"completed", "running", "paused"} if partial else {"completed"}
+    pairs = manifest.get("pairs", [])
     if (
         manifest.get("source") != "groq"
         or manifest.get("evidence") not in classes
-        or manifest.get("status") != "completed"
+        or manifest.get("status") not in statuses
         or manifest.get("memory_backend") != backend
-        or len(manifest.get("pairs", [])) < MIN_REAL_PAIRS
+        or len(pairs) < (1 if partial else MIN_REAL_PAIRS)
     ):
         raise ValueError("README metrics require completed real-model Hindsight evidence")
+    version = manifest.get("protocol_version", "v1")
+    if version not in PROTOCOLS or manifest["request"].get("protocol", "v1") != version:
+        raise ValueError("Evidence names an unknown or inconsistent protocol version")
+    protocol = PROTOCOLS[version]
+    if (
+        manifest.get("temperature") != protocol.temperature
+        or manifest.get("nemesis_guidance", "") != protocol.nemesis_guidance
+    ):
+        raise ValueError(f"Evidence does not use the declared protocol {version} settings")
+    if protocol.registration:
+        code = manifest.get("provenance") or {}
+        if manifest["request"] != registered_request(protocol).model_dump():
+            raise ValueError(f"Evidence differs from the pre-registered {version} request")
+        if code.get("preregistration_sha256") != protocol.registration_digest():
+            raise ValueError("The pre-registration changed after the run")
+        if manifest["evidence"] == "real-model" and not (
+            REVISION.fullmatch(str(code.get("git_revision"))) and code.get("git_clean") is True
+        ):
+            raise ValueError("Evidence must come from a clean, committed checkout")
     files = manifest.get("files", {})
     records: dict[str, list[Run]] = {"off": [], "on": []}
-    for index, pair in enumerate(manifest["pairs"]):
+    for index, pair in enumerate(pairs):
         loaded = {}
         for name in pair.values():
             path = (folder / name).resolve()
@@ -486,12 +564,29 @@ def validate_evidence(folder: Path, *, allow_mock: bool = False) -> dict[str, li
                 raise ValueError("Evidence record must be inside benchmark directory")
             if files.get(name) != digest(path):
                 raise ValueError(f"Evidence record changed after the run: {name}")
-        for arm in records:
+        for arm in ("seed", *records):
             loaded[arm] = Run.model_validate_json((folder / pair[arm]).read_text())
             if loaded[arm].request.seed != manifest["request"]["seed"] + index:
                 raise ValueError("Evidence record seed does not match its repetition")
+            if loaded[arm].request.protocol != version:
+                raise ValueError("Evidence record was produced under a different protocol")
+        seeding = loaded["seed"]
+        if (
+            seeding.request.domain != "ecommerce"
+            or not seeding.request.memory
+            or seeding.status != "completed"
+            or seeding.errors
+            or not seeding.retained
+        ):
+            raise ValueError("Evidence seeding run is not a complete error-free e-commerce run")
+        off = loaded["off"]
+        if off.lessons or off.retained or any(e.kind in MEMORY_EVENTS for e in off.events):
+            raise ValueError("The Memory OFF arm touched memory")
+        validate_pair(off, loaded["on"], real=True)
+        for arm in records:
             records[arm].append(loaded[arm])
-        validate_pair(loaded["off"], loaded["on"], real=True)
+    if manifest.get("summary") != {arm: aggregate(runs) for arm, runs in records.items()}:
+        raise ValueError("The recorded summary does not match the raw records")
     return records
 
 
@@ -529,6 +624,8 @@ def update_readme(
 ) -> None:
     records = validate_evidence(folder, allow_mock=allow_mock)
     manifest = json.loads((folder / "manifest.json").read_text())
+    if manifest.get("protocol_version", "v1") != "v1":
+        raise ValueError("This README table is written for protocol v1 evidence only")
     suffix = " (mock)" if manifest["evidence"] == "mock-transport" else ""
     summary = {arm: aggregate(runs) for arm, runs in records.items()}
 
@@ -559,7 +656,10 @@ def update_readme(
 def describe(manifest: dict[str, object]) -> str:
     summary = manifest["summary"]
     assert isinstance(summary, dict)
-    lines = [f"{manifest['id']}  evidence={manifest['evidence']}  status={manifest['status']}"]
+    lines = [
+        f"{manifest['id']}  evidence={manifest['evidence']}  status={manifest['status']}  "
+        f"protocol={manifest.get('protocol_version', 'v1')}  temperature={manifest['temperature']}"
+    ]
     for key, label in METRIC_LABELS.items():
         cells = []
         for arm in ("off", "on"):
@@ -588,8 +688,11 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument("--provider", choices=["scripted", "groq"], default="scripted")
+    parser.add_argument(
+        "--protocol", choices=sorted(PROTOCOLS), default="v1", help="declared protocol version"
+    )
     parser.add_argument("--repetitions", type=int, default=5)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, help="first seed; defaults to the protocol's seed")
     parser.add_argument("--attempts", type=int, default=3, help="tries per repetition")
     parser.add_argument("--benchmark-id", help="Name for a new run")
     parser.add_argument("--fresh", action="store_true", help="Do not resume an unfinished run")
@@ -607,8 +710,9 @@ def main(argv: list[str] | None = None) -> int:
             request = BenchmarkRequest(
                 provider=args.provider,
                 repetitions=args.repetitions,
-                seed=args.seed,
+                seed=PROTOCOLS[args.protocol].seed if args.seed is None else args.seed,
                 attempts=args.attempts,
+                protocol=args.protocol,
             )
             unfinished = (
                 None

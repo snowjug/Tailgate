@@ -3,11 +3,12 @@ import json
 import pytest
 
 from tailgate.llm.scripted import ScriptedLLM
-from tailgate.memory.models import VerifiedExperience
+from tailgate.memory.models import MemoryOperation, VerifiedExperience
 from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Decision, Run
 from tailgate.orchestrator import Orchestrator
+from tailgate.protocol import NEMESIS_V2
 from tailgate.store import Store
 from tailgate.verifier.engine import execute
 
@@ -97,9 +98,12 @@ class SpyMemory(ScriptedMemory):
         return super().reflect(query)
 
 
-def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section():
+@pytest.mark.parametrize("protocol", ["v1", "v2"])
+def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section(protocol):
     memory = SpyMemory()
-    seeding = Decision(decision="Launch a festival flash sale", memory=True, seed=7)
+    seeding = Decision(
+        decision="Launch a festival flash sale", memory=True, seed=7, protocol=protocol
+    )
     Orchestrator(RecordingLLM(), memory).run(seeding)
     assert memory.experiences
     memory.reads = 0
@@ -107,6 +111,7 @@ def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section()
         "decision": "Launch a ticket platform holding seats",
         "domain": "ticketing",
         "seed": 7,
+        "protocol": protocol,
     }
     off, on = RecordingLLM(), RecordingLLM()
     off_run = Orchestrator(off, memory).run(Decision(**target, memory=False))
@@ -124,8 +129,10 @@ def test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section()
         if off_payload["role"] == "Nemesis":
             assert off_payload["recalled_lessons"] == [] and off_payload["reflection"] == ""
             assert on_payload["recalled_lessons"] and on_payload["reflection"]
+            assert off_prompt[0]["content"].endswith(NEMESIS_V2) == (protocol == "v2")
         else:
             assert lessons.isdisjoint(on_payload)
+            assert NEMESIS_V2 not in off_prompt[0]["content"]
     assert off_run.lessons == [] and on_run.lessons
 
 
@@ -246,3 +253,72 @@ def test_nemesis_normaliser_maps_spellings_honours_the_budget_and_leaves_unusabl
     assert raw["test_ids"] == ids[:2] and "budget" in notes[0]
     hopeless = {"test_ids": ["IMAGINARY"]}
     assert clean(hopeless) == [] and hopeless["test_ids"] == ["IMAGINARY"]
+
+
+def memory_ops(run):
+    return [event for event in run.events if event.kind == "memory_op"]
+
+
+def test_memory_calls_become_persisted_events_linked_to_the_step_they_fed():
+    memory = ScriptedMemory()
+    run = Orchestrator(ScriptedLLM(), memory).run(
+        Decision(decision="Launch the festival flash sale", memory=True)
+    )
+    operations = memory_ops(run)
+    assert [(e.data["op"], e.data["link"]["step"]) for e in operations] == [
+        ("recall", "recalled"),
+        ("reflect", "recalled"),
+        *[("retain", "retained")] * 3,
+    ]
+    assert all(
+        e.data["source"] == "scripted" and "not Hindsight" in e.data["bank"] for e in operations
+    )
+    retained = [e for e in run.events if e.kind == "retained"]
+    recalled = next(e for e in run.events if e.kind == "recalled")
+    assert operations[0].sequence < recalled.sequence
+    for op, kept in zip(operations[2:], retained, strict=True):
+        assert op.data["link"] == {
+            "step": "retained",
+            "test_id": kept.data["test_id"],
+            "experience_id": kept.data["experience_id"],
+        }
+        assert op.data["document_ids"] == [kept.data["experience_id"]]
+        assert op.sequence < kept.sequence
+    assert memory.drain_operations() == [], "every recorded call was persisted exactly once"
+
+
+def test_a_memory_off_run_persists_no_memory_events_even_if_a_memory_is_supplied():
+    memory = ScriptedMemory()
+    run = Orchestrator(ScriptedLLM(), memory).run(Decision(decision="Launch a flash sale"))
+    assert memory_ops(run) == [] and not any(e.kind == "recalled" for e in run.events)
+    assert memory.operations == [] and memory.experiences == []
+
+
+def test_a_failed_memory_call_is_persisted_as_failed_and_the_run_still_reports_it():
+    class BrokenRetain(ScriptedMemory):
+        def retain(self, experience):
+            self.operations.append(
+                MemoryOperation(
+                    op="retain",
+                    source="hindsight",
+                    bank="tg-test",
+                    latency_ms=12,
+                    ok=False,
+                    error="RuntimeError (HTTP 503)",
+                )
+            )
+            raise RuntimeError("provider-secret-body")
+
+    run = Orchestrator(ScriptedLLM(), BrokenRetain()).run(
+        Decision(decision="Launch the festival flash sale", memory=True, reflect=False)
+    )
+    failed = [e for e in memory_ops(run) if e.data["op"] == "retain"]
+    assert [e.data["ok"] for e in failed] == [False] * 3
+    assert {e.data["link"]["test_id"] for e in failed} == {
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY",
+        "EC-DUPLICATE-CALLBACK",
+    }
+    assert all("experience_id" not in e.data["link"] for e in failed)
+    assert run.errors == ["memory retain: RuntimeError"] * 3 and run.retained == []
+    assert "provider-secret-body" not in run.model_dump_json()

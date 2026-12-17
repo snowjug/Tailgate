@@ -18,8 +18,10 @@ curl -s http://localhost:8000/api/runs \
 Optional fields: `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
 orchestrator budget), `tests_per_round`, `provider` (`scripted` or `groq`), `memory`,
 `swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the
-Hindsight reflection, which saves model requests), and `initial_plan` (`baseline`, the default, attacks the
-decision as submitted; `strategist` lets the model propose the first plan).
+Hindsight reflection, which saves model requests), `initial_plan` (`baseline`, the default, attacks the
+decision as submitted; `strategist` lets the model propose the first plan) and `protocol` (`v1`, the default,
+or `v2`: the declared benchmark settings, that is the extra Nemesis sentence and temperature 0.6 of
+[BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark).
 Missing real-provider credentials return HTTP 503 rather than silently switching providers.
 Bad input returns HTTP 422. A run ends early (event `converged`) once every catalog test of its
 domain has run and passes. When the free-tier quota is exhausted the run records a clear step
@@ -35,9 +37,16 @@ Completion is not a production safety guarantee: inspect `report.unresolved` and
 `Event` JSON and a monotonic `id`. Reconnect with `Last-Event-ID` or `?after=...`;
 the stream sends only newer events and closes at a terminal status. Event kinds: `started`,
 `resumed`, `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
-`swarm`, `revision`, `regression`, `converged`, `retained`, `error`, `completed`; `strategy`,
+`swarm`, `revision`, `regression`, `converged`, `retained`, `memory_op`, `error`, `completed`; `strategy`,
 `attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output). Existing runs
 can be fully replayed. Keepalive comments do not represent simulation results.
+
+`memory_op` events are the memory calls of a Memory ON run, each recorded by the adapter that made
+the call and never reconstructed: `op` (`create_bank`, `retain`, `recall`, `reflect`), `source`
+(`hindsight`, or `scripted` for the in-process fixture), `bank`, `tags`, `document_ids`, `results`, `latency_ms`,
+`ok` and `error` (only the error type and HTTP status), a short `detail`, the `query`, and a `link` to the step
+the call fed: `{"step": "recalled"}`, `{"step": "retained", "test_id": ..., "experience_id": ...}` or
+`{"step": "setup"}`. A Memory OFF run has none.
 
 ## Memory
 

@@ -43,6 +43,7 @@ class GroqLLM:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.time,
         seed: int = 42,
+        temperature: float = 0,
         pacer: Pacer | None = None,
         client: httpx.Client | None = None,
     ) -> None:
@@ -51,6 +52,7 @@ class GroqLLM:
         chain = settings.groq_models if models is None else models
         self.model = chain[0]
         self.seed = seed
+        self.temperature = temperature
         self.sleep = sleep
         self.pacer = pacer or Pacer(clock=clock, sleep=sleep)
         self.owns_client = client is None
@@ -67,6 +69,7 @@ class GroqLLM:
                 sleep=sleep,
                 clock=clock,
                 seed=seed,
+                temperature=temperature,
                 pacer=self.pacer,
                 client=self.client,
             )
@@ -91,7 +94,7 @@ class GroqLLM:
         body: dict[str, object] = {
             "model": self.model,
             "messages": instruction + messages,
-            "temperature": 0,
+            "temperature": self.temperature,
             "seed": self.seed,
             "max_completion_tokens": MAX_COMPLETION_TOKENS,
             "response_format": {"type": "json_object"},

@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check browser demo bench
+.PHONY: install verify lint test dev frontend-check browser demo bench bench-v2
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -29,3 +29,7 @@ demo:
 
 bench:
 	$(PYTHON) -m tailgate.benchmark --provider groq --repetitions 5 --update-readme
+
+# Protocol v2 is pre-registered (docs/BENCHMARK_V2.md). Run it from a clean worktree pinned at its commit.
+bench-v2:
+	$(PYTHON) -m tailgate.benchmark --provider groq --protocol v2

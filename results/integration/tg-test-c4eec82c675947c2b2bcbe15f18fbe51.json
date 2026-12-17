@@ -1,0 +1,118 @@
+{
+  "source": "live-hindsight",
+  "bank": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+  "failure": {
+    "test_id": "EC-RESERVATION-EXPIRY",
+    "domain": "ecommerce",
+    "failure_class": "async-payment-after-reservation-expiry",
+    "passed": false,
+    "invariant": "No oversell; payment and fulfilment states agree",
+    "evidence": {
+      "holders": 2,
+      "expired_payer_holds_unit": true,
+      "refunded": false,
+      "payment_state": "paid",
+      "valid": false
+    },
+    "violations": [
+      "2 customers hold the same stock unit (limit 1)",
+      "the late payment re-claimed a stock unit after its inventory hold expired",
+      "the payment for an expired inventory hold was never refunded",
+      "payment state is 'paid' but its reservation expired (expected 'refunded')"
+    ],
+    "trace": [
+      "1.0000: inventory hold expires and the stock unit returns to sale",
+      "2.0000: another customer takes the returned stock unit",
+      "3.6394: the payer's payment confirmation arrives late"
+    ],
+    "seed": 42,
+    "countermeasures": [],
+    "executed": true
+  },
+  "resolution": {
+    "test_id": "EC-RESERVATION-EXPIRY",
+    "domain": "ecommerce",
+    "failure_class": "async-payment-after-reservation-expiry",
+    "passed": true,
+    "invariant": "No oversell; payment and fulfilment states agree",
+    "evidence": {
+      "holders": 1,
+      "expired_payer_holds_unit": false,
+      "refunded": true,
+      "payment_state": "refunded",
+      "valid": true
+    },
+    "violations": [],
+    "trace": [
+      "1.0000: inventory hold expires and the stock unit returns to sale",
+      "2.0000: another customer takes the returned stock unit",
+      "3.6394: the payer's payment confirmation arrives late"
+    ],
+    "seed": 42,
+    "countermeasures": [
+      "payment_reconciliation",
+      "reservation_validation",
+      "state_transition_rules"
+    ],
+    "executed": true
+  },
+  "recalled": [
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Synthetic ecommerce failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an invalid state where the payer held a unit despite the reservation being expired. | When: 2026-12-17 | The system failed to coordinate asynchronous payment completion with the lifecycle of the reserved resource.",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    }
+  ],
+  "targeted_recall": [
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Synthetic ecommerce failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an invalid state where the payer held a unit despite the reservation being expired. | When: 2026-12-17 | The system failed to coordinate asynchronous payment completion with the lifecycle of the reserved resource.",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "run_id": "tg-test-c4eec82c675947c2b2bcbe15f18fbe51",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    }
+  ],
+  "reflection": "In test EC-RESERVATION-EXPIRY, the synthetic verifier identified an failure where a payment was processed after a reservation had expired. This resulted in an invalid state where the payer maintained possession of a unit despite the reservation period having concluded. The verifier confirmed that the system failed to coordinate asynchronous payment completion with the lifecycle of the reserved resource, leading to a state where the payment status was marked as 'paid' while the reservation validity was marked as 'false'. The following countermeasures are proposed as hypotheses for testing to address this failure:\n\n* **Payment reconciliation**: To ensure payment records align with reservation lifecycles.\n* **Reservation validation**: To confirm the reservation status before processing payments.\n* **State transition rules**: To enforce strict alignment between payment states and reservation states."
+}

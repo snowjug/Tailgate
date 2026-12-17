@@ -1,9 +1,13 @@
 import json
+import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from typing import Any
 
 from hindsight_client import Hindsight
 
 from tailgate.config import Settings
-from tailgate.memory.models import Experience, VerifiedExperience
+from tailgate.memory.models import Experience, MemoryOperation, OperationName, VerifiedExperience
 from tailgate.verifier.catalog import catalog
 
 BANK_CONFIG = {
@@ -34,10 +38,18 @@ FACT_TYPES = ["world", "experience", "observation"]
 
 
 class HindsightMemory:
-    def __init__(self, bank_id: str, settings: Settings, client: Hindsight | None = None) -> None:
+    def __init__(
+        self,
+        bank_id: str,
+        settings: Settings,
+        client: Hindsight | None = None,
+        clock: Callable[[], float] = time.perf_counter,
+    ) -> None:
         if not settings.hindsight_api_key.get_secret_value() and client is None:
             raise ValueError("HINDSIGHT_API_KEY is required for Memory ON")
         self.bank_id = bank_id
+        self.clock = clock
+        self.operations: list[MemoryOperation] = []
         self.client = client or Hindsight(
             base_url=settings.hindsight_api_url,
             api_key=settings.hindsight_api_key.get_secret_value(),
@@ -45,16 +57,58 @@ class HindsightMemory:
             max_attempts=2,
         )
 
+    @contextmanager
+    def recorded(
+        self, op: OperationName, *, tags: list[str] | None = None, query: str = ""
+    ) -> Iterator[dict[str, Any]]:
+        """Time one backend call and keep what it did; the body fills `facts` as it learns."""
+        facts: dict[str, Any] = {}
+        started = self.clock()
+
+        def keep(error: str | None) -> None:
+            self.operations.append(
+                MemoryOperation(
+                    op=op,
+                    source="hindsight",
+                    bank=self.bank_id,
+                    tags=tags or [],
+                    latency_ms=round((self.clock() - started) * 1000),
+                    ok=error is None,
+                    error=error,
+                    query=query[:200],
+                    **facts,
+                )
+            )
+
+        try:
+            yield facts
+        except Exception as exc:
+            # Only the type and HTTP status: SDK messages can embed request details.
+            status = getattr(exc, "status", None)
+            keep(f"{type(exc).__name__}{f' (HTTP {status})' if status else ''}")
+            raise
+        keep(None)
+
+    def drain_operations(self) -> list[MemoryOperation]:
+        drained, self.operations = self.operations, []
+        return drained
+
     def create_bank(self) -> None:
         """Create or update the bank; safe to call on every run."""
-        self.client.create_bank(bank_id=self.bank_id, **BANK_CONFIG)
-        existing = self.client.list_directives(bank_id=self.bank_id)
-        if DIRECTIVE_NAME not in {item.name for item in existing.items}:
-            self.client.create_directive(
-                bank_id=self.bank_id,
-                name=DIRECTIVE_NAME,
-                content=DIRECTIVE,
-                priority=10,
+        with self.recorded("create_bank") as facts:
+            self.client.create_bank(bank_id=self.bank_id, **BANK_CONFIG)
+            existing = self.client.list_directives(bank_id=self.bank_id)
+            created = DIRECTIVE_NAME not in {item.name for item in existing.items}
+            if created:
+                self.client.create_directive(
+                    bank_id=self.bank_id,
+                    name=DIRECTIVE_NAME,
+                    content=DIRECTIVE,
+                    priority=10,
+                )
+            facts["detail"] = (
+                "missions, dispositions and observations configured; "
+                f"`{DIRECTIVE_NAME}` directive {'created' if created else 'already present'}"
             )
 
     def delete_bank(self) -> None:
@@ -88,36 +142,55 @@ class HindsightMemory:
             f"Countermeasure verification: {fixed}. "
             f"Domain-neutral lesson: {proof.lesson}"
         )
-        self.client.retain(
-            bank_id=self.bank_id,
-            document_id=proof.id,
-            content=text,
-            context="verified failure and countermeasure",
-            tags=["verified", failure.domain, failure.failure_class],
-            metadata={
-                "test_id": failure.test_id,
-                "seed": str(failure.seed),
-                "run_id": proof.run_id,
-                "domain": failure.domain,
-                "failure_class": failure.failure_class,
-                "lesson": proof.lesson,
-            },
-            retain_async=False,
-        )
+        tags = ["verified", failure.domain, failure.failure_class]
+        with self.recorded("retain", tags=tags) as facts:
+            self.client.retain(
+                bank_id=self.bank_id,
+                document_id=proof.id,
+                content=text,
+                context="verified failure and countermeasure",
+                tags=tags,
+                metadata={
+                    "test_id": failure.test_id,
+                    "seed": str(failure.seed),
+                    "run_id": proof.run_id,
+                    "domain": failure.domain,
+                    "failure_class": failure.failure_class,
+                    "lesson": proof.lesson,
+                },
+                retain_async=False,
+            )
+            facts["document_ids"] = [proof.id]
+            facts["detail"] = (
+                f"verified {failure.test_id} failure, seed {failure.seed}; synchronous retain, "
+                "stable document id so a repeat replaces the document"
+            )
 
     def recall(self, query: str, domain: str | None = None) -> list[Experience]:
-        response = self.client.recall(
-            bank_id=self.bank_id,
-            query=query,
-            tags=["verified"],
-            tags_match="any_strict",
-            types=["world", "experience"],
-            max_tokens=4096,
-        )
+        with self.recorded("recall", tags=["verified"], query=query) as facts:
+            response = self.client.recall(
+                bank_id=self.bank_id,
+                query=query,
+                tags=["verified"],
+                tags_match="any_strict",
+                types=["world", "experience"],
+                max_tokens=4096,
+            )
+            experiences = self.admit(response.results, domain)
+            facts["document_ids"] = list(dict.fromkeys(item.id for item in experiences))
+            facts["results"] = len(experiences)
+            facts["detail"] = (
+                "tags_match=any_strict, types=world+experience; "
+                f"{len(response.results)} returned, {len(experiences)} admitted by the "
+                "verified-tag allowlist"
+            )
+        return experiences
+
+    def admit(self, results: list[Any], domain: str | None) -> list[Experience]:
         known_classes = {spec.failure_class for spec in catalog()}
         admitted = {"verified", "ecommerce", "ticketing"} | known_classes
         experiences = []
-        for result in response.results:
+        for result in results:
             tags = result.tags or []
             # Defense in depth: do not trust a backend accidentally omitting the tag filter, and
             # refuse anything that also carries a foreign tag (for example a consolidated fact
@@ -145,17 +218,24 @@ class HindsightMemory:
         return experiences
 
     def reflect(self, query: str) -> str:
-        response = self.client.reflect(
-            bank_id=self.bank_id,
-            query=query,
-            context="Only verified synthetic evidence; suggestions are hypotheses, not new facts.",
-            tags=["verified"],
-            tags_match="any_strict",
-            fact_types=FACT_TYPES,
-            apply_all_directives=True,
-            exclude_mental_models=True,
-            max_tokens=512,
-        )
+        with self.recorded("reflect", tags=["verified"], query=query) as facts:
+            response = self.client.reflect(
+                bank_id=self.bank_id,
+                query=query,
+                context=(
+                    "Only verified synthetic evidence; suggestions are hypotheses, not new facts."
+                ),
+                tags=["verified"],
+                tags_match="any_strict",
+                fact_types=FACT_TYPES,
+                apply_all_directives=True,
+                exclude_mental_models=True,
+                max_tokens=512,
+            )
+            facts["detail"] = (
+                "tags_match=any_strict, fact_types=world+experience+observation; "
+                f"all directives applied, including `{DIRECTIVE_NAME}`"
+            )
         return response.text
 
     def close(self) -> None:

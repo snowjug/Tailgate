@@ -1,4 +1,4 @@
-from tailgate.memory.models import Experience, VerifiedExperience
+from tailgate.memory.models import Experience, MemoryOperation, VerifiedExperience
 
 
 class NullMemory:
@@ -10,6 +10,9 @@ class NullMemory:
 
     def reflect(self, query: str) -> str:
         return ""
+
+    def drain_operations(self) -> list[MemoryOperation]:
+        return []
 
     def close(self) -> None:
         pass

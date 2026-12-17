@@ -1,9 +1,13 @@
 import hashlib
+from typing import Literal
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
+from tailgate.models import timestamp
 from tailgate.verifier.catalog import LESSONS
 from tailgate.verifier.engine import TestResult, execute
+
+OperationName = Literal["recall", "retain", "reflect", "create_bank"]
 
 
 class Experience(BaseModel):
@@ -14,6 +18,23 @@ class Experience(BaseModel):
     text: str
     run_id: str = ""
     test_id: str = ""
+
+
+class MemoryOperation(BaseModel):
+    """One call to the memory backend, recorded by the adapter that made it (never rebuilt)."""
+
+    op: OperationName
+    source: Literal["hindsight", "scripted"]
+    bank: str
+    tags: list[str] = Field(default_factory=list)
+    document_ids: list[str] = Field(default_factory=list)
+    results: int | None = None
+    latency_ms: int
+    ok: bool
+    error: str | None = None
+    detail: str = ""
+    query: str = ""
+    at: str = Field(default_factory=timestamp)
 
 
 def experience_id(failure: TestResult) -> str:

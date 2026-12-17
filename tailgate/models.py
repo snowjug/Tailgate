@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from tailgate.protocol import ProtocolVersion
 from tailgate.verifier.catalog import Domain
 from tailgate.verifier.engine import TestResult
 
@@ -27,6 +28,7 @@ class Decision(BaseModel):
     swarm: bool = True
     reflect: bool = True
     initial_plan: Literal["baseline", "strategist"] = "baseline"
+    protocol: ProtocolVersion = "v1"
 
 
 class Strategy(BaseModel):

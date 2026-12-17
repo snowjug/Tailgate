@@ -62,6 +62,16 @@ class Orchestrator:
             record.errors.append(f"{stage}: {detail}")
             emit("error", stage=stage, message=record.errors[-1])
 
+        def flush(link: dict[str, object] | None = None) -> None:
+            """Persist the memory calls the adapter itself recorded since the last flush."""
+            for operation in active_memory.drain_operations():
+                step = {"recall": "recalled", "reflect": "recalled", "create_bank": "setup"}
+                emit(
+                    "memory_op",
+                    **operation.model_dump(),
+                    link=link or {"step": step.get(operation.op, operation.op)},
+                )
+
         record.status = "running"
         if resumed:
             emit("resumed", rounds_done=len(record.rounds))
@@ -73,10 +83,12 @@ class Orchestrator:
                     lessons, reflection = historian.lessons_for(
                         decision.decision, decision.domain, reflect=decision.reflect
                     )
+                    flush()
                     record.lessons = [lesson.model_dump() for lesson in lessons]
                     record.reflection = reflection
                     emit("recalled", lessons=record.lessons, reflection=reflection)
                 except Exception as exc:
+                    flush()
                     error("memory recall", exc)
             history = [result for round_ in record.rounds for result in round_.results]
             seen = [test for round_ in record.rounds for test in round_.attack.test_ids]
@@ -178,7 +190,7 @@ class Orchestrator:
             record.final_strategy = current
             record.final_regression = run_regression(current.countermeasures, seen, decision.seed)
             if decision.memory:
-                retain_verified(record, historian, discovered, emit, error)
+                retain_verified(record, historian, discovered, emit, error, flush)
             unknown = [spec.id for spec in catalog(decision.domain) if spec.id not in seen]
             record.report = {
                 "source": record.source,
@@ -204,16 +216,20 @@ def retain_verified(
     discovered: dict[str, TestResult],
     emit: Callable[..., None],
     error: Callable[[str, Exception], None],
+    flush: Callable[[dict[str, object]], None],
 ) -> None:
     """Store each executed failure with the verified resolution, when there is one."""
     for test_id, failure in discovered.items():
         resolution = next(
             (r for r in record.final_regression if r.test_id == test_id and r.passed), None
         )
+        link: dict[str, object] = {"step": "retained", "test_id": test_id}
         try:
             identifier = historian.retain_verified(record.id, failure, resolution)
+            flush({**link, "experience_id": identifier})
             if identifier not in record.retained:
                 record.retained.append(identifier)
             emit("retained", experience_id=identifier, test_id=test_id)
         except Exception as exc:
+            flush(link)
             error("memory retain", exc)
