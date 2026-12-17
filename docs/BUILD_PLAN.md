@@ -12,7 +12,7 @@ tailgate/                       Python 3.12 package (FastAPI backend)
   config.py                     settings from environment (pydantic-settings); never logs secrets
   llm/        base.py groq.py scripted.py
   memory/     base.py hindsight.py null.py models.py
-  sim/        ecommerce.py ticketing.py          deterministic system models
+  sim/        ecommerce.py ticketing.py devops.py   deterministic system models
   verifier/   catalog.py engine.py               supported tests, countermeasures, execution
   agents/     strategist.py nemesis.py swarm.py historian.py
   orchestrator.py               up to 3 adversarial rounds, streams events
@@ -48,8 +48,13 @@ Each catalog entry has `id`, `domain`, `failure_class`, a neutral `description` 
 | TK-REPEATED-CALLBACK | ticketing | duplicate-event | repeated payment callbacks; invariant: one booking per payment |
 | TK-PAID-NO-SEAT | ticketing | payment-without-resource | payment succeeds but the reservation failed; invariant: customer either gets the seat or an automatic refund |
 | TK-CANCEL-BOOK-RACE | ticketing | race | concurrent cancellation and booking; invariant: seat state consistent, no lost update |
+| DO-RETRIED-JOB | devops | duplicate-event | a pipeline job redelivered and resubmitted by a retry; invariant: one applied deployment per job |
+| DO-STALE-LEASE | devops | async-payment-after-reservation-expiry | a deploy finishes after its environment lock lease expired and another pipeline took the environment; invariant: one pipeline per environment, release and lease states agree |
+| DO-ENV-CLAIM | devops | concurrent-allocation | several pipelines claim one free environment concurrently; invariant: at most one lock holder |
+| DO-ARTIFACT-NO-RECORD | devops | payment-without-resource | an artifact is published but its release record write fails; invariant: no published artifact without a release record |
+| DO-ROLLBACK-RACE | devops | race | a rollback races newer deploys, a retried rollback write and a late completion; invariant: the live release is the latest deployed one, a rolled-back release stays rolled back |
 
-Note that EC-RESERVATION-EXPIRY and TK-PAY-AFTER-EXPIRY share a `failure_class`, and so do the two duplicate-callback tests. That shared class is what lets a lesson learned in e-commerce transfer to ticketing. Define the countermeasure catalogs per domain (for example `waiting_queue`, `capacity_increase`, `reservation_validation`, `payment_reconciliation`, `state_transition_rules`, `idempotency_keys`, `dedupe_events`, `atomic_reservation_updates`, `atomic_seat_updates`, `compensating_refund`) and document which tests each one affects in the code and tests, never in LLM prompts.
+Note that EC-RESERVATION-EXPIRY, TK-PAY-AFTER-EXPIRY and DO-STALE-LEASE share a `failure_class`, and so do the three duplicate-delivery tests (EC-DUPLICATE-CALLBACK, TK-REPEATED-CALLBACK and DO-RETRIED-JOB). That shared class is what lets a lesson learned in e-commerce transfer to ticketing and to devops: the five devops tests use every failure class except `capacity-overload`. Define the countermeasure catalogs per domain (for example `waiting_queue`, `capacity_increase`, `reservation_validation`, `payment_reconciliation`, `state_transition_rules`, `idempotency_keys`, `dedupe_events`, `atomic_reservation_updates`, `atomic_seat_updates`, `compensating_refund`, and for devops `lease_validation`, `deploy_reconciliation`, `release_state_machine`, `atomic_environment_lock`, `compensating_unpublish`) and document which tests each one affects in the code and tests, never in LLM prompts.
 
 ### Agent roles
 
@@ -82,7 +87,7 @@ Procedure: run the e-commerce simulation (this seeds memory in the ON arm), then
 
 **M0 Skeleton.** Repo layout, `pyproject.toml` (ruff, pytest, pydantic, fastapi, uvicorn, httpx, hindsight-client), `Makefile` with `verify`, `install`, `dev`, `test`, `lint`, `.env` loading, `runs/.gitkeep`, `docs/PROGRESS.md`. Done when `make verify` runs green on the skeleton.
 
-**M1 Simulators and Verifier.** Both domain models, the catalog above, the engine, and tests proving the required properties. Done when all eight tests behave as specified and run deterministically.
+**M1 Simulators and Verifier.** The domain models, the catalog above, the engine, and tests proving the required properties. Done when every catalog test behaves as specified and runs deterministically.
 
 **M2 LLM, agents, orchestrator.** Groq client (retries with backoff on 429 and 5xx, JSON repair, model fallback), scripted LLM, four roles, orchestrator with up to 3 rounds, event stream, SQLite store. A pytest scenario with the scripted LLM replays the Flash Sale narrative: three rounds, each fix exposing the next failure, ending in a report. Done when that scenario passes.
 

@@ -40,9 +40,12 @@ flowchart LR
   invariant table judges the observations and returns the violated clauses (`violations`),
   so a simulator can never set its own verdict. Shared failure classes run on one
   lifecycle model with a domain vocabulary (stock and orders, seats and bookings), which is
-  what lets a lesson transfer. Fixes change queue admission, finite processor capacity,
-  callback guards, resource writes and terminal state transitions. Tests prove that a test
-  passes exactly when every required countermeasure is present (all subsets, many seeds).
+  what lets a lesson transfer. The devops domain models the same failure classes in its own
+  terms (pipelines, lock leases, releases) and stops repeated deliveries with the same
+  delivery guard as the lifecycle model. Fixes change queue admission, finite processor
+  capacity, callback guards, resource writes, lock lease checks, compare-and-set writes and
+  terminal state transitions. Tests prove that a test passes exactly when every required
+  countermeasure is present (all subsets, many seeds).
 - Every revision re-executes previously selected tests. The final report distinguishes
   failed checks, unselected scenarios and hypothetical stakeholder consequences.
   Completing a run does not mean every scenario passed.
@@ -75,6 +78,30 @@ application, run or provider instance. This MVP runs one API worker. Startup mar
 queued/running work interrupted rather than pretending it can resume an in-flight
 model call. SSE can reconnect or replay independently of the original worker.
 The demo API is not authenticated: use it locally, not as a public service.
+
+## DevOps domain
+
+The `devops` domain (CI/CD pipelines, environment lock leases, releases and rollbacks) shows that
+a verified lesson belongs to a failure class rather than to a business. Its five tests use failure
+classes that e-commerce and ticketing already store lessons for, so those lessons can be recalled
+when a pipeline decision is attacked; there is no devops-specific lesson text. The models are
+seeded discrete-event simulations in `sim/devops.py`. The seed changes how many redeliveries,
+missed lease renewals, competing pipelines, newer deploys or rejected record writes the schedule
+contains, and every seed fails without countermeasures.
+
+| Test | Failure class | What the schedule does | Needed to hold |
+|---|---|---|---|
+| `DO-RETRIED-JOB` | `duplicate-event` | A deploy job is redelivered by the queue (same message id) and resubmitted by a pipeline retry (new attempt id), so it can apply more than once | `idempotency_keys`, `dedupe_events` (the delivery guard shared with the other domains) |
+| `DO-STALE-LEASE` | `async-payment-after-reservation-expiry` | A runner misses its lease renewals, the lock lease expires, another pipeline takes the environment, then the first deploy finishes and reports success | `lease_validation`, `deploy_reconciliation`, `release_state_machine` |
+| `DO-ENV-CLAIM` | `concurrent-allocation` | Several pipelines read the environment lock as free and all try to claim it | `atomic_environment_lock` |
+| `DO-ARTIFACT-NO-RECORD` | `payment-without-resource` | Artifacts are published to the registry while the release ledger rejects some of their records | `compensating_unpublish` |
+| `DO-ROLLBACK-RACE` | `race` | A rollback, one or two newer deploys, a retried rollback write and a late completion event of the rolled-back release interleave | `atomic_environment_lock`, `release_state_machine` |
+
+`atomic_environment_lock` is one compare-and-set on the environment record (a write names the
+version its author read and is refused when the record has moved), so it serves both a concurrent
+claim and a stale rollback write. `release_state_machine` is a transition table in which a
+rolled-back release is final. The devops invariants report their clauses in pipeline, lease and
+release words and never name a countermeasure.
 
 ## Memory and experiment isolation
 

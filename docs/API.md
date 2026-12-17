@@ -15,7 +15,8 @@ curl -s http://localhost:8000/api/runs \
   -d '{"decision":"Launch the festival flash sale","domain":"ecommerce","provider":"scripted","memory":false}'
 ```
 
-Optional fields: `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
+Optional fields: `domain` (`ecommerce`, the default, `ticketing` or `devops`, which selects the test and
+countermeasure catalog), `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
 orchestrator budget), `tests_per_round`, `provider` (`scripted` or `groq`), `memory`,
 `swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the
 Hindsight reflection, which saves model requests), `initial_plan` (`baseline`, the default, attacks the
