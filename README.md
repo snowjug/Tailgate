@@ -39,7 +39,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 </div>
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="overview"></a>
 
@@ -70,7 +70,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 > [!NOTE]
 > **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. The first real Memory ON vs OFF benchmark (5 paired repetitions, one model) is published exactly as measured: **Memory ON did not outperform Memory OFF in this run.** It carried the verified lesson into the new domain but found fewer failure modes ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`, and the one cell without a measured value stays `TBD`.
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="watch"></a>
 
@@ -119,7 +119,7 @@ To watch it live without rendering, open [`docs/video/explainer.html`](docs/vide
 
 </details>
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="problem"></a>
 
@@ -145,7 +145,7 @@ Rather than asking *"Will this decision work?"*, Tailgate asks:
 > 🔁 &nbsp;What if the proposed solution introduces another weakness?<br>
 > 🧠 &nbsp;What can we learn from this experience?
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="three-worlds"></a>
 
@@ -213,7 +213,7 @@ Connects all three through persistent experiential memory.<br>
 
 > **Swarm explores what could happen. Nemesis challenges what could go wrong. Déjà Vu explores alternative decisions. Hindsight makes sure Tailgate remembers what it learns.**
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="agents"></a>
 
@@ -232,7 +232,7 @@ Four logical AI roles and one deterministic engine. All AI roles can share a sin
 > [!IMPORTANT]
 > The Verifier is what separates Tailgate from an application where AI agents simply talk to each other. Agents propose and attack; only executed, verified results become memory.
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="architecture"></a>
 
@@ -293,7 +293,7 @@ flowchart TD
 | 🪄 | **One LLM, many roles** | A single hosted LLM plays the AI roles through role-specific instructions. No model training, no custom AI infrastructure. |
 | 📏 | **Measure, don't claim** | Memory ON and OFF run under identical conditions, and every number comes from actual execution. |
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="evolution-loop"></a>
 
@@ -337,7 +337,7 @@ sequenceDiagram
   V-->>U: Decision intelligence report
 ```
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="demo"></a>
 
@@ -420,7 +420,7 @@ flowchart LR
 
 **Final Decision Intelligence Report:** discovered failure modes · potential stakeholder consequences · verified test results · recommended countermeasures · alternative strategies · unresolved risks · lessons retained for future simulations.
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="memory-benchmark"></a>
 
@@ -490,7 +490,7 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 <!-- benchmark-note:end -->
 
 **Reading the result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="hindsight"></a>
 
@@ -564,7 +564,7 @@ The API is served on `http://localhost:8888` and the memory UI on `http://localh
 
 </details>
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="experiences"></a>
 
@@ -576,7 +576,7 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 |:---:|:---:|:---:|:---:|:---:|
 | Enter a business decision, objectives, constraints and supporting evidence | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="tech-stack"></a>
 
@@ -598,7 +598,7 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 
 Hindsight is integrated directly through its API or SDK. All AI roles can share one hosted LLM with different role instructions, so nothing needs to be trained.
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="mvp"></a>
 
@@ -611,6 +611,8 @@ Three non-negotiables:
 | A working multi-round Strategist vs Nemesis simulation with **executable tests** | Persistent retention and retrieval of **verified experiences across sessions** | A live comparison showing **whether historical memory improves** adversarial testing |
 
 The first domains are **e-commerce** and **ticket booking**. The architecture is built to extend into software engineering, DevOps, banking operations, aviation, logistics and business strategy.
+
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="roadmap"></a>
 
@@ -626,7 +628,7 @@ The first domains are **e-commerce** and **ticket booking**. The architecture is
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [ ] More domains: software engineering, DevOps, banking operations, aviation, logistics, business strategy
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="hackathon"></a>
 
@@ -642,7 +644,7 @@ Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Sta
 | User experience | 15% | [Core product experiences](#experiences) · [The illustrative demo](#demo) |
 | Real-world impact | 10% | [The problem](#problem) · [Roadmap](#roadmap) |
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 ## Getting started
 
@@ -687,6 +689,8 @@ The local demo is not an authenticated public deployment.
 See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),
 [API](docs/API.md), [architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
 
+<img src="docs/assets/divider.svg" alt="" width="100%">
+
 ## 💬 The pitch
 
 > **Every organization has experienced employees. But organizations themselves often have terrible memories.**
@@ -695,7 +699,7 @@ See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](
 >
 > Introducing **Tailgate**: a self-learning decision-simulation platform where AI agents challenge strategies, explore alternative futures, execute adversarial tests and retain verified experiences. Tailgate does not merely simulate decisions. **It learns how to challenge them better.**
 
-<br>
+<img src="docs/assets/divider.svg" alt="" width="100%">
 
 <div align="center">
 
