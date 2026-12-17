@@ -14,7 +14,10 @@ request counts, latencies and the revision. It is one run per world, never a ben
 
 `ui` writes the same records and `meta.json` for the session `frontend/scripts/real-run.mjs`
 drove in a browser against `serve`; run it after `serve` has stopped, so it can see that the
-bank is gone.
+bank is gone. `report` prints the Markdown tables of every saved session (docs/REAL_TEST.md
+quotes them), computed from the committed records:
+
+    python -m tailgate.realtest report
 """
 
 import argparse
@@ -29,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -594,6 +598,196 @@ def serve(settings: Settings, say: Callable[[str], None] = print) -> None:
     say(f"stopped; {outcome}")
 
 
+def seconds(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:g}"
+
+
+def table(header: list[str], rows: list[list[object]]) -> str:
+    lines = [f"| {' | '.join(header)} |", f"|{'|'.join('---' for _ in header)}|"]
+    return "\n".join(lines + [f"| {' | '.join(str(cell) for cell in row)} |" for row in rows])
+
+
+def tally(rows: list[dict[str, Any]]) -> list[object]:
+    """Requests, answered (200), 503 and any other outcome, then latency of all and of answers."""
+    answers = [float(row["seconds"]) for row in rows if row["outcome"] == 200]
+    unavailable = sum(1 for row in rows if row["outcome"] == 503)
+    every, answered = latency([float(row["seconds"]) for row in rows]), latency(answers)
+    return [
+        len(rows),
+        len(answers),
+        unavailable,
+        len(rows) - len(answers) - unavailable,
+        *(seconds(value) for value in (every.p50, every.p95, every.max)),
+        *(seconds(value) for value in (answered.p50, answered.p95, answered.max)),
+    ]
+
+
+REQUEST_HEADER = [
+    "Requests",
+    "Answered (200)",
+    "503",
+    "Other",
+    "p50 s",
+    "p95 s",
+    "max s",
+    "Answers p50 s",
+    "Answers p95 s",
+    "Answers max s",
+]
+
+
+def session_rows(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every request a session's meta.json lists: per run, or at the top for a single request."""
+    return [row for run in meta.get("runs", []) for row in run["ledger"]] + meta.get("ledger", [])
+
+
+def short(meta: dict[str, Any]) -> str:
+    """A session's name in a table: how it was driven and when it started."""
+    if "invalid key" in meta["label"]:
+        how = "wrong key"
+    elif "persistent_bank" in meta:
+        how = "story"
+    else:
+        how = "browser" if "driver" in meta else "API"
+    return f"{how} {meta['date'][11:16]}"
+
+
+def describe_session(meta: dict[str, Any]) -> list[object]:
+    if "invalid key" in meta["label"]:
+        how, bank = "HTTP API, a wrong key on purpose", "none"
+    elif "persistent_bank" in meta:
+        how, bank = (
+            "browser, Live story on the demo",
+            f"persistent `{meta['persistent_bank']}`, kept",
+        )
+    else:
+        how = "browser" if "driver" in meta else "HTTP API"
+        deleted = {True: "deleted", None: "none to delete", False: "NOT DELETED"}
+        bank = f"throwaway, {deleted[meta['bank_deleted']]}"
+    code = meta["code"]
+    revision = f"`{str(code['git_revision'])[:7]}`" + ("" if code["git_clean"] else " (dirty)")
+    return [
+        f"{short(meta)} (`{meta['folder']}`)",
+        how,
+        meta["date"][:16].replace("T", " "),
+        revision,
+        len(meta.get("runs", [])) or 1,
+        len(session_rows(meta)),
+        bank,
+    ]
+
+
+def run_row(meta: dict[str, Any], run: dict[str, Any]) -> list[object]:
+    attempts = run["attempts"]
+    answered, unavailable = attempts.get("200", 0), attempts.get("503", 0)
+    other = sum(attempts.values()) - answered - unavailable
+    return [
+        short(meta),
+        run["name"],
+        "ON" if run["memory"] else "OFF",
+        run["status"] + ("" if run["clean"] else " (not clean)"),
+        run["rounds"],
+        run["seconds"],
+        run["requests"],
+        f"{answered} / {unavailable} / {other}",
+        ", ".join(f"`{model}`" for model in run["models"]),
+        run["memory_calls"],
+        len(run["discovered"]),
+        ", ".join(run["unresolved"]) or "none",
+        run["retained"],
+    ]
+
+
+def call_row(op: str, calls: list[dict[str, Any]]) -> list[object]:
+    spread = latency([call["latency_ms"] / 1000 for call in calls])
+    failed = sum(1 for call in calls if not call["ok"])
+    return [
+        f"`{op}`",
+        len(calls),
+        failed,
+        *(seconds(v) for v in (spread.p50, spread.p95, spread.max)),
+    ]
+
+
+def after_unavailable(runs: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[list[object]]:
+    """Where the request after a 503 went, within one run, and whether that one was answered."""
+    counts = {"the same model": [0, 0], "the next model": [0, 0]}
+    for _, run in runs:
+        for first, second in zip(run["ledger"], run["ledger"][1:], strict=False):
+            if first["outcome"] == 503:
+                went = "the same model" if second["model"] == first["model"] else "the next model"
+                counts[went][second["outcome"] != 200] += 1
+    return [[went, answered, failed] for went, (answered, failed) in counts.items()]
+
+
+def report(root: Path) -> str:
+    """Markdown tables over every session under `root`: what docs/REAL_TEST.md quotes."""
+    sessions = [
+        {**json.loads(path.read_text()), "folder": path.parent.name}
+        for path in sorted(root.glob("*/meta.json"))
+    ]
+    runs = [(meta, run) for meta in sessions for run in meta.get("runs", [])]
+    rows = [row for meta in sessions for row in session_rows(meta)]
+    operations: dict[str, list[dict[str, Any]]] = {}
+    for meta, run in runs:
+        record = json.loads((root / meta["folder"] / f"{run['name']}.json").read_text())
+        for event in record["events"]:
+            if event["kind"] == "memory_op":
+                operations.setdefault(event["data"]["op"], []).append(event["data"])
+    durations = latency([run["seconds"] for _, run in runs])
+    parts = [
+        "### Sessions\n\n"
+        + table(
+            ["Session", "Driven through", "Started (UTC)", "Code", "Runs", "Requests", "Bank"],
+            [describe_session(meta) for meta in sessions],
+        ),
+        "### Runs\n\n"
+        + table(
+            ["Session", "Run", "Memory", "Status", "Rounds", "Seconds", "Requests"]
+            + ["200 / 503 / other", "Models that answered", "Hindsight calls", "Failures found"]
+            + ["Unresolved", "Stored"],
+            [run_row(meta, run) for meta, run in runs],
+        ),
+        "### Requests to the model\n\n"
+        + table(
+            [""] + REQUEST_HEADER,
+            [[short(meta), *tally(session_rows(meta))] for meta in sessions]
+            + [["**all saved sessions**", *tally(rows)]],
+        ),
+        "By the model that was asked:\n\n"
+        + table(
+            ["Model"] + REQUEST_HEADER,
+            [
+                [f"`{model}`", *tally([row for row in rows if row["model"] == model])]
+                for model in sorted({row["model"] for row in rows})
+            ],
+        ),
+        "After a 503, the next request of the same run went to:\n\n"
+        + table(["", "Answered (200)", "Not answered"], after_unavailable(runs)),
+        "### Whole runs and Hindsight calls\n\n"
+        f"Whole runs (n = {durations.n}): p50 {seconds(durations.p50)} s, p95 "
+        f"{seconds(durations.p95)} s, max {seconds(durations.max)} s.\n\n"
+        + table(
+            ["Hindsight call", "Calls", "Failed", "p50 s", "p95 s", "max s"],
+            [call_row(op, calls) for op, calls in sorted(operations.items())],
+        ),
+    ]
+    ledger = root / "ledger.jsonl"
+    if ledger.is_file():
+        every = [json.loads(line) for line in ledger.read_text().splitlines()]
+        outcomes = Counter(str(row["outcome"]) for row in every)
+        by_outcome = ", ".join(f"{name} x{count}" for name, count in outcomes.most_common())
+        parts.append(
+            "### Every counted request of the phase\n\n"
+            f"`ledger.jsonl` lists {len(every)} requests, each with its time, model, outcome and "
+            f"duration (never a body or a key). {len(rows)} of them belong to the saved sessions "
+            f"above; the other {len(every) - len(rows)} are the live tests and the probes of the "
+            f"endpoint. By outcome: {by_outcome}.\n\n"
+            + table([""] + REQUEST_HEADER, [["all", *tally(every)]])
+        )
+    return "\n\n".join(parts) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -612,12 +806,17 @@ def main(argv: list[str] | None = None) -> int:
                 help="stop instead of starting a run when this many requests are counted",
             )
     commands.add_parser("serve")
+    summary = commands.add_parser("report")
+    summary.add_argument("--root", type=Path, default=ROOT / "results" / "real-test")
     browser = commands.add_parser("ui")
     browser.add_argument("--records", type=Path, required=True, help="the script's OUT folder")
     browser.add_argument("--pid", type=int, required=True, help="the backend pid `serve` printed")
     browser.add_argument("--bank", required=True, help="the throwaway bank `serve` printed")
     browser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "report":
+        print(report(args.root), end="")
+        return 0
     settings = Settings()
     if args.command == "serve":
         serve(settings)

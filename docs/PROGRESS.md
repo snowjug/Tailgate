@@ -678,3 +678,26 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   (`persistent_bank`, kept and never checked for deletion) as against a disposable `tg-test-` bank (deleted and checked). A dry run of
   both modes on the scripted agents (throwaway bank, deleted afterwards) completed with no console error. `make verify` passed: 414
   offline Python tests (was 413), 455 unit tests, 34 browser tests, 3 static-page tests.
+- 2026-12-17 19:05 UTC, **the real test is done and written up** (`docs/REAL_TEST.md`; the records and screenshots are under
+  `results/real-test/`, and every table in the write-up is the output of `python -m tailgate.realtest report` over them).
+  Four sessions with real Gemini and real Hindsight: through the API (three worlds with Memory ON, then Memory OFF), a
+  deliberately wrong key, through the UI with Playwright (the same four runs), and the Studio's Live story on the running demo,
+  on its persistent bank. All 10 runs completed with no recorded error; 3 of the 8 Memory ON runs left a failure unresolved (the
+  UI says "1 unresolved" and "Not a guarantee") and both Memory OFF runs fixed everything: single runs, not a benchmark, and
+  they say nothing about memory. The wrong key ended the run `failed` after one request with one clear message, the backend
+  kept answering, a scripted run completed after it, and the placeholder appeared nowhere. The Live story's ticket-booking
+  chapter recalled lessons from the persistent bank, which went from 14 to 18 verified lessons. *Requests*: 82 in the saved
+  sessions, 116 counted by the limiter in all (the other 34 are the probes and the live tests; every request is in
+  `results/real-test/ledger.jsonl`), of a budget of about 250. 24 of the 82 were 503 "high demand" on `gemini-3.5-flash-lite`
+  and none failed a run: after a first 503 the retry on the same model was answered 10 times, and 7 times the hand-over to
+  `gemini-3.1-flash-lite` was, every time. Answers took p50 4.139 s and p95 9.92 s, whole runs p50 54 s (n = 10), Hindsight
+  `recall` p50 0.671 s, `retain` 3.923 s, `reflect` 8.063 s. *Found*: no product bug in the sessions; on the way, the browser
+  script's Vault shots caught only the loading outline and the summary tool bounded a count by the clock (both fixed, see
+  above). No prompt and no JSON instruction was changed for Gemini, and the frozen Groq protocols are untouched (nothing under
+  `tailgate/agents/`, `tailgate/protocol.py` or the benchmark evidence changed since Phase 3, and both evidence folders still
+  validate). No real 429 was seen, so that handling is verified only against the stand-in.
+  *Docs*: README (a Gemini badge, the diagram, a tech-stack row, Getting started for both providers, the roadmap, a link),
+  ARCHITECTURE (a Providers section, the limiter, the modules), DEMO_SCRIPT (a real-model segment, walked in a real browser),
+  SCREENSHOTS (the Studio text and a section of real-model screenshots), and the two Studio screenshots regenerated with
+  `npm run capture` (the other thirteen differ from the committed ones in under 1% of their pixels, measured, so they were left
+  as they are). `make verify` passed: 415 offline Python tests (was 414), 455 unit tests, 34 browser tests, 3 static-page tests.

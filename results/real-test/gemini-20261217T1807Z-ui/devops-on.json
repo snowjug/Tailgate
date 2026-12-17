@@ -1,0 +1,1688 @@
+{
+  "id": "0f01fdc3f56540c684461000be11ee7c",
+  "created_at": "2026-12-17T18:09:17.481098+00:00",
+  "completed_at": "2026-12-17T18:10:11.034929+00:00",
+  "request": {
+    "decision": "Roll out a new release pipeline that deploys to a shared production environment.",
+    "objectives": "Keep environments, release records and artifacts consistent.",
+    "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+    "domain": "devops",
+    "memory": true,
+    "provider": "gemini",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": true,
+    "initial_plan": "baseline",
+    "protocol": "v1"
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-ENV-CLAIM",
+          "DO-STALE-LEASE"
+        ],
+        "hypothesis": "Concurrent pipeline execution without atomic environment claims and lease validation will cause state corruption and race conditions in shared production environments.",
+        "rationale": "Resource ownership and environment claims must be updated atomically under concurrency to prevent multiple pipelines from deploying simultaneously."
+      },
+      "results": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 pipelines hold the same environment lock (limit 1)"
+          ],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks and release state machines.",
+        "countermeasures": [
+          "atomic_environment_lock",
+          "release_state_machine"
+        ],
+        "rationale": "To satisfy the invariant that at most one pipeline holds an environment lock and ensure release and lease states agree without adding unnecessary cost, we preserve existing infrastructure and add atomic environment locks to prevent concurrent claims and release state machines to keep release states synchronized with lease lifetimes."
+      },
+      "regression": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks and release state machines.",
+        "countermeasures": [
+          "atomic_environment_lock",
+          "release_state_machine"
+        ],
+        "rationale": "To satisfy the invariant that at most one pipeline holds an environment lock and ensure release and lease states agree without adding unnecessary cost, we preserve existing infrastructure and add atomic environment locks to prevent concurrent claims and release state machines to keep release states synchronized with lease lifetimes."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-ENV-CLAIM",
+          "DO-STALE-LEASE"
+        ],
+        "hypothesis": "Without atomic environment ownership claims and lease-aware deployment validation, concurrent pipelines will violate environment exclusivity and apply stale deployments after lease expiration.",
+        "rationale": "Tests DO-ENV-CLAIM and DO-STALE-LEASE failed due to concurrent environment claims and deployments executing after lock leases expired. We preserve the existing countermeasures `atomic_environment_lock` and `release_state_machine` to ensure safe, serialized execution."
+      },
+      "results": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, and lease validation.",
+        "countermeasures": [
+          "atomic_environment_lock",
+          "release_state_machine",
+          "lease_validation"
+        ],
+        "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing infrastructure, retain the atomic environment locks and release state machines, and add lease validation to ensure lock validity is actively verified before deployment application."
+      },
+      "regression": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, and lease validation.",
+        "countermeasures": [
+          "atomic_environment_lock",
+          "release_state_machine",
+          "lease_validation"
+        ],
+        "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing infrastructure, retain the atomic environment locks and release state machines, and add lease validation to ensure lock validity is actively verified before deployment application."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-ENV-CLAIM",
+          "DO-STALE-LEASE"
+        ],
+        "hypothesis": "If atomic environment locks, release state machines, and lease validation are enforced together, then concurrent claims and stale lease deployments will be prevented by validating lock validity immediately before deployment application.",
+        "rationale": "To maintain environment and artifact consistency under concurrent pipeline executions without violating existing infrastructure constraints, we preserve the existing atomic environment locks and release state machines while adding lease validation to verify lock validity actively before applying deployments."
+      },
+      "results": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, lease validation, and compensating unpublish.",
+        "countermeasures": [
+          "atomic_environment_lock",
+          "release_state_machine",
+          "lease_validation",
+          "compensating_unpublish"
+        ],
+        "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing countermeasures, retain atomic environment locks, release state machines, and lease validation, and add compensating unpublish to automatically roll back the release when a lease expires."
+      },
+      "regression": [
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-17T18:09:19.131775+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "Roll out a new release pipeline that deploys to a shared production environment.",
+          "objectives": "Keep environments, release records and artifacts consistent.",
+          "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+          "domain": "devops",
+          "memory": true,
+          "provider": "gemini",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": true,
+          "initial_plan": "baseline",
+          "protocol": "v1"
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "memory_op",
+      "timestamp": "2026-12-17T18:09:28.687300+00:00",
+      "data": {
+        "op": "create_bank",
+        "source": "hindsight",
+        "bank": "tg-test-real-5f43d925",
+        "tags": [],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 1607,
+        "ok": true,
+        "error": null,
+        "detail": "missions, dispositions and observations configured; `verified-only` directive already present",
+        "query": "",
+        "at": "2026-12-17T18:09:19.131704+00:00",
+        "link": {
+          "step": "setup"
+        }
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "memory_op",
+      "timestamp": "2026-12-17T18:09:28.693066+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tg-test-real-5f43d925",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [
+          "EC-LOAD-TIMEOUT-f323261338",
+          "TK-CANCEL-BOOK-RACE-aa32a3015c",
+          "TK-DUP-ALLOCATION-0d2ba07173",
+          "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+          "EC-RESERVATION-EXPIRY-262cfd124f"
+        ],
+        "results": 15,
+        "latency_ms": 671,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 15 returned, 15 admitted by the verified-tag allowlist",
+        "query": "Roll out a new release pipeline that deploys to a shared production environment.",
+        "at": "2026-12-17T18:09:19.818116+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "memory_op",
+      "timestamp": "2026-12-17T18:09:28.703998+00:00",
+      "data": {
+        "op": "reflect",
+        "source": "hindsight",
+        "bank": "tg-test-real-5f43d925",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 8869,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`",
+        "query": "Roll out a new release pipeline that deploys to a shared production environment.",
+        "at": "2026-12-17T18:09:28.687244+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "recalled",
+      "timestamp": "2026-12-17T18:09:28.711672+00:00",
+      "data": {
+        "lessons": [
+          {
+            "id": "EC-LOAD-TIMEOUT-f323261338",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "No countermeasure has been verified to resolve the EC-LOAD-TIMEOUT failure. | When: 2026-12-17",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-f323261338",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred where 10,000 orders against a capacity of 1,000 resulted in a 90% timeout rate and 9,000 retries. | When: 2026-12-17 | The system failed to maintain the invariant of a timeout rate <= 1% and no retry storm.",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+            "domain": "ticketing",
+            "failure_class": "race",
+            "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+            "text": "Countermeasures verified for TK-CANCEL-BOOK-RACE include dedupe_events and state_transition_rules. | When: 2026-12-17",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-CANCEL-BOOK-RACE"
+          },
+          {
+            "id": "TK-DUP-ALLOCATION-0d2ba07173",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Verified countermeasures for TK-DUP-ALLOCATION include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17 | Where: ticketing domain",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-17",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified failure EC-RESERVATION-EXPIRY in ecommerce domain: payment was processed for an expired reservation, resulting in an oversell risk where the payment state was 'paid' despite the reservation being invalid. | When: 2026-12-17",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+            "domain": "ticketing",
+            "failure_class": "race",
+            "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+            "text": "Verified ticketing failure TK-CANCEL-BOOK-RACE occurred where seat ownership and active bookings became inconsistent, resulting in an invalid state. | When: 2026-12-17",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-CANCEL-BOOK-RACE"
+          },
+          {
+            "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+            "domain": "ticketing",
+            "failure_class": "race",
+            "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+            "text": "Lifecycle transitions and ownership updates must remain consistent under interleaving. | Domain-neutral lesson derived from TK-CANCEL-BOOK-RACE.",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-CANCEL-BOOK-RACE"
+          },
+          {
+            "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Synthetic ticketing failure TK-PAY-AFTER-EXPIRY occurred where a payment was accepted for an expired reservation, resulting in an invalid state where the payer held a unit despite the reservation being expired. | When: 2026-12-17 | The system failed to coordinate asynchronous payment completion with the lifecycle of the reserved resource.",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "TK-DUP-ALLOCATION-0d2ba07173",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Verified ticketing failure TK-DUP-ALLOCATION occurred where multiple bookings were made for the same seat, violating the invariant that at most one booking is allowed per seat. | When: 2026-12-17 | Where: ticketing domain | Concurrent allocation caused 4 bookings for 4 customers to be invalid.",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-f323261338",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from failure TK-PAY-AFTER-EXPIRY.",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "run_id": "62a147052f0643a39c4a2745195690d1",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "TK-DUP-ALLOCATION-0d2ba07173",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+            "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+            "test_id": "TK-DUP-ALLOCATION"
+          }
+        ],
+        "reflection": "New release pipelines for shared production environments must be designed to withstand verified failure modes identified in synthetic adversarial testing. The following hypotheses must be validated to ensure system stability:\n\n### 1. Capacity and Admission Control\nTo mitigate timeout-related failures (e.g., EC-LOAD-TIMEOUT), the pipeline must implement:\n*   **Admission Bounding**: Enforce strict demand limits aligned with sustainable processing capacity.\n\n### 2. Concurrency and Atomicity\nTo resolve race conditions and state inconsistencies (e.g., TK-DUP-ALLOCATION, TK-CANCEL-BOOK-RACE), the system must adopt:\n*   **Atomic Operations**: Ensure resource ownership updates are performed atomically.\n*   **State Transition Enforcement**: Apply strict rules to maintain lifecycle consistency.\n*   **Deduplication**: Implement event deduplication to prevent redundant concurrent processing.\n\n### 3. Asynchronous Lifecycle Coordination\nTo address lifecycle risks (e.g., EC-RESERVATION-EXPIRY, TK-PAY-AFTER-EXPIRY), the pipeline must verify:\n*   **Reservation Coordination**: Synchronize asynchronous payment completions with resource lifecycles to prevent overselling.\n*   **Verification Mechanisms**: Utilize idempotency keys, payment reconciliation, and rigorous reservation validation.\n\n### 4. Implementation Strategy\n*   **Atomic Updates**: Deploy `atomic_seat_updates` and `atomic_reservation_updates` to preserve system invariants.\n*   **Verification**: Validate all proposed countermeasures (`dedupe_events`, `idempotency_keys`, `payment_reconciliation`, `reservation_validation`, and `state_transition_rules`) within the target production context to confirm they effectively resolve the identified failure modes."
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "strategy",
+      "timestamp": "2026-12-17T18:09:28.720004+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "attack",
+      "timestamp": "2026-12-17T18:09:33.223681+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "DO-ENV-CLAIM",
+            "DO-STALE-LEASE"
+          ],
+          "hypothesis": "Concurrent pipeline execution without atomic environment claims and lease validation will cause state corruption and race conditions in shared production environments.",
+          "rationale": "Resource ownership and environment claims must be updated atomically under concurrency to prevent multiple pipelines from deploying simultaneously."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:33.243547+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 pipelines hold the same environment lock (limit 1)"
+          ],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:33.252014+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "revision",
+      "timestamp": "2026-12-17T18:09:42.743389+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks and release state machines.",
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "rationale": "To satisfy the invariant that at most one pipeline holds an environment lock and ensure release and lease states agree without adding unnecessary cost, we preserve existing infrastructure and add atomic environment locks to prevent concurrent claims and release state machines to keep release states synchronized with lease lifetimes."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "regression",
+      "timestamp": "2026-12-17T18:09:42.754316+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 2,
+              "stale_deploy_applied": true,
+              "rolled_back": false,
+              "release_state": "deployed",
+              "valid": false
+            },
+            "violations": [
+              "2 pipelines deploy to the same environment (limit 1)",
+              "the deploy applied its release after its lock lease expired",
+              "the deploy that outlived its lock lease was never rolled back",
+              "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+            ],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "attack",
+      "timestamp": "2026-12-17T18:09:44.240739+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "DO-ENV-CLAIM",
+            "DO-STALE-LEASE"
+          ],
+          "hypothesis": "Without atomic environment ownership claims and lease-aware deployment validation, concurrent pipelines will violate environment exclusivity and apply stale deployments after lease expiration.",
+          "rationale": "Tests DO-ENV-CLAIM and DO-STALE-LEASE failed due to concurrent environment claims and deployments executing after lock leases expired. We preserve the existing countermeasures `atomic_environment_lock` and `release_state_machine` to ensure safe, serialized execution."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:44.248933+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:44.255993+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "revision",
+      "timestamp": "2026-12-17T18:09:51.172945+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, and lease validation.",
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine",
+            "lease_validation"
+          ],
+          "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing infrastructure, retain the atomic environment locks and release state machines, and add lease validation to ensure lock validity is actively verified before deployment application."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "regression",
+      "timestamp": "2026-12-17T18:09:51.179134+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 1,
+              "stale_deploy_applied": false,
+              "rolled_back": false,
+              "release_state": "deployed",
+              "valid": false
+            },
+            "violations": [
+              "the deploy that outlived its lock lease was never rolled back",
+              "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+            ],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "attack",
+      "timestamp": "2026-12-17T18:09:58.483727+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "DO-ENV-CLAIM",
+            "DO-STALE-LEASE"
+          ],
+          "hypothesis": "If atomic environment locks, release state machines, and lease validation are enforced together, then concurrent claims and stale lease deployments will be prevented by validating lock validity immediately before deployment application.",
+          "rationale": "To maintain environment and artifact consistency under concurrent pipeline executions without violating existing infrastructure constraints, we preserve the existing atomic environment locks and release state machines while adding lease validation to verify lock validity actively before applying deployments."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:58.489847+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 18,
+      "kind": "test_result",
+      "timestamp": "2026-12-17T18:09:58.498228+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 19,
+      "kind": "revision",
+      "timestamp": "2026-12-17T18:10:01.245348+00:00",
+      "data": {
+        "round": 3,
+        "plan": {
+          "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, lease validation, and compensating unpublish.",
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine",
+            "lease_validation",
+            "compensating_unpublish"
+          ],
+          "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing countermeasures, retain atomic environment locks, release state machines, and lease validation, and add compensating unpublish to automatically roll back the release when a lease expires."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 20,
+      "kind": "regression",
+      "timestamp": "2026-12-17T18:10:01.253428+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 1,
+              "stale_deploy_applied": false,
+              "rolled_back": false,
+              "release_state": "deployed",
+              "valid": false
+            },
+            "violations": [
+              "the deploy that outlived its lock lease was never rolled back",
+              "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+            ],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 21,
+      "kind": "memory_op",
+      "timestamp": "2026-12-17T18:10:06.327623+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-test-real-5f43d925",
+        "tags": [
+          "verified",
+          "devops",
+          "concurrent-allocation"
+        ],
+        "document_ids": [
+          "DO-ENV-CLAIM-94d1afc4ee"
+        ],
+        "results": null,
+        "latency_ms": 5064,
+        "ok": true,
+        "error": null,
+        "detail": "verified DO-ENV-CLAIM failure, seed 42; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-17T18:10:06.327560+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "DO-ENV-CLAIM",
+          "experience_id": "DO-ENV-CLAIM-94d1afc4ee"
+        }
+      }
+    },
+    {
+      "sequence": 22,
+      "kind": "retained",
+      "timestamp": "2026-12-17T18:10:06.341688+00:00",
+      "data": {
+        "experience_id": "DO-ENV-CLAIM-94d1afc4ee",
+        "test_id": "DO-ENV-CLAIM"
+      }
+    },
+    {
+      "sequence": 23,
+      "kind": "memory_op",
+      "timestamp": "2026-12-17T18:10:11.019582+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-test-real-5f43d925",
+        "tags": [
+          "verified",
+          "devops",
+          "async-payment-after-reservation-expiry"
+        ],
+        "document_ids": [
+          "DO-STALE-LEASE-d55af4be7f"
+        ],
+        "results": null,
+        "latency_ms": 4669,
+        "ok": true,
+        "error": null,
+        "detail": "verified DO-STALE-LEASE failure, seed 42; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-17T18:10:11.019519+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "DO-STALE-LEASE",
+          "experience_id": "DO-STALE-LEASE-d55af4be7f"
+        }
+      }
+    },
+    {
+      "sequence": 24,
+      "kind": "retained",
+      "timestamp": "2026-12-17T18:10:11.026975+00:00",
+      "data": {
+        "experience_id": "DO-STALE-LEASE-d55af4be7f",
+        "test_id": "DO-STALE-LEASE"
+      }
+    },
+    {
+      "sequence": 25,
+      "kind": "completed",
+      "timestamp": "2026-12-17T18:10:11.034954+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "DO-ENV-CLAIM",
+            "DO-STALE-LEASE"
+          ],
+          "unresolved": [
+            "DO-STALE-LEASE"
+          ],
+          "untested": [
+            "DO-RETRIED-JOB",
+            "DO-ARTIFACT-NO-RECORD",
+            "DO-ROLLBACK-RACE"
+          ],
+          "countermeasures": [
+            "atomic_environment_lock",
+            "release_state_machine",
+            "lease_validation",
+            "compensating_unpublish"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [
+    {
+      "id": "EC-LOAD-TIMEOUT-f323261338",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "No countermeasure has been verified to resolve the EC-LOAD-TIMEOUT failure. | When: 2026-12-17",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-f323261338",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred where 10,000 orders against a capacity of 1,000 resulted in a 90% timeout rate and 9,000 retries. | When: 2026-12-17 | The system failed to maintain the invariant of a timeout rate <= 1% and no retry storm.",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+      "domain": "ticketing",
+      "failure_class": "race",
+      "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+      "text": "Countermeasures verified for TK-CANCEL-BOOK-RACE include dedupe_events and state_transition_rules. | When: 2026-12-17",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-CANCEL-BOOK-RACE"
+    },
+    {
+      "id": "TK-DUP-ALLOCATION-0d2ba07173",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Verified countermeasures for TK-DUP-ALLOCATION include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17 | Where: ticketing domain",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-17",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified failure EC-RESERVATION-EXPIRY in ecommerce domain: payment was processed for an expired reservation, resulting in an oversell risk where the payment state was 'paid' despite the reservation being invalid. | When: 2026-12-17",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+      "domain": "ticketing",
+      "failure_class": "race",
+      "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+      "text": "Verified ticketing failure TK-CANCEL-BOOK-RACE occurred where seat ownership and active bookings became inconsistent, resulting in an invalid state. | When: 2026-12-17",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-CANCEL-BOOK-RACE"
+    },
+    {
+      "id": "TK-CANCEL-BOOK-RACE-aa32a3015c",
+      "domain": "ticketing",
+      "failure_class": "race",
+      "lesson": "Lifecycle transitions and ownership updates must remain consistent under interleaving.",
+      "text": "Lifecycle transitions and ownership updates must remain consistent under interleaving. | Domain-neutral lesson derived from TK-CANCEL-BOOK-RACE.",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-CANCEL-BOOK-RACE"
+    },
+    {
+      "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Synthetic ticketing failure TK-PAY-AFTER-EXPIRY occurred where a payment was accepted for an expired reservation, resulting in an invalid state where the payer held a unit despite the reservation being expired. | When: 2026-12-17 | The system failed to coordinate asynchronous payment completion with the lifecycle of the reserved resource.",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "TK-DUP-ALLOCATION-0d2ba07173",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Verified ticketing failure TK-DUP-ALLOCATION occurred where multiple bookings were made for the same seat, violating the invariant that at most one booking is allowed per seat. | When: 2026-12-17 | Where: ticketing domain | Concurrent allocation caused 4 bookings for 4 customers to be invalid.",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-f323261338",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from failure TK-PAY-AFTER-EXPIRY.",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "run_id": "62a147052f0643a39c4a2745195690d1",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "TK-DUP-ALLOCATION-0d2ba07173",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+      "run_id": "8a06c15456fe40f192ef3c5ae9c4b2a8",
+      "test_id": "TK-DUP-ALLOCATION"
+    }
+  ],
+  "reflection": "New release pipelines for shared production environments must be designed to withstand verified failure modes identified in synthetic adversarial testing. The following hypotheses must be validated to ensure system stability:\n\n### 1. Capacity and Admission Control\nTo mitigate timeout-related failures (e.g., EC-LOAD-TIMEOUT), the pipeline must implement:\n*   **Admission Bounding**: Enforce strict demand limits aligned with sustainable processing capacity.\n\n### 2. Concurrency and Atomicity\nTo resolve race conditions and state inconsistencies (e.g., TK-DUP-ALLOCATION, TK-CANCEL-BOOK-RACE), the system must adopt:\n*   **Atomic Operations**: Ensure resource ownership updates are performed atomically.\n*   **State Transition Enforcement**: Apply strict rules to maintain lifecycle consistency.\n*   **Deduplication**: Implement event deduplication to prevent redundant concurrent processing.\n\n### 3. Asynchronous Lifecycle Coordination\nTo address lifecycle risks (e.g., EC-RESERVATION-EXPIRY, TK-PAY-AFTER-EXPIRY), the pipeline must verify:\n*   **Reservation Coordination**: Synchronize asynchronous payment completions with resource lifecycles to prevent overselling.\n*   **Verification Mechanisms**: Utilize idempotency keys, payment reconciliation, and rigorous reservation validation.\n\n### 4. Implementation Strategy\n*   **Atomic Updates**: Deploy `atomic_seat_updates` and `atomic_reservation_updates` to preserve system invariants.\n*   **Verification**: Validate all proposed countermeasures (`dedupe_events`, `idempotency_keys`, `payment_reconciliation`, `reservation_validation`, and `state_transition_rules`) within the target production context to confirm they effectively resolve the identified failure modes.",
+  "retained": [
+    "DO-ENV-CLAIM-94d1afc4ee",
+    "DO-STALE-LEASE-d55af4be7f"
+  ],
+  "final_regression": [
+    {
+      "test_id": "DO-ENV-CLAIM",
+      "domain": "devops",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one pipeline holds an environment lock",
+      "evidence": {
+        "pipelines": 4,
+        "lock_holders": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1113: pipeline 1 reads the environment lock as free",
+        "0.1113: pipeline 2 reads the environment lock as free",
+        "0.1113: pipeline 3 reads the environment lock as free",
+        "0.1113: pipeline 4 reads the environment lock as free",
+        "1.1113: pipeline 1 tries to claim the environment",
+        "1.1113: pipeline 2 tries to claim the environment",
+        "1.1113: pipeline 3 tries to claim the environment",
+        "1.1113: pipeline 4 tries to claim the environment"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "DO-STALE-LEASE",
+      "domain": "devops",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": false,
+      "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+      "evidence": {
+        "missed_renewals": 1,
+        "environment_owners": 1,
+        "stale_deploy_applied": false,
+        "rolled_back": false,
+        "release_state": "deployed",
+        "valid": false
+      },
+      "violations": [
+        "the deploy that outlived its lock lease was never rolled back",
+        "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+      ],
+      "trace": [
+        "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+        "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+        "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+        "2.3810: pipeline 2 acquires the environment and deploys its own release",
+        "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+        "3.2654: the runner of pipeline 1 reports its release as deployed"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Roll out a new release pipeline that deploys to a shared production environment, hardened with atomic environment locks, release state machines, lease validation, and compensating unpublish.",
+    "countermeasures": [
+      "atomic_environment_lock",
+      "release_state_machine",
+      "lease_validation",
+      "compensating_unpublish"
+    ],
+    "rationale": "To repair the violation where a deploy applied after its lock lease expired and remained in a 'deployed' state without being rolled back, we preserve existing countermeasures, retain atomic environment locks, release state machines, and lease validation, and add compensating unpublish to automatically roll back the release when a lease expires."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "DO-ENV-CLAIM",
+      "DO-STALE-LEASE"
+    ],
+    "unresolved": [
+      "DO-STALE-LEASE"
+    ],
+    "untested": [
+      "DO-RETRIED-JOB",
+      "DO-ARTIFACT-NO-RECORD",
+      "DO-ROLLBACK-RACE"
+    ],
+    "countermeasures": [
+      "atomic_environment_lock",
+      "release_state_machine",
+      "lease_validation",
+      "compensating_unpublish"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  }
+}

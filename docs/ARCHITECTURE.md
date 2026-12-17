@@ -15,8 +15,10 @@ flowchart LR
   R --> H[Historian: replay-validated proof]
   H --> M[(Hindsight verified-only bank)]
   M --> N
-  P[Pacer: free-tier quota] --> S
+  P[Pacer: Groq free-tier quota] --> S
   P --> N
+  Q[Limiter: Gemini request caps] --> S
+  Q --> N
   O --> DB[(SQLite run and event snapshots)]
   O --> W[Swarm: hypothetical consequences only]
   B[Paired benchmark] --> O
@@ -26,7 +28,7 @@ flowchart LR
 ## Trust boundaries
 
 - `Decision`, role JSON, `TestResult`, `Run`, and `VerifiedExperience` use pydantic.
-  The Groq client classifies failures: transient errors back off (honouring `Retry-After`),
+  The provider clients (Groq and Gemini, which share one OpenAI-compatible base) classify failures: transient errors back off (honouring `Retry-After`),
   rate limits are waited out by the pacer (the interactive API sleeps through a short wait and shows it
   as a `waiting` event; a wait it will not sleep through pauses the run, `interrupted` with a `paused`
   event, and the run resumes from its saved record), invalid or schema-violating JSON gets up to two
@@ -66,13 +68,14 @@ flowchart LR
 |---|---|
 | `config.py` | `.env`/environment settings; redacted secrets |
 | `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence |
-| `llm/`, `agents/` | Provider resilience, quota pacing, compact validated role contracts |
+| `llm/`, `agents/` | Provider resilience (a shared client, Groq and Gemini on top of it), quota pacing and request limiting, compact validated role contracts |
 | `orchestrator.py` | Round budget, early convergence, resume from recorded rounds, event history |
 | `memory/` | Real Hindsight, no-memory arm, explicitly scripted test fixture |
 | `store.py` | SQLite snapshots; bound-parameter queries; restart interruption |
 | `benchmark.py` | Paired experiments, raw records, metrics, README evidence gate |
 | `api.py` | Local API with bounded workers and persisted resumable SSE |
 | `demo.py` | Owns demo child processes; readiness and graceful shutdown |
+| `realtest.py` | The real end-to-end test and its summary tables; spends real requests, so it is not part of `make verify` |
 | `frontend/` | Typed views; React Flow graphs; motion; bundled recorded replay |
 
 SQLite connections are per operation and use WAL; mutable state is scoped to an
@@ -81,6 +84,18 @@ queued/running work interrupted rather than pretending it can resume an in-fligh
 model call; `POST /api/runs/{id}/resume` continues such a run from its saved record: finished rounds are
 kept and the interrupted round is played again. SSE can reconnect or replay independently of the original worker.
 The demo API is not authenticated: use it locally, not as a public service.
+
+## Providers
+
+`llm/compat.py` holds the shared client (retries, repair prompts, model fallback, redaction); `groq.py` and `gemini.py` only
+say what differs. Groq is paced by `Pacer` against its free-tier limits, and its request bytes are pinned by
+`tests/test_wire_golden.py`, so the frozen benchmark protocols cannot drift. Gemini has no free-tier pacer: `llm/limiter.py`
+keeps this app's own caps (`GEMINI_RPM`, `GEMINI_DAILY_CAP`) in one JSON state file behind a file lock, plus a ledger of every
+request (model, status, duration; never a body or a key), so the API, a story recording and a second backend spend from one
+budget. The Gemini client merges the two system messages into one (the endpoint passes only one to the model), never sends
+`seed`, times out after 30 s, hands over to the next model after two failed attempts, and ends a run at once with one message
+when the key is rejected. A run never falls back to another provider, and benchmarks stay Groq-only. How it behaved against
+the real endpoint is in [REAL_TEST.md](REAL_TEST.md).
 
 ## DevOps domain
 
@@ -145,7 +160,8 @@ The same two chapters were also recorded once with a real model
 (`python -m tailgate.story --provider groq --out results/story-real`, a single run that
 spends free-tier requests and writes nothing unless both runs complete); the app finds
 that folder with a glob, so it builds and offers no **Real run** button until it is
-committed, and labels it both recorded and a real model.
+committed, and labels it both recorded and a real model. A real run with Gemini is not a recording: its records, request
+counts and screenshots are under `results/real-test/` and described in [REAL_TEST.md](REAL_TEST.md).
 Replay advances the persisted events, revealing each completed round and the
 final report only at the corresponding event. It makes no network requests to
 generate a scenario. The replay Memory Vault shows the recorded lessons and the

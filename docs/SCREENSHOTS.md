@@ -17,9 +17,12 @@ the recording carries `RECORDED`.
 ![Decision Studio](screenshots/decision-studio.png)
 
 Pick a world (E-commerce, Ticket booking or DevOps; the number is how many Verifier tests it has), write or keep the
-decision, choose scripted or real agents, Memory on or off, and launch. The three dots say whether the backend, Memory and
-the real model are available. **Recorded demo** replays the two-chapter story offline and **Live story** runs it live;
-the strip underneath is the loop: plan, attack, prove, fix, learn, reuse.
+decision, choose scripted or real agents, Memory on or off, and launch. **Real model** names the provider and its model
+(here Gemini, `gemini-3.5-flash-lite`), and with both keys configured a small Gemini | Groq choice appears beside it; the
+ring at the top counts what is left of the app's own request cap. The three dots say whether the backend, Memory and
+the real model are available. **Recorded demo** replays the two-chapter story offline, **Real run** replays the recorded run
+of a real model, and **Live story** runs the story live; the strip underneath is the loop: plan, attack, prove, fix, learn,
+reuse.
 
 ## Simulation Arena
 
@@ -88,6 +91,28 @@ above it states the result as measured, and a metric the benchmark could not mea
 While no validated run exists the Lab says so, and a benchmark that is still running or incomplete is listed beside the
 validated one and labelled incomplete wherever its numbers appear. Scripted and mock runs never fill it. Analyses:
 [BENCHMARK.md](BENCHMARK.md) for v1 and [BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result) for v2.
+
+## A live run with a real model
+
+These are not produced by `npm run capture`. They are 1280×720 JPEGs from the real-model test (a real Gemini run, real
+Hindsight memory, shot by Playwright; [REAL_TEST.md](REAL_TEST.md) has the numbers and what failed), kept with the records
+they show under `results/real-test/`. Each is one run, not a benchmark.
+
+![The Arena at the end of a real-model ticket-booking run](../results/real-test/gemini-20261217T1833Z-demo-story/screens/story-4-arena-done.jpg)
+
+The Live story on the running demo, second chapter: the real model has revised the plan to v2, the Verifier passes all of
+its executed checks, and the chip on Nemesis says it started from lessons recalled from the persistent bank. The **Real
+model** badge replaces the scripted one.
+
+![A real run that left a failure unresolved](../results/real-test/gemini-20261217T1807Z-ui/screens/ecommerce-on-4-battle.jpg)
+
+The same Battle Room for a real run that never fixed one check: "1 unresolved" and "Not a guarantee", with **Swarm off**
+(a real provider skips the Swarm narration). The model's plan is the honest outcome of what it did, not an error.
+
+![The Memory Vault on the persistent bank after the story](../results/real-test/gemini-20261217T1833Z-demo-story/screens/story-6-vault.jpg)
+
+The Vault live, on the demo's persistent bank `tailgate` (**LIVE**, not a recording): 18 verified lessons, 28 observations and
+the Memory activity of the run that was just played, with each Hindsight call timed.
 
 ## Mobile
 

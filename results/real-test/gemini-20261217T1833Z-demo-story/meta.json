@@ -1,0 +1,238 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "provider": "gemini",
+  "model_chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest"
+  ],
+  "caps": {
+    "rpm": 20,
+    "daily": 400
+  },
+  "code": {
+    "git_revision": "496f824aa4992b1a5034eb0f24424331b2c4a163",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "driver": "a real browser (Playwright, 1280 x 720) through the Decision Studio",
+  "date": "2026-12-17T18:33:46.641522+00:00",
+  "persistent_bank": "tailgate",
+  "requests_outside_runs": 0,
+  "requests": 12,
+  "request_seconds": {
+    "n": 12,
+    "min": 1.842,
+    "p50": 2.865,
+    "p95": 8.013,
+    "max": 8.013
+  },
+  "answer_seconds": {
+    "n": 10,
+    "min": 1.842,
+    "p50": 2.865,
+    "p95": 8.013,
+    "max": 8.013
+  },
+  "runs": [
+    {
+      "name": "story-1-ecommerce",
+      "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+      "domain": "ecommerce",
+      "memory": true,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 57.0,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 7,
+      "ledger": [
+        {
+          "at": "2026-12-17T18:33:59.909+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.004
+        },
+        {
+          "at": "2026-12-17T18:34:03.003+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.84
+        },
+        {
+          "at": "2026-12-17T18:34:08.736+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.357
+        },
+        {
+          "at": "2026-12-17T18:34:14.406+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.454
+        },
+        {
+          "at": "2026-12-17T18:34:16.820+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.181
+        },
+        {
+          "at": "2026-12-17T18:34:22.464+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 5.413
+        },
+        {
+          "at": "2026-12-17T18:34:31.479+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 8.013
+        }
+      ],
+      "attempts": {
+        "200": 6,
+        "503": 1
+      },
+      "request_seconds": {
+        "n": 7,
+        "min": 2.004,
+        "p50": 5.357,
+        "p95": 8.013,
+        "max": 8.013
+      },
+      "answer_seconds": {
+        "n": 6,
+        "min": 2.004,
+        "p50": 2.84,
+        "p95": 8.013,
+        "max": 8.013
+      },
+      "memory_calls": 5,
+      "memory_seconds": {
+        "n": 5,
+        "min": 1.273,
+        "p50": 3.504,
+        "p95": 8.241,
+        "max": 8.241
+      },
+      "discovered": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "unresolved": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "untested": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "retained": 2,
+      "ui": {
+        "status_line": "Waiting for the backend to start the run",
+        "console_errors": [],
+        "screenshots": [
+          "story-1-studio.jpg",
+          "story-2-arena-first-run-working.jpg",
+          "story-3-arena-first-run-done.jpg"
+        ]
+      }
+    },
+    {
+      "name": "story-2-ticketing",
+      "run_id": "7800cdca7ee749bf87678871fa1bad92",
+      "domain": "ticketing",
+      "memory": true,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 41.0,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 5,
+      "ledger": [
+        {
+          "at": "2026-12-17T18:35:05.019+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 4.139
+        },
+        {
+          "at": "2026-12-17T18:35:06.894+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.842
+        },
+        {
+          "at": "2026-12-17T18:35:09.331+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 2.42
+        },
+        {
+          "at": "2026-12-17T18:35:13.197+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.865
+        },
+        {
+          "at": "2026-12-17T18:35:16.391+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 3.157
+        }
+      ],
+      "attempts": {
+        "200": 4,
+        "503": 1
+      },
+      "request_seconds": {
+        "n": 5,
+        "min": 1.842,
+        "p50": 2.865,
+        "p95": 4.139,
+        "max": 4.139
+      },
+      "answer_seconds": {
+        "n": 4,
+        "min": 1.842,
+        "p50": 2.865,
+        "p95": 4.139,
+        "max": 4.139
+      },
+      "memory_calls": 5,
+      "memory_seconds": {
+        "n": 5,
+        "min": 1.869,
+        "p50": 3.594,
+        "p95": 12.132,
+        "max": 12.132
+      },
+      "discovered": [
+        "TK-DUP-ALLOCATION",
+        "TK-PAY-AFTER-EXPIRY"
+      ],
+      "unresolved": [],
+      "untested": [
+        "TK-PAID-NO-SEAT"
+      ],
+      "retained": 2,
+      "ui": {
+        "status_line": "Run complete \u00b7 plan v2 passes 4 of 4 executed checks",
+        "console_errors": [],
+        "screenshots": [
+          "story-4-arena-done.jpg",
+          "story-5-battle.jpg",
+          "story-6-vault.jpg"
+        ]
+      }
+    }
+  ]
+}

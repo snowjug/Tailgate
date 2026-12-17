@@ -1,0 +1,116 @@
+{"at": "2026-12-17T16:43:23.082+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 7.942}
+{"at": "2026-12-17T16:43:32.408+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.529}
+{"at": "2026-12-17T16:43:43.555+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.979}
+{"at": "2026-12-17T16:45:31.441+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 67.92}
+{"at": "2026-12-17T16:45:40.463+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.274}
+{"at": "2026-12-17T16:45:46.033+00:00", "model": "gemini-flash-lite-latest", "outcome": 200, "seconds": 5.569}
+{"at": "2026-12-17T16:45:55.627+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 3.46}
+{"at": "2026-12-17T16:46:01.705+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 6.077}
+{"at": "2026-12-17T16:46:16.730+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.801}
+{"at": "2026-12-17T16:46:16.839+00:00", "model": "gemini-3.1-flash-lite", "outcome": 400, "seconds": 0.108}
+{"at": "2026-12-17T16:46:22.186+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 5.346}
+{"at": "2026-12-17T16:46:27.618+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 5.431}
+{"at": "2026-12-17T16:46:29.277+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.659}
+{"at": "2026-12-17T16:46:42.705+00:00", "model": "gemini-3.1-flash-lite", "outcome": 400, "seconds": 0.424}
+{"at": "2026-12-17T16:46:42.876+00:00", "model": "gemini-9.9-does-not-exist", "outcome": 404, "seconds": 0.171}
+{"at": "2026-12-17T16:46:43.032+00:00", "model": "gemini-2.5-flash", "outcome": 404, "seconds": 0.155}
+{"at": "2026-12-17T17:01:14.458+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 9.575}
+{"at": "2026-12-17T17:01:42.702+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 28.225}
+{"at": "2026-12-17T17:01:52.566+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 8.863}
+{"at": "2026-12-17T17:01:52.729+00:00", "model": "gemini-9.9-does-not-exist", "outcome": 404, "seconds": 0.14}
+{"at": "2026-12-17T17:01:52.849+00:00", "model": "gemini-3.5-flash-lite", "outcome": 400, "seconds": 0.092}
+{"at": "2026-12-17T17:01:53.015+00:00", "model": "gemini-3.5-flash-lite", "outcome": 400, "seconds": 0.0}
+{"at": "2026-12-17T17:02:57.603+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 51.565}
+{"at": "2026-12-17T17:03:57.640+00:00", "model": "gemini-3.1-flash-lite", "outcome": "ReadTimeout", "seconds": 60.02}
+{"at": "2026-12-17T17:04:00.349+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.707}
+{"at": "2026-12-17T17:04:05.293+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.917}
+{"at": "2026-12-17T17:04:06.364+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.01}
+{"at": "2026-12-17T17:04:07.456+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.074}
+{"at": "2026-12-17T17:04:08.863+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.389}
+{"at": "2026-12-17T17:04:09.966+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.082}
+{"at": "2026-12-17T17:04:12.177+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.21}
+{"at": "2026-12-17T17:04:15.076+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 0.898}
+{"at": "2026-12-17T17:05:15.165+00:00", "model": "gemini-3.1-flash-lite", "outcome": "ReadTimeout", "seconds": 60.062}
+{"at": "2026-12-17T17:05:17.438+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.272}
+{"at": "2026-12-17T18:01:24.715+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 9.92, "pid": 224386}
+{"at": "2026-12-17T18:01:29.645+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.785, "pid": 224386}
+{"at": "2026-12-17T18:01:30.788+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.005, "pid": 224386}
+{"at": "2026-12-17T18:01:37.349+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.56, "pid": 224386}
+{"at": "2026-12-17T18:01:42.904+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.443, "pid": 224386}
+{"at": "2026-12-17T18:01:43.874+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.833, "pid": 224386}
+{"at": "2026-12-17T18:01:45.778+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.903, "pid": 224386}
+{"at": "2026-12-17T18:01:47.325+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.546, "pid": 224386}
+{"at": "2026-12-17T18:01:48.055+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.641, "pid": 224386}
+{"at": "2026-12-17T18:01:50.838+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.782, "pid": 224386}
+{"at": "2026-12-17T18:02:15.405+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.487, "pid": 224386}
+{"at": "2026-12-17T18:02:20.311+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 4.891, "pid": 224386}
+{"at": "2026-12-17T18:02:22.275+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.963, "pid": 224386}
+{"at": "2026-12-17T18:02:30.784+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 8.508, "pid": 224386}
+{"at": "2026-12-17T18:02:41.434+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 10.638, "pid": 224386}
+{"at": "2026-12-17T18:02:42.537+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.081, "pid": 224386}
+{"at": "2026-12-17T18:02:49.467+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 5.929, "pid": 224386}
+{"at": "2026-12-17T18:02:52.060+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 2.592, "pid": 224386}
+{"at": "2026-12-17T18:02:53.650+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.572, "pid": 224386}
+{"at": "2026-12-17T18:03:00.526+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.875, "pid": 224386}
+{"at": "2026-12-17T18:03:46.432+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 21.551, "pid": 224386}
+{"at": "2026-12-17T18:03:47.302+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.855, "pid": 224386}
+{"at": "2026-12-17T18:03:49.399+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.095, "pid": 224386}
+{"at": "2026-12-17T18:03:50.868+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.467, "pid": 224386}
+{"at": "2026-12-17T18:03:51.733+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.853, "pid": 224386}
+{"at": "2026-12-17T18:03:58.542+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.808, "pid": 224386}
+{"at": "2026-12-17T18:04:02.457+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.894, "pid": 224386}
+{"at": "2026-12-17T18:04:07.525+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.053, "pid": 224386}
+{"at": "2026-12-17T18:04:17.540+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.158, "pid": 224386}
+{"at": "2026-12-17T18:04:22.324+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.66, "pid": 224386}
+{"at": "2026-12-17T18:04:24.152+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.751, "pid": 224386}
+{"at": "2026-12-17T18:04:31.910+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 7.615, "pid": 224386}
+{"at": "2026-12-17T18:04:33.467+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.474, "pid": 224386}
+{"at": "2026-12-17T18:04:34.850+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.25, "pid": 224386}
+{"at": "2026-12-17T18:06:18.922+00:00", "model": "gemini-3.5-flash-lite", "outcome": 400, "seconds": 0.388, "pid": 224581}
+{"at": "2026-12-17T18:07:17.680+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.622, "pid": 224612}
+{"at": "2026-12-17T18:07:23.343+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 5.319, "pid": 224612}
+{"at": "2026-12-17T18:07:25.494+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.15, "pid": 224612}
+{"at": "2026-12-17T18:07:26.465+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 0.953, "pid": 224612}
+{"at": "2026-12-17T18:07:34.340+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 7.577, "pid": 224612}
+{"at": "2026-12-17T18:07:39.939+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.067, "pid": 224612}
+{"at": "2026-12-17T18:07:41.217+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.922, "pid": 224612}
+{"at": "2026-12-17T18:07:48.014+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.795, "pid": 224612}
+{"at": "2026-12-17T18:07:52.685+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.425, "pid": 224612}
+{"at": "2026-12-17T18:08:28.299+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.079, "pid": 224612}
+{"at": "2026-12-17T18:08:31.256+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.946, "pid": 224612}
+{"at": "2026-12-17T18:08:38.201+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 6.921, "pid": 224612}
+{"at": "2026-12-17T18:08:41.006+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.789, "pid": 224612}
+{"at": "2026-12-17T18:08:41.644+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 0.6, "pid": 224612}
+{"at": "2026-12-17T18:08:45.852+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 3.205, "pid": 224612}
+{"at": "2026-12-17T18:08:47.154+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 1.3, "pid": 224612}
+{"at": "2026-12-17T18:08:51.397+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.22, "pid": 224612}
+{"at": "2026-12-17T18:08:55.533+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.108, "pid": 224612}
+{"at": "2026-12-17T18:09:33.223+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.498, "pid": 224612}
+{"at": "2026-12-17T18:09:34.514+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.254, "pid": 224612}
+{"at": "2026-12-17T18:09:42.743+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 7.226, "pid": 224612}
+{"at": "2026-12-17T18:09:44.240+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.476, "pid": 224612}
+{"at": "2026-12-17T18:09:51.172+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 6.906, "pid": 224612}
+{"at": "2026-12-17T18:09:53.919+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 2.729, "pid": 224612}
+{"at": "2026-12-17T18:09:58.483+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.563, "pid": 224612}
+{"at": "2026-12-17T18:10:01.245+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.741, "pid": 224612}
+{"at": "2026-12-17T18:10:23.011+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.903, "pid": 224612}
+{"at": "2026-12-17T18:10:24.664+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.343, "pid": 224612}
+{"at": "2026-12-17T18:10:26.723+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 1.058, "pid": 224612}
+{"at": "2026-12-17T18:10:29.089+00:00", "model": "gemini-3.1-flash-lite", "outcome": 200, "seconds": 2.364, "pid": 224612}
+{"at": "2026-12-17T18:10:31.270+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.63, "pid": 224612}
+{"at": "2026-12-17T18:10:35.780+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.214, "pid": 224612}
+{"at": "2026-12-17T18:10:39.913+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.65, "pid": 224612}
+{"at": "2026-12-17T18:10:45.651+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.734, "pid": 224612}
+{"at": "2026-12-17T18:10:55.819+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 9.722, "pid": 224612}
+{"at": "2026-12-17T18:33:59.909+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.004, "pid": 228051}
+{"at": "2026-12-17T18:34:03.003+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.84, "pid": 228051}
+{"at": "2026-12-17T18:34:08.736+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.357, "pid": 228051}
+{"at": "2026-12-17T18:34:14.406+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 5.454, "pid": 228051}
+{"at": "2026-12-17T18:34:16.820+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.181, "pid": 228051}
+{"at": "2026-12-17T18:34:22.464+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 5.413, "pid": 228051}
+{"at": "2026-12-17T18:34:31.479+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 8.013, "pid": 228051}
+{"at": "2026-12-17T18:35:05.019+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 4.139, "pid": 228051}
+{"at": "2026-12-17T18:35:06.894+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 1.842, "pid": 228051}
+{"at": "2026-12-17T18:35:09.331+00:00", "model": "gemini-3.5-flash-lite", "outcome": 503, "seconds": 2.42, "pid": 228051}
+{"at": "2026-12-17T18:35:13.197+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 2.865, "pid": 228051}
+{"at": "2026-12-17T18:35:16.391+00:00", "model": "gemini-3.5-flash-lite", "outcome": 200, "seconds": 3.157, "pid": 228051}

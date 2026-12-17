@@ -28,6 +28,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 <img alt="Python" src="https://img.shields.io/badge/Python-test_harness-3776AB?style=flat-square&logo=python&logoColor=white">
 <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-orchestration-009688?style=flat-square&logo=fastapi&logoColor=white">
 <img alt="Groq" src="https://img.shields.io/badge/Groq-LLM_inference-F55036?style=flat-square">
+<img alt="Gemini" src="https://img.shields.io/badge/Gemini-live_runs-4285F4?style=flat-square">
 <img alt="GPT-OSS-120B" src="https://img.shields.io/badge/GPT--OSS--120B-agent_reasoning-10A37F?style=flat-square">
 <img alt="Hindsight Cloud" src="https://img.shields.io/badge/Hindsight_Cloud-experiential_memory-8B5CF6?style=flat-square">
 <img alt="SQLite and JSON" src="https://img.shields.io/badge/SQLite_%2F_JSON-run_records-003B57?style=flat-square&logo=sqlite&logoColor=white">
@@ -266,7 +267,7 @@ flowchart TD
     R -->|Verified Result| L["Retain Experience"]
     L --> M
 
-    O <--> G["Groq / LLM Inference"]
+    O <--> G["Groq or Gemini / LLM Inference"]
 
     R --> D["Counterfactual Decision Analysis"]
     D --> B["Memory ON vs OFF Benchmark"]
@@ -662,7 +663,8 @@ Real screenshots of the running app. The live parts use the labelled scripted ag
 | **[React Flow](https://reactflow.dev/)** | Interactive agent and simulation graphs |
 | **[Anime.js](https://animejs.com/)** | Simulation and interaction animations |
 | **Python + [FastAPI](https://fastapi.tiangolo.com/)** | Backend orchestration |
-| **[Groq](https://groq.com/)** | Hosted LLM inference |
+| **[Groq](https://groq.com/)** | Hosted LLM inference (the benchmarks and the recorded real run) |
+| **[Gemini](https://ai.google.dev/)** | An alternative hosted model for live runs, with its own request limiter |
 | **GPT-OSS-120B** (or a supported alternative) | Agent reasoning |
 | **[Hindsight Cloud](https://ui.hindsight.ai)** | Persistent experiential memory |
 | **Python test harness** | Deterministic scenario verification |
@@ -701,6 +703,7 @@ The three domains built so far are **e-commerce**, **ticket booking** and **DevO
 - [x] E-commerce, ticket-booking and DevOps scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [x] A public static demo on GitHub Pages, checked in a real browser before every deploy
+- [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
 - [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
@@ -740,15 +743,20 @@ whose Hindsight calls were real when it was recorded. **Real run** replays one r
 real model (`openai/gpt-oss-120b` through Groq) with real Hindsight memory, as it happened,
 including a check the model never passed: one run, not a benchmark (`results/story-real/`).
 **Launch** runs the real
-deterministic Verifier through the local API, with clearly labelled scripted agents by default.
+deterministic Verifier through the local API, with clearly labelled scripted agents by default;
+choose **Real model** and a real provider plays the agents (one run is about 5 to 10 Gemini requests).
 Scripted outputs are not model reasoning or memory-improvement evidence.
 To run only the offline frontend: `cd frontend && npm run dev`.
 
 For real providers, copy `.env.example` to `.env` if it does not already exist
-and configure `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK`, and
-`GROQ_API_KEY`. Existing exported environment variables take precedence. Secrets
-stay local; never commit `.env`. Memory ON uses Hindsight; choosing Groq requires
-its key and never silently falls back to scripted output.
+and configure `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY`, `HINDSIGHT_BANK`, and a model key:
+`GEMINI_API_KEY` for live runs (the Studio's **Real model** then uses Gemini, and with both
+keys it offers a Gemini | Groq choice) and `GROQ_API_KEY` for the benchmarks. `GEMINI_MODELS`,
+`GEMINI_RPM` and `GEMINI_DAILY_CAP` can stay blank: they have defaults, and the caps are this
+app's own, counted in one state file under `runs/`. Existing exported environment variables take
+precedence. Secrets stay local; never commit `.env`. Memory ON uses Hindsight; choosing a real
+provider requires its key and never silently falls back to another provider or to scripted output.
+A real Gemini test of the whole product, with its numbers, is in [docs/REAL_TEST.md](docs/REAL_TEST.md).
 
 ```bash
 make dev                                            # Backend only; interactive API at /docs
@@ -769,8 +777,9 @@ the README and Lab metrics remain `TBD`.
 The local demo is not an authenticated public deployment.
 
 See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),
-[how Hindsight is used](docs/HINDSIGHT.md), [a three-minute demo script](docs/DEMO_SCRIPT.md),
-[API](docs/API.md), [architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
+[the real Gemini test](docs/REAL_TEST.md), [how Hindsight is used](docs/HINDSIGHT.md),
+[a three-minute demo script](docs/DEMO_SCRIPT.md), [API](docs/API.md), [architecture](docs/ARCHITECTURE.md),
+and [actual UI screenshots](docs/SCREENSHOTS.md).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 

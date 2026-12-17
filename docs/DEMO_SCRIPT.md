@@ -1,14 +1,14 @@
 # A three-minute demo for judges
 
 One path through the running app, with the exact clicks, what appears, and what to say. Everything below is behaviour
-the app really has. Nothing in the main path spends Groq quota: the live run uses the labelled scripted agents, and the
+the app really has. Nothing in the main path spends model quota: the live run uses the labelled scripted agents, and the
 memory screens replay a recorded story whose Hindsight calls were real.
 
 ## Before you start
 
 - `make demo`, then open <http://localhost:5173> in a window of at least 1280×720 at 100% zoom. The shell shows
-  **Backend connected**. In the Studio the three dots (Backend, Memory, Model) are green when the Hindsight and Groq keys are
-  configured; the main path works without the Groq key.
+  **Backend connected**. In the Studio the three dots (Backend, Memory, Model) are green when the Hindsight key and a
+  real-model key (Gemini or Groq) are configured; the main path works without them.
 - No backend? The same path works on the public page, <https://snowjug.github.io/Tailgate/>, except step 2 (a live run):
   start with **Recorded demo** instead. The page says "Live runs need the backend." on the controls it disables.
 
@@ -82,20 +82,29 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
   memory. It works offline, spends no quota, and is shown as it happened: in the e-commerce chapter the model never got one
   check to pass (the Battle Room says "1 unresolved"), and in ticket booking it recalled the lessons and passed both checks.
   It is one run, not a benchmark, so use it to show that the real path works, not to claim a result.
-- **Live story** (Studio): runs both chapters through the real API with Memory on. The agents are scripted, but the
-  Hindsight calls are real and go to the persistent bank, so it needs the Hindsight key and is slower than the scripted
-  path: every Hindsight call is a network round trip (several seconds each in the recording).
-- **Real model** (Studio): the Groq model plays Strategist and Nemesis. It spends free-tier requests; once the server has
-  seen a Groq response the Studio shows an estimate of how many are left. A short wait is shown as "Waiting N s for the
-  Groq free tier", and if the daily quota is used up the run stops with "Paused for the Groq free tier", the time the next
-  request should be possible, and a **Resume** button. That pause and resume is tested against a stand-in for the Groq
-  endpoint and a mocked backend; it has not been exercised against the real quota, so treat it as an extra, not as the demo.
+- **Live story** (Studio): runs both chapters through the real API with Memory on. The agents are scripted unless **Real
+  model** is chosen, but the Hindsight calls are real and go to the persistent bank, so it needs the Hindsight key and is
+  slower than the scripted path: every Hindsight call is a network round trip (several seconds each in the recording).
+- **Real model** (Studio, walked in a real browser with Gemini): choose **Real model**, and a real provider plays Strategist
+  and Nemesis. With both keys configured a small Gemini | Groq choice appears; Gemini is the default. Click **Launch** (or
+  **Live story**): the Arena and the Battle Room carry a **Real model** badge and "Swarm off". A run takes about a minute
+  (20 to 74 s in the ten saved runs of [docs/REAL_TEST.md](REAL_TEST.md)) and spends 5 to 10 Gemini requests of the app's own
+  cap; the Studio's quota chip counts what is left of its 400 requests per rolling 24 hours. Say so when it happens: Google sometimes answers "high
+  demand" (a 503), and the app retries and falls back to a second model, so the run goes on. A real run can also end with a
+  failure it never fixed; the Battle Room then says "1 unresolved" and "Not a guarantee", and that is the honest result, not a
+  bug. For Groq, a short wait is shown as "Waiting N s for the Groq free tier", and if the daily quota is used up the run stops
+  with "Paused for the Groq free tier", the time the next request should be possible, and a **Resume** button; Gemini says
+  "Waiting N s for the Gemini request limit" and "Paused at the Gemini request limit", with the same Resume. Both pauses are
+  tested against stand-ins for the endpoints and a mocked backend; neither has been seen against a real quota, so treat this as
+  an extra, not as the demo.
 
 ## What not to claim
 
 - Not that memory made the agents better: neither measured benchmark shows that. Claim the verified transfer.
 - Not that the scripted agents are a model, or that a completed run is a production safety guarantee ("Not a guarantee" is
   on the Battle Room for a reason).
+- Not that a real-model run proves anything: it is one run of a small model on synthetic worlds, and some end with failures
+  unresolved. Say what it shows (the real path works end to end), not a result.
 - Not a number the Lab shows as `TBD`.
 
 ## If something goes wrong

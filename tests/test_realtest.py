@@ -42,11 +42,11 @@ def record(status="completed", errors=(), events=None):
         if events is not None
         else [
             event("started", model="gemini-3.5-flash-lite"),
-            event("memory_op", op="recall", latency_ms=1500),
+            event("memory_op", op="recall", latency_ms=1500, ok=True),
             event("strategy", source="baseline"),
             event("attack", model="gemini-3.5-flash-lite"),
             event("revision", model="gemini-3.1-flash-lite"),
-            event("memory_op", op="retain", latency_ms=500),
+            event("memory_op", op="retain", latency_ms=500, ok=True),
             event("attack", model="gemini-3.5-flash-lite"),
             event("strategy", model="degraded"),
         ],
@@ -263,6 +263,26 @@ def test_the_demos_own_bank_is_recorded_as_kept_and_is_never_checked_for_deletio
     assert meta["persistent_bank"] == "tailgate"
     assert "throwaway_bank" not in meta and "bank_deleted" not in meta
     assert "persistent Hindsight bank" in (out / "NOTE.md").read_text()
+
+
+def test_the_report_is_computed_from_the_saved_sessions_and_the_ledger(tmp_path):
+    settings, records, _ = browser_session(tmp_path)
+    root = tmp_path / "real-test"
+    realtest.summarize_browser_session(
+        settings, records, 7, "tg-test-real-abc", root / "a", say=lambda line: None
+    )
+    # The fixture's ledger holds four requests; only two of them are this session's.
+    (root / "ledger.jsonl").write_text(settings.gemini_state_path.with_suffix(".jsonl").read_text())
+    text = realtest.report(root)
+    assert "| browser 08:00 (`a`) | browser | 2027-01-15 08:00 |" in text
+    assert "| throwaway, none to delete |" in text
+    assert "| browser 08:00 | ticketing-on | ON | completed | 2 | 21.0 | 2 | 1 / 1 / 0 |" in text
+    assert "| **all saved sessions** | 2 | 1 | 1 | 0 | 0.5 | 4 | 4 | 4 | 4 | 4 |" in text
+    assert "| `m` | 2 | 1 | 1 | 0 | 0.5 | 4 | 4 | 4 | 4 | 4 |" in text
+    assert "| `recall` | 1 | 0 | 1.5 | 1.5 | 1.5 |" in text
+    assert "| the same model | 1 | 0 |" in text and "| the next model | 0 | 0 |" in text
+    assert "lists 4 requests" in text and "the other 2 are the live tests" in text
+    assert "By outcome: 200 x3, 503 x1." in text
 
 
 def test_a_session_on_the_scripted_agents_writes_the_records_and_an_honest_meta(tmp_path):

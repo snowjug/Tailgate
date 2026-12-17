@@ -1,0 +1,28 @@
+{
+  "label": "real model, single run, not a benchmark; a deliberately invalid key in a throwaway process environment",
+  "provider": "gemini",
+  "date": "2026-12-17T18:06:24+00:00",
+  "code": {
+    "git_revision": "abb2dc3d1e67c11ccc6286e32f9897e43d2134b4",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "error": "run: Gemini rejected the API key (HTTP 400); check GEMINI_API_KEY and restart the backend",
+  "checks": {
+    "ended_failed": true,
+    "one_clear_message": true,
+    "no_crash": true,
+    "a_later_run_still_works": true,
+    "key_not_leaked": true,
+    "requests_sent": 1
+  },
+  "requests": 1,
+  "ledger": [
+    {
+      "at": "2026-12-17T18:06:18.922+00:00",
+      "model": "gemini-3.5-flash-lite",
+      "outcome": 400,
+      "seconds": 0.388
+    }
+  ]
+}
