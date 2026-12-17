@@ -601,7 +601,52 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 | 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
 |:---:|:---:|:---:|:---:|:---:|
 | Enter a business decision, objectives and constraints, and pick a world to attack it in | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
-| <a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from and a Launch button" width="100%"></a> | <a href="docs/screenshots/arena-attack.png"><img src="docs/screenshots/arena-attack.png" alt="Simulation Arena: the plan cracks under Nemesis' attack while the Strategist prepares a revision" width="100%"></a> | <a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: round one with the Verifier's before and after numbers" width="100%"></a> | <a href="docs/screenshots/memory-vault.png"><img src="docs/screenshots/memory-vault.png" alt="Memory Vault: verified lessons as a constellation, with every Hindsight call timed" width="100%"></a> | <a href="docs/screenshots/intelligence-lab.png"><img src="docs/screenshots/intelligence-lab.png" alt="Intelligence Lab: Memory OFF against Memory ON, round by round" width="100%"></a> |
+<div align="center">
+
+<a href="https://snowjug.github.io/Tailgate/"><img src="docs/screenshots/arena-attack.png" alt="Simulation Arena: the plan cracks under Nemesis' attack while the Strategist prepares a revision" width="100%"></a>
+
+<sub><b>Simulation Arena.</b> The plan cracks under Nemesis' attack while the Strategist prepares a revision. Click the picture to open the live demo.</sub>
+
+<br><br>
+
+<table>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from and a Launch button" width="100%"></a>
+<br><sub><b>Decision Studio.</b> Pick a world, keep or write the decision, launch.</sub>
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: round one with the Verifier's before and after numbers" width="100%"></a>
+<br><sub><b>Battle Room.</b> Every round: the attack, the Verifier's before and after, the fix.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/memory-vault.png"><img src="docs/screenshots/memory-vault.png" alt="Memory Vault: verified lessons as a constellation, with every Hindsight call timed" width="100%"></a>
+<br><sub><b>Memory Vault.</b> Verified lessons as a constellation, with every Hindsight call timed.</sub>
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/intelligence-lab.png"><img src="docs/screenshots/intelligence-lab.png" alt="Intelligence Lab: Memory OFF against Memory ON, round by round" width="100%"></a>
+<br><sub><b>Intelligence Lab.</b> Memory OFF against Memory ON, drawn from the raw records.</sub>
+</td>
+</tr>
+</table>
+
+<br>
+
+<table>
+<tr>
+<td width="20%" valign="top"><img src="docs/screenshots/mobile-studio.png" alt="Mobile Decision Studio" width="100%"></td>
+<td width="20%" valign="top"><img src="docs/screenshots/mobile-arena.png" alt="Mobile Simulation Arena, mid-run" width="100%"></td>
+<td width="20%" valign="top"><img src="docs/screenshots/mobile-battle-room.png" alt="Mobile Battle Room" width="100%"></td>
+<td width="20%" valign="top"><img src="docs/screenshots/mobile-memory-vault.png" alt="Mobile Memory Vault" width="100%"></td>
+<td width="20%" valign="top"><img src="docs/screenshots/mobile-intelligence-lab.png" alt="Mobile Intelligence Lab" width="100%"></td>
+</tr>
+</table>
+
+<sub>On a phone the five screens move to a bottom tab bar.</sub>
+
+</div>
 
 Real screenshots of the running app. The live parts use the labelled scripted agents and the memory screens replay the recorded story; what each picture shows, and what is real in it, is in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
