@@ -98,11 +98,15 @@ export function Vault({
   useEffect(() => {
     if (!selection || !compact) return;
     const node = root.current?.querySelector(`[data-opener="${selection}"]`);
-    if (!node) return;
-    const top = node.getBoundingClientRect().top;
-    if (top > window.innerHeight * 0.3 || top < 120)
+    const sheet = root.current?.querySelector<HTMLElement>(
+      '[data-testid="vault-drawer"]',
+    );
+    if (!node || !sheet) return;
+    const box = node.getBoundingClientRect();
+    const clear = window.innerHeight - sheet.offsetHeight - 8;
+    if (box.top < 120 || box.bottom > clear)
       window.scrollBy({
-        top: top - 160,
+        top: box.top - 132,
         behavior: reduced ? "auto" : "smooth",
       });
   }, [selection, compact, reduced]);

@@ -1,5 +1,6 @@
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -47,7 +48,12 @@ beforeEach(() => {
   stubMedia(true);
   vi.clearAllMocks();
 });
-afterEach(() => vi.unstubAllGlobals());
+// Unmount while the stubs still exist: effects that are still pending would otherwise run
+// after matchMedia is gone.
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function renderVault(props: Partial<Parameters<typeof Vault>[0]> = {}) {
   const onOpenStep = vi.fn();

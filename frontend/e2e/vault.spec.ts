@@ -5,14 +5,15 @@ test.use({ viewport: { width: 1280, height: 720 } });
 const offline = (page: Page) =>
   page.route("**/api/**", (route) => route.abort());
 
-async function openRecordedVault(page: Page) {
+async function openRecordedVault(page: Page, { skip = true } = {}) {
   await offline(page);
   await page.goto("/");
   await page
     .getByRole("button", { name: /^Recorded demo/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Skip to result" }).click();
+  // Reduced motion shows the finished story at once, so there is nothing to skip.
+  if (skip) await page.getByRole("button", { name: "Skip to result" }).click();
   await page
     .getByRole("button", { name: "Memory Vault", exact: true })
     .first()
@@ -88,7 +89,7 @@ test("reduced motion shows the finished scene at once, with static recall links"
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openRecordedVault(page);
+  await openRecordedVault(page, { skip: false });
   await expect(page.getByTestId("lesson-node")).toHaveCount(3);
   const running = await page.evaluate(
     () =>
@@ -120,14 +121,24 @@ for (const [width, height] of [
     await node.click();
     const drawer = page.getByTestId("vault-drawer");
     await expect(drawer).toBeVisible();
+    // Measure the sheet where it comes to rest, not while it slides in.
+    await drawer.evaluate((element) =>
+      Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      ),
+    );
     const box = await drawer.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.x).toBeGreaterThanOrEqual(-1);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     expect(box!.y + box!.height).toBeLessThanOrEqual(height + 1);
     expect(await sideways(page)).toBe(0);
-    // The selected node is not hidden behind the sheet.
-    const nodeBox = await node.boundingBox();
-    expect(nodeBox!.y + nodeBox!.height).toBeLessThanOrEqual(box!.y + 2);
+    // The page scrolls the selected node above the sheet instead of leaving it underneath.
+    await expect
+      .poll(async () => {
+        const nodeBox = await node.boundingBox();
+        return nodeBox!.y + nodeBox!.height <= box!.y + 2;
+      })
+      .toBe(true);
   });
 }
