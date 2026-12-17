@@ -398,6 +398,14 @@ quota-bound and takes the longest), then the UI, then the product features, then
   mine (the DOM text is "Scripted", CSS uppercases it), not wrong claims. The script says plainly what is scripted and what is real,
   lists what not to claim (memory did not beat the control in the first benchmark), and marks the real-model pause and resume as
   tested only against a stand-in for Groq. The README's docs line links it and `docs/HINDSIGHT.md`.
+- 2026-12-17, **tablet rail, dead CSS, copy budget.** Between 700 and 899 px the sidebar is now a 76 px icon rail with the phone's short
+  labels (it was 196 px of a 768 px screen); the brand shows its mark only and the connection state its icon (the text stays for screen
+  readers, and the Retry link stays when offline), so the Lab race gets 120 px more. Checked with axe at 700, 768 and 899 px on four
+  screens (no violation) and for sideways scrolling at the two edges; a smoke test pins the rail and fails without its rule (expected
+  under 90 px, received 196). About 140 lines of CSS for a story ribbon, a status row and an outcome pill that no component uses were
+  removed (searched in the sources, the specs and the scripts first). Copy budget, counted as the words visible inside the first
+  1280 x 720 screen of the finished recorded story with the shell included: Studio 134, Arena scene 68 (Inspect 207), Battle Room 328,
+  Vault 120, Lab 97; the owner's counts for the Arena and Battle Room were 67 and 338, so the method agrees with theirs.
 
 ## Running the demo
 

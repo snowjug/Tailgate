@@ -223,6 +223,42 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
   expect(await fits(), "inspect").toBe(true);
 });
 
+test("tablet width: the sidebar becomes an icon rail and every screen still fits", async ({
+  page,
+}) => {
+  await offline(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/");
+  const fits = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+  const rail = await page.locator(".sidebar").boundingBox();
+  expect(rail?.width).toBeLessThan(90);
+  // Short labels under the icons; the long ones are gone, yet every button keeps its full name.
+  await expect(page.locator(".nav-short").first()).toBeVisible();
+  await expect(page.locator(".nav-text").first()).toBeHidden();
+  await expect(screen(page, "Battle Room")).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Recorded demo/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  for (const name of [
+    "Simulation Arena",
+    "Battle Room",
+    "Memory Vault",
+    "Intelligence Lab",
+    "Decision Studio",
+  ]) {
+    await screen(page, name).click();
+    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    expect(await fits(), name).toBe(true);
+  }
+  const content = await page.locator("main").boundingBox();
+  expect(content?.width).toBeGreaterThan(640);
+});
+
 test("reduced motion shows the finished story at once and keeps the controls honest", async ({
   page,
 }) => {
