@@ -1,4 +1,5 @@
 import type {
+  BankResponse,
   Benchmark,
   Decision,
   Evidence,
@@ -72,6 +73,7 @@ export const api = {
       reason?: string;
       bank_exists?: boolean;
     }>(`/memory?query=${encodeURIComponent(query)}`),
+  bank: () => request<BankResponse>("/memory/bank"),
   evidence: () => request<Evidence>("/evidence"),
   benchmark: (id: string) =>
     request<Benchmark>(`/benchmark/${encodeURIComponent(id)}`),

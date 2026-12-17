@@ -31,6 +31,20 @@ export function crossDomainLessons(view: RunView): Experience[] {
   );
 }
 
+// The tests of one failure class that the Verifier executed in a run, and how each ended.
+export function matchesFor(view: RunView, failureClass: string): LessonMatch[] {
+  return view.rounds.flatMap((round) =>
+    round.tests
+      .filter((row) => row.result?.failure_class === failureClass)
+      .map((row) => ({
+        testId: row.testId,
+        round: round.number,
+        failed: row.result?.passed === false,
+        fixed: row.result?.passed === false && row.rerun?.passed === true,
+      })),
+  );
+}
+
 // A recalled lesson counts as reused only where the Verifier executed a test of the same failure class.
 export function lessonReuse(view: RunView): LessonReuse[] {
   const byClass = new Map<string, Experience>();
@@ -39,16 +53,7 @@ export function lessonReuse(view: RunView): LessonReuse[] {
       byClass.set(lesson.failure_class, lesson);
   return [...byClass.values()].map((lesson) => ({
     lesson,
-    matches: view.rounds.flatMap((round) =>
-      round.tests
-        .filter((row) => row.result?.failure_class === lesson.failure_class)
-        .map((row) => ({
-          testId: row.testId,
-          round: round.number,
-          failed: row.result?.passed === false,
-          fixed: row.result?.passed === false && row.rerun?.passed === true,
-        })),
-    ),
+    matches: matchesFor(view, lesson.failure_class),
   }));
 }
 

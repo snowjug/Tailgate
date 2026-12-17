@@ -182,3 +182,126 @@ export interface Evidence {
   benchmark?: Manifest;
   running?: Running | null;
 }
+
+export type MemoryOpName =
+  "create_bank" | "retain" | "recall" | "reflect" | "overview";
+export type MemorySource = "hindsight" | "scripted";
+
+// One call to the memory backend, recorded by the adapter that made it (never rebuilt).
+export interface MemoryOperation {
+  op: MemoryOpName;
+  source: MemorySource;
+  bank: string;
+  tags: string[];
+  document_ids: string[];
+  results: number | null;
+  latency_ms: number;
+  ok: boolean;
+  error: string | null;
+  detail: string;
+  query: string;
+  at: string;
+}
+
+export interface BankMissions {
+  reflect: string | null;
+  retain: string | null;
+  observations: string | null;
+}
+
+export interface BankSettings {
+  observations_enabled: boolean | null;
+  skepticism: number | null;
+  literalism: number | null;
+  empathy: number | null;
+}
+
+export interface BankDirective {
+  id: string;
+  name: string;
+  content: string;
+  priority: number;
+  is_active: boolean;
+  tags: string[];
+}
+
+export interface BankFact {
+  id: string;
+  type: string;
+  text: string;
+}
+
+export interface BankLesson {
+  document_id: string;
+  tags: string[];
+  domain: string;
+  failure_class: string;
+  test_id: string;
+  run_id: string;
+  seed: number | null;
+  lesson: string;
+  created_at: string | null;
+  updated_at: string | null;
+  facts: BankFact[];
+  observation_ids: string[];
+}
+
+export interface BankObservation {
+  id: string;
+  text: string;
+  tags: string[];
+  proof_count: number;
+  source_document_ids: string[];
+  source_facts: number;
+  updated_at: string | null;
+}
+
+export interface BankCounts {
+  documents: number;
+  verified_lessons: number;
+  unverified_in_bank: number;
+  facts: number;
+  observations: number;
+  verified_observations: number;
+  unverified_observations: number;
+}
+
+export interface ReusedTest {
+  test_id: string;
+  round: number;
+  failed: boolean;
+  fixed: boolean;
+}
+
+export interface ReuseRun {
+  run_id: string;
+  domain: string;
+  created_at: string;
+  status: string;
+  via: "recall" | "lessons";
+  tests: ReusedTest[];
+}
+
+export interface BankReuse {
+  runs_examined: number;
+  by_document: Record<string, ReuseRun[]>;
+}
+
+export interface BankSnapshot {
+  available: true;
+  source: "hindsight";
+  bank: string;
+  bank_exists: boolean;
+  missions: BankMissions;
+  settings: BankSettings;
+  directives: BankDirective[];
+  lessons: BankLesson[];
+  observations: BankObservation[];
+  counts: BankCounts;
+  truncated: boolean;
+  operations: MemoryOperation[];
+  reuse: BankReuse;
+  fetched_ms: number;
+}
+
+export type BankResponse = BankSnapshot | { available: false; reason?: string };
