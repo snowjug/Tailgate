@@ -74,6 +74,22 @@ STORY: tuple[Decision, ...] = (
     ),
 )
 
+# The Studio's third world (frontend/src/lib/scenarios.ts). The recorded story has two chapters; the
+# real-model test (tailgate/realtest.py) runs all three worlds.
+DEVOPS = Decision(
+    decision="Roll out a new release pipeline that deploys to a shared production environment.",
+    objectives="Keep environments, release records and artifacts consistent.",
+    constraints=(
+        "Prefer existing infrastructure. Every recommendation must survive an executable test."
+    ),
+    domain="devops",
+    memory=True,
+    provider="scripted",
+    seed=42,
+    max_rounds=3,
+    tests_per_round=2,
+)
+
 MemoryFactory = Callable[[str, Settings], Memory]
 LLMFactory = Callable[[Decision], LLM]
 
@@ -246,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
             rpm=config.gemini_rpm,
             daily_cap=config.gemini_daily_cap,
             max_wait=300.0,
-            state_path=config.runs_dir / "gemini-quota.json",
+            state_path=config.gemini_state_path,
             announce=lambda message: print(message, flush=True),
         )
         pacer, llm_factory = limiter, gemini_llms(config, limiter)

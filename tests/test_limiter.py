@@ -2,6 +2,7 @@
 
 import json
 import multiprocessing
+import os
 import threading
 import time
 from pathlib import Path
@@ -173,7 +174,8 @@ def test_every_request_is_in_the_ledger_with_its_status_and_latency_and_nothing_
     lines = [json.loads(line) for line in limiter.ledger_path.read_text().splitlines()]
     assert [line["outcome"] for line in lines] == [200, "ReadTimeout"]
     assert lines[0]["seconds"] == 0.812 and lines[0]["model"] == "gemini-3.5-flash-lite"
-    assert set(lines[0]) == {"at", "model", "outcome", "seconds"}
+    assert set(lines[0]) == {"at", "model", "outcome", "seconds", "pid"}
+    assert lines[0]["pid"] == os.getpid()
     assert lines[0]["at"].startswith("2023-11-14T22:13:20")
     assert make(clock).ledger_path is None
 

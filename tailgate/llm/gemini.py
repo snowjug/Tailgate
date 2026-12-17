@@ -144,7 +144,7 @@ class GeminiLLM(OpenAICompatLLM):
         self.limiter = pacer or RequestLimiter(
             rpm=settings.gemini_rpm,
             daily_cap=settings.gemini_daily_cap,
-            state_path=settings.runs_dir / "gemini-quota.json",
+            state_path=settings.gemini_state_path,
             clock=clock,
             sleep=sleep,
         )

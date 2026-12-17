@@ -1,0 +1,234 @@
+"""The real-test driver: its arithmetic, its bookkeeping and a whole session on scripted agents.
+
+Nothing here reaches a real provider: the one backend it starts runs scripted agents, Memory OFF."""
+
+import json
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+
+from tailgate import realtest
+from tailgate.config import Settings
+from tailgate.realtest import (
+    DECISIONS,
+    SEQUENCE,
+    counted,
+    follow,
+    is_clean,
+    latency,
+    ledger_rows,
+    models_that_answered,
+    percentile,
+    summarize,
+)
+
+
+def event(kind, **data):
+    return {"sequence": 0, "kind": kind, "timestamp": "2026-12-17T18:00:00Z", "data": data}
+
+
+def record(status="completed", errors=(), events=None):
+    return {
+        "id": "run-1",
+        "status": status,
+        "errors": list(errors),
+        "source": "gemini",
+        "request": {"domain": "ticketing", "memory": True},
+        "rounds": [object(), object()],
+        "retained": ["a", "b", "c"],
+        "report": {"discovered_failures": ["X"], "unresolved": [], "untested": ["Y"]},
+        "events": events
+        if events is not None
+        else [
+            event("started", model="gemini-3.5-flash-lite"),
+            event("memory_op", op="recall", latency_ms=1500),
+            event("strategy", source="baseline"),
+            event("attack", model="gemini-3.5-flash-lite"),
+            event("revision", model="gemini-3.1-flash-lite"),
+            event("memory_op", op="retain", latency_ms=500),
+            event("attack", model="gemini-3.5-flash-lite"),
+            event("strategy", model="degraded"),
+        ],
+    }
+
+
+def test_percentiles_are_nearest_rank_and_say_nothing_when_there_is_nothing_to_say():
+    ten = [float(n) for n in range(10, 0, -1)]
+    assert percentile(ten, 0.50) == 5.0 and percentile(ten, 0.95) == 10.0
+    twenty = [float(n) for n in range(1, 21)]
+    assert percentile(twenty, 0.95) == 19.0 and percentile(twenty, 0.50) == 10.0
+    assert percentile([7.5], 0.95) == 7.5 and percentile([], 0.5) is None
+    summary = latency([3.0, 1.0, 2.0])
+    assert (summary.n, summary.min, summary.p50, summary.p95, summary.max) == (
+        3,
+        1.0,
+        2.0,
+        3.0,
+        3.0,
+    )
+    assert latency([]).model_dump() == {"n": 0, "min": None, "p50": None, "p95": None, "max": None}
+
+
+def test_the_models_that_answered_are_listed_in_order_and_a_degraded_step_is_not_one():
+    assert models_that_answered(record()) == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    assert models_that_answered(record(events=[event("started", model="x")])) == []
+
+
+def test_a_clean_run_completed_and_recorded_no_error():
+    assert is_clean(record())
+    assert not is_clean(record(errors=["Nemesis: something"]))
+    assert not is_clean(record(status="failed"))
+    assert not is_clean(record(status="interrupted"))
+
+
+def test_the_ledger_lines_of_one_process_in_one_window_and_no_others(tmp_path):
+    ledger = tmp_path / "gemini-quota.jsonl"
+    assert ledger_rows(ledger, 1, 0, 1e12) == []
+
+    def line(pid, moment, outcome=200):
+        at = datetime.fromtimestamp(moment, UTC).isoformat(timespec="milliseconds")
+        return json.dumps({"at": at, "model": "m", "outcome": outcome, "seconds": 1.5, "pid": pid})
+
+    start = 1_800_000_000.0
+    ledger.write_text(
+        "\n".join(
+            [
+                line(7, start - 60),
+                line(7, start + 5),
+                line(9, start + 6),
+                line(7, start + 10, 503),
+                line(7, start + 600),
+            ]
+        )
+        + "\n"
+    )
+    rows = ledger_rows(ledger, 7, start, start + 20)
+    assert [row["outcome"] for row in rows] == [200, 503]
+
+
+def test_the_counter_is_read_from_the_state_file_and_is_zero_before_there_is_one(tmp_path):
+    state = tmp_path / "gemini-quota.json"
+    assert counted(state) == 0
+    state.write_text(json.dumps({"sent": [1.0], "total": 41}))
+    assert counted(state) == 41
+    state.write_text("{not json")
+    assert counted(state) == 0
+
+
+def test_a_summary_counts_every_attempt_but_times_only_the_ones_that_answered():
+    rows = [
+        {"at": "t", "model": "a", "outcome": 503, "seconds": 0.5, "pid": 7},
+        {"at": "t", "model": "a", "outcome": 200, "seconds": 4.0, "pid": 7},
+        {"at": "t", "model": "b", "outcome": "ReadTimeout", "seconds": 30.0, "pid": 7},
+        {"at": "t", "model": "b", "outcome": 200, "seconds": 2.0, "pid": 7},
+    ]
+    report = summarize("ticketing-on", record(), 123.46, rows, 4)
+    assert report.attempts == {"200": 2, "503": 1, "ReadTimeout": 1}
+    assert report.requests == 4 and len(report.ledger) == 4 and "pid" not in report.ledger[0]
+    assert report.answer_seconds.n == 2 and report.answer_seconds.max == 4.0
+    assert report.request_seconds.n == 4 and report.request_seconds.max == 30.0
+    assert report.memory_calls == 2 and report.memory_seconds.max == 1.5
+    assert (report.seconds, report.rounds, report.retained) == (123.5, 2, 3)
+    assert report.clean and report.untested == ["Y"] and report.discovered == ["X"]
+    assert report.models == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+def test_the_sequence_is_the_three_worlds_with_memory_on_then_one_run_with_memory_off():
+    assert [(name, domain, memory) for name, domain, memory in SEQUENCE] == [
+        ("ecommerce-on", "ecommerce", True),
+        ("ticketing-on", "ticketing", True),
+        ("devops-on", "devops", True),
+        ("ecommerce-off", "ecommerce", False),
+    ]
+    assert set(DECISIONS) == {"ecommerce", "ticketing", "devops"}
+
+
+def test_following_a_run_says_each_step_and_gives_up_when_the_run_never_ends(monkeypatch):
+    answers = iter(
+        [
+            {"status": "queued", "events": []},
+            {"status": "running", "events": [{"kind": "started"}]},
+            {"status": "running", "events": [{"kind": "started"}]},
+            {"status": "completed", "events": [{"kind": "started"}, {"kind": "completed"}]},
+        ]
+    )
+    client = httpx.Client(
+        base_url="http://stand-in.invalid",
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=next(answers))),
+    )
+    told = []
+    monkeypatch.setattr(realtest.time, "sleep", lambda seconds: None)
+    assert follow(client, "r", "run", 60, told.append)["status"] == "completed"
+    assert [line.split(":", 1)[1].strip() for line in told] == [
+        "queued, 0 events (last: queued)",
+        "running, 1 events (last: started)",
+        "completed, 2 events (last: completed)",
+    ]
+    endless = httpx.Client(
+        base_url="http://stand-in.invalid",
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={"status": "running", "events": []})
+        ),
+    )
+    with pytest.raises(TimeoutError, match="did not finish"):
+        follow(endless, "r", "run", 0.0, told.append)
+
+
+def test_a_session_on_the_scripted_agents_writes_the_records_and_an_honest_meta(tmp_path):
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    out = tmp_path / "out"
+    reports = realtest.run_session(
+        settings,
+        "scripted",
+        out,
+        sequence=[("ecommerce-off", "ecommerce", False)],
+        say=lambda line: None,
+    )
+    assert [report.name for report in reports] == ["ecommerce-off"]
+    assert reports[0].clean and reports[0].provider == "scripted" and reports[0].requests == 0
+    stored = json.loads((out / "ecommerce-off.json").read_text())
+    assert stored["id"] == reports[0].run_id and stored["source"] == "scripted"
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["label"] == "real model, single run, not a benchmark"
+    assert meta["provider"] == "scripted" and meta["model_chain"] == [] and meta["stopped"] is None
+    assert meta["runs"][0]["status"] == "completed" and meta["code"]["git_revision"]
+    assert meta["requests"] == 0 and meta["counter_before"] == meta["counter_after"] == 0
+    assert "tg-test-real-" in meta["throwaway_bank"] and meta["bank_deleted"] is None
+    note = (out / "NOTE.md").read_text()
+    assert "real model, single run, not a benchmark" in note and "not a benchmark" in note
+
+
+def test_a_session_stops_instead_of_exceeding_the_request_budget(tmp_path):
+    """Nothing is posted: with the counter at the budget, the first run never starts."""
+    state = tmp_path / "shared" / "gemini-quota.json"
+    state.parent.mkdir()
+    state.write_text(json.dumps({"sent": [], "total": 248}))
+    settings = Settings(
+        _env_file=None,
+        runs_dir=tmp_path / "runs",
+        gemini_api_key="placeholder",
+        gemini_state_dir=state.parent,
+    )
+    messages = []
+    reports = realtest.run_session(
+        settings, "gemini", tmp_path / "out", stop_at=250, say=messages.append
+    )
+    assert reports == []
+    assert any("stopping before ecommerce-on" in line for line in messages)
+    meta = json.loads((tmp_path / "out" / "meta.json").read_text())
+    assert meta["stopped"] == "budget: 248 of 250 requests counted"
+    assert meta["runs"] == [] and meta["requests"] == 0 and meta["counter_after"] == 248
+    assert not list((tmp_path / "out").glob("*-on.json"))
+
+
+def test_a_real_provider_without_a_key_is_refused_before_anything_starts(tmp_path):
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    with pytest.raises(SystemExit, match="GEMINI_API_KEY is not set"):
+        realtest.run_session(settings, "gemini", tmp_path / "out", say=lambda line: None)
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_command_rejects_a_run_name_it_does_not_know(capsys):
+    assert realtest.main(["run", "--out", "unused", "--only", "nonsense"]) == 2
+    assert "no such run" in capsys.readouterr().err

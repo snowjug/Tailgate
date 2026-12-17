@@ -646,3 +646,15 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   words and what the Studio sent, a new test drives the Studio with both keys (default, choice, launch body, quota chip), and the axe
   audits of every screen at 1280 and 360 px now run with both providers configured and with a real model chosen. `make verify`
   passed (ruff clean, 399 offline Python tests, 455 unit tests, 34 browser tests, 3 static-page tests).
+- 2026-12-17 18:05 UTC, **the demo in tmux window `app` was restarted** with the Gemini backend and the new UI (`/api/health` now
+  reports `real_provider: gemini`, the chain and the limiter's counter, 34 requests at that moment, which is exactly what the probes
+  and live tests had spent), and **the real-test tooling is in**: `python -m tailgate.realtest run | invalid-key | serve` starts a
+  throwaway backend (its own run store, a bank `tg-test-real-...` it deletes afterwards, the key's one shared budget through the new
+  `GEMINI_STATE_DIR`), posts the Studio's decisions for the three worlds with Memory ON and one run with Memory OFF, follows each run
+  through `GET /api/runs/{id}`, and writes the records exactly as returned plus a `meta.json` (provider, models that answered,
+  the limiter's request count, every request from the ledger with its status and latency, git revision, date). It stops before a run
+  that would pass the request budget (`--stop-at`, default 250). `frontend/scripts/real-run.mjs` does the same through the UI with
+  Playwright and shoots every state at 1280 x 720 as JPEG. The ledger now records the process id, so two backends' requests are
+  told apart. A dry run of the browser script on the scripted agents (real Hindsight, throwaway bank) completed in 27 s with no
+  console error, and the bank was confirmed deleted afterwards (a recall answered 404). `make verify` passed: 412 offline Python tests
+  (was 399), 455 unit tests, 34 browser tests, 3 static-page tests.

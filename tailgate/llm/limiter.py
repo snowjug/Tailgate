@@ -177,7 +177,10 @@ class RequestLimiter:
         self.save()
 
     def log(self, model: str, outcome: int | str, seconds: float) -> None:
-        """Append one finished request to the ledger: status (or error type) and latency."""
+        """Append one finished request to the ledger: status (or error type) and latency.
+
+        The process id tells apart the requests of two backends that share this ledger.
+        """
         if self.ledger_path is None:
             return
         now = self.clock()
@@ -186,6 +189,7 @@ class RequestLimiter:
             "model": model,
             "outcome": outcome,
             "seconds": round(seconds, 3),
+            "pid": os.getpid(),
         }
         self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
         with self.ledger_path.open("a") as ledger:

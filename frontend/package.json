@@ -12,6 +12,7 @@
     "test": "vitest run",
     "smoke": "playwright test",
     "capture": "node scripts/capture.mjs",
+    "real-run": "node scripts/real-run.mjs",
     "audit": "node scripts/ui-audit.mjs",
     "budget": "node scripts/bundle-budget.mjs",
     "static": "node scripts/static-check.mjs",

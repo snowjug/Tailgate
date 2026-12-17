@@ -27,9 +27,17 @@ class Settings(BaseSettings):
     # key whose billing is unknown cannot run away.
     gemini_rpm: int = DEFAULT_GEMINI_RPM
     gemini_daily_cap: int = DEFAULT_GEMINI_DAILY_CAP
+    # Where the request count and ledger live. Beside the run records unless a folder is named, so a
+    # test backend with its own RUNS_DIR still spends from the one budget of the key.
+    gemini_state_dir: Path | None = None
     runs_dir: Path = Path("runs")
     results_dir: Path = Path("results")
     evidence_dirs: str = ""
+
+    @field_validator("gemini_state_dir", mode="before")
+    @classmethod
+    def blank_state_dir_means_beside_the_runs(cls, value: object) -> object:
+        return None if value is None or str(value).strip() == "" else value
 
     @field_validator("gemini_models", mode="before")
     @classmethod
@@ -69,6 +77,10 @@ class Settings(BaseSettings):
     def gemini_chain(self) -> list[str]:
         names = [name.strip() for name in self.gemini_models.split(",")]
         return list(dict.fromkeys(name for name in names if name))
+
+    @property
+    def gemini_state_path(self) -> Path:
+        return (self.gemini_state_dir or self.runs_dir) / "gemini-quota.json"
 
     def configured(self, provider: str) -> bool:
         key = {"groq": self.groq_api_key, "gemini": self.gemini_api_key}.get(provider)

@@ -402,6 +402,26 @@ def test_a_client_made_without_a_limiter_still_spends_from_the_shared_budget(tmp
     assert stored["total"] == 1 and len(stored["sent"]) == 1
 
 
+def test_a_backend_with_its_own_run_store_still_spends_from_the_budget_of_the_key(tmp_path):
+    """A throwaway test stack keeps its own RUNS_DIR but names the folder that holds the count."""
+    shared = tmp_path / "runs"
+    settings = Settings(
+        gemini_api_key=FAKE_GEMINI_KEY, runs_dir=tmp_path / "scratch", gemini_state_dir=shared
+    )
+    assert settings.gemini_state_path == shared / "gemini-quota.json"
+    for _ in range(2):
+        llm = GeminiLLM(settings, transport=httpx.MockTransport(MockGemini()))
+        assert json.loads(llm.complete(STRATEGIST))
+        llm.close()
+    assert json.loads((shared / "gemini-quota.json").read_text())["total"] == 2
+    assert len((shared / "gemini-quota.jsonl").read_text().splitlines()) == 2
+    assert not (tmp_path / "scratch").exists(), "nothing is written beside the run store"
+    assert (
+        Settings(runs_dir=tmp_path / "r").gemini_state_path == tmp_path / "r" / "gemini-quota.json"
+    )
+    assert Settings(gemini_state_dir="").gemini_state_dir is None
+
+
 def test_a_key_is_required():
     with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         GeminiLLM(Settings(gemini_api_key=""))

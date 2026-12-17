@@ -13,7 +13,7 @@ from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.scripted import ScriptedMemory
-from tailgate.story import STORY, StoryIncomplete, record_story
+from tailgate.story import DEVOPS, STORY, StoryIncomplete, record_story
 from tests.gemini_mock import PER_DAY, MockGemini, gemini
 from tests.groq_mock import FakeClock, MockGroq, groq
 
@@ -27,11 +27,12 @@ class BrokenLLM(ScriptedLLM):
 
 def test_the_story_decisions_are_the_ones_the_studio_sends():
     text = SCENARIOS.read_text()
-    for decision in STORY:
+    for decision in (*STORY, DEVOPS):
         for field in (decision.decision, decision.objectives, decision.constraints):
             assert field in text, f"{decision.domain}: {field!r} is not in scenarios.ts"
     assert [decision.domain for decision in STORY] == ["ecommerce", "ticketing"]
     assert all(decision.memory and decision.provider == "scripted" for decision in STORY)
+    assert DEVOPS.domain == "devops" and DEVOPS.memory and DEVOPS.provider == "scripted"
 
 
 def test_both_runs_share_one_memory_and_the_second_recalls_what_the_first_retained(tmp_path):

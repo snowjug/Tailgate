@@ -49,7 +49,7 @@ def create_app(
         rpm=config.gemini_rpm,
         daily_cap=config.gemini_daily_cap,
         max_wait=90.0,
-        state_path=config.runs_dir / "gemini-quota.json",
+        state_path=config.gemini_state_path,
     )
     pacing: dict[str, Pacing] = {"groq": pacer, "gemini": limiter}
 
