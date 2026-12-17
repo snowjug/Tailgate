@@ -19,7 +19,23 @@ describe("describeError", () => {
       "run",
     );
     expect(groq.title).toBe("The real model is unavailable");
+    expect(groq.message).toBe(
+      "This server has no Groq key, so the real model cannot run.",
+    );
     expect(groq.hint).toMatch(/scripted agents/);
+    expect(groq.hint).toMatch(/set GROQ_API_KEY and restart/);
+    const gemini = describeError(
+      new ApiError(
+        503,
+        "GEMINI_API_KEY is absent; choose the labelled scripted provider.",
+      ),
+      "run",
+    );
+    expect(gemini.title).toBe("The real model is unavailable");
+    expect(gemini.message).toBe(
+      "This server has no Gemini key, so the real model cannot run.",
+    );
+    expect(gemini.hint).toMatch(/set GEMINI_API_KEY and restart/);
     const memory = describeError(
       new ApiError(
         503,
@@ -42,6 +58,22 @@ describe("describeError", () => {
     expect(friendly.message).toContain("3 h 12 min");
     expect(friendly.hint).toBe("");
     expect(friendly.offline).toBe(false);
+  });
+
+  it("does not call Gemini's request limit a free tier", () => {
+    const friendly = describeError(
+      new ApiError(
+        429,
+        "The Gemini request limit needs about 23h59m0s before the next request. Nothing was lost: resume then.",
+      ),
+      "run",
+    );
+    expect(friendly.title).toBe("The request limit needs a moment");
+    expect(friendly.message).toContain("Gemini request limit");
+    expect(friendly.title + friendly.message).not.toMatch(/free tier/);
+    expect(describeError(new ApiError(429, ""), "run").message).toBe(
+      "The Groq free tier is used up for now.",
+    );
   });
 
   it("distinguishes an unreachable memory service from a missing benchmark", () => {
@@ -127,6 +159,56 @@ describe("quota and rate-limit run errors", () => {
         "Nemesis: openai/gpt-oss-20b is not available to this key",
       ).title,
     ).toBe("The model is not available to this API key");
+  });
+
+  it("names the provider that was rate limiting, as the run's source says", () => {
+    const message = "Nemesis: still rate limited after repeated waits";
+    expect(describeRunError(message, "groq").message).toMatch(/^Groq refused/);
+    expect(describeRunError(message, "gemini").message).toMatch(
+      /^Gemini refused/,
+    );
+    expect(describeRunError(message).message).toMatch(/^The provider refused/);
+  });
+
+  it("explains each way Gemini's limit can stop a run, with the wait", () => {
+    const stopped = (cause: string, wait = "; about 5h12m0s until") =>
+      describeRunError(
+        `Nemesis: gemini-3.5-flash-lite: Nemesis Gemini request limit reached (${cause})${wait} the next request is possible`,
+        "gemini",
+      );
+    const daily = stopped("daily cap of 400 requests");
+    expect(daily.title).toBe("The Gemini request limit is reached");
+    expect(daily.message).toBe(
+      "The app's daily cap of 400 requests is used up. The next model request is possible in about 5 h 12 min.",
+    );
+    expect(daily.hint).toMatch(/resume it once the limit allows/);
+    expect(daily.message).not.toMatch(/Nemesis|gemini-3/);
+    expect(stopped("20 requests per minute", "; about 12s until").message).toBe(
+      "The limit of 20 requests per minute is reached. The next model request is possible in about 12 s.",
+    );
+    expect(stopped("asked to pause by the provider").message).toMatch(
+      /^Google asked this app to pause\./,
+    );
+    expect(
+      describeRunError(
+        "Strategist: Gemini request limit reached (daily cap of 5 requests)",
+      ).message,
+    ).toMatch(/No model request is possible right now\.$/);
+    expect(daily.title + daily.message + daily.hint).not.toMatch(/free tier/);
+  });
+
+  it("says a refused key is the key, and which variable to check", () => {
+    const friendly = describeRunError(
+      "run: Gemini rejected the API key (HTTP 400); check GEMINI_API_KEY and restart the backend",
+      "gemini",
+    );
+    expect(friendly.title).toBe("Gemini rejected the API key");
+    expect(friendly.message).toBe(
+      "The provider refused the key, so no model request could run.",
+    );
+    expect(friendly.hint).toBe(
+      "Check GEMINI_API_KEY in .env and restart the backend. Nothing was invented; the scripted agents need no key.",
+    );
   });
 
   it("keeps long unknown messages short", () => {

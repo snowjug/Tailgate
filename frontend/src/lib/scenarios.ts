@@ -1,4 +1,4 @@
-import type { Decision, Domain } from "../types";
+import type { Decision, Domain, Provider } from "../types";
 
 export const SCENARIOS: Record<Domain, string> = {
   ecommerce:
@@ -37,10 +37,13 @@ export function decisionFor(
   };
 }
 
-// The guided story: the lesson stored by e-commerce is recalled by ticket booking.
-export function storyDecisions(): Decision[] {
+// The guided story: the lesson stored by e-commerce is recalled by ticket booking. A real provider
+// plays it without the Swarm narration, which costs a model request per failure.
+export function storyDecisions(provider: Provider = "scripted"): Decision[] {
+  const players: Partial<Decision> =
+    provider === "scripted" ? {} : { provider, swarm: false };
   return [
-    decisionFor("ecommerce", { memory: true }),
-    decisionFor("ticketing", { memory: true }),
+    decisionFor("ecommerce", { memory: true, ...players }),
+    decisionFor("ticketing", { memory: true, ...players }),
   ];
 }

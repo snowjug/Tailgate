@@ -1,5 +1,6 @@
 export type Domain = "ecommerce" | "ticketing" | "devops";
-export type Provider = "scripted" | "groq";
+export type RealProvider = "groq" | "gemini";
+export type Provider = "scripted" | RealProvider;
 export type Screen = "studio" | "arena" | "battle" | "vault" | "lab";
 export type Connection = "checking" | "ready" | "offline" | "static";
 
@@ -110,14 +111,29 @@ export interface Quota {
   remaining: number;
   tokens_per_minute: number | null;
   as_of: number;
+  // Added with Gemini. A backend or a record that omits `provider` is speaking of Groq.
+  provider?: RealProvider;
+  // Gemini only: its limits are the app's own caps, not a quota Google reports.
+  used?: number;
+  per_minute?: number;
+  wait_seconds?: number;
+}
+
+export interface ProviderHealth {
+  configured: boolean;
+  models: string[];
+  quota: Quota | null;
 }
 
 export interface Health {
   status: string;
   real_model_configured: boolean;
   memory_configured: boolean;
+  // The default real provider's chain and quota (an older backend knows only Groq).
   models?: string[];
   quota?: Quota | null;
+  real_provider?: RealProvider | null;
+  providers?: Partial<Record<RealProvider, ProviderHealth>>;
 }
 
 export interface Running {

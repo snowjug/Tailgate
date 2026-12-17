@@ -5,6 +5,7 @@ import {
   formatWhen,
   limitsText,
   lowQuota,
+  lowQuotaCopy,
   quotaDetail,
   quotaLine,
 } from "./quota";
@@ -16,6 +17,17 @@ const quota = {
   as_of: 1797443468.13,
 };
 
+// Gemini sends no limit headers: the numbers are the caps the app sets and counts itself.
+const gemini = {
+  provider: "gemini" as const,
+  limit: 400,
+  used: 12,
+  remaining: 388,
+  per_minute: 20,
+  tokens_per_minute: null,
+  as_of: 1797443468.13,
+};
+
 describe("quota indicator", () => {
   it("is a short estimate near the provider choice", () => {
     expect(quotaLine(quota)).toBe(
@@ -24,6 +36,32 @@ describe("quota indicator", () => {
     expect(quotaDetail(quota)).toBe(
       "An estimate from the last Groq response at 16 Dec 2026, 17:51 UTC. Limits: 100 requests per day, 8,000 tokens per minute.",
     );
+  });
+
+  it("says Gemini's numbers are the app's own caps, not a quota Google reports", () => {
+    expect(quotaLine(gemini)).toBe(
+      "Gemini daily cap: 388 of 400 requests left",
+    );
+    expect(quotaDetail(gemini)).toBe(
+      "The cap this app sets for itself over the last 24 hours, not Google's quota, as of 16 Dec 2026, 17:51 UTC. Limits: 400 requests per day, 20 requests per minute.",
+    );
+    expect(limitsText(gemini)).toBe(
+      "400 requests per day, 20 requests per minute",
+    );
+    expect(quotaLine({ ...gemini, provider: "groq" })).toMatch(
+      /^Groq free tier/,
+    );
+  });
+
+  it("explains a low count in the provider's own terms", () => {
+    expect(lowQuotaCopy({ ...quota, remaining: 15 }).title).toMatch(
+      /owner keeps a reserve for the demo/,
+    );
+    const capped = lowQuotaCopy({ ...gemini, remaining: 9, used: 391 });
+    expect(capped.title).toMatch(
+      /Only 9 of 400 requests are left under this app's daily Gemini cap/,
+    );
+    expect(capped.speech).not.toMatch(/owner|free tier/);
   });
 
   it("shows nothing until the server has seen a Groq response", () => {

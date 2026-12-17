@@ -6,16 +6,40 @@ import { available } from "../src/testing/manifests";
 // error or page error, no sideways scrolling. The API is mocked, so nothing leaves the machine
 // and the data is the same on every run.
 
+const GEMINI = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+];
+const GROQ = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+const GEMINI_QUOTA = {
+  provider: "gemini",
+  limit: 400,
+  used: 12,
+  remaining: 388,
+  per_minute: 20,
+  tokens_per_minute: null,
+  wait_seconds: 0,
+  as_of: 1797508903,
+};
+const GROQ_QUOTA = {
+  provider: "groq",
+  limit: 100,
+  remaining: 61,
+  tokens_per_minute: 8000,
+  as_of: 1797443468,
+};
+// Both real providers configured: the Studio shows its provider choice as well.
 const HEALTH = {
   status: "ok",
   real_model_configured: true,
+  real_provider: "gemini",
   memory_configured: true,
-  models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
-  quota: {
-    limit: 100,
-    remaining: 61,
-    tokens_per_minute: 8000,
-    as_of: 1797443468,
+  models: GEMINI,
+  quota: GEMINI_QUOTA,
+  providers: {
+    gemini: { configured: true, models: GEMINI, quota: GEMINI_QUOTA },
+    groq: { configured: true, models: GROQ, quota: GROQ_QUOTA },
   },
 };
 
@@ -92,6 +116,10 @@ for (const width of [1280, 360]) {
 
     await audit(page, "Studio");
     expect(await fits(page), "Studio fits").toBe(true);
+    await page.getByRole("radio", { name: /Real model/ }).check();
+    await audit(page, "Studio, a real model chosen");
+    expect(await fits(page), "Studio with a real model fits").toBe(true);
+    await page.getByRole("radio", { name: "Scripted" }).check();
 
     await open("Simulation Arena");
     await audit(page, "Arena, nothing run yet");

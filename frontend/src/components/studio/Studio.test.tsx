@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SCENARIOS } from "../../lib/scenarios";
+import { providersHealth } from "../../testing/health";
 import type { Decision, Health } from "../../types";
 import { Studio } from "./Studio";
 
@@ -19,7 +20,11 @@ const health = (
   ...overrides,
 });
 
-function renderStudio(value: Health | null, onLaunch = vi.fn()) {
+function renderStudio(
+  value: Health | null,
+  onLaunch = vi.fn(),
+  onLiveStory = vi.fn(),
+) {
   render(
     <Studio
       health={value}
@@ -27,7 +32,7 @@ function renderStudio(value: Health | null, onLaunch = vi.fn()) {
       busy={false}
       onLaunch={onLaunch}
       onRecorded={() => undefined}
-      onLiveStory={() => undefined}
+      onLiveStory={onLiveStory}
       onRetryConnection={() => undefined}
     />,
   );
@@ -127,6 +132,130 @@ describe("Studio launches", () => {
     fireEvent.keyDown(world(/^Ticket booking/), { key: "ArrowLeft" });
     fireEvent.keyDown(world(/^E-commerce/), { key: "ArrowLeft" });
     expect(world(/^DevOps/)).toHaveAttribute("aria-checked", "true");
+  });
+});
+
+describe("Studio with Gemini", () => {
+  const providerChoice = () =>
+    screen.queryByRole("radiogroup", { name: "Real model provider" });
+
+  it("names the provider and its model on the Real model choice, and launches with Gemini", () => {
+    const onLaunch = renderStudio(providersHealth({ gemini: 12 }));
+    expect(realModel()).toHaveAccessibleName(/Gemini · gemini-3\.5-flash-lite/);
+    expect(providerChoice()).toBeNull();
+    fireEvent.click(realModel());
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls[0][0] as Decision).toMatchObject({
+      provider: "gemini",
+      swarm: false,
+    });
+  });
+
+  it("offers a compact choice only when both keys are configured, and defaults to Gemini", () => {
+    const onLaunch = renderStudio(providersHealth({ gemini: 12, groq: 40 }));
+    const choice = providerChoice()!;
+    const [first, second] = within(choice).getAllByRole("radio");
+    expect([first, second]).toEqual([
+      within(choice).getByRole("radio", { name: "Gemini" }),
+      within(choice).getByRole("radio", { name: "Groq" }),
+    ]);
+    // Scripted stays the default mode; picking Real model uses Gemini without asking.
+    expect(first).not.toBeChecked();
+    fireEvent.click(realModel());
+    expect(first).toBeChecked();
+    expect(second).not.toBeChecked();
+    expect(realModel()).toHaveAccessibleName(/Gemini · gemini-3\.5-flash-lite/);
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls[0][0]).toMatchObject({ provider: "gemini" });
+  });
+
+  it("launches Groq when Groq is chosen, and names Groq's model on the Real model choice", () => {
+    const onLaunch = renderStudio(providersHealth({ gemini: 12, groq: 40 }));
+    const choice = providerChoice()!;
+    fireEvent.click(within(choice).getByRole("radio", { name: "Groq" }));
+    expect(realModel()).toBeChecked();
+    expect(realModel()).toHaveAccessibleName(/Groq · gpt-oss-120b/);
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls[0][0]).toMatchObject({
+      provider: "groq",
+      swarm: false,
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /Scripted/ }));
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls[1][0].provider).toBe("scripted");
+  });
+
+  it("shows no provider choice when only Groq has a key, as before", () => {
+    renderStudio(providersHealth({ groq: 40 }));
+    expect(providerChoice()).toBeNull();
+    expect(realModel()).toHaveAccessibleName(/Groq · gpt-oss-120b/);
+  });
+
+  it("explains the missing key in both providers' terms when neither is configured", () => {
+    renderStudio(providersHealth({}));
+    expect(realModel()).toBeDisabled();
+    expect(realModel().closest("label")).toHaveAttribute(
+      "title",
+      expect.stringMatching(/GEMINI_API_KEY or GROQ_API_KEY/),
+    );
+    expect(providerChoice()).toBeNull();
+  });
+
+  it("shows Gemini's own cap, not a free tier, and flags it only when it is nearly spent", () => {
+    renderStudio(providersHealth({ gemini: 392 }));
+    expect(
+      screen.getByText(/Gemini daily cap: 8 of 400 requests left/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/The cap this app sets for itself/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Groq free tier/)).toBeNull();
+    expect(screen.queryByText(/8 left/)).toBeNull();
+    fireEvent.click(realModel());
+    expect(screen.getByText(/8 left/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/left under this app's daily cap/),
+    ).toBeInTheDocument();
+    expect(launch()).toBeEnabled();
+  });
+
+  it("shows the quota of the provider that is chosen, not of the other one", () => {
+    renderStudio(providersHealth({ gemini: 12, groq: 40 }));
+    expect(
+      screen.getByText(/Gemini daily cap: 388 of 400 requests left/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(providerChoice()!).getByRole("radio", { name: "Groq" }),
+    );
+    expect(
+      screen.getByText(/Groq free tier: about 40 of 100 requests left today/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Gemini daily cap/)).toBeNull();
+  });
+
+  it("plays the guided story with the provider that is chosen, and with the scripted agents otherwise", () => {
+    const onLiveStory = vi.fn();
+    renderStudio(
+      providersHealth({ gemini: 12, groq: 40 }),
+      vi.fn(),
+      onLiveStory,
+    );
+    const story = screen.getByRole("button", { name: "Live story" });
+    fireEvent.click(story);
+    expect(onLiveStory).toHaveBeenLastCalledWith("scripted");
+    expect(story).toHaveAttribute(
+      "title",
+      "Run both stories on this backend with real Hindsight memory.",
+    );
+    fireEvent.click(realModel());
+    expect(story).toHaveAttribute(
+      "title",
+      expect.stringMatching(
+        /The agents are Gemini · gemini-3\.5-flash-lite\.$/,
+      ),
+    );
+    fireEvent.click(story);
+    expect(onLiveStory).toHaveBeenLastCalledWith("gemini");
   });
 });
 

@@ -545,6 +545,17 @@
   font-size: var(--fs-1);
   font-weight: 500;
   opacity: 0.8;
+  /* Its opacity stacks it above the invisible input: a click must reach the input anyway. */
+  pointer-events: none;
+}
+/* The real model's provider, offered only when the server has a key for more than one. */
+.segmented.mini {
+  padding: 2px;
+}
+.segmented.mini label {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-1);
 }
 .toggle-chip {
   display: inline-flex;

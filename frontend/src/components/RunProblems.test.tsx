@@ -48,6 +48,50 @@ describe("RunProblems", () => {
     expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
   });
 
+  it("shows a Gemini request-limit pause the same way, in Gemini's words", () => {
+    renderProblems({
+      view: deriveRun(withPause({ ...record, source: "gemini" }, 1, 3600), 99)!,
+    });
+    const note = screen
+      .getByText("Paused at the Gemini request limit")
+      .closest(".alert");
+    expect(note).toHaveClass("info");
+    expect(note).not.toHaveTextContent("free tier");
+    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+  });
+
+  it("explains a refused Gemini key as the key, with the variable to check", () => {
+    const rejected = deriveRun(
+      {
+        ...record,
+        source: "gemini",
+        status: "failed",
+        errors: [
+          "run: Gemini rejected the API key (HTTP 400); check GEMINI_API_KEY and restart the backend",
+        ],
+        events: [
+          ...record.events.slice(0, 1),
+          {
+            sequence: 1,
+            kind: "error",
+            timestamp: "2026-12-17T17:00:00Z",
+            data: {
+              stage: "run",
+              message:
+                "run: Gemini rejected the API key (HTTP 400); check GEMINI_API_KEY and restart the backend",
+            },
+          },
+        ],
+      },
+      2,
+    )!;
+    renderProblems({ view: rejected });
+    expect(screen.getByText("Gemini rejected the API key")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Check GEMINI_API_KEY in .env/),
+    ).toBeInTheDocument();
+  });
+
   it("asks the backend once, keeps Resume off while it answers, and shows a refusal in place", async () => {
     let answer: (refusal: string | null) => void = () => {};
     const onResume = vi.fn(

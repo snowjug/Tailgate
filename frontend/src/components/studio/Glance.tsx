@@ -6,7 +6,12 @@ import {
   Server,
 } from "lucide-react";
 import { quotaDetail, quotaLine, lowQuota } from "../../lib/quota";
-import type { Connection, Health, Quota } from "../../types";
+import {
+  configuredProviders,
+  providerName,
+  quotaOf,
+} from "../../lib/providers";
+import type { Connection, Health, Quota, RealProvider } from "../../types";
 
 type State = "ok" | "bad" | "wait";
 
@@ -34,13 +39,16 @@ function Ring({ quota }: { quota: Quota }) {
 }
 
 // What this server can do right now, as icons and one numeral. The detail is in the tooltip.
+// `provider` is the real model the Studio would run: its quota is the one shown.
 export function Glance({
   connection,
   health,
+  provider,
   onRetry,
 }: {
   connection: Connection;
   health: Health | null;
+  provider: RealProvider | null;
   onRetry: () => void;
 }) {
   // A static page has no backend to report on: one honest chip, not three greyed-out ones.
@@ -62,12 +70,9 @@ export function Glance({
     : health.memory_configured
       ? "ok"
       : "bad";
-  const model: State = !online
-    ? "wait"
-    : health.real_model_configured
-      ? "ok"
-      : "bad";
-  const quota = online && health.real_model_configured ? health.quota : null;
+  const providers = configuredProviders(health);
+  const model: State = !online ? "wait" : providers.length > 0 ? "ok" : "bad";
+  const quota = online && provider ? quotaOf(health, provider) : null;
   const backendHint =
     connection === "ready"
       ? "The backend is answering."
@@ -83,9 +88,9 @@ export function Glance({
         : unknown;
   const modelHint =
     model === "ok"
-      ? "A real model is available."
+      ? `${providers.map(providerName).join(" and ")} ${providers.length > 1 ? "are" : "is"} available as a real model.`
       : model === "bad"
-        ? "No GROQ_API_KEY on this server, so only the scripted agents can run."
+        ? "No real-model key (GEMINI_API_KEY or GROQ_API_KEY) on this server, so only the scripted agents can run."
         : unknown;
 
   return (

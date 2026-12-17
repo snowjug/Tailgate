@@ -407,3 +407,93 @@ test("Studio flags a low quota once the real model is chosen", async ({
   await page.getByRole("radio", { name: /Real model/ }).check();
   await expect(page.getByText(/12 left/)).toBeVisible();
 });
+
+test("Studio offers Gemini and Groq when both have a key, defaults to Gemini and launches the one chosen", async ({
+  page,
+}) => {
+  const gemini = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+  ];
+  const groq = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+  const launched: Record<string, unknown>[] = [];
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        real_model_configured: true,
+        real_provider: "gemini",
+        memory_configured: true,
+        models: gemini,
+        quota: null,
+        providers: {
+          gemini: {
+            configured: true,
+            models: gemini,
+            quota: {
+              provider: "gemini",
+              limit: 400,
+              used: 392,
+              remaining: 8,
+              per_minute: 20,
+              tokens_per_minute: null,
+              wait_seconds: 0,
+              as_of: 1797508903,
+            },
+          },
+          groq: {
+            configured: true,
+            models: groq,
+            quota: {
+              provider: "groq",
+              limit: 100,
+              remaining: 60,
+              tokens_per_minute: 8000,
+              as_of: 1797508903,
+            },
+          },
+        },
+      },
+    }),
+  );
+  // Refusing the run is the cheapest way to read exactly what the Studio sent.
+  await page.route("**/api/runs", (route) => {
+    launched.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 503,
+      json: {
+        detail:
+          "GEMINI_API_KEY is absent; choose the labelled scripted provider.",
+      },
+    });
+  });
+  await page.goto("/");
+
+  const choice = page.getByRole("radiogroup", { name: "Real model provider" });
+  await expect(choice.getByRole("radio")).toHaveCount(2);
+  await page.getByRole("radio", { name: /Real model/ }).check();
+  await expect(choice.getByRole("radio", { name: "Gemini" })).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: /Real model/ }),
+  ).toHaveAccessibleName(/Gemini · gemini-3\.5-flash-lite/);
+  // Gemini's own cap is nearly spent: the chip says so, in Gemini's words.
+  await expect(page.getByText(/8 left/)).toBeVisible();
+
+  await page.getByRole("button", { name: /^Launch/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "The run could not start" }).first(),
+  ).toBeVisible();
+  await expect(page.getByText(/no Gemini key/).first()).toBeVisible();
+  expect(launched[0]).toMatchObject({ provider: "gemini", swarm: false });
+
+  await screen(page, "Decision Studio").click();
+  await choice.getByRole("radio", { name: "Groq" }).check();
+  await expect(
+    page.getByRole("radio", { name: /Real model/ }),
+  ).toHaveAccessibleName(/Groq · gpt-oss-120b/);
+  await expect(page.getByText(/8 left/)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Launch/ }).click();
+  await expect.poll(() => launched.length).toBe(2);
+  expect(launched[1]).toMatchObject({ provider: "groq", swarm: false });
+});

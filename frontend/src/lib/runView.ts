@@ -69,9 +69,9 @@ export interface RunView {
   converged: { round: number; tests: number } | null;
   resumes: number[];
   pendingResume: number | null;
-  // The free tier stopped this live run; it is saved and can be resumed. Cleared by "resumed".
+  // The provider's limits stopped this live run; it is saved and can be resumed. Cleared by "resumed".
   paused: Pause | null;
-  // Seconds the run is sleeping for the free tier's limits right now (the latest wait event).
+  // Seconds the run is sleeping for the provider's limits right now (the latest wait event).
   waiting: number | null;
   retained: { experienceId: string; testId: string }[];
   errors: string[];

@@ -1,4 +1,5 @@
-import type { RunEvent } from "../types";
+import type { Provider, RunEvent } from "../types";
+import { isReal } from "./providers";
 
 // Scripted runs finish in about two seconds, so their events arrive as one burst.
 // Each event is held on screen for a beat so a viewer can follow the story.
@@ -46,15 +47,15 @@ export function revealDelay(
 export const MODEL_WAIT_MS = 20_000;
 
 interface WaitInput {
-  source: "scripted" | "groq";
+  source: Provider;
   phase: "queued" | "running" | "completed" | "failed" | "interrupted";
   following: boolean;
   caughtUp: boolean;
   idleMs: number;
 }
 
-// A real model on the free tier may be held back by rate limits. The only signal is silence:
-// nothing new has arrived for a while although every received event has been shown.
+// A real model may be held back by its provider's limits, or just be slow. The only signal is
+// silence: nothing new has arrived for a while although every received event has been shown.
 export function isWaitingForModel({
   source,
   phase,
@@ -63,7 +64,7 @@ export function isWaitingForModel({
   idleMs,
 }: WaitInput): boolean {
   return (
-    source === "groq" &&
+    isReal(source) &&
     following &&
     caughtUp &&
     (phase === "queued" || phase === "running") &&

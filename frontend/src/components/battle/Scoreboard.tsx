@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { crossDomainLessons, lessonReuse } from "../../lib/lessons";
 import { domainLabel } from "../../lib/labels";
-import { provenancesOf } from "../../lib/provenance";
+import { provenancesOf, realDetail } from "../../lib/provenance";
 import type { RunView } from "../../lib/runView";
 import { Badge } from "../Badge";
 import { Count } from "../Count";
@@ -132,7 +132,7 @@ export function Scoreboard({
           <Badge
             key={kind}
             kind={kind}
-            detail={kind === "real" ? view.model : undefined}
+            detail={kind === "real" ? realDetail(view) : undefined}
           />
         ))}
       </div>

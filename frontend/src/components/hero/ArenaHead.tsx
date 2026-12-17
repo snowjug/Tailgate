@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { StepId } from "../../lib/narrative";
-import { provenancesOf } from "../../lib/provenance";
+import { provenancesOf, realDetail } from "../../lib/provenance";
 import type { RunSession } from "../../session/useRunSession";
 import { Badge } from "../Badge";
 import { worldIcons } from "./glyphs";
@@ -64,7 +64,7 @@ export function ArenaHead({
             <Badge
               key={kind}
               kind={kind}
-              detail={kind === "real" ? view.model : undefined}
+              detail={kind === "real" ? realDetail(view) : undefined}
             />
           ))}
       </div>

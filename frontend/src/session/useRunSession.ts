@@ -20,7 +20,7 @@ import {
   newChapter,
   sessionReducer,
 } from "../lib/session";
-import type { Decision, RunEvent } from "../types";
+import type { Decision, Provider, RunEvent } from "../types";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 const STORY_LABELS = ["E-commerce", "Ticket booking"];
@@ -176,19 +176,22 @@ export function useRunSession() {
     [launch],
   );
 
-  const startLiveStory = useCallback(() => {
-    began.current += 1;
-    const decisions = storyDecisions();
-    dispatch({
-      type: "begin",
-      origin: "live",
-      story: true,
-      chapters: decisions.map((decision, index) =>
-        newChapter(decision.domain, STORY_LABELS[index], { decision }),
-      ),
-    });
-    void launch(0, decisions[0]);
-  }, [launch]);
+  const startLiveStory = useCallback(
+    (provider: Provider = "scripted") => {
+      began.current += 1;
+      const decisions = storyDecisions(provider);
+      dispatch({
+        type: "begin",
+        origin: "live",
+        story: true,
+        chapters: decisions.map((decision, index) =>
+          newChapter(decision.domain, STORY_LABELS[index], { decision }),
+        ),
+      });
+      void launch(0, decisions[0]);
+    },
+    [launch],
+  );
 
   const retry = useCallback(
     (index: number) => {

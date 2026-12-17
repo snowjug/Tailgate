@@ -8,6 +8,7 @@ import {
 import { useState } from "react";
 import { describeRunError } from "../lib/errors";
 import { pauseDetail } from "../lib/narrative";
+import { limitCopy } from "../lib/providers";
 import type { RunView } from "../lib/runView";
 
 interface Props {
@@ -56,12 +57,12 @@ function Stopped({ view, canResume, onResume, onRecorded }: StoppedProps) {
           {failed
             ? "The run failed before it finished"
             : paused
-              ? "Paused for the Groq free tier"
+              ? limitCopy(view.source).pausedTitle
               : "The run was interrupted"}
         </strong>
         <p>
           {paused
-            ? pauseDetail(paused)
+            ? pauseDetail(paused, view.source)
             : "Evidence executed before the stop is still shown and still valid. Nothing from an unfinished run is stored as a lesson."}
         </p>
         {refusal && <p role="status">{refusal}</p>}
@@ -110,7 +111,7 @@ export function RunProblems({
         </div>
       )}
       {view?.errors.map((message) => {
-        const friendly = describeRunError(message);
+        const friendly = describeRunError(message, view.source);
         return (
           <div className="alert" role="alert" key={message}>
             <TriangleAlert size={18} aria-hidden="true" />

@@ -15,6 +15,7 @@ describe("isWaitingForModel", () => {
   it("shows the muted wait after about 20 seconds of silence on a real-model run", () => {
     expect(MODEL_WAIT_MS).toBe(20_000);
     expect(isWaitingForModel(base)).toBe(true);
+    expect(isWaitingForModel({ ...base, source: "gemini" })).toBe(true);
     expect(isWaitingForModel({ ...base, idleMs: MODEL_WAIT_MS - 1 })).toBe(
       false,
     );

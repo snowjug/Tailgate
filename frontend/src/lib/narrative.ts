@@ -3,14 +3,16 @@ import type { Pause } from "./events";
 import { formatTimeOfDay, formatWait } from "./format";
 import { domainLabel } from "./labels";
 import { crossDomainLessons } from "./lessons";
+import { limitCopy } from "./providers";
 import type { RoundView, RunView } from "./runView";
+import type { Provider } from "../types";
 
-// One sentence about a free-tier pause, shared by the status bar and the alert.
-export function pauseDetail(paused: Pause): string {
+// One sentence about a pause for a provider's limits, shared by the status bar and the alert.
+export function pauseDetail(paused: Pause, source: Provider): string {
   const until = paused.until ? formatTimeOfDay(paused.until) : "";
   return until
     ? `Everything verified so far is saved. The next model request is possible from about ${until}.`
-    : "Everything verified so far is saved. Resume once the free tier has refilled.";
+    : `Everything verified so far is saved. ${limitCopy(source).resume}`;
 }
 
 // Memory calls are telemetry for the memory timeline, not steps of the story.
@@ -415,15 +417,15 @@ export function nowStatus(
         actor: "problem",
         headline: "The run failed",
         detail: view.errors[0]
-          ? describeRunError(view.errors[0]).message
+          ? describeRunError(view.errors[0], view.source).message
           : "The backend reported a failure.",
       });
     case "interrupted":
       return view.paused
         ? status({
             actor: "system",
-            headline: "Paused for the Groq free tier",
-            detail: pauseDetail(view.paused),
+            headline: limitCopy(view.source).pausedTitle,
+            detail: pauseDetail(view.paused, view.source),
           })
         : status({
             actor: "problem",
@@ -455,9 +457,8 @@ export function nowStatus(
       if (view.waiting !== null)
         return status({
           actor: "system",
-          headline: `Waiting ${formatWait(view.waiting)} for the Groq free tier`,
-          detail:
-            "The free tier limits how fast requests may go. The run continues by itself.",
+          headline: `Waiting ${formatWait(view.waiting)} for ${limitCopy(view.source).waitingFor}`,
+          detail: limitCopy(view.source).waitingDetail,
           working: true,
         });
       return running(view);

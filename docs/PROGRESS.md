@@ -630,3 +630,19 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   `test_no_secrets.py` which scans every tracked file for the Groq, Hindsight, GitHub, AWS, `AQ.` and `AIza` key shapes); 4 live
   tests (`-m live`, at most 6 real requests each) passed against the real endpoint in 48 s. At this commit: ruff clean, 399 offline
   Python tests (was 308), 9 deselected live. The limiter had counted 34 real requests so far this phase.
+- 2026-12-17 17:55 UTC, **the Studio and every provider-specific string speak of the provider actually in use** (frontend; developed
+  in a separate worktree so the owner's live demo, which serves this checkout through Vite, never showed a half-finished UI).
+  The Studio's Real model choice uses the real provider the server has a key for and names it and its model (`Gemini ·
+  gemini-3.5-flash-lite`); with both keys a compact Gemini | Groq choice appears and Gemini is the default; an older backend that
+  says nothing about providers is read as Groq-only. The Live story is played by the provider chosen there (it was scripted-only), and
+  every real run skips the Swarm narration. The quota ring and chip show the chosen provider's numbers: Gemini's are this app's own
+  caps, labelled as such, never "free tier". Pause and wait headlines, the Resume answer, the error hints (a refused key, a reached
+  request limit and why, a missing key) and the "Real model" badge (the provider and the models that actually answered, a fallback
+  included) are provider-aware; Groq's wording is unchanged for Groq. The static Pages page behaves as before.
+  *A real browser found one bug the unit tests could not*: the model name inside the Real model label is faded with `opacity`, which
+  stacks it above the invisible radio input, so once the name was longer ("Groq · gpt-oss-120b") a click on the middle of the control
+  hit the text and Playwright refused it; it is now `pointer-events: none`.
+  *Proofs*: 455 unit tests (was 427), 34 browser tests (was 32): the pause-and-resume test runs once per provider and checks each one's
+  words and what the Studio sent, a new test drives the Studio with both keys (default, choice, launch body, quota chip), and the axe
+  audits of every screen at 1280 and 360 px now run with both providers configured and with a real model chosen. `make verify`
+  passed (ruff clean, 399 offline Python tests, 455 unit tests, 34 browser tests, 3 static-page tests).

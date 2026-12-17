@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import type { VaultData } from "../../lib/bank";
 import { formatLatency } from "../../lib/format";
+import { isReal } from "../../lib/providers";
+import type { Provider } from "../../types";
 import { Counter } from "./Counter";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 
@@ -21,7 +23,7 @@ interface Props {
   bank: string | null;
   provenance: "live" | "recorded" | null;
   // Who played the agents in a recording: its badge says so beside "Recorded".
-  source: "scripted" | "groq" | null;
+  source: Provider | null;
   refreshing: boolean;
   mode: SceneMode;
   onMode: (mode: SceneMode) => void;
@@ -56,7 +58,7 @@ export function VaultHeader({
             {provenance && <ProvenanceBadge kind={provenance} />}
             {provenance === "recorded" && (
               <ProvenanceBadge
-                kind={source === "groq" ? "real-model" : "agents"}
+                kind={source && isReal(source) ? "real-model" : "agents"}
               />
             )}
             {data?.fetchedMs != null && (

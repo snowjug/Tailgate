@@ -1,4 +1,6 @@
 import { ApiError } from "../api";
+import type { Provider } from "../types";
+import { isReal, providerName } from "./providers";
 
 export type ErrorContext =
   "run" | "memory" | "benchmark" | "health" | "evidence";
@@ -8,6 +10,21 @@ export interface FriendlyError {
   message: string;
   hint: string;
   offline: boolean;
+}
+
+// Step errors name the model, not the provider: the run's source says who the provider was.
+const who = (source?: Provider) =>
+  source && isReal(source) ? providerName(source) : "The provider";
+
+// What the Gemini limiter says stopped it (its message holds the cause in parentheses).
+function geminiCause(cause: string): string {
+  const daily = /^daily cap of ([\d,]+) requests/.exec(cause);
+  if (daily) return `The app's daily cap of ${daily[1]} requests is used up.`;
+  const perMinute = /^([\d,]+) requests per minute/.exec(cause);
+  if (perMinute)
+    return `The limit of ${perMinute[1]} requests per minute is reached.`;
+  if (/asked to pause/.test(cause)) return "Google asked this app to pause.";
+  return `${cause}.`;
 }
 
 // Backend details are shown as plain, actionable sentences; raw text never reaches the page.
@@ -25,18 +42,27 @@ export function describeError(
       hint: "Start it with make dev (port 8000), or use the recorded demo, which runs fully offline.",
       offline: true,
     };
-  if (status === 429)
+  if (status === 429) {
+    const gemini = /Gemini/.test(detail);
     return {
-      title: "The free tier needs a moment",
-      message: detail || "The Groq free tier is used up for now.",
+      title: gemini
+        ? "The request limit needs a moment"
+        : "The free tier needs a moment",
+      message:
+        detail ||
+        (gemini
+          ? "The Gemini request limit is reached for now."
+          : "The Groq free tier is used up for now."),
       hint: "",
       offline: false,
     };
-  if (/GROQ_API_KEY/.test(detail))
+  }
+  const key = /(GEMINI|GROQ)_API_KEY/.exec(detail);
+  if (key)
     return {
       title: "The real model is unavailable",
-      message: "This server has no Groq key, so the real model cannot run.",
-      hint: "Choose the scripted agents (always labelled), or set GROQ_API_KEY and restart the backend.",
+      message: `This server has no ${key[1] === "GEMINI" ? "Gemini" : "Groq"} key, so the real model cannot run.`,
+      hint: `Choose the scripted agents (always labelled), or set ${key[0]} and restart the backend.`,
       offline: false,
     };
   if (/HINDSIGHT_API_KEY/.test(detail))
@@ -107,7 +133,10 @@ const clamp = (text: string, limit = 280) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
 // Run-level errors carry the failing stage, e.g. "memory recall: StepError".
-export function describeRunError(message: string): FriendlyError {
+export function describeRunError(
+  message: string,
+  source?: Provider,
+): FriendlyError {
   if (/^memory recall/i.test(message))
     return {
       title: "Hindsight recall failed",
@@ -130,6 +159,14 @@ export function describeRunError(message: string): FriendlyError {
       hint: "Check the backend logs and the provider settings, then start again.",
       offline: false,
     };
+  const rejected = /(Gemini|Groq) rejected the API key/i.exec(message);
+  if (rejected)
+    return {
+      title: `${rejected[1]} rejected the API key`,
+      message: "The provider refused the key, so no model request could run.",
+      hint: `Check ${/check (\w+_API_KEY)/i.exec(message)?.[1] ?? "the API key"} in .env and restart the backend. Nothing was invented; the scripted agents need no key.`,
+      offline: false,
+    };
   const quota = /free-tier quota is used up(?:; about (\S+) until)?/i.exec(
     message,
   );
@@ -142,11 +179,25 @@ export function describeRunError(message: string): FriendlyError {
       hint: "Nothing was invented. Use the scripted agents, which need no quota, or try again after the quota refills.",
       offline: false,
     };
+  const limit =
+    /Gemini request limit reached \(([^)]+)\)(?:; about (\S+) until)?/i.exec(
+      message,
+    );
+  if (limit)
+    return {
+      title: "The Gemini request limit is reached",
+      message: `${geminiCause(limit[1])} ${
+        limit[2]
+          ? `The next model request is possible in about ${readableWait(limit[2])}.`
+          : "No model request is possible right now."
+      }`,
+      hint: "Nothing was invented. The run is saved: resume it once the limit allows, or use the scripted agents, which need no requests.",
+      offline: false,
+    };
   if (/still rate limited/i.test(message))
     return {
       title: "The model kept rate limiting the run",
-      message:
-        "Groq refused the requests repeatedly, so this step could not finish.",
+      message: `${who(source)} refused the requests repeatedly, so this step could not finish.`,
       hint: "Wait a little and try again, or use the scripted agents.",
       offline: false,
     };

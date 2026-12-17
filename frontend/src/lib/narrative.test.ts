@@ -178,6 +178,28 @@ describe("nowStatus when the free tier pauses or slows a live run", () => {
       /Waiting/,
     );
   });
+
+  it("names Gemini's request limit, and never its free tier, for a Gemini run", () => {
+    const gemini = {
+      ...baselineRecord("ticketing"),
+      source: "gemini" as const,
+    };
+    const paused = nowStatus(deriveRun(withPause(gemini, 1, 3600), 99));
+    expect(paused.headline).toBe("Paused at the Gemini request limit");
+    expect(paused.actor).toBe("system");
+    expect(paused.detail).toContain("saved");
+    const unknown = nowStatus(deriveRun(withPause(gemini, 1, null), 99));
+    expect(unknown.detail).toContain("Resume once the request limit allows it");
+
+    const record = withWait(gemini, 2, 40);
+    const wait = record.events.findIndex((item) => item.kind === "waiting");
+    const during = nowStatus(deriveRun(record, wait + 1));
+    expect(during.headline).toBe("Waiting 40 s for the Gemini request limit");
+    expect(during.working).toBe(true);
+    expect(during.headline + during.detail + paused.detail).not.toMatch(
+      /free tier/,
+    );
+  });
 });
 
 describe("nowStatus with the baseline plan", () => {

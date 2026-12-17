@@ -24,7 +24,7 @@ import { api } from "./api";
 import { ArenaScreen, type ArenaMode } from "./components/ArenaScreen";
 import { Ambient } from "./components/Ambient";
 import { Badge } from "./components/Badge";
-import { provenancesOf } from "./lib/provenance";
+import { provenancesOf, realDetail } from "./lib/provenance";
 import { hasRealRecording } from "./recordings";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
@@ -37,7 +37,7 @@ import type { StepTarget } from "./lib/memoryOps";
 import { STATIC } from "./static";
 import { useRunSession } from "./session/useRunSession";
 import { usePresenter } from "./session/usePresenter";
-import type { Connection, Decision, Health, Screen } from "./types";
+import type { Connection, Decision, Health, Provider, Screen } from "./types";
 
 // The Vault and its constellation load when the screen is opened.
 const Vault = lazy(() =>
@@ -122,7 +122,7 @@ export default function App() {
     document.title = `${current.label} · Tailgate`;
   }, [current.label]);
 
-  // The free-tier quota estimate refills over time, so the Studio asks again when it opens.
+  // A provider's quota estimate refills over time, so the Studio asks again when it opens.
   const refreshHealth = useCallback(() => {
     if (STATIC) return;
     api
@@ -158,8 +158,8 @@ export default function App() {
     run.startRecorded(0, "real");
     navigate("arena");
   }
-  function liveStory() {
-    run.startLiveStory();
+  function liveStory(provider: Provider) {
+    run.startLiveStory(provider);
     navigate("arena");
   }
   // From the Vault's drawer to the exact step a memory call fed: the graph is where that node lives.
@@ -278,7 +278,7 @@ export default function App() {
                   <Badge
                     key={kind}
                     kind={kind}
-                    detail={kind === "real" ? view.model : undefined}
+                    detail={kind === "real" ? realDetail(view) : undefined}
                   />
                 ),
               )
