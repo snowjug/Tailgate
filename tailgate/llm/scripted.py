@@ -1,6 +1,7 @@
 import json
 
 from tailgate.llm.base import Message
+from tailgate.verifier.catalog import catalog
 
 # These are authored fixtures, not reasoning or benchmark evidence.
 SCRIPTED_FIXES = {
@@ -24,6 +25,21 @@ SCRIPTED_FIXES = {
     "TK-REPEATED-CALLBACK": ["idempotency_keys", "dedupe_events"],
     "TK-PAID-NO-SEAT": ["compensating_refund"],
     "TK-CANCEL-BOOK-RACE": ["atomic_seat_updates", "state_transition_rules"],
+    "DO-RETRIED-JOB": ["idempotency_keys", "dedupe_events"],
+    "DO-STALE-LEASE": ["lease_validation", "deploy_reconciliation", "release_state_machine"],
+    "DO-ENV-CLAIM": ["atomic_environment_lock"],
+    "DO-ARTIFACT-NO-RECORD": ["compensating_unpublish"],
+    "DO-ROLLBACK-RACE": ["atomic_environment_lock", "release_state_machine"],
+}
+
+# The hypothetical consequence the scripted Swarm narrates: payments, except for devops.
+SCRIPTED_STAKEHOLDER = {
+    "stakeholder": "Customer",
+    "consequence": "May need support for inconsistent payments.",
+}
+SCRIPTED_DEVOPS_STAKEHOLDER = {
+    "stakeholder": "On-call engineer",
+    "consequence": "May be paged for an environment left in an inconsistent release state.",
 }
 
 
@@ -60,13 +76,12 @@ class ScriptedLLM:
                     }
                 )
             case "Swarm":
+                failed = data.get("executed_evidence", {}).get("test_id")
+                devops = failed in {spec.id for spec in catalog("devops")}
                 return json.dumps(
                     {
                         "stakeholders": [
-                            {
-                                "stakeholder": "Customer",
-                                "consequence": "May need support for inconsistent payments.",
-                            }
+                            SCRIPTED_DEVOPS_STAKEHOLDER if devops else SCRIPTED_STAKEHOLDER
                         ],
                         "label": "hypothetical",
                     }

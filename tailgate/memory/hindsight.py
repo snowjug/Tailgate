@@ -2,13 +2,13 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, get_args
 
 from hindsight_client import Hindsight
 
 from tailgate.config import Settings
 from tailgate.memory.models import Experience, MemoryOperation, OperationName, VerifiedExperience
-from tailgate.verifier.catalog import catalog
+from tailgate.verifier.catalog import Domain, catalog
 
 BANK_CONFIG = {
     "reflect_mission": (
@@ -188,7 +188,8 @@ class HindsightMemory:
 
     def admit(self, results: list[Any], domain: str | None) -> list[Experience]:
         known_classes = {spec.failure_class for spec in catalog()}
-        admitted = {"verified", "ecommerce", "ticketing"} | known_classes
+        domains = set(get_args(Domain))
+        admitted = {"verified", *domains} | known_classes
         experiences = []
         for result in results:
             tags = result.tags or []
@@ -199,7 +200,7 @@ class HindsightMemory:
                 continue
             metadata = result.metadata or {}
             source_domain = metadata.get("domain") or next(
-                (tag for tag in tags if tag in {"ecommerce", "ticketing"}), ""
+                (tag for tag in tags if tag in domains), ""
             )
             if domain and source_domain != domain:
                 continue

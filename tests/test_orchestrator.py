@@ -2,7 +2,8 @@ import json
 
 import pytest
 
-from tailgate.llm.scripted import ScriptedLLM
+from tailgate.agents.historian import Historian
+from tailgate.llm.scripted import SCRIPTED_FIXES, ScriptedLLM
 from tailgate.memory.models import MemoryOperation, VerifiedExperience
 from tailgate.memory.null import NullMemory
 from tailgate.memory.scripted import ScriptedMemory
@@ -10,6 +11,7 @@ from tailgate.models import Decision, Run
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import NEMESIS_V2
 from tailgate.store import Store
+from tailgate.verifier.catalog import LESSONS, REQUIRED_FIXES, catalog
 from tailgate.verifier.engine import execute
 
 
@@ -322,3 +324,59 @@ def test_a_failed_memory_call_is_persisted_as_failed_and_the_run_still_reports_i
     assert all("experience_id" not in e.data["link"] for e in failed)
     assert run.errors == ["memory retain: RuntimeError"] * 3 and run.retained == []
     assert "provider-secret-body" not in run.model_dump_json()
+
+
+DEVOPS_DECISION = "Roll out a new release pipeline that deploys to a shared production environment."
+
+
+def devops_run(llm, bank, **overrides):
+    decision = Decision(decision=DEVOPS_DECISION, domain="devops", provider="scripted", **overrides)
+    return Orchestrator(llm, bank).run(decision)
+
+
+def test_scripted_fixes_are_exactly_the_required_sets_of_every_catalog_test():
+    assert {test_id: set(fixes) for test_id, fixes in SCRIPTED_FIXES.items()} == REQUIRED_FIXES
+
+
+def test_the_scripted_devops_story_ends_green_within_three_rounds_using_only_devops_tests():
+    run = devops_run(ScriptedLLM(), NullMemory())
+    devops_ids = [spec.id for spec in catalog("devops")]
+    selected = [test_id for round_ in run.rounds for test_id in round_.attack.test_ids]
+    assert run.status == "completed" and run.errors == [] and run.source == "scripted"
+    assert 1 <= len(run.rounds) <= 3
+    assert [round_.attack.test_ids for round_ in run.rounds] == [
+        devops_ids[0:2],
+        devops_ids[2:4],
+        devops_ids[4:5],
+    ]
+    assert set(selected) <= set(devops_ids)
+    proposed = [e.data["attack"]["test_ids"] for e in run.events if e.kind == "attack"]
+    assert proposed == [round_.attack.test_ids for round_ in run.rounds]
+    assert {result.test_id for result in run.final_regression} == set(selected)
+    assert run.final_regression and all(result.passed for result in run.final_regression)
+    assert all(result.domain == "devops" for result in run.final_regression)
+    assert run.report["untested"] == [] and run.report["unresolved"] == []
+    story = json.dumps([c.model_dump() for r in run.rounds for c in r.consequences]).lower()
+    assert "on-call engineer" in story and "payment" not in story and "customer" not in story
+
+
+def test_a_memory_on_devops_run_recalls_the_lessons_other_domains_retained():
+    memory = ScriptedMemory()
+    historian = Historian(memory)
+    for spec in [*catalog("ecommerce"), *catalog("ticketing")]:
+        required = sorted(REQUIRED_FIXES[spec.id])
+        failure, resolution = execute(spec.id, [], 42), execute(spec.id, required, 42)
+        historian.retain_verified("seeding", failure, resolution)
+    seeded = len(memory.experiences)
+    llm = RecordingLLM()
+    run = devops_run(llm, memory, memory=True)
+    shared = {spec.failure_class for spec in catalog("devops")}
+    assert len(shared) == 5
+    assert shared <= {lesson["failure_class"] for lesson in run.lessons}
+    assert len(run.lessons) == seeded
+    assert {lesson["domain"] for lesson in run.lessons} == {"ecommerce", "ticketing"}
+    assert all(lesson["lesson"] == LESSONS[lesson["failure_class"]] for lesson in run.lessons)
+    payloads = [json.loads(prompt[1]["content"]) for prompt in llm.prompts]
+    for nemesis in [payload for payload in payloads if payload["role"] == "Nemesis"]:
+        assert shared <= {lesson["failure_class"] for lesson in nemesis["recalled_lessons"]}
+    assert run.retained and all(name.startswith("DO-") for name in run.retained)

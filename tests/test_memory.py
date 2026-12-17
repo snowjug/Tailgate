@@ -93,6 +93,40 @@ def test_persistent_bank_cannot_be_deleted():
         memory.delete_bank()
 
 
+def test_devops_experiences_are_retained_with_the_shared_lesson_and_admitted_on_recall():
+    client = StubClient()
+    memory = HindsightMemory("tg-test-unit", Settings(), client=client)
+    test_id = "DO-RETRIED-JOB"
+    failure = execute(test_id, [], 7)
+    Historian(memory).retain_verified(
+        "run", failure, execute(test_id, sorted(REQUIRED_FIXES[test_id]), 7)
+    )
+    retained = client.retained[0]
+    assert retained["tags"] == ["verified", "devops", "duplicate-event"]
+    assert retained["metadata"]["lesson"] == LESSONS["duplicate-event"]
+    assert "verified devops failure DO-RETRIED-JOB" in retained["content"]
+
+    def fact(name, tags, metadata):
+        return SimpleNamespace(
+            id=name, document_id=name, text="Lesson", tags=tags, metadata=metadata
+        )
+
+    results = [
+        fact("tagged", ["verified", "devops", "race"], {}),
+        fact("described", ["verified", "devops", "duplicate-event"], {"domain": "devops"}),
+        fact("unverified", ["devops", "race"], {"domain": "devops"}),
+        fact("merged", ["verified", "devops", "hypothetical"], {"domain": "devops"}),
+        fact("other", ["verified", "ticketing", "race"], {"domain": "ticketing"}),
+    ]
+    admitted = memory.admit(results, "devops")
+    assert [(item.id, item.domain) for item in admitted] == [
+        ("tagged", "devops"),
+        ("described", "devops"),
+    ]
+    assert [item.id for item in memory.admit(results, "ticketing")] == ["other"]
+    assert [item.id for item in memory.admit(results, None)] == ["tagged", "described", "other"]
+
+
 def test_null_memory_never_surfaces_experiences():
     memory = NullMemory()
     Historian(memory).retain_verified("run", execute("TK-PAID-NO-SEAT", []))
