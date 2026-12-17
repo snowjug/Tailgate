@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordedRun } from "../replay";
+import { recordedRun } from "../testing/legacy";
 import {
   baselineRecord,
   withConvergence,
@@ -133,6 +133,15 @@ describe("nowStatus", () => {
       events: ticketing.events.slice(0, 4),
     };
     expect(nowStatus(deriveRun(interrupted, 4)).actor).toBe("problem");
+  });
+
+  it("says a recorded demo is loading, not that a decision is being sent to a backend", () => {
+    expect(nowStatus(null, { starting: true }).headline).toBe(
+      "Sending the decision to the backend",
+    );
+    const loading = nowStatus(null, { starting: true, recorded: true });
+    expect(loading.headline).toBe("Loading the recorded demo");
+    expect(loading.detail).toContain("Nothing is sent to a backend");
   });
 });
 

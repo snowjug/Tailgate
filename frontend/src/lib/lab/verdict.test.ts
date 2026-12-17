@@ -2,7 +2,22 @@ import { describe, expect, it } from "vitest";
 import { analysis, manifest, partial } from "../../testing/manifests";
 import { factsOf } from "./facts";
 import { formatP, formatSigned, formatValue, shortLabel } from "./metrics";
-import { verdictSegments } from "./verdict";
+import { preregistrationTip, verdictSegments } from "./verdict";
+
+describe("preregistrationTip", () => {
+  const hash = "4176a2cb4f1e0123456789abcdef";
+
+  it("claims a server check only where there is a server", () => {
+    expect(preregistrationTip(hash, false)).toBe(
+      "Pre-registered: the protocol was hashed before measuring (SHA-256 4176a2cb4f1e…), and the server checks it.",
+    );
+    const onPages = preregistrationTip(hash, true);
+    expect(onPages).toBe(
+      "Pre-registered: the protocol was hashed before measuring (SHA-256 4176a2cb4f1e…).",
+    );
+    expect(onPages).not.toMatch(/server/);
+  });
+});
 
 describe("verdictSegments", () => {
   const segments = verdictSegments(analysis().metrics);

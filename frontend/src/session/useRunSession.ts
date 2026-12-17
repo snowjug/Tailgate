@@ -19,7 +19,6 @@ import {
   newChapter,
   sessionReducer,
 } from "../lib/session";
-import { recordedStory } from "../replay";
 import type { Decision, RunEvent } from "../types";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -57,9 +56,10 @@ export function useRunSession() {
     () =>
       nowStatus(view, {
         starting: chapter?.starting,
+        recorded: session.origin === "recorded",
         notice: chapter?.notice,
       }),
-    [view, chapter?.starting, chapter?.notice],
+    [view, chapter?.starting, chapter?.notice, session.origin],
   );
   const steps = useMemo(
     () => storyProgress(views, status.step),
@@ -121,22 +121,33 @@ export function useRunSession() {
     }
   }, []);
 
+  // The recording is a separate chunk that only loads when someone asks for it. A run started
+  // meanwhile bumps `began`, so a late recording never lands in a newer session.
+  const began = useRef(0);
   const startRecorded = useCallback((index = 0) => {
-    const [ecommerce, ticketing] = recordedStory();
+    const mine = ++began.current;
     dispatch({
       type: "begin",
       origin: "recorded",
       story: true,
       active: index,
       chapters: [
-        newChapter("ecommerce", STORY_LABELS[0], { record: ecommerce }),
-        newChapter("ticketing", STORY_LABELS[1], { record: ticketing }),
+        newChapter("ecommerce", STORY_LABELS[0]),
+        newChapter("ticketing", STORY_LABELS[1]),
       ],
+    });
+    dispatch({ type: "starting", index });
+    void import("../replay").then(({ recordedStory }) => {
+      if (began.current !== mine) return;
+      recordedStory().forEach((record, position) =>
+        dispatch({ type: "attach", index: position, record }),
+      );
     });
   }, []);
 
   const startRun = useCallback(
     (decision: Decision) => {
+      began.current += 1;
       dispatch({
         type: "begin",
         origin: "live",
@@ -151,6 +162,7 @@ export function useRunSession() {
   );
 
   const startLiveStory = useCallback(() => {
+    began.current += 1;
     const decisions = storyDecisions();
     dispatch({
       type: "begin",

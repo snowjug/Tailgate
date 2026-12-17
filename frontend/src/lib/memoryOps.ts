@@ -159,6 +159,8 @@ export function opsState(view: RunView | null, rows: OpRow[]): OpsState {
 }
 
 // Bar height is proportional to the measured latency; a call that took time never vanishes.
+export const TALLEST_BAR = 44;
+
 export function barHeight(
   latencyMs: number,
   slowestMs: number,

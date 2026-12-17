@@ -81,7 +81,7 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
     .toEqual(
       expect.arrayContaining([
         expect.stringContaining("Historian is recalling verified lessons"),
-        expect.stringContaining("Strategist is drafting the opening plan"),
+        expect.stringContaining("Baseline plan: the decision as submitted"),
         expect.stringContaining(
           "Nemesis is choosing an attack against plan v1",
         ),

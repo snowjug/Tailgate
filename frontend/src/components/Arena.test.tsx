@@ -6,14 +6,23 @@ import { Arena } from "./Arena";
 
 function Harness() {
   const run = useRunSession();
-  const { startRecorded, skip } = run;
+  const { startRecorded, skip, session } = run;
   const started = useRef(false);
+  const skipped = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     startRecorded();
+  }, [startRecorded]);
+  // The recording loads on demand, so the story can only be skipped once both chapters hold it.
+  const loaded =
+    session.chapters.length > 0 &&
+    session.chapters.every((chapter) => chapter.record !== null);
+  useEffect(() => {
+    if (!loaded || skipped.current) return;
+    skipped.current = true;
     skip();
-  }, [startRecorded, skip]);
+  }, [loaded, skip]);
   return (
     <Arena run={run} onStudio={() => undefined} onBattle={() => undefined} />
   );
@@ -37,8 +46,13 @@ describe("Arena inspector", () => {
     const inspector = await screen.findByRole("complementary", {
       name: "Inspector",
     });
+    // The recording is a lazy chunk: the panel is there at once, its content a moment later.
     expect(
-      within(inspector).getByRole("heading", { name: "Recalled lessons" }),
+      await within(inspector).findByRole(
+        "heading",
+        { name: "Recalled lessons" },
+        { timeout: 8000 },
+      ),
     ).toBeVisible();
 
     fireEvent.click(

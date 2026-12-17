@@ -7,7 +7,7 @@ import type {
 } from "../types";
 
 const NOT_REAL =
-  "The server sent a record that is not validated real-model evidence, so none of its numbers are shown.";
+  "This record is not validated real-model evidence, so none of its numbers are shown.";
 
 // The server publishes only validated records. Checking again here means a scripted or mock
 // record can never put a number on screen, whatever the server sends.

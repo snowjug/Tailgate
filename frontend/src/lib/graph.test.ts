@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordedStory } from "../replay";
+import { recordedStory } from "../testing/legacy";
 import { layoutViolations } from "../testing/layoutChecks";
 import {
   baselineRecord,

@@ -157,7 +157,9 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("studio");
   const [arenaMode, setArenaMode] = useState<ArenaMode>("scene");
   const [health, setHealth] = useState<Health | null>(null);
-  const [connection, setConnection] = useState<Connection>("checking");
+  const [connection, setConnection] = useState<Connection>(
+    STATIC ? "static" : "checking",
+  );
   const run = useRunSession();
   const heading = useRef<HTMLHeadingElement>(null);
   const current = screens.find((entry) => entry.id === screen) ?? screens[0];
@@ -259,10 +261,7 @@ export default function App() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside
-        className="sidebar"
-        aria-label="Tailgate navigation and backend status"
-      >
+      <aside className="sidebar" aria-label="Tailgate navigation and status">
         <button
           className="brand"
           onClick={() => navigate("studio")}
@@ -420,6 +419,7 @@ export default function App() {
                 <Vault
                   replay={session.origin === "recorded"}
                   online={connection === "ready"}
+                  staticPage={connection === "static"}
                   view={view}
                   views={run.views}
                   onRecorded={recorded}

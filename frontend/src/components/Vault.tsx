@@ -35,6 +35,8 @@ import { VaultSkeleton, VaultState } from "./vault/VaultState";
 interface Props {
   replay: boolean;
   online: boolean;
+  // The Pages build: there is no backend to read a live bank from, only recordings.
+  staticPage?: boolean;
   view: RunView | null;
   views: (RunView | null)[];
   onRecorded: () => void;
@@ -48,6 +50,7 @@ const COMPACT = "(max-width: 1099px)";
 export function Vault({
   replay,
   online,
+  staticPage = false,
   view,
   views,
   onRecorded,
@@ -164,7 +167,18 @@ export function Vault({
         />
       );
     if (!replay && !online)
-      return (
+      return staticPage ? (
+        <VaultState
+          icon={Orbit}
+          title="No lessons yet"
+          note="No live bank on this page"
+          action={{
+            label: "Open recorded demo",
+            onClick: onRecorded,
+            icon: Play,
+          }}
+        />
+      ) : (
         <VaultState
           icon={CloudOff}
           title="Backend offline"

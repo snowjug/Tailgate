@@ -53,7 +53,9 @@ test("the recorded Vault is a constellation of lessons with recalls only where a
   await expect(pulses).toHaveCount(3);
   for (const pulse of await pulses.all())
     await expect(pulse.locator(".v-dot")).toHaveCount(1);
-  await expect(page.getByTitle(/not a live Hindsight query/)).toBeVisible();
+  await expect(
+    page.getByTitle(/A saved run, replayed here\. Nothing is queried now/),
+  ).toBeVisible();
 
   // A recall really travels: the dot of a pulse leaves the origin while the page is idle.
   const dot = pulses.first().locator(".v-dot");

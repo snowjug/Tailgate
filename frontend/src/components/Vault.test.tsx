@@ -8,8 +8,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TALLEST_BAR } from "../lib/memoryOps";
 import { deriveRun } from "../lib/runView";
-import { recordedRun, recordedStory } from "../replay";
+import { recordedStory as realStory } from "../replay";
+import { recordedRun, recordedStory } from "../testing/legacy";
 import {
   bankLesson,
   observation,
@@ -136,17 +138,58 @@ describe("recorded Vault", () => {
     expect(screen.getByTestId("vault-constellation")).toBeInTheDocument();
   });
 
-  it("labels the fixture as recorded and scripted, never as live", () => {
+  it("labels a recording as recorded with scripted agents, never as live", () => {
     renderVault({ replay: true });
     const recorded = screen.getByTitle(
-      /scripted memory fixture, not a live Hindsight query/,
+      /A saved run, replayed here\. Nothing is queried now/,
     );
     expect(recorded).toHaveTextContent(/recorded/i);
+    expect(screen.getByTitle(/Scripted agents, not a model/)).toHaveTextContent(
+      /scripted/i,
+    );
     expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Directive and missions" }),
     ).toBeNull();
+  });
+
+  it("says a recording's Hindsight calls were real only when it carries them", () => {
+    const aboutText = () => {
+      fireEvent.click(screen.getByRole("button", { name: "About this view" }));
+      return screen.getByTestId("vault-drawer").textContent;
+    };
+    const old = renderVault({ replay: true, view: story[1] });
+    const oldText = aboutText();
+    expect(oldText).toContain("Nothing is queried now");
+    expect(oldText).not.toContain("were real");
+    old.unmount();
+
+    const real = realStory().map((record) =>
+      deriveRun(record, record.events.length),
+    );
+    renderVault({ replay: true, view: real[1], views: real });
+    expect(aboutText()).toContain(
+      "Its Hindsight calls were real when it was recorded",
+    );
+  });
+
+  it("says there is no live bank on the static page, not that a backend is offline", () => {
+    const page = renderVault({
+      replay: false,
+      online: false,
+      staticPage: true,
+    });
+    expect(screen.getByText("No lessons yet")).toBeInTheDocument();
+    expect(screen.getByText("No live bank on this page")).toBeInTheDocument();
+    expect(screen.queryByText("Backend offline")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Open recorded demo" }),
+    ).toBeEnabled();
+    page.unmount();
+
+    renderVault({ replay: false, online: false });
+    expect(screen.getByText("Backend offline")).toBeInTheDocument();
   });
 
   it("says no lesson exists yet while the first chapter is still playing", () => {
@@ -403,7 +446,7 @@ describe("this run's memory activity", () => {
     );
     const slowest = heights.indexOf(Math.max(...heights));
     expect(glyphs[slowest].getAttribute("data-op")).toBe("reflect");
-    expect(Math.max(...heights)).toBe(64);
+    expect(Math.max(...heights)).toBe(TALLEST_BAR);
     expect(screen.getByTestId("ops-strip")).toBeInTheDocument();
   });
 

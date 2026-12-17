@@ -106,7 +106,12 @@ export function describeSelection(
       title: "About this view",
       icon: Info,
       tone: "neutral",
-      body: <AboutBody data={data} />,
+      body: (
+        <AboutBody
+          data={data}
+          hindsightCalls={ctx.rows.some((row) => row.source === "hindsight")}
+        />
+      ),
     };
   if (kind === "howto")
     return {

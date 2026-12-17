@@ -34,3 +34,9 @@ export function verdictSegments(metrics: MetricRow[]): Segment[] {
     }`,
   }));
 }
+
+// The static page has no server to re-check the hash, so it does not claim one does.
+export function preregistrationTip(hash: string, staticPage: boolean): string {
+  const lead = `Pre-registered: the protocol was hashed before measuring (SHA-256 ${hash.slice(0, 12)}…)`;
+  return staticPage ? `${lead}.` : `${lead}, and the server checks it.`;
+}

@@ -353,6 +353,7 @@ function running(view: RunView): NowStatus {
 
 export interface StatusContext {
   starting?: boolean;
+  recorded?: boolean;
   notice?: string | null;
 }
 
@@ -367,6 +368,14 @@ export function nowStatus(
         ? "The connection to the backend was lost"
         : "The run could not start",
       detail: context.notice,
+    });
+  if (!view && context.starting && context.recorded)
+    return status({
+      actor: "system",
+      headline: "Loading the recorded demo",
+      detail: "A saved run, replayed here. Nothing is sent to a backend.",
+      step: "decision",
+      working: true,
     });
   if (!view && context.starting)
     return status({

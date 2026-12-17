@@ -65,8 +65,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 16px 24px;
-  padding: 20px 24px;
+  gap: 12px 24px;
+  padding: 14px 24px;
 }
 .vault .v-title {
   display: flex;
@@ -127,7 +127,8 @@
   background: var(--v-violet-wash);
   color: var(--violet-text);
 }
-.vault .v-badge-scripted {
+.vault .v-badge-scripted,
+.vault .v-badge-agents {
   border-color: var(--control);
   background: repeating-linear-gradient(
     135deg,
@@ -643,6 +644,21 @@
   }
   .vault .v-counter {
     flex: 1;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1359px) {
+  .vault .v-counter {
+    column-gap: 10px;
+    padding: 6px 14px 6px 6px;
+  }
+  .vault .v-counter-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+  }
+  .vault .v-num {
+    font-size: 22px;
   }
 }
 

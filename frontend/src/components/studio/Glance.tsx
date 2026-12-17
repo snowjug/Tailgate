@@ -1,8 +1,17 @@
-import { BookOpen, BrainCircuit, RefreshCw, Server } from "lucide-react";
+import {
+  BookOpen,
+  BrainCircuit,
+  FileClock,
+  RefreshCw,
+  Server,
+} from "lucide-react";
 import { quotaDetail, quotaLine, lowQuota } from "../../lib/quota";
 import type { Connection, Health, Quota } from "../../types";
 
-type State = "ok" | "bad" | "wait" | "off";
+type State = "ok" | "bad" | "wait";
+
+const STATIC_HINT =
+  "This page has no backend. It replays committed records. Live runs, a real model and live memory need the backend.";
 
 function Ring({ quota }: { quota: Quota }) {
   const radius = 11;
@@ -34,21 +43,27 @@ export function Glance({
   health: Health | null;
   onRetry: () => void;
 }) {
+  // A static page has no backend to report on: one honest chip, not three greyed-out ones.
+  if (connection === "static")
+    return (
+      <ul className="glance" aria-label="System">
+        <li data-state="off" data-static="true" title={STATIC_HINT}>
+          <FileClock size={16} aria-hidden="true" />
+          <span>Static page</span>
+          <span className="sr-only">{STATIC_HINT}</span>
+        </li>
+      </ul>
+    );
   const online = connection === "ready" && health !== null;
-  const unreached: State = connection === "static" ? "off" : "wait";
   const backend: State =
-    connection === "ready"
-      ? "ok"
-      : connection === "offline"
-        ? "bad"
-        : unreached;
+    connection === "ready" ? "ok" : connection === "offline" ? "bad" : "wait";
   const memory: State = !online
-    ? unreached
+    ? "wait"
     : health.memory_configured
       ? "ok"
       : "bad";
   const model: State = !online
-    ? unreached
+    ? "wait"
     : health.real_model_configured
       ? "ok"
       : "bad";
@@ -58,13 +73,8 @@ export function Glance({
       ? "The backend is answering."
       : connection === "offline"
         ? "Can’t reach the backend. Live runs need it (make dev); the recorded demo does not."
-        : connection === "static"
-          ? "This page has no backend. It replays committed records."
-          : "Checking the backend.";
-  const unknown =
-    connection === "static"
-      ? "Not available on the static page."
-      : "Unknown while the backend is not reached.";
+        : "Checking the backend.";
+  const unknown = "Unknown while the backend is not reached.";
   const memoryHint =
     memory === "ok"
       ? "Hindsight memory is available."

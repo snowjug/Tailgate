@@ -864,6 +864,9 @@
   .glance li > span:not(.sr-only):not(.state-dot) {
     display: none;
   }
+  .glance [data-static] > span:not(.sr-only) {
+    display: inline;
+  }
   .launch {
     display: flex;
     justify-content: center;

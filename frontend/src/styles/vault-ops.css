@@ -1,8 +1,8 @@
 /* Operations strip: one glyph per recorded memory call, a bar as tall as the call was slow. */
 .vault .v-ops {
   display: grid;
-  gap: 12px;
-  padding: 16px 24px 20px;
+  gap: 8px;
+  padding: 12px 24px 14px;
 }
 .vault .v-ops-head {
   display: flex;
@@ -74,7 +74,7 @@
 .vault .v-strip {
   display: flex;
   align-items: flex-end;
-  min-height: 112px;
+  min-height: 96px;
 }
 .vault .v-strip li {
   flex: 1 1 0;
@@ -118,7 +118,7 @@
   align-items: flex-end;
   justify-content: center;
   width: 100%;
-  height: 64px;
+  height: 44px;
   border-bottom: 1px solid var(--line);
 }
 .vault .v-op-bar {
@@ -139,8 +139,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border: 1px solid color-mix(in srgb, var(--op) 60%, transparent);
   border-radius: 50%;
   background: color-mix(in srgb, var(--op) 14%, var(--panel));

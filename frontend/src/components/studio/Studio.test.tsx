@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SCENARIOS } from "../../lib/scenarios";
 import type { Decision, Health } from "../../types";
@@ -146,7 +146,7 @@ describe("Studio when the backend or the model is missing", () => {
     expect(launch()).toBeEnabled();
   });
 
-  it("on the static page, says so and keeps the recorded demo", () => {
+  it("on the static page, says so, gives every live-only control one reason and keeps the recorded demo", () => {
     render(
       <Studio
         health={null}
@@ -164,5 +164,22 @@ describe("Studio when the backend or the model is missing", () => {
     expect(
       screen.queryByRole("button", { name: "Retry connection" }),
     ).toBeNull();
+
+    const memory = screen.getByRole("switch", { name: "Memory" });
+    const story = screen.getByRole("button", { name: "Live story" });
+    for (const control of [realModel(), memory, story])
+      expect(control).toBeDisabled();
+    expect(realModel().closest("label")).toHaveAttribute(
+      "title",
+      "Live runs need the backend.",
+    );
+    expect(memory).toHaveAttribute("title", "Live runs need the backend.");
+    expect(story).toHaveAttribute("title", "Live runs need the backend.");
+
+    // One honest chip instead of three greyed-out ones.
+    const glance = screen.getByRole("list", { name: "System" });
+    expect(within(glance).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(glance).getByText("Static page")).toBeInTheDocument();
+    expect(within(glance).queryByText("Backend")).toBeNull();
   });
 });

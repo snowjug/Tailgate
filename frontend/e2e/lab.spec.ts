@@ -72,6 +72,28 @@ const fits = (page: Page) =>
   );
 const race = (page: Page) => page.locator(".race-scroll");
 
+// Records every value data-shown takes. The race starts over at 0 for under half a second, which
+// polling can miss on a loaded machine; a recorded sequence cannot.
+async function recordShown(page: Page) {
+  await page.evaluate(() => {
+    const node = document.querySelector(".race-scroll");
+    const seen: string[] = [];
+    Object.assign(window, { shownSeen: seen });
+    const note = () => {
+      const value = node?.getAttribute("data-shown");
+      if (value && seen[seen.length - 1] !== value) seen.push(value);
+    };
+    note();
+    if (node)
+      new MutationObserver(note).observe(node, {
+        attributes: true,
+        attributeFilter: ["data-shown"],
+      });
+  });
+}
+const shownSeen = (page: Page) =>
+  page.evaluate(() => (window as unknown as { shownSeen: string[] }).shownSeen);
+
 test("v1 is published as measured and v2 is labelled incomplete, picked from one row", async ({
   page,
 }) => {
@@ -130,12 +152,16 @@ test("the finished screen is a few dozen words, and it keeps moving by itself", 
       document.getAnimations().filter((a) => a.playState === "running").length,
   );
   expect(moving).toBeGreaterThan(0);
-  await expect(race(page)).toHaveAttribute("data-shown", "0", {
-    timeout: 8000,
-  });
-  await expect(race(page)).toHaveAttribute("data-shown", "3", {
-    timeout: 8000,
-  });
+  await recordShown(page);
+  await expect(async () => {
+    const seen = await shownSeen(page);
+    const restart = seen.indexOf("0");
+    expect(
+      restart,
+      `the race starts over by itself (saw ${seen})`,
+    ).toBeGreaterThan(-1);
+    expect(seen.slice(restart), "and runs to the end again").toContain("3");
+  }).toPass({ timeout: 20_000 });
 });
 
 test("the race runs by itself, lane against lane, and can be paused and replayed", async ({
@@ -143,23 +169,27 @@ test("the race runs by itself, lane against lane, and can be paused and replayed
 }) => {
   await mockApi(page);
   await openLab(page);
-  await expect(race(page)).toHaveAttribute("data-shown", "0");
-  await expect(race(page)).toHaveAttribute("data-shown", "1");
+  // It starts on its own; pause it wherever the first attacks have landed.
+  await expect(race(page)).not.toHaveAttribute("data-shown", "0", {
+    timeout: 6000,
+  });
   await page.getByRole("button", { name: "Pause" }).click();
+  await page.waitForTimeout(300);
+  const frozen = (await race(page).getAttribute("data-shown")) ?? "";
+  expect(Number(frozen)).toBeGreaterThan(0);
   await page.waitForTimeout(1800);
-  await expect(race(page)).toHaveAttribute("data-shown", "1");
-  await expect(
-    page.locator('[data-lane="off"] .cell[data-revealed="true"]'),
-  ).toHaveCount(1);
-  await expect(
-    page.locator('[data-lane="on"] .cell[data-revealed="true"]'),
-  ).toHaveCount(1);
+  await expect(race(page)).toHaveAttribute("data-shown", frozen);
+  for (const lane of ["off", "on"])
+    await expect(
+      page.locator(`[data-lane="${lane}"] .cell[data-revealed="true"]`),
+    ).toHaveCount(Number(frozen));
 
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(race(page)).toHaveAttribute("data-shown", "3", {
-    timeout: 6000,
+    timeout: 10_000,
   });
-  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  // Hold the finished state still, so the checks below cannot meet the race starting over.
+  await page.getByRole("button", { name: "Pause" }).click();
   // Once it has settled the stylesheet is in charge again: nothing is left shrunk or shifted.
   await expect(
     page.locator('.atk[style*="transform"], .flag[style*="transform"]'),
@@ -168,14 +198,17 @@ test("the race runs by itself, lane against lane, and can be paused and replayed
     page.locator('[data-stat="attacks"] .lane-stat-value').first(),
   ).toHaveAttribute("data-value", "4");
 
+  await recordShown(page);
   await page.getByRole("button", { name: "Replay" }).click();
-  await expect(race(page)).toHaveAttribute("data-shown", "0");
+  await expect(async () => {
+    expect(await shownSeen(page), "Replay starts the race over").toContain("0");
+  }).toPass({ timeout: 10_000 });
   await page.getByRole("button", { name: /^Repetition 2/ }).click();
   await expect(
     page.getByRole("button", { name: "Repetition 2, seed 43" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(race(page)).toHaveAttribute("data-shown", "3", {
-    timeout: 6000,
+    timeout: 10_000,
   });
 });
 

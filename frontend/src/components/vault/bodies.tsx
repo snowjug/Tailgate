@@ -666,7 +666,14 @@ export function ReadsBody({ data }: { data: VaultData | null }) {
   );
 }
 
-export function AboutBody({ data }: { data: VaultData | null }) {
+export function AboutBody({
+  data,
+  hindsightCalls,
+}: {
+  data: VaultData | null;
+  // Whether the run being shown made real Hindsight calls (a recording keeps what they measured).
+  hindsightCalls: boolean;
+}) {
   const recorded = data?.origin === "recorded";
   return (
     <>
@@ -675,7 +682,9 @@ export function AboutBody({ data }: { data: VaultData | null }) {
           <ProvenanceBadge kind={recorded ? "recorded" : "live"} />
           <p>
             {recorded
-              ? "Recorded lessons, scripted memory fixture, not a live Hindsight query."
+              ? hindsightCalls
+                ? "A saved run, replayed here. Its Hindsight calls were real when it was recorded; none are made now."
+                : "A saved run, replayed here. Nothing is queried now."
               : "Read from the real Hindsight bank when this page opened."}
           </p>
         </li>

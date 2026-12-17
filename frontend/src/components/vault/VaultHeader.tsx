@@ -51,7 +51,7 @@ export function VaultHeader({
           <p className="v-bankline">
             {bank && <code>{bank}</code>}
             {provenance && <ProvenanceBadge kind={provenance} />}
-            {provenance === "recorded" && <ProvenanceBadge kind="scripted" />}
+            {provenance === "recorded" && <ProvenanceBadge kind="agents" />}
             {data?.fetchedMs != null && (
               <button
                 type="button"

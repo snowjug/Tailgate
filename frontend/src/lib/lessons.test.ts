@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordedStory } from "../replay";
+import { recordedStory } from "../testing/legacy";
 import { groupLessons, lessonReuse, uniqueLessons } from "./lessons";
 import { deriveRun } from "./runView";
 

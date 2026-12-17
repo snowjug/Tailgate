@@ -14,6 +14,7 @@ import { domainGlyph, opGlyph } from "../../lib/glyphs";
 import {
   barHeight,
   summarize,
+  TALLEST_BAR,
   type OpRow,
   type OpsState,
 } from "../../lib/memoryOps";
@@ -21,8 +22,6 @@ import type { RunView } from "../../lib/runView";
 import { growBars } from "../../motion/vault";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
 import { ProvenanceBadge } from "./ProvenanceBadge";
-
-const TALLEST = 64;
 
 interface Props {
   rows: OpRow[];
@@ -146,7 +145,7 @@ export function OpsStrip({
             const key = `op:${row.sequence}`;
             const height = scripted
               ? 0
-              : barHeight(row.latencyMs, summary.slowestMs, TALLEST);
+              : barHeight(row.latencyMs, summary.slowestMs, TALLEST_BAR);
             const spoken = scripted
               ? "scripted fixture, no Hindsight call"
               : `${formatLatency(row.latencyMs)}${row.ok ? "" : ", failed"}`;

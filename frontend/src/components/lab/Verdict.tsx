@@ -10,7 +10,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { isIncomplete, protocolTag } from "../../lib/evidence";
-import { verdictSegments, type Segment } from "../../lib/lab/verdict";
+import {
+  preregistrationTip,
+  verdictSegments,
+  type Segment,
+} from "../../lib/lab/verdict";
+import { STATIC } from "../../static";
 import type { BenchmarkEntry, Outcome } from "../../types";
 import { metricIcon } from "./icons";
 import { StateBadge } from "./StateBadge";
@@ -94,7 +99,10 @@ export function Verdict({ entry }: { entry: BenchmarkEntry }) {
           </Tip>
           {manifest.provenance && (
             <Tip
-              text={`Pre-registered: the protocol was hashed before measuring (SHA-256 ${manifest.provenance.preregistration_sha256.slice(0, 12)}…), and the server checks it.`}
+              text={preregistrationTip(
+                manifest.provenance.preregistration_sha256,
+                STATIC,
+              )}
               focusable
               label={`${protocolTag(manifest)}, pre-registered`}
             >

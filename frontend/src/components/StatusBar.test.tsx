@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { nowStatus } from "../lib/narrative";
 import { deriveRun } from "../lib/runView";
-import { recordedStory } from "../replay";
+import { recordedStory } from "../testing/legacy";
 import { baselineRecord, withConvergence } from "../testing/records";
 import { StatusBar } from "./StatusBar";
 

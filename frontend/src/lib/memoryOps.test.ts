@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordedRun } from "../replay";
+import { recordedRun } from "../testing/legacy";
 import { withMemoryOps } from "../testing/memory";
 import type { RunEvent } from "../types";
 import { buildGraph } from "./graph";

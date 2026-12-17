@@ -6,7 +6,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type Provenance = "live" | "recorded" | "scripted" | "real-model";
+export type Provenance =
+  "live" | "recorded" | "scripted" | "agents" | "real-model";
 
 interface Meta {
   icon: LucideIcon;
@@ -24,12 +25,17 @@ const META: Record<Provenance, Meta> = {
   recorded: {
     icon: Film,
     text: "Recorded",
-    hint: "Recorded lessons, scripted memory fixture, not a live Hindsight query",
+    hint: "A saved run, replayed here. Nothing is queried now",
   },
   scripted: {
     icon: FlaskConical,
     text: "Scripted",
     hint: "Scripted fixture: no Hindsight call was made",
+  },
+  agents: {
+    icon: FlaskConical,
+    text: "Scripted",
+    hint: "Scripted agents, not a model. Each memory call is labelled on its own",
   },
   "real-model": {
     icon: BrainCircuit,

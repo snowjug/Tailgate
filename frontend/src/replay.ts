@@ -1,9 +1,10 @@
-import ecommerce from "../../results/scripted-ec291f4620b4411b94cc8bea15cdb57c/0-on-ecommerce.json";
-import ticketing from "../../results/scripted-ec291f4620b4411b94cc8bea15cdb57c/0-on-ticketing.json";
+import ecommerce from "../../results/story/ecommerce.json";
+import ticketing from "../../results/story/ticketing.json";
 import type { Domain, RunRecord } from "./types";
 
-// Both records come from the same benchmark repetition: the three lessons that the
-// e-commerce run retained are the ones the ticketing run recalls, by id.
+// Recorded by `python -m tailgate.story`: the labelled scripted agents, the real Verifier and a
+// real Hindsight bank. The lessons the e-commerce run retained are the ones the ticketing run
+// recalled, and every memory call carries the latency Hindsight really took.
 export function recordedRun(domain: Domain): RunRecord {
   return structuredClone(
     domain === "ecommerce" ? ecommerce : ticketing,

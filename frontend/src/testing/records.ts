@@ -1,4 +1,4 @@
-import { recordedRun } from "../replay";
+import { recordedRun } from "./legacy";
 import type { Domain, RunEvent, RunRecord, TestResult } from "../types";
 
 // The committed recordings predate some event kinds. These helpers reshape them into what

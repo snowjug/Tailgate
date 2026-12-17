@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deriveRun } from "../lib/runView";
-import { recordedRun } from "../replay";
+import { recordedRun } from "../testing/legacy";
 import {
   baselineRecord,
   withConvergence,
