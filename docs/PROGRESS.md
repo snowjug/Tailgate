@@ -759,7 +759,9 @@ Phase 4 (a real model on every run, a real end-to-end test, a literal fresh-clon
   tests passed against the real Gemini endpoint at `0731698` (48 s).
 - GitHub Actions on the public API, every run successful: `0731698` ci 50111757906 and pages 50111758057; `f7b09be` ci 50117462904 and
   pages 50117462950; `abb2dc3` ci 50120743670 and pages 50120743137; `ee72f9b` ci 50125988512 and pages 50125988348; `496f824` ci
-  50129669745 and pages 50129669891; `1103782` ci 50133348307 and pages 50133348227.
+  50129669745 and pages 50129669891; `1103782` ci 50133348307 and pages 50133348227; `8651186` (the commit that added this summary) ci
+  50137759694 and pages 50137759814; `88338dc` ci 50139692487 and pages 50139692532. The runs of the commit that records these last ids
+  cannot be listed in it.
 - The real test, from `results/real-test/` (the tables are `python -m tailgate.realtest report`): four sessions, 10 real runs, all
   `completed` with no recorded error, on real Hindsight; 82 requests in the saved sessions and 123 counted by the limiter in all, of a
   budget of about 250. Answers took p50 4.139 s and p95 9.92 s, whole runs p50 54 s (n = 10), and 24 of the 75 requests to the first
