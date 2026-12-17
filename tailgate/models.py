@@ -2,11 +2,13 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from tailgate.protocol import ProtocolVersion
 from tailgate.verifier.catalog import Domain
 from tailgate.verifier.engine import TestResult
+
+DEVOPS_OBJECTIVES = "Keep environments, release records and artifacts consistent."
 
 
 def timestamp() -> str:
@@ -29,6 +31,13 @@ class Decision(BaseModel):
     reflect: bool = True
     initial_plan: Literal["baseline", "strategist"] = "baseline"
     protocol: ProtocolVersion = "v1"
+
+    @model_validator(mode="after")
+    def devops_default_objectives(self) -> "Decision":
+        # The default objective speaks of payments; devops gets its own unless one is given.
+        if self.domain == "devops" and "objectives" not in self.model_fields_set:
+            self.objectives = DEVOPS_OBJECTIVES
+        return self
 
 
 class Strategy(BaseModel):

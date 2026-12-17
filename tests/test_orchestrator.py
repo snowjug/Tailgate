@@ -334,6 +334,17 @@ def devops_run(llm, bank, **overrides):
     return Orchestrator(llm, bank).run(decision)
 
 
+def test_a_devops_decision_gets_devops_objectives_unless_it_states_its_own():
+    devops = Decision(decision=DEVOPS_DECISION, domain="devops")
+    assert devops.objectives == "Keep environments, release records and artifacts consistent."
+    assert Decision.model_validate(devops.model_dump()) == devops
+    own = Decision(decision=DEVOPS_DECISION, domain="devops", objectives="Ship every week.")
+    assert own.objectives == "Ship every week."
+    for domain in ("ecommerce", "ticketing"):
+        kept = Decision(decision="Launch a ticket platform", domain=domain)
+        assert kept.objectives == "Keep payments and resource allocations consistent."
+
+
 def test_scripted_fixes_are_exactly_the_required_sets_of_every_catalog_test():
     assert {test_id: set(fixes) for test_id, fixes in SCRIPTED_FIXES.items()} == REQUIRED_FIXES
 

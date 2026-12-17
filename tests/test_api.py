@@ -59,6 +59,21 @@ def test_api_creates_run_and_replays_resumable_sse(client):
     )
 
 
+def test_api_runs_the_devops_domain_and_rejects_unknown_domains(client):
+    body = {
+        "decision": "Roll out a new release pipeline that deploys to a shared environment.",
+        "domain": "devops",
+    }
+    response = client.post("/api/runs", json=body)
+    assert response.status_code == 202
+    record = wait_for(client, f"/api/runs/{response.json()['id']}")
+    assert record["status"] == "completed" and record["request"]["domain"] == "devops"
+    tests = [test for round_ in record["rounds"] for test in round_["attack"]["test_ids"]]
+    assert tests and all(test.startswith("DO-") for test in tests)
+    assert record["final_regression"] and all(r["passed"] for r in record["final_regression"])
+    assert client.post("/api/runs", json={**body, "domain": "aviation"}).status_code == 422
+
+
 def test_health_missing_secrets_validation_and_not_found(client):
     assert client.get("/api/health").json()["real_model_configured"] is False
     assert client.get("/api/memory").json() == {
