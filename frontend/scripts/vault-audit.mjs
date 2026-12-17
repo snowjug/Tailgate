@@ -236,13 +236,29 @@ if (story) {
   await guarded("story", async () => {
     const { context, page } = await open(first, { tag: "story" });
     await page.getByText("Backend connected", { exact: true }).waitFor();
-    await page.getByRole("button", { name: /^Run the story live/ }).click();
-    await page.getByRole("button", { name: "Skip to result" }).click();
-    await page
-      .getByRole("group", { name: "Story chapters" })
-      .getByRole("button", { name: /Ticket booking/ })
-      .getByText("done")
-      .waitFor({ timeout: 240000 });
+    await page.getByRole("button", { name: "Live story", exact: true }).click();
+    // Done when the second chapter is the active one and its run is complete; skip the pacing.
+    const finished = () =>
+      page.evaluate(() => {
+        const active = document.querySelector(
+          '[aria-label="Story chapters"] [aria-pressed="true"]',
+        );
+        const status = document.querySelector(
+          "[data-testid=arena-hero] [role=status]",
+        );
+        return (
+          /Ticket booking/.test(active?.getAttribute("aria-label") ?? "") &&
+          /Run complete/.test(status?.textContent ?? "")
+        );
+      });
+    const deadline = Date.now() + 300000;
+    while (!(await finished())) {
+      if (Date.now() > deadline)
+        throw new Error("the live story did not finish");
+      const skip = page.getByRole("button", { name: "Skip to result" });
+      if (await skip.isVisible()) await skip.click();
+      await page.waitForTimeout(500);
+    }
     await nav(page, "Memory Vault");
     await page.getByTestId("vault-constellation").waitFor({ timeout: 60000 });
     for (const size of chosen) {
