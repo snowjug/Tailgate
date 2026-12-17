@@ -68,6 +68,7 @@ def test_seed_changes_the_adversarial_schedule_not_just_the_timestamps():
         "TK-REPEATED-CALLBACK",
         "TK-DUP-ALLOCATION",
         "DO-RETRIED-JOB",
+        "DO-STALE-LEASE",
         "DO-ENV-CLAIM",
         "DO-ARTIFACT-NO-RECORD",
         "DO-ROLLBACK-RACE",

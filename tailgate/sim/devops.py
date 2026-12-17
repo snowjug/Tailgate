@@ -145,6 +145,7 @@ def stale_lease(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
     timeline.at(reported, "the runner of pipeline 1 reports its release as deployed", report)
     timeline.run()
     return {
+        "missed_renewals": missed,
         "environment_owners": len(owners),
         "stale_deploy_applied": "pipeline 1" in owners,
         "rolled_back": rolled_back,

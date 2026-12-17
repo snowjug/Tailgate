@@ -361,6 +361,12 @@ def test_the_scripted_devops_story_ends_green_within_three_rounds_using_only_dev
         devops_ids[4:5],
     ]
     assert set(selected) <= set(devops_ids)
+    # The last test already passes: the earlier rounds added the countermeasures it needs.
+    assert [[result.passed for result in round_.results] for round_ in run.rounds] == [
+        [False, False],
+        [False, False],
+        [True],
+    ]
     proposed = [e.data["attack"]["test_ids"] for e in run.events if e.kind == "attack"]
     assert proposed == [round_.attack.test_ids for round_ in run.rounds]
     assert {result.test_id for result in run.final_regression} == set(selected)
