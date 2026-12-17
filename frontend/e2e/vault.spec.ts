@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -23,6 +24,20 @@ async function openRecordedVault(page: Page, { skip = true } = {}) {
 
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+async function serious(page: Page) {
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  return results.violations
+    .filter((violation) =>
+      ["serious", "critical"].includes(violation.impact ?? ""),
+    )
+    .map(
+      (violation) =>
+        `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(" | ")}`,
+    );
+}
 
 test("the recorded Vault is a constellation of lessons with recalls only where a run reused one", async ({
   page,
@@ -104,6 +119,28 @@ test("reduced motion shows the finished scene at once, with static recall links"
   );
   expect(hidden).toBe(0);
   await expect(page.locator(".v-dot").first()).toBeHidden();
+});
+
+test("the open details, the list view and the phone sheet have no serious accessibility violations", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openRecordedVault(page, { skip: false });
+  await page.getByTestId("lesson-node").first().click();
+  await expect(page.getByTestId("vault-drawer")).toBeVisible();
+  expect(await serious(page), "details panel").toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "List view" }).click();
+  await expect(page.getByTestId("vault-list")).toBeVisible();
+  expect(await serious(page), "list view").toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByTestId("vault-list")
+    .getByRole("button", { name: /Bound demand/ })
+    .first()
+    .click();
+  await expect(page.getByTestId("vault-drawer")).toBeVisible();
+  expect(await serious(page), "phone sheet").toEqual([]);
 });
 
 for (const [width, height] of [

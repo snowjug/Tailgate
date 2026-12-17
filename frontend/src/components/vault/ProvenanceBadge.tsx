@@ -41,9 +41,10 @@ const META: Record<Provenance, Meta> = {
 export function ProvenanceBadge({ kind }: { kind: Provenance }) {
   const { icon: Icon, text, hint } = META[kind];
   return (
-    <span className={`v-badge v-badge-${kind}`} title={hint} aria-label={hint}>
+    <span className={`v-badge v-badge-${kind}`} title={hint}>
       <Icon size={14} aria-hidden="true" />
-      <span aria-hidden="true">{text}</span>
+      {text}
+      <span className="sr-only">{`: ${hint}`}</span>
     </span>
   );
 }
