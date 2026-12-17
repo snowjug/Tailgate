@@ -10,9 +10,9 @@ import { compareClasses } from "./glyphs";
 // Everything is in pixels. A cluster is laid out around its own centre, then packed into rows.
 // There is no physics: the same data and width always give the same picture.
 export const SIZE = {
-  lesson: 12,
-  observation: 7,
-  glyph: 22,
+  lesson: 14,
+  observation: 8,
+  glyph: 24,
   tile: 36,
   chipHeight: 24,
   chipChar: 7.2,
@@ -24,8 +24,8 @@ export const SIZE = {
 const MIN_LESSON_RING = 76;
 const RING_GAP = 26;
 const STATION_GAP = 14;
-const LESSON_CHORD = 30;
-const OBSERVATION_CHORD = 20;
+const LESSON_CHORD = 36;
+const OBSERVATION_CHORD = 22;
 // Lessons keep clear of the class label under the centre glyph on the bottom half.
 const HALF_SPAN = { top: 70, bottom: 42 } as const;
 const SIDE_ANGLE = { top: -90, bottom: 90 } as const;
@@ -222,6 +222,33 @@ function placeLessons(
   });
 }
 
+// Positions as close as possible to their targets (least squares) yet at least `gap` apart and
+// inside [low, high]: neighbours that want the same spot share it evenly, like satellites.
+export function spread(
+  targets: number[],
+  gap: number,
+  low: number,
+  high: number,
+): number[] {
+  const blocks: { sum: number; count: number }[] = [];
+  targets.forEach((target, index) => {
+    blocks.push({ sum: target - index * gap, count: 1 });
+    while (blocks.length > 1) {
+      const a = blocks[blocks.length - 2];
+      const b = blocks[blocks.length - 1];
+      if (a.sum / a.count <= b.sum / b.count) break;
+      blocks.splice(-2, 2, { sum: a.sum + b.sum, count: a.count + b.count });
+    }
+  });
+  const fitted = blocks.flatMap(({ sum, count }) =>
+    Array<number>(count).fill(sum / count),
+  );
+  const top = high - (targets.length - 1) * gap;
+  return fitted.map(
+    (value, index) => Math.min(Math.max(value, low), top) + index * gap,
+  );
+}
+
 // Observations sit beside the lessons they were consolidated from, spread so none overlap.
 function placeObservations(
   slice: Slice,
@@ -243,16 +270,12 @@ function placeObservations(
     })
     .sort((a, b) => a.angle - b.angle);
   const gap = deg(2 * Math.asin(OBSERVATION_CHORD / 2 / r2));
-  const low = slice.start + gap / 2;
-  const high = slice.start + slice.span - gap / 2;
-  const angles = wanted.map((item) => item.angle);
-  for (let i = 0; i < angles.length; i++)
-    angles[i] = Math.max(angles[i], i === 0 ? low : angles[i - 1] + gap);
-  for (let i = angles.length - 1; i >= 0; i--)
-    angles[i] = Math.min(
-      angles[i],
-      i === angles.length - 1 ? high : angles[i + 1] - gap,
-    );
+  const angles = spread(
+    wanted.map((item) => item.angle),
+    gap,
+    slice.start + gap / 2,
+    slice.start + slice.span - gap / 2,
+  );
   return wanted.map(({ observation }, i) => ({
     key: observationKey(observation.id),
     observation,
@@ -525,16 +548,29 @@ function classOfObservation(
   return null;
 }
 
+// Observations belong to the failure class they were consolidated for; one that names no class
+// of the bank and has no source lesson is loose, and only the list view shows it.
+export function observationsByClass(data: VaultData): {
+  byClass: Map<string, BankObservation[]>;
+  loose: BankObservation[];
+} {
+  const classes = new Set(data.lessons.map((lesson) => lesson.failureClass));
+  const lessonOf = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
+  const byClass = new Map<string, BankObservation[]>();
+  const loose: BankObservation[] = [];
+  for (const observation of data.observations) {
+    const owner = classOfObservation(observation, classes, lessonOf);
+    if (owner) byClass.set(owner, [...(byClass.get(owner) ?? []), observation]);
+    else loose.push(observation);
+  }
+  return { byClass, loose };
+}
+
 export function layoutConstellation(data: VaultData, width: number): Layout {
   const available = width > 0 ? width : DEFAULT_WIDTH;
   const domains = domainsOf(data);
   const classes = new Set(data.lessons.map((lesson) => lesson.failureClass));
-  const lessonOf = new Map(data.lessons.map((lesson) => [lesson.id, lesson]));
-  const grouped = new Map<string, BankObservation[]>();
-  for (const observation of data.observations) {
-    const owner = classOfObservation(observation, classes, lessonOf);
-    if (owner) grouped.set(owner, [...(grouped.get(owner) ?? []), observation]);
-  }
+  const { byClass: grouped } = observationsByClass(data);
   const raws = [...classes].sort(compareClasses).map((failureClass) =>
     layoutCluster(
       failureClass,
@@ -550,33 +586,31 @@ export function layoutConstellation(data: VaultData, width: number): Layout {
     const h = raw.box.bottom - raw.box.top;
     return { raw, w, h, scale: Math.min(1, inner / w) };
   });
-  const rows: (typeof items)[] = [];
-  let used = 0;
-  for (const item of items) {
-    const need = item.w * item.scale;
-    const current = rows[rows.length - 1];
-    if (current && used + SIZE.gap + need <= inner) {
-      current.push(item);
-      used += SIZE.gap + need;
-    } else {
-      rows.push([item]);
-      used = need;
-    }
-  }
+  // The widest cluster decides how many fit in a row; rows are then balanced so that no
+  // cluster is left alone, and every row is lined up on the centres of its rings.
+  const widest = Math.max(...items.map((item) => item.w * item.scale), 1);
+  const fit = Math.max(1, Math.floor((inner + SIZE.gap) / (widest + SIZE.gap)));
+  const perRow = Math.ceil(items.length / Math.ceil(items.length / fit));
   const clusters: Cluster[] = [];
   let top = SIZE.margin;
-  for (const row of rows) {
+  for (let start = 0; start < items.length; start += perRow) {
+    const row = items.slice(start, start + perRow);
     const rowWidth =
       row.reduce((sum, item) => sum + item.w * item.scale, 0) +
       SIZE.gap * (row.length - 1);
-    const rowHeight = Math.max(...row.map((item) => item.h * item.scale));
+    const above = Math.max(
+      ...row.map((item) => -item.raw.box.top * item.scale),
+    );
+    const below = Math.max(
+      ...row.map((item) => item.raw.box.bottom * item.scale),
+    );
     let left = SIZE.margin + (inner - rowWidth) / 2;
     for (const { raw, w, h, scale } of row) {
       const { box, ...rest } = raw;
       clusters.push({
         ...rest,
         x: round(left),
-        y: round(top + (rowHeight - h * scale) / 2),
+        y: round(top + above + box.top * scale),
         width: round(w * scale),
         height: round(h * scale),
         scale,
@@ -585,13 +619,27 @@ export function layoutConstellation(data: VaultData, width: number): Layout {
       });
       left += w * scale + SIZE.gap;
     }
-    top += rowHeight + SIZE.gap;
+    top += above + below + SIZE.gap;
   }
   return {
     width: available,
     height: clusters.length ? top - SIZE.gap + SIZE.margin : 0,
     clusters,
   };
+}
+
+// Everything the layout draws, by key: used to tell what is new after the data or width changes.
+export function keysOf(layout: Layout): Set<string> {
+  return new Set(
+    layout.clusters.flatMap((cluster) => [
+      cluster.key,
+      ...cluster.lessons.map((node) => node.key),
+      ...cluster.observations.map((node) => node.key),
+      ...cluster.tiles.map((node) => node.key),
+      ...cluster.chips.map((node) => node.key),
+      ...cluster.links.map((link) => link.key),
+    ]),
+  );
 }
 
 // Every node one link away, for the highlight that follows the pointer or the keyboard.
