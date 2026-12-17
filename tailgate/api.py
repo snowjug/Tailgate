@@ -3,14 +3,16 @@ import json
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
-from tailgate.benchmark import BenchmarkRequest, run_benchmark, validate_evidence
+from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
+from tailgate.evidence import EvidenceIndex, running_benchmark, verify
 from tailgate.llm.groq import GroqLLM
 from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
@@ -25,6 +27,7 @@ from tailgate.store import Store
 def create_app(settings: Settings | None = None) -> FastAPI:
     config = settings or Settings()
     store = Store(config.runs_dir / "tailgate.sqlite3")
+    evidence = EvidenceIndex([config.results_dir, *config.extra_evidence_dirs])
     # Interactive runs share the quota file with a running benchmark but never sleep for hours.
     pacer = Pacer(max_wait=30.0, state_path=config.runs_dir / "groq-quota.json")
 
@@ -181,44 +184,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/evidence")
     def get_evidence() -> dict[str, object]:
-        """The newest validated real-model benchmark, plus the one currently running, if any."""
-        newest: dict[str, object] | None = None
-        running: dict[str, object] | None = None
-        for path in sorted(config.results_dir.glob("*/manifest.json")):
-            try:
-                manifest = json.loads(path.read_text())
-            except (ValueError, OSError):
-                continue
-            if manifest.get("evidence") == "real-model" and manifest.get("status") in {
-                "running",
-                "paused",
-            }:
-                progress = manifest.get("progress") or {}
-                candidate = {
-                    "id": manifest["id"],
-                    "status": manifest["status"],
-                    "pairs_done": len(manifest.get("pairs", [])),
-                    "repetitions": manifest["request"]["repetitions"],
-                    "requests_used": manifest.get("requests_used", 0),
-                    "waiting": progress.get("waiting"),
-                    "updated_at": manifest.get("updated_at", ""),
-                }
-                if running is None or candidate["updated_at"] > running["updated_at"]:
-                    running = candidate
-                continue
-            try:
-                validate_evidence(path.parent)
-            except (ValueError, KeyError, TypeError, OSError):
-                continue
-            if newest is None or str(manifest["created_at"]) > str(newest["created_at"]):
-                newest = manifest
+        """Every benchmark with its analysis, the newest complete manifest, and any running one."""
+        entries = evidence.entries()
+        complete = [entry for entry in entries if entry.state == "complete" and entry.manifest]
+        newest = max(
+            complete, key=lambda entry: str((entry.manifest or {})["created_at"]), default=None
+        )
+        running = running_benchmark(evidence.folders)
+        shown = [entry.model_dump(mode="json") for entry in entries]
         if newest is None:
             return {
                 "available": False,
                 "reason": "No validated real-model benchmark is published under results/.",
                 "running": running,
+                "benchmarks": shown,
             }
-        return {"available": True, "benchmark": newest, "running": running}
+        return {
+            "available": True,
+            "benchmark": newest.manifest,
+            "benchmarks": shown,
+            "running": running,
+        }
+
+    def served_folder(identifier: str) -> Path:
+        entry = next((e for e in evidence.entries() if e.id == identifier), None)
+        folder = evidence.folder_of(identifier) if entry else None
+        if entry is None or entry.state == "invalid" or folder is None:
+            raise HTTPException(404, "Benchmark evidence not found")
+        return folder
+
+    @app.get("/api/evidence/{identifier}/files/{name}")
+    def get_evidence_file(identifier: str, name: str) -> FileResponse:
+        """A raw record, so a browser can recompute its SHA-256 itself."""
+        folder = served_folder(identifier)
+        manifest = json.loads((folder / "manifest.json").read_text())
+        if name != "manifest.json" and name not in manifest.get("files", {}):
+            raise HTTPException(404, "Record not found")
+        return FileResponse(folder / name, media_type="application/json")
+
+    @app.get("/api/evidence/{identifier}/verify")
+    def verify_evidence(identifier: str) -> dict[str, object]:
+        """Recompute every checksum on the server and re-run the whole evidence gate."""
+        return verify(served_folder(identifier)).model_dump(mode="json")
 
     def execute_benchmark(job_id: str, benchmark: BenchmarkRequest) -> None:
         store.save_benchmark(job_id, {"id": job_id, "status": "running"})

@@ -133,7 +133,18 @@ experiment is protocol v3 with its own pre-registration, and every version that 
 
 ## Deviations from the registration
 
-None so far.
+Nothing about the protocol, the request, the prompts, the seeds, the metrics or the stop rules deviates from the
+registration above. One statement about the provenance tooling was too strong, and it is corrected here (this section is
+outside the registered text, which is unchanged):
+
+* **D1, scope of the stored registration hash (found 2026-12-17, before any v2 result existed).** The registration says
+  the manifest stores the SHA-256 of the registered part of this page. The code computes it over the text before the
+  *first* occurrence of the marker string, and that string also appears inline in this page's introduction, so the value
+  stored in the manifest (`preregistration_sha256`, `4176a2cb4f1e...`) covers only the first 265 characters. The
+  registration itself was never edited: the whole registered section (9,055 characters, SHA-256 `7894d6c361f7...`) is
+  byte-identical today and in commit `56d2aac`, which preceded the code and the first request. It is protected by
+  `tests/test_protocol.py` in two ways that do not depend on the manifest: the full-text SHA-256, and a comparison with
+  the text in `56d2aac` read from git history. The frozen benchmark code was not changed to repair the narrower hash.
 
 ## Results
 

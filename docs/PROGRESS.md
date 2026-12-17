@@ -248,6 +248,29 @@ quota-bound and takes the longest), then the UI, then the product features, then
   latency and outcome, and the orchestrator persists them as `memory_op` events linked to the step they fed (the live
   Hindsight tests assert real, non-zero latencies; failures keep only the error type and HTTP status). 179 offline Python
   tests (was 145), 164 unit tests, 6 browser smoke tests, 4 live Hindsight tests.
+- 2026-12-17 05:02 UTC, **benchmark v2 started** from the frozen worktree `/home/tgdev/Tailgate-bench-v2` (detached at
+  `3736166`, own venv, `.env` copy with mode 600, `RUNS_DIR` shared with the demo), in tmux window `bench`
+  (`/home/tgdev/run-bench-v2.sh`, resumable). Manifest `results/groq-675a440fb8114180843473ca8ffc316b/` (in the worktree):
+  protocol v2, temperature 0.6, revision `373616638fb7`, clean tree. Temperature 0.6 was accepted by Groq. After 3 accepted
+  pairs (66 requests, 11 rate-limit waits) the daily quota sits at the 15-request reserve, so the pacer now follows the
+  refill (about one request every 14 minutes; one repetition needs about 22). Expectation, not a measurement: 4 pairs
+  around 10:40 UTC and 5 around 16:00 UTC. If the deadline comes first the n reached is published as incomplete, as
+  registered. Consequence for the demo: any live Groq run by the owner, and the optional real end-to-end demo run (about
+  14 requests), spends the reserve and delays v2 by the same refill time, so the real demo run is deferred until v2 is done.
+- 2026-12-17, **evidence layer** (`tailgate/evidence.py`): per-repetition values for the seven metrics, the registered
+  directions, the verdict ("Memory ON was not better on 5 of 7 metrics" for v1, computed, not typed), the exact two-sided
+  sign test (descriptive; with 5 pairs and no ties the smallest p is 0.0625), the two exploratory metrics, attack sequences
+  with the first attack of the transferred failure class, complete/partial/incomplete/invalid states, a verify action that
+  recomputes every SHA-256 and re-runs the gate, and a static export. `GET /api/evidence` lists every benchmark with its
+  analysis (the old `benchmark` and `running` fields stay), `GET /api/evidence/{id}/files/{name}` serves only records the
+  manifest lists so a browser can recompute checksums itself, `GET /api/evidence/{id}/verify` re-runs the gate on the
+  server, and `EVIDENCE_DIRS` lets the demo read a frozen checkout's progress. The published v1 folder analyses to the
+  numbers already in the README. 214 offline Python tests.
+- 2026-12-17, **finding in my own pre-registration tooling** (deviation D1 in BENCHMARK_V2.md): the marker string also
+  appears inline in the page's introduction, so the SHA-256 stored in the v2 manifest covers only its first 265
+  characters. Nothing was edited: the whole registered section is byte-identical in `56d2aac` and today. The whole text is
+  now pinned by a full-text hash and by a test that compares it with the text in `56d2aac` from git history (CI fetches
+  full history for that). The frozen code was not changed.
 
 ## Running the demo
 

@@ -525,7 +525,7 @@ def validate_evidence(
     manifest = json.loads((folder / "manifest.json").read_text())
     classes = {"real-model", "mock-transport"} if allow_mock else {"real-model"}
     backend = "hindsight" if manifest.get("evidence") == "real-model" else "scripted"
-    statuses = {"completed", "running", "paused"} if partial else {"completed"}
+    statuses = {"completed", "running", "paused", "failed"} if partial else {"completed"}
     pairs = manifest.get("pairs", [])
     if (
         manifest.get("source") != "groq"

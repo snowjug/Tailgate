@@ -1,5 +1,6 @@
 """Protocol v1 stays byte-identical to what was published; v2 differs only by what it declares."""
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -15,6 +16,8 @@ from tailgate.protocol import NEMESIS_V2, PROTOCOLS, REGISTERED_END, Protocol
 from tailgate.provenance import code_provenance
 
 REGISTERED_V2_SHA256 = "4176a2cb4f1e72bc601043c86042f6a3c8471b8c7e82edf8926a426165f31174"
+REGISTERED_V2_FULL_SHA256 = "7894d6c361f7d174f7328198db10dc0bc0602b8de4b05595e6c04e3d7ed5178f"
+PREREGISTRATION_COMMIT = "56d2aac"
 BODY_KEYS = {"model", "messages", "temperature", "seed", "max_completion_tokens", "response_format"}
 V1_NEMESIS_INSTRUCTIONS = (
     "You are Tailgate's Nemesis. Return only JSON matching the supplied schema. "
@@ -50,8 +53,35 @@ def nemesis_instructions(body: dict[str, object]) -> str | None:
     return next((t for t in system_texts(body) if t.startswith("You are Tailgate's Nemesis")), None)
 
 
+def registered_section(text: str) -> str:
+    """The whole registration: everything up to the marker on its own line, not the inline quote."""
+    head, marker, _ = text.rpartition(f"\n{REGISTERED_END}\n")
+    return head + marker
+
+
 def test_the_registered_text_of_the_v2_preregistration_never_changes():
     assert PROTOCOLS["v2"].registration_digest() == REGISTERED_V2_SHA256
+
+
+def test_the_whole_v2_registration_is_unchanged_and_larger_than_the_manifest_hash_covers():
+    text = Path("docs/BENCHMARK_V2.md").read_text()
+    section = registered_section(text)
+    assert hashlib.sha256(section.encode()).hexdigest() == REGISTERED_V2_FULL_SHA256
+    assert len(section) > 9000 > len(text.partition(REGISTERED_END)[0]), "deviation D1"
+    assert "Every executed test is re-run automatically" in section
+
+
+def test_the_registration_equals_its_text_in_the_commit_that_pre_registered_it():
+    shown = subprocess.run(
+        ["git", "show", f"{PREREGISTRATION_COMMIT}:docs/BENCHMARK_V2.md"],
+        capture_output=True,
+        text=True,
+    )
+    if shown.returncode:
+        pytest.skip("the pre-registration commit is not in this checkout (shallow clone)")
+    assert registered_section(Path("docs/BENCHMARK_V2.md").read_text()) == registered_section(
+        shown.stdout
+    )
 
 
 def test_only_the_text_above_the_marker_is_registered(tmp_path):

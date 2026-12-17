@@ -1,10 +1,14 @@
+import hashlib
 import json
+import shutil
 import time
 
 import pytest
 from fastapi.testclient import TestClient
+from groq_mock import FakeClock, MockGroq, rehearsal_backends, settings_in
 
 from tailgate.api import create_app
+from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
 
 
@@ -188,4 +192,108 @@ def test_evidence_endpoint_reports_a_running_real_benchmark_without_publishing_i
         "requests_used": 17,
         "waiting": "waiting 14m24s for Groq quota",
         "updated_at": "2026-12-16T18:00:00+00:00",
+        "protocol_version": "v1",
     }
+    assert body["benchmarks"] == [
+        {
+            "id": "groq-live",
+            "state": "invalid",
+            "reason": "README metrics require completed real-model Hindsight evidence",
+            "manifest": None,
+            "analysis": None,
+        }
+    ], "a stub that cannot pass the gate is reported as invalid, never analysed"
+
+
+@pytest.fixture(scope="module")
+def published(tmp_path_factory):
+    """Labelled mock-transport evidence relabelled as real-model: it tests the endpoints and the
+    gate, it is not evidence and no number from it is ever shown anywhere."""
+    base = tmp_path_factory.mktemp("published")
+    settings = settings_in(base)
+    run_benchmark(
+        BenchmarkRequest(provider="groq", repetitions=5),
+        settings,
+        "groq-published",
+        rehearsal_backends(MockGroq(), FakeClock()),
+    )
+    folder = settings.results_dir / "groq-published"
+    manifest = json.loads((folder / "manifest.json").read_text())
+    manifest["evidence"], manifest["memory_backend"] = "real-model", "hindsight"
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    return settings.results_dir
+
+
+def api_over(results, tmp_path, extra=""):
+    settings = Settings(runs_dir=tmp_path / "runs", results_dir=results, evidence_dirs=extra)
+    return TestClient(create_app(settings))
+
+
+def test_the_evidence_endpoint_lists_every_benchmark_with_its_analysis(published, tmp_path):
+    with api_over(published, tmp_path) as client:
+        body = client.get("/api/evidence").json()
+    assert body["available"] is True and body["benchmark"]["id"] == "groq-published"
+    [entry] = body["benchmarks"]
+    assert entry["id"] == "groq-published" and entry["state"] == "complete"
+    assert entry["analysis"]["pairs"] == 5 and len(entry["analysis"]["metrics"]) == 7
+    assert entry["analysis"]["verdict"]["total"] == 7
+    assert entry["manifest"] == body["benchmark"]
+
+
+def test_raw_records_are_served_only_if_the_manifest_lists_them(published, tmp_path):
+    manifest = json.loads((published / "groq-published" / "manifest.json").read_text())
+    with api_over(published, tmp_path) as client:
+        name = next(iter(manifest["files"]))
+        served = client.get(f"/api/evidence/groq-published/files/{name}")
+        assert served.status_code == 200 and served.headers["content-type"] == "application/json"
+        assert hashlib.sha256(served.content).hexdigest() == manifest["files"][name]
+        assert client.get("/api/evidence/groq-published/files/manifest.json").status_code == 200
+        for refused in ("secret.json", "..", "%2e%2e%2fmanifest.json", "0-on-ecommerce.txt"):
+            assert client.get(f"/api/evidence/groq-published/files/{refused}").status_code == 404
+        assert client.get(f"/api/evidence/nope/files/{name}").status_code == 404
+        assert client.get("/api/evidence/..%2f/verify").status_code == 404
+
+
+def test_the_verify_endpoint_recomputes_checksums_and_reports_a_corrupted_record(
+    published, tmp_path
+):
+    copy = tmp_path / "results"
+    shutil.copytree(published, copy)
+    with api_over(copy, tmp_path / "a") as client:
+        good = client.get("/api/evidence/groq-published/verify").json()
+        assert good["ok"] and good["message"] is None and len(good["files"]) == 15
+    victim = copy / "groq-published" / "2-on-ticketing.json"
+    victim.write_text(victim.read_text().replace('"passed": false', '"passed": true', 1))
+    with api_over(copy, tmp_path / "b") as client:
+        body = client.get("/api/evidence").json()
+        assert body["available"] is False and body["benchmarks"][0]["state"] == "invalid"
+        assert "changed after the run" in body["benchmarks"][0]["reason"]
+        for suffix in ("verify", "files/manifest.json"):
+            assert client.get(f"/api/evidence/groq-published/{suffix}").status_code == 404
+
+
+def test_extra_evidence_folders_show_a_frozen_checkouts_progress(published, tmp_path):
+    frozen = tmp_path / "frozen"
+    folder = frozen / "groq-frozen"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "id": "groq-frozen",
+                "evidence": "real-model",
+                "status": "running",
+                "protocol_version": "v2",
+                "request": {"repetitions": 5, "protocol": "v2"},
+                "pairs": [],
+                "requests_used": 3,
+                "updated_at": "2026-12-17T10:00:00+00:00",
+            }
+        )
+    )
+    with api_over(published, tmp_path, extra=f"{frozen}, ") as client:
+        body = client.get("/api/evidence").json()
+    assert {e["id"]: e["state"] for e in body["benchmarks"]} == {
+        "groq-published": "complete",
+        "groq-frozen": "partial",
+    }
+    assert body["running"]["id"] == "groq-frozen" and body["running"]["protocol_version"] == "v2"

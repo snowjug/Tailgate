@@ -30,7 +30,13 @@ class Protocol:
     registration: str | None = None
 
     def registration_digest(self, root: Path = ROOT) -> str | None:
-        """SHA-256 of the registered part of the pre-registration, marker line included."""
+        """SHA-256 of the text before the first occurrence of the marker string.
+
+        The v2 pre-registration also quotes the marker in its introduction, so this covers only that
+        introduction (deviation D1 in docs/BENCHMARK_V2.md). The whole registered section is pinned
+        by tests/test_protocol.py, by a full-text hash and against its text in the commit that
+        pre-registered it.
+        """
         if self.registration is None:
             return None
         try:

@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     groq_fallback_models: str = ""
     runs_dir: Path = Path("runs")
     results_dir: Path = Path("results")
+    evidence_dirs: str = ""
+
+    @property
+    def extra_evidence_dirs(self) -> list[Path]:
+        """Read-only results folders, such as a frozen benchmark checkout, after `results_dir`."""
+        return [Path(part.strip()) for part in self.evidence_dirs.split(",") if part.strip()]
 
     @property
     def groq_models(self) -> list[str]:

@@ -3,12 +3,16 @@ plumbing for tests: never model output and never benchmark evidence."""
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 
+from tailgate.benchmark import Backends
 from tailgate.config import Settings
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
+from tailgate.memory.scripted import ScriptedMemory
 
 # A fault receives the request and the correct answer and returns a response or raises.
 Fault = Callable[[httpx.Request, str], httpx.Response]
@@ -221,4 +225,25 @@ def groq(mock: MockGroq, clock: FakeClock | None = None, **options: object) -> G
         sleep=clock.sleep,
         clock=clock.time,
         **options,
+    )
+
+
+def settings_in(folder: Path, hindsight_key: str = "") -> Settings:
+    return Settings(
+        results_dir=folder / "results",
+        runs_dir=folder / "runs",
+        groq_api_key=FAKE_KEY,
+        hindsight_api_key=hindsight_key,
+    )
+
+
+def rehearsal_backends(server, clock, pacer=None, temperature=0) -> Backends:
+    """Backends for a labelled mock-transport rehearsal: the real client against a stand-in."""
+    pacer = pacer or Pacer(reserve=15, clock=clock.time, sleep=clock.sleep)
+    return Backends(
+        "mock-transport",
+        "scripted",
+        lambda seed: groq(server, clock, seed=seed, temperature=temperature, pacer=pacer),
+        lambda bank: ScriptedMemory(),
+        pacer,
     )

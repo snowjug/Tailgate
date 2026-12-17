@@ -14,6 +14,7 @@ SETTINGS_ENV = (
     "GROQ_FALLBACK_MODELS",
     "RUNS_DIR",
     "RESULTS_DIR",
+    "EVIDENCE_DIRS",
 )
 
 

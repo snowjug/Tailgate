@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pytest
 from groq_mock import (
-    FAKE_KEY,
     FakeClock,
     MockGroq,
     QuotaServer,
     groq,
     interrupt,
+    rehearsal_backends,
+    settings_in,
     status,
 )
 
@@ -51,26 +52,6 @@ REQUEST = BenchmarkRequest(provider="groq", repetitions=5)
 V2 = PROTOCOLS["v2"]
 V2_REQUEST = registered_request(V2)
 CLEAN = {"git_revision": "a" * 40, "git_clean": True, "dirty_paths": []}
-
-
-def settings_in(folder: Path, hindsight_key: str = "") -> Settings:
-    return Settings(
-        results_dir=folder / "results",
-        runs_dir=folder / "runs",
-        groq_api_key=FAKE_KEY,
-        hindsight_api_key=hindsight_key,
-    )
-
-
-def rehearsal_backends(server, clock, pacer=None, temperature=0) -> Backends:
-    pacer = pacer or Pacer(reserve=15, clock=clock.time, sleep=clock.sleep)
-    return Backends(
-        "mock-transport",
-        "scripted",
-        lambda seed: groq(server, clock, seed=seed, temperature=temperature, pacer=pacer),
-        lambda bank: ScriptedMemory(),
-        pacer,
-    )
 
 
 @pytest.fixture(scope="module")
