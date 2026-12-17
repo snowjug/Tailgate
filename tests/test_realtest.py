@@ -175,13 +175,16 @@ def test_following_a_run_says_each_step_and_gives_up_when_the_run_never_ends(mon
         follow(endless, "r", "run", 0.0, told.append)
 
 
-def test_a_browser_session_is_summarized_from_its_records_and_only_its_own_backends_requests(
-    tmp_path,
-):
-    start = 1_800_000_000.0
+START = 1_800_000_000.0
 
-    def moment(offset):
-        return datetime.fromtimestamp(start + offset, UTC)
+
+def moment(offset):
+    return datetime.fromtimestamp(START + offset, UTC)
+
+
+def browser_session(tmp_path):
+    """What a browser session leaves: one run's record and shots, and a ledger in which this
+    backend (pid 7) made two requests in the run, one outside it, among another backend's."""
 
     def line(pid, offset, outcome, seconds):
         at = moment(offset).isoformat(timespec="milliseconds")
@@ -225,6 +228,13 @@ def test_a_browser_session_is_summarized_from_its_records_and_only_its_own_backe
         )
     )
     settings = Settings(_env_file=None, gemini_api_key="placeholder", gemini_state_dir=state.parent)
+    return settings, records, run
+
+
+def test_a_browser_session_is_summarized_from_its_records_and_only_its_own_backends_requests(
+    tmp_path,
+):
+    settings, records, run = browser_session(tmp_path)
     out = tmp_path / "out"
     told = []
     reports = realtest.summarize_browser_session(
@@ -240,8 +250,19 @@ def test_a_browser_session_is_summarized_from_its_records_and_only_its_own_backe
     assert meta["driver"].startswith("a real browser") and meta["provider"] == "gemini"
     assert meta["requests"] == 2 and meta["requests_outside_runs"] == 1
     assert meta["date"] == run["created_at"] and meta["bank_deleted"] is None
+    assert meta["throwaway_bank"] == "tg-test-real-abc" and "persistent_bank" not in meta
     assert meta["runs"][0]["ui"]["screenshots"] == ["ticketing-on-1-studio.jpg"]
     assert "screens/" in (out / "NOTE.md").read_text() and told
+
+
+def test_the_demos_own_bank_is_recorded_as_kept_and_is_never_checked_for_deletion(tmp_path):
+    settings, records, _ = browser_session(tmp_path)
+    out = tmp_path / "out"
+    realtest.summarize_browser_session(settings, records, 7, "tailgate", out, say=lambda line: None)
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["persistent_bank"] == "tailgate"
+    assert "throwaway_bank" not in meta and "bank_deleted" not in meta
+    assert "persistent Hindsight bank" in (out / "NOTE.md").read_text()
 
 
 def test_a_session_on_the_scripted_agents_writes_the_records_and_an_honest_meta(tmp_path):

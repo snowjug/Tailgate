@@ -315,10 +315,12 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
-def note(provider: str, reports: list[RunReport], *, browser: bool = False) -> str:
+def note(
+    provider: str, reports: list[RunReport], *, browser: bool = False, persistent: bool = False
+) -> str:
     models = ", ".join(f"`{m}`" for m in sorted({m for r in reports for m in r.models}))
     driver = (
-        "a real browser (Playwright, 1280 x 720) through the Decision Studio's Launch button"
+        "a real browser (Playwright, 1280 x 720) through the Decision Studio"
         if browser
         else "the product's HTTP API (`POST /api/runs`, followed through `GET /api/runs/{id}`)"
     )
@@ -326,6 +328,13 @@ def note(provider: str, reports: list[RunReport], *, browser: bool = False) -> s
         "* `screens/` holds the screenshots the browser script took at 1280 x 720, as JPEG.\n"
         if browser
         else ""
+    )
+    bank = (
+        "* Memory ON runs wrote to the demo's persistent Hindsight bank (`tailgate`), which is "
+        "kept: this is the guided story as the owner sees it.\n"
+        if persistent
+        else "* Memory ON runs shared one throwaway Hindsight bank (`tg-test-real-...`), deleted "
+        "afterwards. The Memory OFF run used no memory.\n"
     )
     return (
         "# Real test\n\n"
@@ -335,8 +344,7 @@ def note(provider: str, reports: list[RunReport], *, browser: bool = False) -> s
         "* Each `<name>.json` is the run record exactly as `GET /api/runs/{id}` returned it. The "
         "Verifier is the real deterministic Verifier; a lesson was stored only after it executed "
         "the failure.\n"
-        "* Memory ON runs shared one throwaway Hindsight bank (`tg-test-real-...`), deleted "
-        "afterwards. The Memory OFF run used no memory.\n"
+        f"{bank}"
         f"{screens}"
         "* `meta.json` holds request counts (the limiter's counter and the per-request ledger), "
         "latencies, the date and the git revision. Nothing here is aggregated into a benchmark, "
@@ -475,6 +483,13 @@ def summarize_browser_session(
         shutil.copyfile(shot, out / "screens" / shot.name)
     provider = reports[0].provider
     counted_in_runs = sum(report.requests for report in reports)
+    # Only a disposable bank is deleted and checked; the demo's own bank is kept.
+    persistent = not bank.startswith("tg-test-")
+    banks: dict[str, Any] = (
+        {"persistent_bank": bank}
+        if persistent
+        else {"throwaway_bank": bank, "bank_deleted": bank_gone(settings, bank)}
+    )
     write_json(
         out / "meta.json",
         session_meta(
@@ -483,12 +498,11 @@ def summarize_browser_session(
             reports,
             driver="a real browser (Playwright, 1280 x 720) through the Decision Studio",
             date=min(started),
-            throwaway_bank=bank,
-            bank_deleted=bank_gone(settings, bank),
+            **banks,
             requests_outside_runs=len(ledger_rows(ledger, pid, 0, math.inf)) - counted_in_runs,
         ),
     )
-    (out / "NOTE.md").write_text(note(provider, reports, browser=True))
+    (out / "NOTE.md").write_text(note(provider, reports, browser=True, persistent=persistent))
     return reports
 
 

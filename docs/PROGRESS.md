@@ -671,3 +671,10 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   showed that the first version counted a backend's requests only up to the current time, which loses rows when a clock is a little
   behind the ledger's; it counts all of them now.
   `make verify` passed: 413 offline Python tests (was 412), 455 unit tests, 34 browser tests, 3 static-page tests.
+- 2026-12-17 18:45 UTC, **the browser script can play the Studio's Live story, on the demo too** (`STORY=1`: two runs, shot at 1280 x 720,
+  records kept), because the brief asks for the guided story through the running app and the earlier browser runs launched each world
+  separately. The demo in tmux window `app` was restarted on the current code first (its ledger lines now carry the process id) and
+  `real-run.mjs` was split into small helpers shared by both modes. `python -m tailgate.realtest ui` recognises the demo's own bank
+  (`persistent_bank`, kept and never checked for deletion) as against a disposable `tg-test-` bank (deleted and checked). A dry run of
+  both modes on the scripted agents (throwaway bank, deleted afterwards) completed with no console error. `make verify` passed: 414
+  offline Python tests (was 413), 455 unit tests, 34 browser tests, 3 static-page tests.
