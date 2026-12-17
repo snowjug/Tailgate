@@ -268,10 +268,12 @@ export function TestDetails({
   round,
   row,
   level,
+  stats = true,
 }: {
   round: RoundView;
   row: TestRow;
   level: 3 | 4;
+  stats?: boolean;
 }) {
   const { result } = row;
   if (!result)
@@ -291,7 +293,7 @@ export function TestDetails({
       ) : (
         <Violations result={result} level={level} />
       )}
-      <StatTiles before={result} after={row.rerun} level={level} />
+      {stats && <StatTiles before={result} after={row.rerun} level={level} />}
       <BeforeAfter round={round} row={row} level={level} />
       <TraceTimeline trace={result.trace} level={level} />
     </>

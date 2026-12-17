@@ -148,13 +148,16 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   ).toHaveCount(0);
   await expect(node).toBeFocused();
 
-  // Battle Room: the full transcript with violations and the fix beside the failure.
+  // Battle Room: the log of rounds; the violated clauses and the fix sit behind Details.
   await page
     .getByRole("group", { name: "Story chapters" })
     .getByRole("button", { name: /E-commerce/ })
     .click();
   await screen(page, "Battle Room").click();
+  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
   await expect(page.getByText("EC-LOAD-TIMEOUT").first()).toBeVisible();
+  await expect(page.getByLabel("Final regression")).toBeVisible();
+  await page.locator(".result-card summary").first().click();
   await expect(
     page.getByText("90.0% of 10,000 payments timed out (limit 1%)").first(),
   ).toBeVisible();
