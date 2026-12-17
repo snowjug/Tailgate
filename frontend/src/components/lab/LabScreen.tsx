@@ -79,7 +79,7 @@ export default function LabScreen() {
     <div className="lab" data-evidence={phase}>
       <header className="lab-head">
         <p className="lab-intro">
-          Same model, scenario and budget: only memory differs.
+          Same model, same budget: only memory differs.
         </p>
         <Data entry={entry} />
       </header>

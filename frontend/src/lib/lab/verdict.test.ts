@@ -63,7 +63,7 @@ describe("formatting", () => {
   it("keeps labels short and tolerates a metric it has never heard of", () => {
     expect(
       shortLabel("known_failure_modes", "Known failure modes discovered"),
-    ).toBe("Failures found");
+    ).toBe("Failures");
     expect(shortLabel("new_metric", "Brand new (exploratory)")).toBe(
       "Brand new",
     );

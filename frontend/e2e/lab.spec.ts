@@ -83,7 +83,9 @@ test("v1 is published as measured and v2 is labelled incomplete, picked from one
   await expect(chips.getByRole("radio")).toHaveCount(2);
   await expect(chips.getByRole("radio").first()).toContainText("v2");
   await expect(chips.getByRole("radio").first()).toContainText("3/5");
-  await expect(chips.getByRole("radio").first()).toContainText("Incomplete");
+  await expect(chips.getByRole("radio").first()).toHaveAccessibleName(
+    /Incomplete, 3 of 5 pairs/,
+  );
   const v1 = chips.getByRole("radio", { name: /^v1/ });
   await expect(v1).toHaveAttribute("aria-checked", "true");
 
@@ -100,11 +102,40 @@ test("v1 is published as measured and v2 is labelled incomplete, picked from one
   await chips.getByRole("radio", { name: /^v2/ }).click();
   await expect(verdict.getByText("Incomplete")).toBeVisible();
   await expect(verdict).toContainText("3/5");
-  await expect(verdict.getByText("Pre-registered")).toBeVisible();
+  await expect(
+    verdict.getByRole("img", { name: "v2, pre-registered" }),
+  ).toBeVisible();
   await expect(page.locator(".pager button")).toHaveCount(3);
   await expect(page.locator(".plot-row")).toHaveCount(9);
 
   expect(errors).toEqual([]);
+});
+
+test("the finished screen is a few dozen words, and it keeps moving by itself", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await openLab(page);
+  await expect(race(page)).toHaveAttribute("data-shown", "3", {
+    timeout: 6000,
+  });
+  const text = await page.locator(".lab").innerText();
+  const words = text.split(/\s+/).filter(Boolean);
+  expect(words.length, text).toBeLessThanOrEqual(90);
+
+  // Something purposeful is always moving: the light along each lane, the pulse on the measured
+  // transfer, and the race itself, which runs again after it has been read.
+  const moving = await page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => a.playState === "running").length,
+  );
+  expect(moving).toBeGreaterThan(0);
+  await expect(race(page)).toHaveAttribute("data-shown", "0", {
+    timeout: 8000,
+  });
+  await expect(race(page)).toHaveAttribute("data-shown", "3", {
+    timeout: 8000,
+  });
 });
 
 test("the race runs by itself, lane against lane, and can be paused and replayed", async ({
@@ -128,7 +159,7 @@ test("the race runs by itself, lane against lane, and can be paused and replayed
   await expect(race(page)).toHaveAttribute("data-shown", "3", {
     timeout: 6000,
   });
-  await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   // Once it has settled the stylesheet is in charge again: nothing is left shrunk or shifted.
   await expect(
     page.locator('.atk[style*="transform"], .flag[style*="transform"]'),
@@ -139,11 +170,13 @@ test("the race runs by itself, lane against lane, and can be paused and replayed
 
   await page.getByRole("button", { name: "Replay" }).click();
   await expect(race(page)).toHaveAttribute("data-shown", "0");
-  await page.getByRole("button", { name: "Repetition 2" }).click();
+  await page.getByRole("button", { name: /^Repetition 2/ }).click();
+  await expect(
+    page.getByRole("button", { name: "Repetition 2, seed 43" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(race(page)).toHaveAttribute("data-shown", "3", {
     timeout: 6000,
   });
-  await expect(page.getByText("Seed 43")).toBeVisible();
 });
 
 test("with reduced motion the race is already finished and nothing is moving", async ({
@@ -263,7 +296,7 @@ test("a v2 benchmark grows from 3 to 5 pairs while the Lab is open, and its labe
   };
   await page.clock.fastForward(10_000);
   await expect(page.locator(".pager button")).toHaveCount(5);
-  await expect(v2).not.toContainText("Incomplete");
+  await expect(v2).not.toHaveAccessibleName(/Incomplete/);
   await expect(
     page.getByRole("region", { name: "Verdict" }).getByText("Incomplete"),
   ).toHaveCount(0);

@@ -54,7 +54,9 @@ describe("the benchmark picker and the verdict", () => {
     expect(pills[5]).toHaveAccessibleName("Rounds required: not measurable");
     expect(pills[5]).toHaveTextContent("TBD");
     expect(screen.queryByText(/Incomplete/i)).toBeNull();
-    expect(screen.getByText("5 pairs")).toBeVisible();
+    expect(screen.getByRole("img", { name: /^5 pairs/ })).toHaveTextContent(
+      "5",
+    );
   });
 
   it("opens on the newest finished benchmark and lists the newest one first", async () => {
@@ -80,10 +82,13 @@ describe("the benchmark picker and the verdict", () => {
     expect(
       within(verdict).getByText(analysis(3).verdict.headline),
     ).toBeVisible();
-    expect(within(verdict).getByText("Pre-registered")).toBeVisible();
+    expect(
+      within(verdict).getByRole("img", { name: "v2, pre-registered" }),
+    ).toBeVisible();
+    // On the chip the word is the ring and n/target; the name carries it for readers.
     expect(chip(/^v2/)).toHaveTextContent("3/5");
-    expect(chip(/^v2/)).toHaveTextContent("Incomplete");
-    expect(screen.queryByText("3 pairs")).toBeNull();
+    expect(chip(/^v2/)).toHaveAccessibleName(/Incomplete, 3 of 5 pairs/);
+    expect(screen.queryByRole("img", { name: /^3 pairs/ })).toBeNull();
   });
 
   it("moves between benchmarks with the arrow keys, one tab stop for the whole group", async () => {
@@ -246,9 +251,9 @@ describe("states", () => {
     expect(screen.getAllByRole("button", { name: /^Repetition/ })).toHaveLength(
       5,
     );
-    expect(chip(/^v2/)).not.toHaveTextContent("Incomplete");
+    expect(chip(/^v2/)).not.toHaveAccessibleName(/Incomplete/);
     expect(chip(/^v2/)).toHaveAttribute("data-live", "false");
-    expect(screen.getByText("5 pairs")).toBeVisible();
+    expect(screen.getByRole("img", { name: /^5 pairs/ })).toBeVisible();
   });
 
   it("has no way to start a benchmark: no buttons for it, no lookup box, nothing stored, only GET requests", async () => {

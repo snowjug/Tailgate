@@ -70,14 +70,14 @@ describe("the data drawer", () => {
       Array.from(table.querySelectorAll("tbody")).find((tbody) =>
         tbody.textContent?.startsWith(name),
       ) as HTMLElement;
-    const failures = within(body("Failures found")).getAllByRole("row");
+    const failures = within(body("Failures")).getAllByRole("row");
     expect(failures.map((r) => r.textContent)).toEqual([
-      "Failures foundhigher is better",
+      "Failureshigher is better",
       "OFF44344" + "3.8",
       "ON23223" + "2.4",
       "Δ−2−1−1−2−1" + "−1.4",
     ]);
-    const rounds = within(body("Rounds needed")).getAllByRole("row");
+    const rounds = within(body("Rounds")).getAllByRole("row");
     expect(within(rounds[1]).getAllByText("TBD")).toHaveLength(6);
     expect(within(rounds[2]).getAllByText("TBD")).toHaveLength(3);
   });

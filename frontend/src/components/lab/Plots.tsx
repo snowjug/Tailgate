@@ -2,12 +2,12 @@ import {
   ArrowDown,
   ArrowUp,
   Equal,
+  FlaskConical,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { useCallback } from "react";
+import { Fragment, useCallback, useId } from "react";
 import {
-  OUTCOME_WORD,
   REGISTERED,
   formatP,
   formatValue,
@@ -68,11 +68,12 @@ function rowsOf(analysis: Analysis | null): RowData[] {
   ];
 }
 
-function explain(row: RowData): string[] {
+function explain(row: RowData, axis: string | null): string[] {
   if (!row.off || !row.on) return ["Not measured yet."];
   const lines: string[] = [];
   if (row.direction)
     lines.push(`${row.direction === "higher" ? "Higher" : "Lower"} is better.`);
+  if (axis) lines.push(axis);
   if (row.sign) {
     const { pairs, positive, negative, ties } = row.sign;
     lines.push(
@@ -235,20 +236,36 @@ function Mean({
 function OutcomeChip({ outcome }: { outcome: Outcome }) {
   const Icon = outcome === "unmeasurable" ? null : OUTCOME_ICON[outcome];
   return (
-    <span className="lab-outcome" data-outcome={outcome}>
-      {Icon && <Icon size={14} aria-hidden="true" />}
-      {OUTCOME_WORD[outcome]}
+    <span
+      className="lab-outcome"
+      data-outcome={outcome}
+      role="img"
+      aria-label={
+        outcome === "unmeasurable"
+          ? "Not measurable"
+          : `Memory ON was ${outcome}`
+      }
+    >
+      {Icon ? (
+        <Icon size={16} aria-hidden="true" />
+      ) : (
+        <b className="tbd">TBD</b>
+      )}
     </span>
   );
 }
 
 function PlotRow({ row }: { row: RowData }) {
   const Icon = metricIcon(row.key);
+  const detail = useId();
   const model =
     row.off && row.on ? plotModel(row.direction, row.off, row.on) : null;
-  const lines = explain(row);
-  const lo = model?.axis ? formatValue(row.key, model.axis.lo) : null;
-  const hi = model?.axis ? formatValue(row.key, model.axis.hi) : null;
+  const lines = explain(
+    row,
+    model?.axis
+      ? `Axis from ${formatValue(row.key, model.axis.lo)} to ${formatValue(row.key, model.axis.hi)}.`
+      : null,
+  );
   return (
     <li
       className="plot-row"
@@ -259,7 +276,8 @@ function PlotRow({ row }: { row: RowData }) {
         className="row-tip"
         focusable
         group
-        label={row.label}
+        label={row.exploratory ? `${row.label}, exploratory` : row.label}
+        describedBy={detail}
         text={lines.map((line) => (
           <span key={line} className="tip-line">
             {line}
@@ -275,7 +293,6 @@ function PlotRow({ row }: { row: RowData }) {
             ) : (
               <ArrowDown size={13} className="row-dir" aria-hidden="true" />
             ))}
-          {row.exploratory && <em className="row-tag">Exploratory</em>}
         </span>
         <span className="row-plot">
           {model ? (
@@ -296,12 +313,6 @@ function PlotRow({ row }: { row: RowData }) {
               />
             </svg>
           )}
-          {lo !== null && (
-            <span className="axis-labels" data-single={lo === hi}>
-              <span>{lo}</span>
-              {lo !== hi && <span>{hi}</span>}
-            </span>
-          )}
         </span>
         <span className="row-means">
           <Mean rowKey={row.key} value={row.off?.mean} arm="off" />
@@ -310,7 +321,9 @@ function PlotRow({ row }: { row: RowData }) {
         <span className="row-outcome">
           {row.outcome && <OutcomeChip outcome={row.outcome} />}
         </span>
-        <span className="sr-only">{lines.join(" ")}</span>
+        <span id={detail} hidden>
+          {lines.join(" ")}
+        </span>
       </Tip>
     </li>
   );
@@ -318,34 +331,23 @@ function PlotRow({ row }: { row: RowData }) {
 
 // One row per metric: every repetition as a line from its Memory OFF dot to its Memory ON dot,
 // coloured by what the change meant for that metric, with each arm's mean as a longer tick.
+// Cyan and violet are the lanes' colours above; the line colours are the outcome chip's.
 export function Plots({ analysis }: { analysis: Analysis | null }) {
   const rows = rowsOf(analysis);
+  const exploratory = rows.findIndex((row) => row.exploratory);
   return (
-    <section className="lab-plots glass" aria-labelledby="plots-title">
-      <header className="plots-head">
-        <h2 id="plots-title">Paired results</h2>
-        <ul className="plots-legend" aria-label="Legend">
-          <li data-arm="off">
-            <i aria-hidden="true" />
-            Memory OFF
-          </li>
-          <li data-arm="on">
-            <i aria-hidden="true" />
-            Memory ON
-          </li>
-          <li data-sign="better">
-            <i aria-hidden="true" />
-            Line: better
-          </li>
-          <li data-sign="worse">
-            <i aria-hidden="true" />
-            worse
-          </li>
-        </ul>
-      </header>
+    <section className="lab-plots glass" aria-label="Paired results">
       <ol className="plot-rows">
-        {rows.map((row) => (
-          <PlotRow key={row.key} row={row} />
+        {rows.map((row, index) => (
+          <Fragment key={row.key}>
+            {index === exploratory && (
+              <li className="plot-divider">
+                <FlaskConical size={14} aria-hidden="true" />
+                Exploratory
+              </li>
+            )}
+            <PlotRow row={row} />
+          </Fragment>
         ))}
       </ol>
     </section>

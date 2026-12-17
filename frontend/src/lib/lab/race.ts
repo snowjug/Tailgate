@@ -28,6 +28,8 @@ export interface Race {
 
 export const START_MS = 450;
 export const STEP_MS = 1050;
+// The finished race stays put long enough to read before it runs again.
+export const HOLD_MS = 3200;
 
 // Both lanes advance one round at a time, so a column holds what each lane attacked in that round.
 export function buildRace(sequence: RepetitionSequence): Race {

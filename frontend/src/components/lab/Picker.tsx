@@ -95,7 +95,7 @@ function PickChip({
           live={chip.live !== null}
         />
       </button>
-      <span id={detail} className="sr-only">
+      <span id={detail} hidden>
         {lines.join(" ")}
       </span>
     </Tip>

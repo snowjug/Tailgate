@@ -1,5 +1,7 @@
+import { STATIC, publicUrl } from "./static";
 import type {
   BankResponse,
+  BenchmarkEntry,
   Decision,
   Evidence,
   Experience,
@@ -60,12 +62,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 // A raw record must reach the browser byte for byte: its SHA-256 is checked against the manifest.
 async function requestBytes(
-  path: string,
+  url: string,
   signal?: AbortSignal,
 ): Promise<ArrayBuffer> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { signal });
+    response = await fetch(url, { signal });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError")
       throw error;
@@ -78,8 +80,56 @@ async function requestBytes(
   return response.arrayBuffer();
 }
 
+// The static build has no /api/evidence: python -m tailgate.evidence --export-static wrote every
+// benchmark's entry, as the server would list it, into evidence/index.json beside the page.
+interface EvidenceIndex {
+  generated_at: string;
+  benchmarks: BenchmarkEntry[];
+}
+
+// What /api/evidence would have answered: the newest complete benchmark is the published one.
+export function evidenceFrom(index: EvidenceIndex): Evidence {
+  const newest = index.benchmarks
+    .filter((entry) => entry.state === "complete" && entry.manifest)
+    .sort((a, b) =>
+      (b.manifest?.created_at ?? "").localeCompare(
+        a.manifest?.created_at ?? "",
+      ),
+    )[0];
+  return newest
+    ? {
+        available: true,
+        benchmark: newest.manifest ?? undefined,
+        benchmarks: index.benchmarks,
+        running: null,
+      }
+    : {
+        available: false,
+        reason:
+          "No validated real-model benchmark is published under results/.",
+        benchmarks: index.benchmarks,
+        running: null,
+      };
+}
+
+async function staticEvidence(): Promise<Evidence> {
+  let response: Response;
+  try {
+    response = await fetch(publicUrl("evidence/index.json"));
+  } catch {
+    throw new ApiError(0, "The evidence files did not load.");
+  }
+  if (!response.ok)
+    throw new ApiError(response.status, `Request failed (${response.status})`);
+  return evidenceFrom((await response.json()) as EvidenceIndex);
+}
+
 const evidencePath = (id: string, name: string) =>
-  `/evidence/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`;
+  STATIC
+    ? publicUrl(
+        `evidence/${encodeURIComponent(id)}/${encodeURIComponent(name)}`,
+      )
+    : `/api/evidence/${encodeURIComponent(id)}/files/${encodeURIComponent(name)}`;
 
 export const api = {
   health: () => request<Health>("/health"),
@@ -97,9 +147,8 @@ export const api = {
       bank_exists?: boolean;
     }>(`/memory?query=${encodeURIComponent(query)}`),
   bank: () => request<BankResponse>("/memory/bank"),
-  evidence: () => request<Evidence>("/evidence"),
-  evidenceFileUrl: (id: string, name: string) =>
-    `/api${evidencePath(id, name)}`,
+  evidence: () => (STATIC ? staticEvidence() : request<Evidence>("/evidence")),
+  evidenceFileUrl: evidencePath,
   evidenceFile: (id: string, name: string, signal?: AbortSignal) =>
     requestBytes(evidencePath(id, name), signal),
   verifyEvidence: (id: string) =>

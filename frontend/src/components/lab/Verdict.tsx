@@ -66,6 +66,7 @@ export function Verdict({ entry }: { entry: BenchmarkEntry }) {
             state={entry.state}
             pairs={analysis?.pairs ?? 0}
             target={analysis?.target ?? manifest.request.repetitions}
+            word
           />
         )}
         {verdict ? (
@@ -88,8 +89,7 @@ export function Verdict({ entry }: { entry: BenchmarkEntry }) {
             label="Real model"
           >
             <span className="lab-badge" data-kind="real">
-              <BrainCircuit size={13} aria-hidden="true" />
-              Real model
+              <BrainCircuit size={14} aria-hidden="true" />
             </span>
           </Tip>
           {manifest.provenance && (
@@ -99,8 +99,7 @@ export function Verdict({ entry }: { entry: BenchmarkEntry }) {
               label={`${protocolTag(manifest)}, pre-registered`}
             >
               <span className="lab-badge" data-kind="prereg">
-                <LockKeyhole size={13} aria-hidden="true" />
-                Pre-registered
+                <LockKeyhole size={14} aria-hidden="true" />
               </span>
             </Tip>
           )}
@@ -111,8 +110,8 @@ export function Verdict({ entry }: { entry: BenchmarkEntry }) {
               label={`${analysis.pairs} pairs. Descriptive, small sample.`}
             >
               <span className="lab-badge" data-kind="sample">
-                <FlaskConical size={13} aria-hidden="true" />
-                {analysis.pairs} pairs
+                <FlaskConical size={14} aria-hidden="true" />
+                {analysis.pairs}
               </span>
             </Tip>
           )}

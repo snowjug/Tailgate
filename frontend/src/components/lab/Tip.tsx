@@ -25,6 +25,7 @@ export function Tip({
   focusable = false,
   label,
   group = false,
+  describedBy,
   className,
 }: {
   text: ReactNode;
@@ -33,6 +34,8 @@ export function Tip({
   // Names the trigger: an image when it is only an icon, a group when it holds readable content.
   label?: string;
   group?: boolean;
+  // A hidden element holding what the bubble says, for readers who never see the bubble.
+  describedBy?: string;
   className?: string;
 }) {
   const host = useRef<HTMLSpanElement>(null);
@@ -78,6 +81,7 @@ export function Tip({
       tabIndex={focusable ? 0 : undefined}
       role={label ? (group ? "group" : "img") : undefined}
       aria-label={label}
+      aria-describedby={describedBy}
       onMouseEnter={show}
       onMouseLeave={hide}
       onFocus={show}

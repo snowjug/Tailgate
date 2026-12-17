@@ -19,42 +19,54 @@ const signs = (element: HTMLElement) =>
   );
 
 describe("paired dot plots", () => {
-  it("draws one row per registered metric, then the exploratory ones tagged as such", () => {
+  it("draws one row per registered metric, then the exploratory ones under one tag", () => {
     const { container } = render(<Plots analysis={analysis()} />);
     const all = rows(container);
     expect(all).toHaveLength(9);
     expect(
       all.slice(0, 7).every((r) => r.dataset.exploratory === "false"),
     ).toBe(true);
-    expect(screen.getAllByText("Exploratory")).toHaveLength(2);
-    expect(row(container, "Redundant picks")).toHaveAttribute(
+    expect(screen.getAllByText("Exploratory")).toHaveLength(1);
+    expect(row(container, "Redundant")).toHaveAttribute(
       "data-exploratory",
       "true",
     );
+    expect(
+      within(row(container, "Redundant")).getByRole("group", {
+        name: "Redundant, exploratory",
+      }),
+    ).toBeVisible();
     for (const name of container.querySelectorAll(".row-name"))
-      expect(name.textContent!.split(" ").length).toBeLessThanOrEqual(3);
+      expect(name.textContent!.split(" ").length).toBeLessThanOrEqual(2);
   });
 
-  it("shows each arm's mean and the outcome the server computed", () => {
+  it("shows each arm's mean and the outcome the server computed, as icons rather than words", () => {
     const { container } = render(<Plots analysis={analysis()} />);
-    const failures = row(container, "Failures found");
+    const failures = row(container, "Failures");
     expect(within(failures).getByText("3.8")).toBeVisible();
     expect(within(failures).getByText("2.4")).toBeVisible();
-    expect(within(failures).getByText("Worse")).toBeVisible();
-    const rate = row(container, "Detection rate");
+    expect(
+      within(failures).getByRole("img", { name: "Memory ON was worse" }),
+    ).toBeVisible();
+    expect(within(failures).queryByText("Worse")).toBeNull();
+    const rate = row(container, "Detection");
     expect(within(rate).getByText("87%")).toBeVisible();
     expect(within(rate).getByText("56%")).toBeVisible();
     expect(
-      within(row(container, "Valid tests")).getByText("Better"),
+      within(row(container, "Valid tests")).getByRole("img", {
+        name: "Memory ON was better",
+      }),
     ).toBeVisible();
     expect(
-      within(row(container, "Repeated failures")).getByText("Equal"),
+      within(row(container, "Repeats")).getByRole("img", {
+        name: "Memory ON was equal",
+      }),
     ).toBeVisible();
   });
 
   it("colours each repetition's line by what Memory ON did to that metric", () => {
     const { container } = render(<Plots analysis={analysis()} />);
-    expect(signs(row(container, "Failures found"))).toEqual([
+    expect(signs(row(container, "Failures"))).toEqual([
       "worse",
       "worse",
       "worse",
@@ -68,14 +80,12 @@ describe("paired dot plots", () => {
       "worse",
       "better",
     ]);
-    expect(signs(row(container, "Repeated failures"))).toEqual(
-      Array(5).fill("equal"),
-    );
+    expect(signs(row(container, "Repeats"))).toEqual(Array(5).fill("equal"));
   });
 
   it("puts a missing value in the gutter as a hollow amber dot and never invents a mean or a line", () => {
     const { container } = render(<Plots analysis={analysis()} />);
-    const rounds = row(container, "Rounds needed");
+    const rounds = row(container, "Rounds");
     expect(rounds.querySelectorAll(".pt-missing")).toHaveLength(7);
     expect(rounds.querySelectorAll(".pt")).toHaveLength(3);
     expect(rounds.querySelectorAll(".pair")).toHaveLength(0);
@@ -86,36 +96,50 @@ describe("paired dot plots", () => {
       ),
     ).toEqual(["TBD", "TBD"]);
     expect(within(rounds).getAllByText("TBD")).toHaveLength(3);
+    expect(
+      within(rounds).getByRole("img", { name: "Not measurable" }),
+    ).toBeVisible();
     expect(rounds.querySelector(".axis")).not.toBeNull();
   });
 
   it("explains the sign test in a tooltip and to screen readers, and says it is descriptive", () => {
-    const { container } = render(<Plots analysis={analysis()} />);
+    render(<Plots analysis={analysis()} />);
     const group = screen.getByRole("group", { name: "Valid tests" });
     fireEvent.mouseEnter(group);
     const bubble = document.querySelector(".tip") as HTMLElement;
     for (const line of [
       "Higher is better.",
+      "Axis from 4 to 6.",
       "Sign test, ties dropped: 4 pairs.",
       "Memory ON higher in 3, lower in 1, tied in 1.",
       "p = 0.625, smallest possible p = 0.125.",
       "Descriptive, small sample.",
     ]) {
       expect(bubble).toHaveTextContent(line);
-      expect(group).toHaveTextContent(line);
+      expect(group).toHaveAccessibleDescription(expect.stringContaining(line));
     }
     fireEvent.mouseLeave(group);
     expect(document.querySelector(".tip")).toBeNull();
 
-    const flat = screen.getByRole("group", { name: "Repeated failures" });
-    expect(flat).toHaveTextContent("Lower is better.");
-    expect(flat).toHaveTextContent("p = TBD, smallest possible p = TBD.");
-    expect(container).toBeDefined();
+    const flat = screen.getByRole("group", { name: "Repeats" });
+    expect(flat).toHaveAccessibleDescription(
+      expect.stringContaining("Lower is better."),
+    );
+    expect(flat).toHaveAccessibleDescription(
+      expect.stringContaining("p = TBD, smallest possible p = TBD."),
+    );
+  });
+
+  it("keeps the explanation out of the visible text", () => {
+    const { container } = render(<Plots analysis={analysis()} />);
+    const hidden = container.querySelectorAll("[hidden]");
+    expect(hidden).toHaveLength(9);
+    expect(container.querySelectorAll(".sr-only")).toHaveLength(0);
   });
 
   it("reaches the tooltip from the keyboard and dismisses it with Escape", () => {
     render(<Plots analysis={analysis()} />);
-    const group = screen.getByRole("group", { name: "Failures found" });
+    const group = screen.getByRole("group", { name: "Failures" });
     expect(group).toHaveAttribute("tabindex", "0");
     fireEvent.focus(group);
     expect(document.querySelector(".tip")).not.toBeNull();

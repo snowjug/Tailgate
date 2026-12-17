@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { START_MS, STEP_MS } from "../../lib/lab/race";
+import { HOLD_MS, START_MS, STEP_MS } from "../../lib/lab/race";
 import { reducedMotion } from "../../testing/labApi";
 import { analysis } from "../../testing/manifests";
 import { Race } from "./Race";
@@ -43,7 +43,7 @@ describe("the race with reduced motion", () => {
     expect(
       screen.queryByRole("button", { name: /pause|play|replay/i }),
     ).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Round 3 of 3");
+    expect(container.querySelector(".race-controls")).toBeNull();
   });
 
   it("marks every transferred attack with a ring and an arrow, and the first one in each lane as the measured transfer", () => {
@@ -58,33 +58,44 @@ describe("the race with reduced motion", () => {
     );
     expect(on.querySelectorAll(".atk-arrow")).toHaveLength(2);
     expect(off.querySelectorAll(".flag")).toHaveLength(1);
-    expect(off.querySelector('[data-column="1"] .flag')).toHaveTextContent(
+    expect(off.querySelector('[data-column="1"] .flag')).toHaveAccessibleName(
       "First transfer",
     );
     expect(on.querySelectorAll(".flag")).toHaveLength(1);
     expect(on.querySelector('[data-column="0"] .flag')).not.toBeNull();
   });
 
-  it("reads each attack aloud as a test id and what happened to it", () => {
+  it("names each attack for readers by its test id and what happened to it", () => {
     const { container } = render(<Race sequences={sequences} />);
     const first = lane(container, "on").querySelector(".atk") as HTMLElement;
-    expect(first).toHaveTextContent(
-      "TK-PAY-AFTER-EXPIRY, failure proved, transferred class",
+    expect(first).toHaveAccessibleName(
+      "TK-PAY-AFTER-EXPIRY: failure proved, transferred class",
     );
+    expect(first).toHaveTextContent("TK-PAY-AFTER-EXPIRY");
     const held = lane(container, "on").querySelector(
       '.atk[data-passed="true"]',
     ) as HTMLElement;
-    expect(held).toHaveTextContent("TK-DUP-ALLOCATION, held");
+    expect(held).toHaveAccessibleName("TK-DUP-ALLOCATION: held");
+  });
+
+  it("says no more than ids and numerals: no captions on the numerals, no seed or round readout", () => {
+    const { container } = render(<Race sequences={sequences} />);
+    const words = (container.textContent ?? "").split(/\s+/).filter(Boolean);
+    expect(words.join(" ")).not.toMatch(/seed|round|attacks|failures|held/i);
+    expect(
+      screen.getByRole("img", { name: "4 failures proved", hidden: true }),
+    ).toBeDefined();
   });
 
   it("switches repetition from the pager and redraws both lanes from that repetition's sequence", () => {
     const { container } = render(<Race sequences={sequences} />);
-    expect(screen.getByText("Seed 42")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Repetition 2" }));
     expect(
-      screen.getByRole("button", { name: "Repetition 2" }),
+      screen.getByRole("button", { name: "Repetition 1, seed 42" }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Seed 43")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Repetition 2/ }));
+    expect(
+      screen.getByRole("button", { name: "Repetition 2, seed 43" }),
+    ).toHaveAttribute("aria-pressed", "true");
     expect(numerals(lane(container, "off"))).toEqual([6, 4, 0]);
     expect(numerals(lane(container, "on"))).toEqual([4, 3, 2]);
     expect(lane(container, "off").querySelectorAll(".flag")).toHaveLength(0);
@@ -92,7 +103,7 @@ describe("the race with reduced motion", () => {
 
   it("shows an empty lane for a round one arm did not play", () => {
     const { container } = render(<Race sequences={sequences} />);
-    fireEvent.click(screen.getByRole("button", { name: "Repetition 3" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Repetition 3/ }));
     const off = lane(container, "off");
     expect(off.querySelectorAll(".cell")).toHaveLength(3);
     expect(off.querySelectorAll('[data-column="2"] .atk')).toHaveLength(0);
@@ -133,14 +144,12 @@ describe("the race with motion", () => {
     const on = lane(container, "on");
     expect(revealed(off)).toEqual([false, false, false]);
     expect(numerals(off)).toEqual([0, 0, 0]);
-    expect(screen.getByRole("status")).toHaveTextContent("Ready");
 
     await tick(START_MS);
     expect(revealed(off)).toEqual([true, false, false]);
     expect(revealed(on)).toEqual([true, false, false]);
     expect(numerals(off)).toEqual([2, 2, 0]);
     expect(numerals(on)).toEqual([2, 2, 1]);
-    expect(screen.getByRole("status")).toHaveTextContent("Round 1 of 3");
 
     await tick(STEP_MS);
     expect(revealed(off)).toEqual([true, true, false]);
@@ -153,7 +162,7 @@ describe("the race with motion", () => {
     expect(numerals(on)).toEqual([5, 3, 2]);
   });
 
-  it("pauses where it is, resumes from there, and offers only Replay once it has finished", async () => {
+  it("pauses where it is and resumes from there", async () => {
     const { container } = render(<Race sequences={sequences} />);
     await tick(START_MS);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
@@ -164,12 +173,24 @@ describe("the race with motion", () => {
     await tick(STEP_MS);
     await tick(STEP_MS);
     expect(stage(container)).toHaveAttribute("data-shown", "3");
-    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Replay" })).toHaveAttribute(
-      "data-primary",
-      "true",
-    );
+    expect(screen.getByRole("button", { name: "Pause" })).toBeVisible();
+  });
+
+  it("holds the finished race, then runs it again, and keeps doing so until it is paused", async () => {
+    const { container } = render(<Race sequences={sequences} />);
+    await play(3);
+    expect(stage(container)).toHaveAttribute("data-shown", "3");
+    await tick(HOLD_MS - 1);
+    expect(stage(container)).toHaveAttribute("data-shown", "3");
+    await tick(1);
+    expect(stage(container)).toHaveAttribute("data-shown", "0");
+    expect(numerals(lane(container, "on"))).toEqual([0, 0, 0]);
+    await play(3);
+    expect(stage(container)).toHaveAttribute("data-shown", "3");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await tick(HOLD_MS * 2);
+    expect(stage(container)).toHaveAttribute("data-shown", "3");
   });
 
   it("replays from the first round, and starts a new repetition from the first round too", async () => {
@@ -183,7 +204,7 @@ describe("the race with motion", () => {
     await tick(START_MS);
     expect(stage(container)).toHaveAttribute("data-shown", "1");
 
-    fireEvent.click(screen.getByRole("button", { name: "Repetition 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Repetition 2/ }));
     expect(stage(container)).toHaveAttribute("data-shown", "0");
     expect(screen.getByRole("button", { name: "Pause" })).toBeVisible();
     await tick(START_MS);

@@ -355,15 +355,8 @@
   align-items: center;
   gap: var(--space-3) var(--space-4);
 }
-.race-head h2,
-.plots-head h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-right: var(--space-2);
-  font-size: var(--fs-5);
-}
-.race-head h2 > svg {
+.race-flag {
+  flex: none;
   color: var(--cyan);
 }
 .pager {
@@ -391,21 +384,6 @@
   background: rgba(139, 92, 246, 0.26);
   box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.7);
   color: var(--text);
-}
-.race-seed {
-  font:
-    500 12px ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-  color: var(--muted);
-}
-.race-round {
-  min-width: 80px;
-  font-size: var(--fs-2);
-  font-weight: 600;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
 }
 .race-controls {
   display: inline-flex;
@@ -507,14 +485,6 @@
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
-.lane-stat-label {
-  grid-column: 1 / -1;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .lane-stats [data-stat="transferred"] .lane-stat {
   color: var(--violet-text);
 }
@@ -523,6 +493,7 @@
   padding-top: 14px;
 }
 .lane-track::before,
+.lane-progress,
 .lane-fill {
   content: "";
   position: absolute;
@@ -535,11 +506,41 @@
 .lane-track::before {
   background: rgba(255, 255, 255, 0.08);
 }
-.lane-fill {
+.lane-progress {
   background: var(--lane);
   box-shadow: 0 0 14px var(--lane);
   transform-origin: left;
   transition: transform var(--dur-slow) var(--ease-out);
+}
+/* A light that keeps running along each lane while the race is on the page */
+.lane-fill {
+  overflow: hidden;
+}
+.lane-fill::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 0;
+  width: 22%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--lane-text),
+    transparent
+  );
+  animation: lane-run 2.6s linear infinite;
+}
+.lane[data-lane="on"] .lane-fill::after {
+  animation-delay: -1.3s;
+}
+@keyframes lane-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(460%);
+  }
 }
 .lane-cells {
   display: grid;
@@ -591,17 +592,33 @@
   right: 12px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border: 1px solid rgba(139, 92, 246, 0.5);
+  justify-content: center;
+  width: 28px;
+  height: 18px;
+  border: 1px solid rgba(139, 92, 246, 0.6);
   border-radius: 6px;
   background: #1a2140;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 16px;
-  text-transform: uppercase;
   color: var(--violet-text);
+}
+/* The measured transfer keeps signalling after the round that found it */
+.flag::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 1px solid var(--violet);
+  border-radius: 8px;
+  opacity: 0;
+  animation: flag-pulse 2.4s ease-out infinite;
+}
+@keyframes flag-pulse {
+  from {
+    opacity: 0.8;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
 }
 .cell[data-revealed="false"] :is(.atk, .flag) {
   visibility: hidden;
@@ -653,80 +670,22 @@
   margin-left: auto;
   color: var(--violet-text);
 }
-.race-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-1);
-  color: var(--muted);
-}
-.race-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.race-legend li:nth-child(1) svg {
-  color: var(--emerald-text);
-}
-.race-legend li:nth-child(2) svg {
-  color: var(--rose-text);
-}
-.race-legend [data-kind="transferred"] svg {
-  color: var(--violet-text);
-}
 
 /* The paired dot plots */
 .lab-plots {
-  padding: var(--space-5) var(--space-5) var(--space-3);
+  padding: var(--space-3) var(--space-5);
 }
-.plots-head {
+.plot-divider {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
-  margin-bottom: var(--space-2);
-}
-.plots-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--fs-1);
-  color: var(--text-2);
-}
-.plots-legend li {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.plots-legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.plots-legend [data-arm="off"] i {
-  background: var(--cyan);
-}
-.plots-legend [data-arm="on"] i {
-  background: var(--violet);
-}
-.plots-legend [data-sign] i {
-  width: 16px;
-  height: 3px;
-  border-radius: 2px;
-}
-.plots-legend [data-sign="better"] i {
-  background: var(--emerald);
-}
-.plots-legend [data-sign="worse"] i {
-  background: var(--rose);
+  padding: var(--space-3) var(--space-2) 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .plot-rows {
   margin: 0;
@@ -772,17 +731,6 @@
 }
 .row-dir {
   color: var(--muted);
-}
-.row-tag {
-  padding: 1px 8px;
-  border: 1px dashed var(--control);
-  border-radius: 999px;
-  color: var(--text-2);
-  font-size: 10px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .row-plot {
   grid-area: plot;
@@ -841,17 +789,6 @@
   stroke: var(--amber);
   stroke-width: 1.4;
   stroke-dasharray: 2 1.6;
-}
-.axis-labels {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 3.5%;
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.axis-labels[data-single="true"] {
-  justify-content: center;
 }
 .row-means {
   grid-area: means;

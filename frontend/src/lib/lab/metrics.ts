@@ -1,16 +1,17 @@
 import type { Outcome } from "../../types";
 
 // The seven registered metrics in the order of the pre-registration, then the exploratory ones.
+// One or two words each: the full name is in the tooltip and in the data drawer.
 const SHORT: Record<string, string> = {
-  known_failure_modes: "Failures found",
-  failure_detection_rate: "Detection rate",
-  repeated_failed_approaches: "Repeated failures",
+  known_failure_modes: "Failures",
+  failure_detection_rate: "Detection",
+  repeated_failed_approaches: "Repeats",
   valid_executable_tests: "Valid tests",
-  regression_tests_passed: "Regressions held",
-  rounds_required: "Rounds needed",
-  cross_domain_transfer: "Lesson transfer",
-  redundant_selections: "Redundant picks",
-  distinct_tests_selected: "Distinct tests",
+  regression_tests_passed: "Regressions",
+  rounds_required: "Rounds",
+  cross_domain_transfer: "Transfer",
+  redundant_selections: "Redundant",
+  distinct_tests_selected: "Distinct",
 };
 
 export const REGISTERED = [

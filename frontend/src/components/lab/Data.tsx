@@ -27,6 +27,7 @@ import { useCallback, useRef, useState } from "react";
 import { api } from "../../api";
 import { factsOf, type FactId } from "../../lib/lab/facts";
 import type { FileResult } from "../../lib/lab/verify";
+import { STATIC } from "../../static";
 import type { BenchmarkEntry } from "../../types";
 import { DataTable } from "./DataTable";
 import { Drawer } from "./Drawer";
@@ -273,18 +274,20 @@ function Content({
             <ShieldCheck size={16} aria-hidden="true" />
             Verify in browser
           </button>
-          <button
-            type="button"
-            className="verify-button"
-            disabled={server.phase === "running"}
-            onClick={() => void checkOnServer()}
-          >
-            <Server size={16} aria-hidden="true" />
-            Verify on server
-          </button>
+          {!STATIC && (
+            <button
+              type="button"
+              className="verify-button"
+              disabled={server.phase === "running"}
+              onClick={() => void checkOnServer()}
+            >
+              <Server size={16} aria-hidden="true" />
+              Verify on server
+            </button>
+          )}
         </div>
         <BrowserResult check={browser} />
-        <ServerResult check={server} />
+        {!STATIC && <ServerResult check={server} />}
       </section>
       <section className="data-section" aria-labelledby="data-records">
         <h3 id="data-records">Raw records</h3>

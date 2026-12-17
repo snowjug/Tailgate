@@ -1,6 +1,7 @@
 import { animate, stagger } from "animejs";
 import {
   ArrowRightLeft,
+  Bug,
   Check,
   CornerDownRight,
   Flag,
@@ -9,17 +10,17 @@ import {
   RotateCcw,
   Swords,
   X,
-  Bug,
 } from "lucide-react";
 import {
-  useLayoutEffect,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
 } from "react";
 import {
+  HOLD_MS,
   START_MS,
   STEP_MS,
   buildRace,
@@ -34,26 +35,26 @@ import type { RepetitionSequence, SequenceAttack } from "../../types";
 import { Count } from "../Count";
 import { Tip } from "./Tip";
 
-const LANES: { lane: Lane; name: string }[] = [
-  { lane: "off", name: "Memory OFF" },
-  { lane: "on", name: "Memory ON" },
+const LANES: { lane: Lane; word: string; name: string }[] = [
+  { lane: "off", word: "OFF", name: "Memory OFF" },
+  { lane: "on", word: "ON", name: "Memory ON" },
 ];
 
+// A test id, with what happened to it in the accessible name instead of in more words.
 function Attack({ attack }: { attack: SequenceAttack }) {
   return (
     <li
       className="atk"
       data-passed={attack.passed}
       data-transferred={attack.transferred}
+      aria-label={`${attack.test_id}: ${attack.passed ? "held" : "failure proved"}${
+        attack.transferred ? ", transferred class" : ""
+      }`}
     >
       <span className="atk-mark" aria-hidden="true">
         {attack.passed ? <Check size={14} /> : <X size={14} />}
       </span>
       <span className="atk-id">{attack.test_id}</span>
-      <span className="sr-only">
-        {attack.passed ? ", held" : ", failure proved"}
-        {attack.transferred ? ", transferred class" : ""}
-      </span>
       {attack.transferred && (
         <ArrowRightLeft size={14} className="atk-arrow" aria-hidden="true" />
       )}
@@ -61,26 +62,32 @@ function Attack({ attack }: { attack: SequenceAttack }) {
   );
 }
 
-function Numeral({
-  value,
-  label,
-  icon,
-  hint,
-}: {
-  value: number;
-  label: string;
-  icon: "attacks" | "failures" | "transferred";
-  hint: string;
-}) {
-  const Icon =
-    icon === "attacks" ? Swords : icon === "failures" ? Bug : ArrowRightLeft;
+const STATS = {
+  attacks: {
+    Icon: Swords,
+    label: "attacks",
+    hint: "Tests this lane chose to run.",
+  },
+  failures: {
+    Icon: Bug,
+    label: "failures proved",
+    hint: "Attacks where the Verifier proved a failure.",
+  },
+  transferred: {
+    Icon: ArrowRightLeft,
+    label: "transferred",
+    hint: "Attacks on the failure class learned in the other domain.",
+  },
+} as const;
+
+function Numeral({ stat, value }: { stat: keyof typeof STATS; value: number }) {
+  const { Icon, label, hint } = STATS[stat];
   return (
-    <li data-stat={icon}>
-      <Tip text={hint}>
+    <li data-stat={stat}>
+      <Tip text={`${label}: ${hint}`} label={`${value} ${label}`} focusable>
         <span className="lane-stat">
           <Icon size={14} aria-hidden="true" />
           <Count value={value} className="lane-stat-value" />
-          <span className="lane-stat-label">{label}</span>
         </span>
       </Tip>
     </li>
@@ -93,7 +100,7 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
   const style = { "--rounds": Math.max(total, 1) } as CSSProperties;
   return (
     <div className="race-grid" style={style} data-empty={race === null}>
-      {LANES.map(({ lane, name }) => {
+      {LANES.map(({ lane, word, name }) => {
         const now = race && laneStats(race, lane, shown);
         const end = race && laneStats(race, lane);
         return (
@@ -106,38 +113,22 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
             <header className="lane-head">
               <h3>
                 <i className="lane-dot" aria-hidden="true" />
-                {name}
+                {word}
               </h3>
               {now && (
                 <ul className="lane-stats" aria-label={`${name} totals`}>
-                  <Numeral
-                    icon="attacks"
-                    value={now.attacks}
-                    label="attacks"
-                    hint="Tests this lane's Nemesis chose to run."
-                  />
-                  <Numeral
-                    icon="failures"
-                    value={now.failures}
-                    label="failures proved"
-                    hint="Attacks where the Verifier proved a failure."
-                  />
-                  <Numeral
-                    icon="transferred"
-                    value={now.transferred}
-                    label="transferred"
-                    hint="Attacks on the failure class learned in the other domain."
-                  />
+                  <Numeral stat="attacks" value={now.attacks} />
+                  <Numeral stat="failures" value={now.failures} />
+                  <Numeral stat="transferred" value={now.transferred} />
                 </ul>
               )}
             </header>
             <div className="lane-track">
+              <i className="lane-fill" aria-hidden="true" />
               <i
-                className="lane-fill"
+                className="lane-progress"
                 aria-hidden="true"
-                style={{
-                  transform: `scaleX(${total ? shown / total : 0})`,
-                }}
+                style={{ transform: `scaleX(${total ? shown / total : 0})` }}
               />
               <ol className="lane-cells">
                 {race?.columns.map((column, index) => (
@@ -149,13 +140,16 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
                     aria-label={`Round ${column.round}`}
                   >
                     <span className="cell-round" aria-hidden="true">
-                      R{column.round}
+                      {lane === "off" ? column.round : ""}
                     </span>
                     {end?.firstTransfer === column.round && (
-                      <span className="flag">
+                      <Tip
+                        className="flag"
+                        text="First transfer: the first round that attacked the failure class learned in the other domain."
+                        label="First transfer"
+                      >
                         <CornerDownRight size={12} aria-hidden="true" />
-                        First transfer
-                      </span>
+                      </Tip>
                     )}
                     <ul className="cell-attacks">
                       {column[lane].map((attack, position) => (
@@ -175,7 +169,8 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
 
 // The hero of the screen: both arms on the same repetition, round by round in lockstep, so the
 // difference between them is something you watch rather than read. It is drawn only from the
-// attack sequences the server published for that repetition.
+// attack sequences the server published for that repetition, and it runs again after a pause
+// until it is paused (reduced motion shows the finished race and nothing else).
 export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
   const reduced = usePrefersReducedMotion();
   const [picked, setPicked] = useState(1);
@@ -198,21 +193,21 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
     setRun(current);
   }
   const shown = reduced ? total : Math.min(current.shown, total);
-  const finished = total > 0 && shown >= total;
 
   useEffect(() => {
-    if (!current.playing || finished || total === 0) return;
+    if (!current.playing || total === 0) return;
+    const done = shown >= total;
     const timer = window.setTimeout(
       () =>
         setRun((previous) =>
           previous.key === runKey
-            ? { ...previous, shown: previous.shown + 1 }
+            ? { ...previous, shown: done ? 0 : previous.shown + 1 }
             : previous,
         ),
-      shown === 0 ? START_MS : STEP_MS,
+      shown === 0 ? START_MS : done ? HOLD_MS : STEP_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [current.playing, finished, shown, total, runKey]);
+  }, [current.playing, shown, total, runKey]);
 
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -248,13 +243,7 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
 
   if (!sequence || !race)
     return (
-      <section className="lab-race glass" aria-labelledby="race-title">
-        <header className="race-head">
-          <h2 id="race-title">
-            <Flag size={18} aria-hidden="true" />
-            The race
-          </h2>
-        </header>
+      <section className="lab-race glass" aria-label="The race">
         <div className="race-scroll">
           <Lanes race={null} shown={0} />
         </div>
@@ -262,59 +251,51 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
     );
 
   return (
-    <section className="lab-race glass" aria-labelledby="race-title">
+    <section className="lab-race glass" aria-label="The race">
       <header className="race-head">
-        <h2 id="race-title">
-          <Flag size={18} aria-hidden="true" />
-          The race
-        </h2>
+        <Flag size={18} className="race-flag" aria-hidden="true" />
         <div className="pager" role="group" aria-label="Repetition">
           {sequences.map((entry) => (
-            <button
+            <Tip
               key={entry.repetition}
-              type="button"
-              aria-pressed={entry.repetition === repetition}
-              aria-label={`Repetition ${entry.repetition}`}
-              onClick={() => setPicked(entry.repetition)}
+              text={`Repetition ${entry.repetition}, seed ${entry.seed}`}
             >
-              {entry.repetition}
-            </button>
+              <button
+                type="button"
+                aria-pressed={entry.repetition === repetition}
+                aria-label={`Repetition ${entry.repetition}, seed ${entry.seed}`}
+                onClick={() => setPicked(entry.repetition)}
+              >
+                {entry.repetition}
+              </button>
+            </Tip>
           ))}
         </div>
-        <span className="race-seed">Seed {race.seed}</span>
-        <span className="race-round" role="status">
-          {shown === 0
-            ? "Ready"
-            : `Round ${race.columns[shown - 1].round} of ${total}`}
-        </span>
         {!reduced && (
           <div className="race-controls">
-            {!finished && (
-              <Tip text={current.playing ? "Pause" : "Play"}>
-                <button
-                  type="button"
-                  className="race-button"
-                  aria-label={current.playing ? "Pause" : "Play"}
-                  onClick={() =>
-                    setRun((previous) => ({
-                      ...previous,
-                      playing: !previous.playing,
-                    }))
-                  }
-                >
-                  {current.playing ? (
-                    <Pause size={16} aria-hidden="true" />
-                  ) : (
-                    <Play size={16} aria-hidden="true" />
-                  )}
-                </button>
-              </Tip>
-            )}
+            <Tip text={current.playing ? "Pause" : "Play"}>
+              <button
+                type="button"
+                className="race-button"
+                aria-label={current.playing ? "Pause" : "Play"}
+                onClick={() =>
+                  setRun((previous) => ({
+                    ...previous,
+                    playing: !previous.playing,
+                  }))
+                }
+              >
+                {current.playing ? (
+                  <Pause size={16} aria-hidden="true" />
+                ) : (
+                  <Play size={16} aria-hidden="true" />
+                )}
+              </button>
+            </Tip>
             <Tip text="Replay">
               <button
                 type="button"
                 className="race-button"
-                data-primary={finished}
                 aria-label="Replay"
                 onClick={replay}
               >
@@ -335,17 +316,6 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
       >
         <Lanes race={race} shown={shown} />
       </div>
-      <ul className="race-legend" aria-hidden="true">
-        <li>
-          <Check size={14} /> Held
-        </li>
-        <li>
-          <X size={14} /> Failure proved
-        </li>
-        <li data-kind="transferred">
-          <ArrowRightLeft size={14} /> Transferred class
-        </li>
-      </ul>
     </section>
   );
 }
