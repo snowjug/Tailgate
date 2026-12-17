@@ -718,6 +718,7 @@ the README and Lab metrics remain `TBD`.
 The local demo is not an authenticated public deployment.
 
 See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),
+[how Hindsight is used](docs/HINDSIGHT.md), [a three-minute demo script](docs/DEMO_SCRIPT.md),
 [API](docs/API.md), [architecture](docs/ARCHITECTURE.md), and [actual UI screenshots](docs/SCREENSHOTS.md).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">

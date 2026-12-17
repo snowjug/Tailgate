@@ -392,6 +392,12 @@ quota-bound and takes the longest), then the UI, then the product features, then
   owner's demo. `docs/SCREENSHOTS.md` is rewritten to say what each picture shows and what is real in it; the README's "Core product
   experiences" table gains a row of the real screenshots, and its Studio cell no longer claims an input the Studio does not have
   ("supporting evidence").
+- 2026-12-17, **`docs/DEMO_SCRIPT.md`**, the three-minute judge script. Every "you see" statement in it was checked by walking the
+  script's exact clicks in a real browser against the live API (scripted run, recorded story, the Lab verdict and "Verify in browser"
+  reading "All 15 records match the manifest", presenter mode), with no page or console error; the check found only wrong locators of
+  mine (the DOM text is "Scripted", CSS uppercases it), not wrong claims. The script says plainly what is scripted and what is real,
+  lists what not to claim (memory did not beat the control in the first benchmark), and marks the real-model pause and resume as
+  tested only against a stand-in for Groq. The README's docs line links it and `docs/HINDSIGHT.md`.
 
 ## Running the demo
 
