@@ -9,10 +9,12 @@ from pydantic import SecretStr
 from tailgate import story
 from tailgate.config import Settings
 from tailgate.llm.base import StepError
+from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.story import STORY, StoryIncomplete, record_story
+from tests.gemini_mock import PER_DAY, MockGemini, gemini
 from tests.groq_mock import FakeClock, MockGroq, groq
 
 SCENARIOS = Path("frontend/src/lib/scenarios.ts")
@@ -93,6 +95,47 @@ def test_a_real_model_story_is_one_labelled_run_and_says_it_is_not_a_benchmark(t
     assert "no model request was spent" not in note and "scripted ones" not in note
 
 
+def test_a_gemini_story_is_one_labelled_run_and_names_gemini_not_groq(tmp_path):
+    clock = FakeClock()
+    limiter = RequestLimiter(clock=clock.time, sleep=clock.sleep)
+    runs = record_story(
+        Settings(_env_file=None),
+        tmp_path,
+        "tg-test-story-unit",
+        lambda bank, config: ScriptedMemory(),
+        provider="gemini",
+        llm_factory=lambda decision: gemini(MockGemini(), clock, limiter=limiter),
+        pacer=limiter,
+    )
+    assert [run.source for run in runs] == ["gemini", "gemini"]
+    assert all(run.status == "completed" for run in runs)
+    assert all(run.request.provider == "gemini" and not run.request.swarm for run in runs)
+    assert limiter.requests > 0
+    note = (tmp_path / "NOTE.md").read_text()
+    assert "--provider gemini" in note and "real language model" in note
+    assert f"{limiter.requests} requests" in note and "through Gemini" in note
+    assert "waited for the request limits" in note
+    assert "Groq" not in note and "free-tier" not in note
+    assert "one run, not a benchmark" in note and "recorded real-model run" in note
+
+
+def test_a_gemini_story_stops_at_the_daily_cap_instead_of_saving_half_a_story(tmp_path):
+    clock = FakeClock()
+    limiter = RequestLimiter(clock=clock.time, sleep=clock.sleep, max_wait=300)
+    out = tmp_path / "out"
+    with pytest.raises(StoryIncomplete, match="ecommerce interrupted"):
+        record_story(
+            Settings(_env_file=None),
+            out,
+            "tg-test-story-unit",
+            lambda bank, config: ScriptedMemory(),
+            provider="gemini",
+            llm_factory=lambda decision: gemini(MockGemini(always=PER_DAY), clock, limiter=limiter),
+            pacer=limiter,
+        )
+    assert not out.exists()
+
+
 def test_the_committed_real_run_is_what_it_says_it_is():
     folder = Path("results/story-real")
     runs = [
@@ -149,5 +192,7 @@ def test_the_command_refuses_without_a_key_and_on_a_bank_that_is_not_disposable(
     monkeypatch.setattr(story, "Settings", lambda: no_groq)
     assert story.main(["--out", str(tmp_path / "c"), "--provider", "groq"]) == 2
     assert "GROQ_API_KEY" in capsys.readouterr().err
+    assert story.main(["--out", str(tmp_path / "d"), "--provider", "gemini"]) == 2
+    assert "GEMINI_API_KEY is not set" in capsys.readouterr().err
     assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
-    assert not (tmp_path / "c").exists()
+    assert not (tmp_path / "c").exists() and not (tmp_path / "d").exists()

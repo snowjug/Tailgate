@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
+from tailgate.llm.providers import Provider
 from tailgate.protocol import ProtocolVersion
 from tailgate.verifier.catalog import Domain
 from tailgate.verifier.engine import TestResult
@@ -23,7 +24,7 @@ class Decision(BaseModel):
     constraints: str = Field(default="Use existing infrastructure where possible.", max_length=2000)
     domain: Domain = "ecommerce"
     memory: bool = False
-    provider: Literal["scripted", "groq"] = "scripted"
+    provider: Provider = "scripted"
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
     max_rounds: int = Field(default=3, ge=1, le=3)
     tests_per_round: int = Field(default=2, ge=1, le=2)
@@ -84,7 +85,7 @@ class Run(BaseModel):
     created_at: str = Field(default_factory=timestamp)
     completed_at: str | None = None
     request: Decision
-    source: Literal["scripted", "groq"]
+    source: Provider
     model: str
     status: Literal["queued", "running", "completed", "failed", "interrupted"] = "queued"
     rounds: list[Round] = Field(default_factory=list)

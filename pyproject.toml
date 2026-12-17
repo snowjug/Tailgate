@@ -31,5 +31,5 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["live: calls the real Hindsight service using an isolated disposable bank"]
+markers = ["live: calls a real service (Hindsight in an isolated disposable bank, or Gemini with a few requests)"]
 addopts = "-ra"

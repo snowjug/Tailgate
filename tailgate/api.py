@@ -14,9 +14,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
-from tailgate.llm.base import LLM
+from tailgate.llm.base import LLM, Pacing
+from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer, describe_wait
+from tailgate.llm.providers import KEY_VARIABLES, NAMES, REAL_PROVIDERS
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
@@ -31,14 +34,24 @@ def create_app(
     settings: Settings | None = None,
     llm_factory: Callable[[Run], LLM] | None = None,
     pacer: Pacer | None = None,
+    limiter: RequestLimiter | None = None,
 ) -> FastAPI:
-    """`llm_factory` and `pacer` let a test put labelled stand-ins in place of the provider."""
+    """`llm_factory`, `pacer` and `limiter` put labelled stand-ins in place of a provider."""
     config = settings or Settings()
     store = Store(config.runs_dir / "tailgate.sqlite3")
     evidence = EvidenceIndex([config.results_dir, *config.extra_evidence_dirs])
     # Interactive runs share the quota file with a running benchmark. They sleep through a short
     # wait (the 60 s token window) and pause, resumably, when the daily quota needs longer.
     pacer = pacer or Pacer(max_wait=90.0, state_path=config.runs_dir / "groq-quota.json")
+    # Gemini sends no limit headers: the app counts its own requests (a per-minute rate and a daily
+    # cap) in a file shared with every other process, and pauses a run, resumably, at the cap.
+    limiter = limiter or RequestLimiter(
+        rpm=config.gemini_rpm,
+        daily_cap=config.gemini_daily_cap,
+        max_wait=90.0,
+        state_path=config.runs_dir / "gemini-quota.json",
+    )
+    pacing: dict[str, Pacing] = {"groq": pacer, "gemini": limiter}
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -57,21 +70,19 @@ def create_app(
     app.state.store = store
 
     def validate_provider(provider: str, memory: bool = False) -> None:
-        if provider == "groq" and not config.groq_api_key.get_secret_value():
+        if provider in REAL_PROVIDERS and not config.configured(provider):
             raise HTTPException(
-                503, "GROQ_API_KEY is absent; choose the labelled scripted provider."
+                503, f"{KEY_VARIABLES[provider]} is absent; choose the labelled scripted provider."
             )
         if memory and not config.hindsight_api_key.get_secret_value():
             raise HTTPException(503, "HINDSIGHT_API_KEY is absent; Memory ON is unavailable.")
 
     def build_llm(record: Run) -> LLM:
+        temperature = PROTOCOLS[record.request.protocol].temperature
         if record.source == "groq":
-            return GroqLLM(
-                config,
-                seed=record.request.seed,
-                temperature=PROTOCOLS[record.request.protocol].temperature,
-                pacer=pacer,
-            )
+            return GroqLLM(config, seed=record.request.seed, temperature=temperature, pacer=pacer)
+        if record.source == "gemini":
+            return GeminiLLM(config, temperature=temperature, pacer=limiter)
         return ScriptedLLM()
 
     make_llm = llm_factory or build_llm
@@ -105,13 +116,30 @@ def create_app(
             if llm:
                 llm.close()
 
+    def quota_of(provider: str) -> dict[str, object] | None:
+        """What a provider's pacing knows about its limits, labelled with the provider."""
+        snapshot = pacing[provider].snapshot()
+        return None if snapshot is None else {**snapshot, "provider": provider}
+
     @app.get("/api/health")
     def health() -> dict[str, object]:
+        providers = {
+            name: {
+                "configured": config.configured(name),
+                "models": config.models_for(name),
+                "quota": quota_of(name) if config.configured(name) else None,
+            }
+            for name in REAL_PROVIDERS
+        }
+        real = config.real_provider
         return {
             "status": "ok",
-            "real_model_configured": bool(config.groq_api_key.get_secret_value()),
-            "models": config.groq_models if config.groq_api_key.get_secret_value() else [],
-            "quota": pacer.snapshot(),
+            # Any real provider; `models` and `quota` are those of the default "Real model".
+            "real_model_configured": real is not None,
+            "real_provider": real,
+            "models": providers[real]["models"] if real else [],
+            "quota": providers[real]["quota"] if real else None,
+            "providers": providers,
             "memory_configured": bool(config.hindsight_api_key.get_secret_value()),
             "default_provider": "scripted",
         }
@@ -122,7 +150,9 @@ def create_app(
         record = Run(
             request=decision,
             source=decision.provider,
-            model=config.groq_model if decision.provider == "groq" else "scripted",
+            model=config.models_for(decision.provider)[0]
+            if decision.provider in REAL_PROVIDERS
+            else "scripted",
         )
         store.save(record)
         request.app.state.executor.submit(execute_run, record.model_copy(deep=True))
@@ -142,12 +172,14 @@ def create_app(
         if record.status != "interrupted":
             raise HTTPException(409, "Only an interrupted run can be resumed.")
         validate_provider(record.source, record.request.memory)
-        wait = pacer.pending_wait() if record.source == "groq" else 0.0
-        if pacer.max_wait is not None and wait > pacer.max_wait:
+        keeper = pacing.get(record.source)
+        wait = keeper.pending_wait() if keeper else 0.0
+        if keeper and keeper.max_wait is not None and wait > keeper.max_wait:
+            limits = "free tier" if record.source == "groq" else "request limit"
             raise HTTPException(
                 429,
-                f"The Groq free tier needs about {describe_wait(wait)} before the next request. "
-                "Nothing was lost: resume then.",
+                f"The {NAMES[record.source]} {limits} needs about {describe_wait(wait)} before "
+                "the next request. Nothing was lost: resume then.",
                 headers={"Retry-After": str(round(wait))},
             )
         record.status = "queued"

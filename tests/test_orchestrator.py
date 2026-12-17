@@ -215,7 +215,11 @@ def test_a_pause_in_one_step_is_never_swallowed_as_that_steps_own_failure():
     assert not any(e.kind == "error" for e in run.events)
 
 
-def test_free_tier_waits_become_events_and_stop_being_reported_when_the_run_ends():
+@pytest.mark.parametrize(
+    "source,reason",
+    [("groq", "Groq free-tier limits"), ("gemini", "Gemini request limits")],
+)
+def test_waits_become_events_that_name_the_provider_and_stop_when_the_run_ends(source, reason):
     class Waiting(ScriptedLLM):
         on_wait = None
 
@@ -224,12 +228,13 @@ def test_free_tier_waits_become_events_and_stop_being_reported_when_the_run_ends
                 self.on_wait(12.4)
             return super().complete(messages, json_schema)
 
+    Waiting.source = source
     llm = Waiting()
     decision = Decision(decision="Launch a ticket platform", domain="ticketing", swarm=False)
     run = Orchestrator(llm, NullMemory()).run(decision)
     waits = [e.data for e in run.events if e.kind == "waiting"]
-    assert run.status == "completed" and waits
-    assert all(w == {"seconds": 12, "reason": "Groq free-tier limits"} for w in waits)
+    assert run.status == "completed" and waits and run.source == source
+    assert all(w == {"seconds": 12, "reason": reason} for w in waits)
     assert llm.on_wait is None, "the hook must not outlive the run that installed it"
 
 

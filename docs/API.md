@@ -17,18 +17,23 @@ curl -s http://localhost:8000/api/runs \
 
 Optional fields: `domain` (`ecommerce`, the default, `ticketing` or `devops`, which selects the test and
 countermeasure catalog), `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
-orchestrator budget), `tests_per_round`, `provider` (`scripted` or `groq`), `memory`,
+orchestrator budget), `tests_per_round`, `provider` (`scripted`, `groq` or `gemini`), `memory`,
 `swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the
 Hindsight reflection, which saves model requests), `initial_plan` (`baseline`, the default, attacks the
 decision as submitted; `strategist` lets the model propose the first plan) and `protocol` (`v1`, the default,
 or `v2`: the declared benchmark settings, that is the extra Nemesis sentence and temperature 0.6 of
 [BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark).
-Missing real-provider credentials return HTTP 503 rather than silently switching providers.
+Missing real-provider credentials return HTTP 503 naming the variable (`GROQ_API_KEY` or `GEMINI_API_KEY`)
+rather than silently switching providers. A run with `provider: "gemini"` is a single run: its record says
+`source: "gemini"`, every step records the model that answered, and nothing aggregates it into a benchmark
+(`POST /api/benchmark` accepts only `scripted` and `groq`).
 Bad input returns HTTP 422. A run ends early (event `converged`) once every catalog test of its
-domain has run and passes. When the free-tier quota is used up the run does not fail and does not sleep
-for hours: a short wait (the 60 s token window) is slept through and reported as `waiting` events, and a
-longer one pauses the run (status `interrupted`, event `paused`) with everything verified so far saved.
-`POST /api/runs/{id}/resume` continues it.
+domain has run and passes. When a real provider's limits are reached the run does not fail and does not
+sleep for hours: a short wait (Groq's 60 s token window, Gemini's per-minute cap) is slept through and
+reported as `waiting` events, and a longer one (the Groq daily quota, the Gemini daily cap) pauses the run
+(status `interrupted`, event `paused`) with everything verified so far saved. `POST /api/runs/{id}/resume`
+continues it. A run whose API key the provider refuses ends `failed` at once with one error that names the
+variable to check, instead of retrying every model.
 
 `GET /api/runs/{id}` returns status, provider/source, actual executed evidence and
 traces, plans, hypothetical stakeholder consequences, regressions, recalled
@@ -39,13 +44,15 @@ Completion is not a production safety guarantee: inspect `report.unresolved` and
 `POST /api/runs/{id}/resume` continues an `interrupted` run from its saved record: the rounds already
 executed are kept and the run emits `resumed`. It returns HTTP 202 and the queued run. Unknown IDs return
 404, a run that is not `interrupted` returns 409, missing provider credentials return 503, and when the
-Groq free tier cannot serve the next request within the API's wait limit it returns 429 with a
-`Retry-After` (seconds) and the wait in plain words, so an early resume loses nothing.
+run's provider cannot serve the next request within the API's wait limit (90 s) it returns 429 with a
+`Retry-After` (seconds) and the wait in plain words ("The Groq free tier needs about ..." or "The Gemini
+request limit needs about ..."), so an early resume loses nothing.
 
 `GET /api/runs/{id}/events` streams SSE. Each data frame contains the persisted
 `Event` JSON and a monotonic `id`. Reconnect with `Last-Event-ID` or `?after=...`;
 the stream sends only newer events and closes at a terminal status (`completed`, `failed` or `interrupted`).
-Event kinds: `started`, `resumed`, `waiting` (`seconds`, `reason`: the run is sleeping for the free tier),
+Event kinds: `started`, `resumed`, `waiting` (`seconds`, `reason`: the run is sleeping for its provider's
+limits, "Groq free-tier limits" or "Gemini request limits"),
 `paused` (`reason`, `wait_seconds` or null, `message`, `rounds_done`: the run stopped, resumably),
 `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
 `swarm`, `revision`, `regression`, `converged`, `retained`, `memory_op`, `error`, `completed`; `strategy`,
@@ -134,10 +141,37 @@ one model, no errors, protocol); scripted and mock-transport runs are never retu
 describes a real benchmark that is executing or paused (`id`, `status`, `pairs_done`, `repetitions`,
 `requests_used`, `waiting`, `updated_at`); a rate-limit wait is reported there as normal progress.
 
-`GET /api/health` reports application health, default provider, credential presence
-booleans, the usable Groq `models` (primary first) and, once a response was seen, the
-free-tier `quota` estimate (`limit` and `remaining` requests per day, `tokens_per_minute`).
-It does not imply external-provider availability.
+`GET /api/health` reports application health, default provider and credential presence booleans. It
+does not imply external-provider availability. Every real provider is listed under `providers`
+(`gemini` and `groq`), each with `configured`, its `models` (the chain, primary first; empty without a
+key) and a `quota`:
+
+```json
+{
+  "status": "ok", "default_provider": "scripted", "memory_configured": true,
+  "real_model_configured": true, "real_provider": "gemini",
+  "models": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"],
+  "quota": {"provider": "gemini", "limit": 400, "used": 12, "remaining": 388, "per_minute": 20,
+            "tokens_per_minute": null, "wait_seconds": 0, "as_of": 1797508903.8},
+  "providers": {
+    "gemini": {"configured": true, "models": ["gemini-3.5-flash-lite", "..."], "quota": {"...": "..."}},
+    "groq": {"configured": true, "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+             "quota": {"provider": "groq", "limit": 100.0, "remaining": 33, "tokens_per_minute": 8000.0,
+                       "as_of": 1797508903.8}}
+  }
+}
+```
+
+`real_provider` is what "Real model" means by default: the first configured provider, Gemini before Groq
+(`null` with no key), and `real_model_configured`, `models` and `quota` describe that provider (they are
+Groq's when only Groq has a key, exactly as before). Groq's `quota` is the provider's own free-tier estimate
+from its last response (`null` until one was seen). Gemini sends no limit headers, so its `quota` is what
+this app has spent against its own caps: `limit` is `GEMINI_DAILY_CAP` (default 400) over a rolling 24
+hours, `used` the requests sent in that window, `per_minute` is `GEMINI_RPM` (default 20) and `wait_seconds`
+how long the next request would wait right now. The count is kept in `runs/gemini-quota.json`, shared by every
+process on the machine behind a file lock, and every request is appended with its model, status and latency to
+`runs/gemini-quota.jsonl` (never a body or a key). It is a cap this app sets, not Google's quota, which is
+unknown from here.
 
 ## Model quota
 
@@ -149,6 +183,17 @@ window) and shows it as `waiting` events; a longer wait, such as an exhausted da
 run instead and `POST /api/runs/{id}/resume` continues it (it answers 429 until the quota allows a
 request). Benchmarks wait for refills and resume after interruption: `make bench` continues an
 unfinished run of the same request.
+
+Gemini works the same way from the outside but sends no limit headers, so its limiter
+(`tailgate/llm/limiter.py`) counts the requests this app sends: never more than `GEMINI_RPM` in any minute
+(default 20; the wait is slept through and shown) and never more than `GEMINI_DAILY_CAP` in any rolling 24 hours
+(default 400; reaching it pauses the run, resumably, and nothing falls back to another provider). The caps
+exist so that a key whose billing is unknown cannot run away. If Google itself answers 429, the limiter obeys the
+`retryDelay` it gives; a per-day quota wall holds every request until midnight Pacific time, when Google
+resets daily quotas (this follows Google's documented error format and is tested against a stand-in: no real
+429 has been observed from the key yet). A model that answers 404 (retired or unknown) is skipped for a day, a 503 "high
+demand" is retried once and then the next model of `GEMINI_MODELS` answers, and a request that has not
+answered within 30 seconds is cut off and retried.
 
 ## Persistence and deployment
 

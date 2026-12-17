@@ -592,3 +592,41 @@ page <https://snowjug.github.io/Tailgate/> serves it and redeploys on every push
 **Process**: file contents were written with the editor tools only; the shell ran programs, read-only inspections, `rm` and `mv` of files the
 editor tools had created, and `cp` of program output (benchmark records and screenshots). The tmux windows `app` and `bench` are still
 there; the demo in `app` was restarted twice, for new API code and for new evidence and recordings.
+
+## Phase 4: a real model on every run (Gemini), a real end-to-end test, a literal fresh-clone check
+
+Mission: add Gemini as a second real provider so that real runs are possible every time (Groq's free tier is nearly spent),
+test the whole product for real through the running app, and follow the README literally in a fresh clone. The hard rules are
+unchanged. Benchmarks are out of scope: no Gemini in `make bench`, `POST /api/benchmark` or the evidence gate, and the frozen v1
+and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets.env` and is never printed, logged or committed.
+
+### Log
+
+- 2026-12-17 17:10 UTC, **Gemini is a real provider on the backend** (frontend and docs follow in the next commits).
+  *Probed first, through the new limiter so that every request is counted* (16 probes, 6 in the live tests and 12 in an A/B of two
+  models: 34 in all, 7 of them deliberate errors): on Google's
+  OpenAI-compatible endpoint **only one of two system messages reaches the model** (the prompt-token count was 236 with two system
+  messages and 308 with one merged message, and the model answered in a schema of its own), so the client merges them into one; `seed` is a 400
+  (`Unknown name "seed"`) and is never sent; `max_completion_tokens` is accepted; `reasoning_effort` is accepted but the flash-lite
+  models do not think by default and it cut no latency, so it is not sent; every error body is wrapped in a JSON array, a 503 is
+  `UNAVAILABLE` ("high demand"), a retired or unknown model is a 404 `NOT_FOUND`, a wrong key is a 400 `INVALID_ARGUMENT`. Latency is
+  bimodal: of 27 requests to the flash-lite models, 19 of 20 answers took 0.9 to 9.6 s, one took 51 s, two sat until the 60 s read
+  timeout and five were 503, so Gemini gets a 30 s timeout and hands over to the next model after two failed attempts (Groq keeps 60 s
+  and four).
+  *Built*: `tailgate/llm/compat.py` (the retry, pacing and repair-friendly client now shared by providers, with hooks for what
+  differs), `groq.py` as a thin subclass, `gemini.py`, `limiter.py` (a per-minute and a rolling-24 h cap, `GEMINI_RPM` 20 and
+  `GEMINI_DAILY_CAP` 400, one JSON state file under `runs/` behind a file lock so the API, a story recording and a second backend spend
+  from one budget, plus a ledger `runs/gemini-quota.jsonl` of every request with its model, status and latency, never a body or a
+  key), `providers.py`, the settings (`GEMINI_API_KEY`, `GEMINI_MODELS`, `GEMINI_RPM`, `GEMINI_DAILY_CAP`; blank values mean the
+  defaults, so `cp .env.example .env` works). The API accepts `provider: "gemini"` (a run is labelled `source: gemini`), reports
+  every real provider in `/api/health` (all existing fields kept; `real_provider`, `providers` and the quota's `provider` and `used`
+  are new), pauses a run at the daily cap as a resumable `interrupted` run (`POST /api/runs/{id}/resume` answers 429 with
+  `Retry-After` until the window has room) and never falls back to another provider. A rejected key (401, 403, or the 400 Google
+  answers for an invalid key) ends the run at once as `failed` with one clear message. `python -m tailgate.story --provider gemini`
+  records a story with it. Waits and the story note name the provider that is actually in use.
+  *Proofs*: the Groq client's requests are byte-identical to before the refactor: `tests/test_wire_golden.py` pins 11 digests taken
+  from the commit before it (v1 and v2 on three domains, and what follows five injected faults). 91 new offline tests
+  (`test_limiter.py`, `test_gemini.py` with a stand-in that enforces what the real endpoint does, `test_api_gemini.py`,
+  `test_no_secrets.py` which scans every tracked file for the Groq, Hindsight, GitHub, AWS, `AQ.` and `AIza` key shapes); 4 live
+  tests (`-m live`, at most 6 real requests each) passed against the real endpoint in 48 s. At this commit: ruff clean, 399 offline
+  Python tests (was 308), 9 deselected live. The limiter had counted 34 real requests so far this phase.

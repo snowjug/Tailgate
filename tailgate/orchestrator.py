@@ -2,7 +2,8 @@ from collections.abc import Callable
 
 from tailgate.agents import nemesis, strategist, swarm
 from tailgate.agents.historian import Historian
-from tailgate.llm.base import LLM, QuotaPaused, StepError
+from tailgate.llm.base import LLM, ProviderError, QuotaPaused, StepError
+from tailgate.llm.providers import WAIT_REASONS
 from tailgate.memory.base import Memory
 from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Event, Round, Run, Strategy, timestamp
@@ -67,7 +68,8 @@ class Orchestrator:
                 on_event(event)
 
         def error(stage: str, exc: Exception) -> None:
-            detail = str(exc) if isinstance(exc, StepError) else type(exc).__name__
+            # Both carry messages written without response bodies, so they are safe to record.
+            detail = str(exc) if isinstance(exc, StepError | ProviderError) else type(exc).__name__
             record.errors.append(f"{stage}: {detail}")
             emit("error", stage=stage, message=record.errors[-1])
 
@@ -88,7 +90,11 @@ class Orchestrator:
             emit("started", source=record.source, model=record.model, request=decision.model_dump())
         watch_waits(
             self.llm,
-            lambda seconds: emit("waiting", seconds=round(seconds), reason="Groq free-tier limits"),
+            lambda seconds: emit(
+                "waiting",
+                seconds=round(seconds),
+                reason=WAIT_REASONS.get(record.source, "provider limits"),
+            ),
         )
         try:
             if decision.memory and not any(e.kind == "recalled" for e in record.events):

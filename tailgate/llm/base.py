@@ -1,5 +1,5 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
@@ -20,12 +20,42 @@ class LLM(Protocol):
     def close(self) -> None: ...
 
 
+class Pacing(Protocol):
+    """What a real-model client needs from whatever keeps it inside the provider's limits."""
+
+    requests: int
+    waited: float
+    incidents: dict[str, int]
+    max_wait: float | None
+
+    @property
+    def unusable(self) -> set[str]: ...
+
+    def acquire(self, tokens: int, on_wait: Callable[[float], None] | None = None) -> None: ...
+
+    def observe(
+        self, headers: Mapping[str, str], *, status: int, default_delay: float = 60.0
+    ) -> None: ...
+
+    def incident(self, kind: str) -> None: ...
+
+    def mark_unusable(self, model: str) -> None: ...
+
+    def pending_wait(self, tokens: int = 1) -> float: ...
+
+    def snapshot(self) -> dict[str, float | None] | None: ...
+
+
 class StepError(Exception):
     pass
 
 
 class ProviderError(Exception):
     """A provider failure described without response bodies, so it is safe to record."""
+
+
+class CredentialsRejected(ProviderError):
+    """The provider refused the API key itself, so no other model on the same key can work."""
 
 
 class QuotaExhausted(ProviderError):
@@ -129,6 +159,8 @@ def ask[T: BaseModel](
             except QuotaExhausted as exc:
                 errors.append(f"{provider.model}: {role} {exc}")
                 raise QuotaPaused("; ".join(errors), exc.wait_seconds) from None
+            except CredentialsRejected:
+                raise
             except ProviderError as exc:
                 errors.append(f"{provider.model}: {role} provider request failed ({exc})")
                 break

@@ -1,14 +1,16 @@
 """Record the guided story against a real Hindsight bank.
 
 The story is two runs: e-commerce stores what it learned, ticket booking recalls it. By default the
-agents are the labelled scripted ones, so no model request is spent; with `--provider groq` a real
-model plays Strategist and Nemesis and the run spends free-tier requests. The memory is real either
-way. The two runs are written as JSON, with a note about what they are, to be committed and replayed
-as a recorded demo: the Memory Vault's activity strip then shows real Hindsight calls with their
-measured latencies. A disposable bank is created for the story and deleted afterwards.
+agents are the labelled scripted ones, so no model request is spent; with `--provider groq` or
+`--provider gemini` a real model plays Strategist and Nemesis and the run spends that provider's
+requests. The memory is real either way. The two runs are written as JSON, with a note about what
+they are, to be committed and replayed as a recorded demo: the Memory Vault's activity strip then
+shows real Hindsight calls with their measured latencies. A disposable bank is created for the
+story and deleted afterwards.
 
     python -m tailgate.story --out results/story
     python -m tailgate.story --provider groq --out results/story-real
+    python -m tailgate.story --provider gemini --out results/story-gemini
 """
 
 import argparse
@@ -19,9 +21,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from tailgate.config import Settings
-from tailgate.llm.base import LLM
+from tailgate.llm.base import LLM, Pacing
+from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer
+from tailgate.llm.providers import KEY_VARIABLES, name_of
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
@@ -98,7 +103,16 @@ def groq_llms(config: Settings, pacer: Pacer) -> LLMFactory:
     return make
 
 
-def agents_line(runs: list[Run], pacer: Pacer | None) -> str:
+def gemini_llms(config: Settings, limiter: RequestLimiter) -> LLMFactory:
+    def make(decision: Decision) -> LLM:
+        return GeminiLLM(
+            config, temperature=PROTOCOLS[decision.protocol].temperature, pacer=limiter
+        )
+
+    return make
+
+
+def agents_line(runs: list[Run], pacer: Pacing | None) -> str:
     if runs[0].source == "scripted":
         return (
             "The agents are the labelled scripted ones (`source: scripted`): "
@@ -107,15 +121,16 @@ def agents_line(runs: list[Run], pacer: Pacer | None) -> str:
     models = sorted(
         {str(event.data["model"]) for run in runs for event in run.events if "model" in event.data}
     )
+    limits = "free-tier limits" if runs[0].source == "groq" else "request limits"
     spent = (
-        f"{pacer.requests} requests, {round(pacer.waited)} s waited for the free-tier limits"
+        f"{pacer.requests} requests, {round(pacer.waited)} s waited for the {limits}"
         if pacer
         else "free-tier requests"
     )
     return (
         f"The agents are a real language model (`{', '.join(models) or runs[0].model}` through "
-        f"Groq): {spent}. It is one run, not a benchmark: it says nothing about whether memory "
-        "helps."
+        f"{name_of(runs[0].source)}): {spent}. It is one run, not a benchmark: it says nothing "
+        "about whether memory helps."
     )
 
 
@@ -126,7 +141,7 @@ def record_story(
     memory_factory: MemoryFactory = HindsightMemory,
     provider: str = "scripted",
     llm_factory: LLMFactory | None = None,
-    pacer: Pacer | None = None,
+    pacer: Pacing | None = None,
 ) -> list[Run]:
     """Run the story on `bank`, write the records and a note into `out`, return the runs."""
     make_llm = llm_factory or (lambda decision: ScriptedLLM())
@@ -192,9 +207,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, required=True, help="folder for the two records")
     parser.add_argument(
         "--provider",
-        choices=["scripted", "groq"],
+        choices=["scripted", "groq", "gemini"],
         default="scripted",
-        help="who plays Strategist and Nemesis; groq spends free-tier requests",
+        help="who plays Strategist and Nemesis; groq and gemini spend real model requests",
     )
     parser.add_argument(
         "--bank",
@@ -207,21 +222,34 @@ def main(argv: list[str] | None = None) -> int:
             "HINDSIGHT_API_KEY is not set; the story needs a real Hindsight bank.", file=sys.stderr
         )
         return 2
-    if args.provider == "groq" and not config.groq_api_key.get_secret_value():
-        print("GROQ_API_KEY is not set; a real-model story needs it.", file=sys.stderr)
+    if args.provider != "scripted" and not config.configured(args.provider):
+        print(
+            f"{KEY_VARIABLES[args.provider]} is not set; a real-model story needs it.",
+            file=sys.stderr,
+        )
         return 2
     bank = args.bank or f"tg-test-story-{secrets.token_hex(4)}"
     if not bank.startswith("tg-test-"):
         print("The story only runs on a disposable bank (tg-test-...).", file=sys.stderr)
         return 2
-    pacer: Pacer | None = None
+    pacer: Pacing | None = None
     llm_factory: LLMFactory | None = None
     if args.provider == "groq":
-        pacer = Pacer(
+        groq_pacer = Pacer(
             state_path=config.runs_dir / "groq-quota.json",
             announce=lambda message: print(message, flush=True),
         )
-        llm_factory = groq_llms(config, pacer)
+        pacer, llm_factory = groq_pacer, groq_llms(config, groq_pacer)
+    elif args.provider == "gemini":
+        # A recording does not sleep through the daily cap: it stops and says so.
+        limiter = RequestLimiter(
+            rpm=config.gemini_rpm,
+            daily_cap=config.gemini_daily_cap,
+            max_wait=300.0,
+            state_path=config.runs_dir / "gemini-quota.json",
+            announce=lambda message: print(message, flush=True),
+        )
+        pacer, llm_factory = limiter, gemini_llms(config, limiter)
 
     try:
         runs = record_story(
