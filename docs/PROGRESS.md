@@ -271,6 +271,17 @@ quota-bound and takes the longest), then the UI, then the product features, then
   characters. Nothing was edited: the whole registered section is byte-identical in `56d2aac` and today. The whole text is
   now pinned by a full-text hash and by a test that compares it with the text in `56d2aac` from git history (CI fetches
   full history for that). The frozen code was not changed.
+- 2026-12-17, **DevOps domain merged** (third domain, id `devops`; built in a separate worktree by a delegated agent, reviewed
+  and verified here): five seeded pipeline and release tests (`DO-RETRIED-JOB`, `DO-STALE-LEASE`, `DO-ENV-CLAIM`,
+  `DO-ARTIFACT-NO-RECORD`, `DO-ROLLBACK-RACE`) and seven countermeasures, each a switch in a code path of
+  `tailgate/sim/devops.py`, so a pass is only possible when the mechanism that prevents the failure is in the plan. The
+  repeated-delivery guard now lives in one shared `DeliveryGuard` that both the lifecycle and the DevOps simulator use; a
+  golden snapshot of the two original domains (294 executions, catalog, required fixes, lessons, one scripted run each) was
+  committed before the refactor and still passes unchanged, and the existing honesty proofs (every countermeasure subset
+  against several seeds) run for all five new tests. The failure classes are shared with the other domains, so the Memory
+  ON transfer test recalls all five. The scripted agents have an authored DevOps story (3 rounds, final regression green),
+  labelled scripted. The frozen v2 benchmark checkout is not affected (it only runs e-commerce and ticketing). 262 offline
+  Python tests (was 214).
 
 ## Running the demo
 
