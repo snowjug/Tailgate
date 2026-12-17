@@ -281,7 +281,7 @@ describe("states", () => {
 describe("the lazy wrapper", () => {
   it("shows the Lab once its code has loaded", async () => {
     stubApi({ evidence: racing() });
-    render(<Lab health={null} />);
+    render(<Lab />);
     expect(await screen.findByText(headline)).toBeVisible();
     expect(chip(/^v2/)).toHaveAttribute("data-live", "true");
   });

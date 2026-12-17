@@ -428,7 +428,7 @@ export default function App() {
                 />
               </Suspense>
             )}
-            {screen === "lab" && <Lab health={health} />}
+            {screen === "lab" && <Lab />}
           </div>
           {!immersive && (
             <footer className="page-footer">

@@ -467,21 +467,6 @@ button:not(:disabled):active {
   color: var(--cyan);
 }
 
-.quota-note {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.quota-note svg {
-  flex: none;
-}
-.quota-note .estimate {
-  font-style: italic;
-}
-
 @media (max-width: 699px) {
   .primary,
   .secondary {

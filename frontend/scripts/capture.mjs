@@ -55,7 +55,7 @@ async function settledLab(page) {
   await page.locator('.lab:not([data-evidence="loading"])').waitFor();
   const state = await page.locator(".lab").getAttribute("data-evidence");
   if (state === "available") {
-    await page.locator(".evidence-caption").waitFor();
+    await page.locator(".lab .race-scroll").waitFor();
   } else if (state === "unavailable") {
     if ((await page.getByText("TBD", { exact: true }).count()) !== 14)
       throw new Error("Unmeasured benchmark cells must remain TBD");
