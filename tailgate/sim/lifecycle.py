@@ -2,6 +2,7 @@
 
 The same failure class (late payment after expiry, duplicate delivery) runs on one model;
 only the vocabulary changes. That shared mechanism is what lets a lesson transfer across domains.
+The devops domain keeps its own scenarios but stops repeated deliveries with the same guard.
 """
 
 import random
@@ -20,6 +21,28 @@ class Vocabulary:
 
 STOCK = Vocabulary(unit="stock unit", claim="order", hold="inventory hold")
 SEAT = Vocabulary(unit="seat", claim="booking", hold="seat hold")
+
+
+class DeliveryGuard:
+    """Where a repeated delivery can be stopped: by event id and by the operation it carries.
+
+    Delivery identity and business identity are different deduplication boundaries, so each is
+    a countermeasure of its own. Every domain whose failure class is a repeated delivery uses it.
+    """
+
+    def __init__(self, fixes: set[str]) -> None:
+        self.fixes = fixes
+        self.seen_events: set[str] = set()
+        self.seen_operations: set[str] = set()
+
+    def should_apply(self, event_id: str, operation: str) -> bool:
+        if event_id in self.seen_events:
+            return "dedupe_events" not in self.fixes
+        self.seen_events.add(event_id)
+        if operation in self.seen_operations and "idempotency_keys" in self.fixes:
+            return False
+        self.seen_operations.add(operation)
+        return True
 
 
 def late_payment(fixes: set[str], seed: int, words: Vocabulary) -> tuple[Observation, list[str]]:
@@ -62,24 +85,15 @@ def duplicate_deliveries(
 ) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
-    seen_events: set[str] = set()
-    seen_payments: set[str] = set()
+    guard = DeliveryGuard(fixes)
     claims: list[str] = []
     holders: list[str] = []
     resends = 1 + rng.randrange(3)
     variants = 1 + rng.randrange(2)
 
     def deliver(event_id: str) -> None:
-        # Delivery identity and business identity are different deduplication boundaries.
-        if event_id in seen_events:
-            if "dedupe_events" not in fixes:
-                claims.append("payment-a")
-            return
-        seen_events.add(event_id)
-        if "payment-a" in seen_payments and "idempotency_keys" in fixes:
-            return
-        seen_payments.add("payment-a")
-        claims.append("payment-a")
+        if guard.should_apply(event_id, "payment-a"):
+            claims.append("payment-a")
 
     def allocate(worker: int) -> None:
         # Every worker read the unit as free before any of them committed.
