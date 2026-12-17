@@ -10,6 +10,8 @@ export default defineConfig({
   // A loaded CI runner is slower than this machine: generous limits cost time only when a test fails.
   timeout: 60_000,
   expect: { timeout: 10_000 },
+  // On GitHub Actions a failing test is also an annotation, readable without the job log.
+  reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: {
     baseURL: url,
     viewport: { width: 1440, height: 1000 },

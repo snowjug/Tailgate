@@ -1,8 +1,16 @@
 """Offline tests must behave the same with or without a real .env or exported credentials."""
 
 import pytest
+from ci_annotations import annotation
 
 from tailgate.config import Settings
+
+
+def pytest_runtest_logreport(report):
+    line = annotation(report)
+    if line:
+        print(f"\n{line}", flush=True)
+
 
 SETTINGS_ENV = (
     "HINDSIGHT_API_URL",

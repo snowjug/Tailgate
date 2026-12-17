@@ -41,5 +41,9 @@ export default defineConfig({
     // Hooks in definition order: the shared cleanup unmounts before a file's afterEach unstubs
     // its globals, so an effect that is still pending never meets a half-restored window.
     sequence: { hooks: "list" },
+    // On GitHub Actions a failing test is also an annotation, readable without the job log.
+    reporters: process.env.GITHUB_ACTIONS
+      ? ["default", "github-actions"]
+      : ["default"],
   },
 });
