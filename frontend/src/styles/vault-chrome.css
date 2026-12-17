@@ -632,7 +632,8 @@
   }
 }
 
-@media (max-width: 1099px) {
+/* Beside the navigation rail the header is narrower than the screen: totals get their own row. */
+@media (max-width: 1359px) {
   .vault .v-head {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -643,6 +644,9 @@
   .vault .v-counter {
     flex: 1;
   }
+}
+
+@media (max-width: 1099px) {
   .vault .v-scrim {
     display: block;
     position: fixed;
