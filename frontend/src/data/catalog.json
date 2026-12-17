@@ -1,0 +1,67 @@
+[
+  {
+    "id": "EC-LOAD-TIMEOUT",
+    "domain": "ecommerce",
+    "failure_class": "capacity-overload"
+  },
+  {
+    "id": "EC-RESERVATION-EXPIRY",
+    "domain": "ecommerce",
+    "failure_class": "async-payment-after-reservation-expiry"
+  },
+  {
+    "id": "EC-DUPLICATE-CALLBACK",
+    "domain": "ecommerce",
+    "failure_class": "duplicate-event"
+  },
+  {
+    "id": "TK-PAY-AFTER-EXPIRY",
+    "domain": "ticketing",
+    "failure_class": "async-payment-after-reservation-expiry"
+  },
+  {
+    "id": "TK-DUP-ALLOCATION",
+    "domain": "ticketing",
+    "failure_class": "concurrent-allocation"
+  },
+  {
+    "id": "TK-REPEATED-CALLBACK",
+    "domain": "ticketing",
+    "failure_class": "duplicate-event"
+  },
+  {
+    "id": "TK-PAID-NO-SEAT",
+    "domain": "ticketing",
+    "failure_class": "payment-without-resource"
+  },
+  {
+    "id": "TK-CANCEL-BOOK-RACE",
+    "domain": "ticketing",
+    "failure_class": "race"
+  },
+  {
+    "id": "DO-RETRIED-JOB",
+    "domain": "devops",
+    "failure_class": "duplicate-event"
+  },
+  {
+    "id": "DO-STALE-LEASE",
+    "domain": "devops",
+    "failure_class": "async-payment-after-reservation-expiry"
+  },
+  {
+    "id": "DO-ENV-CLAIM",
+    "domain": "devops",
+    "failure_class": "concurrent-allocation"
+  },
+  {
+    "id": "DO-ARTIFACT-NO-RECORD",
+    "domain": "devops",
+    "failure_class": "payment-without-resource"
+  },
+  {
+    "id": "DO-ROLLBACK-RACE",
+    "domain": "devops",
+    "failure_class": "race"
+  }
+]

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { api } from "../api";
 import { describeError } from "../lib/errors";
+import { domainLabel } from "../lib/labels";
 import { nowStatus, storyProgress } from "../lib/narrative";
 import { CHAPTER_HOLD_MS, isWaitingForModel, revealDelay } from "../lib/pacing";
 import { storyDecisions } from "../lib/scenarios";
@@ -141,11 +142,7 @@ export function useRunSession() {
         origin: "live",
         story: false,
         chapters: [
-          newChapter(
-            "run",
-            STORY_LABELS[decision.domain === "ecommerce" ? 0 : 1],
-            { decision },
-          ),
+          newChapter("run", domainLabel(decision.domain), { decision }),
         ],
       });
       void launch(0, decision);
@@ -184,12 +181,9 @@ export function useRunSession() {
       dispatch({ type: "reveal", index: session.active, upTo: events.length });
       return;
     }
-    const delay = revealDelay(
-      events,
-      chapter.revealed,
-      lastReveal.current,
-      Date.now(),
-    );
+    const delay =
+      revealDelay(events, chapter.revealed, lastReveal.current, Date.now()) /
+      session.speed;
     const timer = window.setTimeout(() => {
       lastReveal.current = Date.now();
       dispatch({
@@ -199,7 +193,14 @@ export function useRunSession() {
       });
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [chapter, session.active, session.paused, session.fast, reduced]);
+  }, [
+    chapter,
+    session.active,
+    session.paused,
+    session.fast,
+    session.speed,
+    reduced,
+  ]);
 
   // Chain the story: when a chapter is fully shown, move on to the next one.
   const next = session.chapters[session.active + 1];
@@ -311,6 +312,9 @@ export function useRunSession() {
     retry,
     skip: () => dispatch({ type: "skip" }),
     pause: (paused: boolean) => dispatch({ type: "pause", paused }),
+    seek: (upTo: number) =>
+      dispatch({ type: "seek", index: session.active, upTo }),
+    setSpeed: (speed: number) => dispatch({ type: "speed", speed }),
     select: (index: number) => dispatch({ type: "select", index }),
     reconnect: (index: number) => dispatch({ type: "reconnect", index }),
   };

@@ -1,0 +1,143 @@
+/* Visual identity: glass surfaces with tone glows, big numerals, provenance badges, the ambient layer.
+   Colour always says who acted: cyan Strategist, rose Nemesis, emerald Verifier, violet Historian. */
+
+.glass {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+  box-shadow: var(--glass-shadow);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out);
+}
+.glass[data-tone="cyan"] {
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow: var(--glass-shadow), var(--glow-cyan);
+}
+.glass[data-tone="rose"] {
+  border-color: rgba(244, 63, 94, 0.5);
+  box-shadow: var(--glass-shadow), var(--glow-rose);
+}
+.glass[data-tone="violet"] {
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: var(--glass-shadow), var(--glow-violet);
+}
+.glass[data-tone="emerald"] {
+  border-color: rgba(16, 185, 129, 0.5);
+  box-shadow: var(--glass-shadow), var(--glow-emerald);
+}
+.glass[data-tone="amber"] {
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: var(--glass-shadow), var(--glow-amber);
+}
+.glass.lift:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.glass.lift:active {
+  transform: translateY(-1px) scale(0.995);
+}
+
+/* Big expressive numerals */
+.numeral {
+  font-size: var(--fs-numeral);
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.numeral-sm {
+  font-size: var(--fs-7);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Honest provenance as a compact icon badge */
+.provenance {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.provenance[data-kind="scripted"] {
+  color: var(--text-2);
+  border-style: dashed;
+}
+.provenance[data-kind="recorded"] {
+  color: var(--violet-text);
+}
+.provenance[data-kind="live"] {
+  color: var(--emerald-text);
+}
+.provenance[data-kind="real"] {
+  color: var(--cyan);
+}
+.provenance .live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: pulse-dot 1.6s var(--ease-in-out) infinite;
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .provenance .live-dot {
+    animation: none;
+  }
+}
+
+/* The ambient layer sits behind everything and never competes with data */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      closest-side at 78% -8%,
+      rgba(34, 211, 238, 0.13),
+      transparent
+    ),
+    radial-gradient(
+      closest-side at -6% 96%,
+      rgba(244, 63, 94, 0.1),
+      transparent
+    ),
+    radial-gradient(
+      closest-side at 104% 92%,
+      rgba(139, 92, 246, 0.13),
+      transparent
+    ),
+    linear-gradient(135deg, #04070d 0%, #0a1019 55%, #101c30 100%);
+}
+.ambient canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.app > .main-shell {
+  position: relative;
+  z-index: 1;
+}

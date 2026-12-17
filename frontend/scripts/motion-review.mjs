@@ -1,0 +1,87 @@
+import { chromium } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { mkdir, readdir, rename } from "node:fs/promises";
+import { resolve } from "node:path";
+
+// Motion review: records a video of one screen while it plays, then cuts evenly spaced frames into
+// a contact sheet (a JPEG about 1100 px wide) so the motion can be judged by looking at it.
+//   node scripts/motion-review.mjs arena [seconds] [frames]
+// Needs the app on TAILGATE_URL (default http://127.0.0.1:5173) and ffmpeg (FFMPEG or on the PATH).
+const screen = process.argv[2] ?? "arena";
+const seconds = Number(process.argv[3] ?? 24);
+const frames = Number(process.argv[4] ?? 8);
+const base = process.env.TAILGATE_URL ?? "http://127.0.0.1:5173";
+const ffmpeg = process.env.FFMPEG ?? "ffmpeg";
+const out = resolve(process.env.MOTION_OUT ?? "test-results/motion");
+const viewport = {
+  width: Number(process.env.MOTION_WIDTH ?? 1280),
+  height: Number(process.env.MOTION_HEIGHT ?? 720),
+};
+await mkdir(out, { recursive: true });
+
+const nav = (page, name) =>
+  page.getByRole("button", { name, exact: true }).first().click();
+
+const scenes = {
+  async arena(page) {
+    await nav(page, "Simulation Arena");
+    await page.getByRole("button", { name: "Recorded demo" }).last().click();
+    await page.waitForTimeout(seconds * 1000);
+  },
+  async studio(page) {
+    await page.waitForTimeout(1500);
+    const tiles = page.locator("[data-world]");
+    const count = await tiles.count();
+    for (let index = 0; index < count; index++) {
+      await tiles.nth(index).hover();
+      await page.waitForTimeout(900);
+    }
+    await page.waitForTimeout(Math.max(0, seconds * 1000 - count * 900 - 1500));
+  },
+  async lab(page) {
+    await nav(page, "Intelligence Lab");
+    await page.waitForTimeout(seconds * 1000);
+  },
+  async vault(page) {
+    await nav(page, "Memory Vault");
+    await page.waitForTimeout(seconds * 1000);
+  },
+};
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport,
+  recordVideo: { dir: out, size: viewport },
+});
+const page = await context.newPage();
+page.on("pageerror", (error) => console.log("page error:", error.message));
+await page.goto(base);
+await page.getByText("Backend connected", { exact: true }).waitFor();
+await page.evaluate(() => document.fonts.ready);
+await (scenes[screen] ?? scenes.arena)(page);
+await context.close();
+await browser.close();
+
+const [video] = (await readdir(out)).filter((name) => name.endsWith(".webm"));
+const target = `${out}/${screen}.webm`;
+await rename(`${out}/${video}`, target);
+const rate = frames / seconds;
+execFileSync(
+  ffmpeg,
+  [
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    target,
+    "-vf",
+    `fps=${rate},scale=550:-1,tile=2x${Math.ceil(frames / 2)}`,
+    "-frames:v",
+    "1",
+    "-q:v",
+    "4",
+    `${out}/${screen}-sheet.jpg`,
+  ],
+  { stdio: "inherit" },
+);
+console.log(`video: ${target}\ncontact sheet: ${out}/${screen}-sheet.jpg`);

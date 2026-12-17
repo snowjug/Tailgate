@@ -15,22 +15,24 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { Arena } from "./components/Arena";
+import { ArenaScreen, type ArenaMode } from "./components/ArenaScreen";
+import { Ambient } from "./components/Ambient";
+import { Badge } from "./components/Badge";
+import { provenanceOf } from "./lib/provenance";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
 import { StatusBar } from "./components/StatusBar";
-import { Studio, type Connection } from "./components/Studio";
+import { Studio } from "./components/studio/Studio";
 import { Vault } from "./components/Vault";
 import { describeRunError } from "./lib/errors";
 import { useRunSession, type RunSession } from "./session/useRunSession";
-import type { Decision, Health, Screen } from "./types";
+import type { Connection, Decision, Health, Screen } from "./types";
 
 interface ScreenInfo {
   id: Screen;
   label: string;
   short: string;
   icon: LucideIcon;
-  tagline: string;
 }
 
 const screens: ScreenInfo[] = [
@@ -39,35 +41,30 @@ const screens: ScreenInfo[] = [
     label: "Decision Studio",
     short: "Studio",
     icon: Layers,
-    tagline: "Explore what could go wrong. Prove what actually does.",
   },
   {
     id: "arena",
     label: "Simulation Arena",
     short: "Arena",
     icon: GitBranch,
-    tagline: "Every branch tells a story. Watch a plan evolve under attack.",
   },
   {
     id: "battle",
     label: "Battle Room",
     short: "Battle",
     icon: Swords,
-    tagline: "The challenge, the countermeasure and the proof. Nothing hidden.",
   },
   {
     id: "vault",
     label: "Memory Vault",
     short: "Vault",
     icon: BookOpen,
-    tagline: "Never learn the same lesson twice. Verified experience travels.",
   },
   {
     id: "lab",
     label: "Intelligence Lab",
     short: "Lab",
     icon: FlaskConical,
-    tagline: "The proof is in the comparison. Measured, or marked TBD.",
   },
 ];
 
@@ -141,6 +138,7 @@ function RunProblems({ run }: { run: RunSession }) {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("studio");
+  const [arenaMode, setArenaMode] = useState<ArenaMode>("scene");
   const [health, setHealth] = useState<Health | null>(null);
   const [connection, setConnection] = useState<Connection>("checking");
   const run = useRunSession();
@@ -212,9 +210,11 @@ export default function App() {
   );
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
+  const immersive = screen === "arena" && arenaMode === "scene";
 
   return (
     <div className="app">
+      <Ambient />
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -288,17 +288,15 @@ export default function App() {
             <h1 ref={heading} tabIndex={-1}>
               {current.label}
             </h1>
-            <p>{current.tagline}</p>
           </div>
           <div className="topbar-right">
             {view ? (
-              <span className="badge scripted provenance">
-                {session.origin === "recorded" ? "Recorded replay" : "Live run"}
-                {" · "}
-                {view.source === "scripted"
-                  ? "scripted agents, real verifier"
-                  : `model ${view.model}`}
-              </span>
+              !immersive && (
+                <Badge
+                  kind={provenanceOf(session.origin ?? "live", view.source)}
+                  detail={view.source === "groq" ? view.model : undefined}
+                />
+              )
             ) : (
               <span className="sandbox-tag">
                 <ShieldCheck size={14} aria-hidden="true" />
@@ -314,10 +312,9 @@ export default function App() {
             </button>
           </div>
         </header>
-        {!(idle && (screen === "studio" || screen === "lab")) && (
+        {!(idle && (screen === "studio" || screen === "lab")) && !immersive && (
           <StatusBar
             status={run.status}
-            steps={run.steps}
             chapter={
               session.story && chapter
                 ? {
@@ -340,7 +337,11 @@ export default function App() {
             onStart={recorded}
           />
         )}
-        <main id="main" tabIndex={-1}>
+        <main
+          id="main"
+          tabIndex={-1}
+          className={immersive ? "immersive" : undefined}
+        >
           <RunProblems run={run} />
           <div className="screen">
             {screen === "studio" && (
@@ -355,8 +356,10 @@ export default function App() {
               />
             )}
             {screen === "arena" && (
-              <Arena
+              <ArenaScreen
                 run={run}
+                mode={arenaMode}
+                onMode={setArenaMode}
                 onStudio={() => navigate("studio")}
                 onBattle={() => navigate("battle")}
               />
@@ -376,13 +379,15 @@ export default function App() {
             )}
             {screen === "lab" && <Lab health={health} />}
           </div>
-          <footer className="page-footer">
-            <span>
-              <ShieldCheck size={14} aria-hidden="true" />
-              Verified is not hypothetical.
-            </span>
-            <span>Powered by Hindsight · Tailgate</span>
-          </footer>
+          {!immersive && (
+            <footer className="page-footer">
+              <span>
+                <ShieldCheck size={14} aria-hidden="true" />
+                Verified is not hypothetical.
+              </span>
+              <span>Powered by Hindsight · Tailgate</span>
+            </footer>
+          )}
         </main>
       </div>
     </div>

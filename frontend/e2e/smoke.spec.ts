@@ -5,18 +5,19 @@ test.use({ viewport: { width: 1280, height: 720 } });
 
 const offline = (page: Page) =>
   page.route("**/api/**", (route) => route.abort());
-const status = (page: Page) => page.locator(".status [role=status]");
+const HERO_STATUS = "[data-testid=arena-hero] [role=status]";
+const status = (page: Page) => page.locator(HERO_STATUS);
 const screen = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
 // Records every distinct status text, so a short-lived step can never be missed by polling.
 async function recordStatuses(page: Page) {
-  await page.evaluate(() => {
+  await page.evaluate((selector) => {
     const seen: string[] = [];
     Object.assign(window, { seenStatuses: seen });
     new MutationObserver(() => {
       const text = document
-        .querySelector(".status [role=status]")
+        .querySelector(selector)
         ?.textContent?.replace(/\s+/g, " ")
         .trim();
       if (text && seen[seen.length - 1] !== text) seen.push(text);
@@ -25,7 +26,7 @@ async function recordStatuses(page: Page) {
       childList: true,
       characterData: true,
     });
-  });
+  }, HERO_STATUS);
 }
 const statuses = (page: Page) =>
   page.evaluate(
@@ -44,18 +45,18 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
     page.getByRole("heading", { name: "Decision Studio", level: 1 }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Great decisions deserve a challenge." }),
+    page.getByRole("radiogroup", { name: "Choose a world" }).getByRole("radio"),
+  ).toHaveCount(3);
+  await expect(
+    page.getByRole("list", { name: "How it works" }).getByRole("listitem"),
+  ).toHaveCount(6);
+  await expect(
+    page.getByLabel("System").getByText("Backend", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Offline", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Live story" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
   const steps = page.getByLabel("Story progress");
-  await expect(steps.getByRole("listitem")).toHaveCount(6);
-  await expect(steps).toContainText("Reuse in a new domain");
-  await expect(page.getByText("Backend offline")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /^Run the story live/ }),
-  ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Enter the arena" }),
-  ).toBeDisabled();
 
   // The first Tab stop is the skip link, and it works.
   await page.keyboard.press("Tab");
@@ -93,26 +94,27 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
         ),
       ]),
     );
-  await expect(page.locator(".status")).toContainText("Round 1 of 3");
+  await expect(page.getByLabel("Round 1 of 3")).toBeVisible();
 
   await page.getByRole("button", { name: "Pause" }).click();
   const frozen = await status(page).innerText();
   await page.waitForTimeout(1600);
   expect(await status(page).innerText()).toBe(frozen);
-  expect(frozen).toMatch(/^Paused:/);
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(status(page)).toContainText(
     "Run complete · plan v3 passes 5 of 5 executed checks",
   );
-  await expect(status(page)).not.toContainText("Paused");
-  await expect(
-    page.getByRole("button", { name: "Replay the story" }),
-  ).toBeVisible();
+  await expect(page.getByTestId("scene-result")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Ticket booking/ }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(steps.locator(".done")).toHaveCount(6);
+  await expect(steps.locator("[data-state=done]")).toHaveCount(6);
+
+  // The scene is the story; Inspect is the same run as a graph of every node.
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(
     inspector.getByText("Where this run verified them again"),
@@ -217,10 +219,13 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
   expect(bar?.y).toBeGreaterThan(700);
   // Phones get the readable list instead of a canvas that would shrink the text.
   await screen(page, "Simulation Arena").click();
+  await expect(page.getByTestId("arena-stage")).toBeVisible();
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(page.locator(".react-flow")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /^Test TK-PAY-AFTER-EXPIRY\./ }),
   ).toBeVisible();
+  expect(await fits(), "inspect").toBe(true);
 });
 
 test("reduced motion shows the finished story at once and keeps the controls honest", async ({
@@ -276,16 +281,10 @@ test("live states: configuration problems are explained, never hidden or faked",
   await page.goto("/");
   await expect(page.getByText("Backend connected")).toBeVisible();
 
-  await page.getByLabel("Reasoning provider").selectOption("groq");
-  await expect(
-    page.getByText("The real model is unavailable").first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Enter the arena" }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Use the scripted agents" }).click();
+  await expect(page.getByRole("radio", { name: /Real model/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "Scripted" })).toBeChecked();
 
-  await page.getByRole("button", { name: "Enter the arena" }).click();
+  await page.getByRole("button", { name: /^Launch/ }).click();
   await expect(
     page.getByRole("heading", { name: "The run could not start" }).first(),
   ).toBeVisible();
@@ -367,10 +366,8 @@ test("Lab: validated evidence and a running benchmark appear by themselves, with
     "results/groq-0123456789abcdef0123456789abcdef/",
   );
 
-  // The Studio warns once the real model is chosen and the daily quota is nearly gone.
+  // The Studio flags it once the real model is chosen and the daily quota is nearly gone.
   await screen(page, "Decision Studio").click();
-  await page.getByLabel("Reasoning provider").selectOption("groq");
-  await expect(
-    page.getByText("Only a few model requests are left today"),
-  ).toBeVisible();
+  await page.getByRole("radio", { name: /Real model/ }).check();
+  await expect(page.getByText(/12 left/)).toBeVisible();
 });

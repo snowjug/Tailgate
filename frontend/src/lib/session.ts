@@ -20,6 +20,8 @@ export interface Session {
   frontier: number;
   paused: boolean;
   fast: boolean;
+  // Playback speed of the paced reveal; 1 is the natural pace.
+  speed: number;
 }
 
 export type SessionAction =
@@ -41,7 +43,11 @@ export type SessionAction =
   | { type: "select"; index: number }
   | { type: "advance"; index: number }
   | { type: "skip" }
-  | { type: "pause"; paused: boolean };
+  | { type: "pause"; paused: boolean }
+  | { type: "seek"; index: number; upTo: number }
+  | { type: "speed"; speed: number };
+
+export const SPEEDS = [0.5, 1, 2] as const;
 
 export const emptySession: Session = {
   origin: null,
@@ -51,6 +57,7 @@ export const emptySession: Session = {
   frontier: 0,
   paused: false,
   fast: false,
+  speed: 1,
 };
 
 const TERMINAL: RunRecord["status"][] = ["completed", "failed", "interrupted"];
@@ -123,6 +130,7 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
         frontier: action.active ?? 0,
         paused: false,
         fast: false,
+        speed: state.speed,
       };
     case "starting":
       return update(state, action.index, (chapter) => ({
@@ -219,5 +227,18 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
     }
     case "pause":
       return { ...state, paused: action.paused };
+    case "seek": {
+      // Scrubbing or stepping is exact, may go backwards, and stops the paced reveal.
+      const target = update(state, action.index, (chapter) => ({
+        ...chapter,
+        revealed: Math.min(
+          Math.max(0, action.upTo),
+          chapter.record?.events.length ?? 0,
+        ),
+      }));
+      return { ...target, paused: true, fast: false };
+    }
+    case "speed":
+      return { ...state, speed: action.speed };
   }
 }

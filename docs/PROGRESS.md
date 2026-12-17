@@ -282,6 +282,25 @@ quota-bound and takes the longest), then the UI, then the product features, then
   ON transfer test recalls all five. The scripted agents have an authored DevOps story (3 rounds, final regression green),
   labelled scripted. The frozen v2 benchmark checkout is not affected (it only runs e-commerce and ticketing). 262 offline
   Python tests (was 214).
+- 2026-12-17, **UI redesign, first results: cinematic Arena and Studio launchpad** (owner update 2: less text, more motion
+  graphics, honesty as icon badges). The Arena is now a scene, not a graph: the Strategist (cyan) and Nemesis (rose) cores,
+  a hex shield that gains one layer per plan revision with an icon per countermeasure, attack beams that carry the icon of
+  their failure class, a Verifier scanning ring, cracks on a proven failure, lesson shards flying into the Hindsight core,
+  a portal wipe between worlds. It is a pure function of the events revealed so far, so play, pause, scrub, speed,
+  `Skip to result` and keyboard stepping (Space, arrows, Home, End) stay exact, and under `prefers-reduced-motion` it shows the
+  final state. The React Flow graph is kept as the `Inspect` view of the same run. One motion system (`motion/tokens.ts`,
+  `--dur-*` and `--ease-*` in `tokens.css`, one `--k` time scale), glass surfaces, big numerals and a provenance badge
+  (`Scripted`, `Recorded`, `Live`, `Real model`; the sentence is its tooltip). The Studio is a launchpad: three animated world
+  tiles (E-commerce, Ticket booking, DevOps), one decision box, a large Launch control, a provider switch (`Scripted` or
+  `Real model`, with the model name), a Memory switch, a system glance (backend, memory, model, quota estimate) and a
+  six-icon flow rail; every explanation moved into tooltips. The frontend knows the `devops` domain end to end (labels,
+  default decision and objectives, evidence labels, the static test catalog behind the attack icons, kept equal to the
+  backend catalog by a test). Checks: 190 unit tests, 6 browser smoke tests (updated for the new UI); the motion was judged
+  on a contact sheet cut from a Playwright video at 1280x720, and the layouts on stepped screenshots at 1280x720, 1920x1080,
+  768x1024 and 390x844 (the Arena has a wide and a tall layout).
+  Process note: three small edits were made with a script instead of the editor tool; each result was reviewed and kept.
+  Still to do for the UI: the Lab race, the Memory Vault constellation, tablet and phone passes for the old views,
+  accessibility (axe) and copy-budget checks on every screen, screenshots.
 
 ## Running the demo
 

@@ -150,4 +150,34 @@ describe("sessionReducer", () => {
     state = sessionReducer(state, { type: "skip" });
     expect([state.active, state.frontier]).toEqual([1, 1]);
   });
+
+  it("seeks exactly, backwards too, pausing the reveal and leaving fast mode", () => {
+    let state = started();
+    const total = state.chapters[0].record?.events.length ?? 0;
+    state = sessionReducer(state, { type: "skip" });
+    expect(state.fast).toBe(true);
+    expect(state.chapters[0].revealed).toBe(total);
+    state = sessionReducer(state, { type: "seek", index: 0, upTo: 7 });
+    expect(state.chapters[0].revealed).toBe(7);
+    expect([state.paused, state.fast]).toEqual([true, false]);
+    state = sessionReducer(state, { type: "seek", index: 0, upTo: -3 });
+    expect(state.chapters[0].revealed).toBe(0);
+    state = sessionReducer(state, { type: "seek", index: 0, upTo: 10_000 });
+    expect(state.chapters[0].revealed).toBe(total);
+    expect(
+      sessionReducer(state, { type: "seek", index: 9, upTo: 1 }).chapters,
+    ).toEqual(state.chapters);
+  });
+
+  it("keeps the chosen speed across new runs", () => {
+    let state = sessionReducer(emptySession, { type: "speed", speed: 2 });
+    expect(state.speed).toBe(2);
+    state = sessionReducer(state, {
+      type: "begin",
+      origin: "recorded",
+      story: false,
+      chapters: [newChapter("a", "A", { record: ecommerce })],
+    });
+    expect(state.speed).toBe(2);
+  });
 });

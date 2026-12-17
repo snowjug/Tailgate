@@ -1,10 +1,8 @@
 import {
   BookOpen,
   CircleCheck,
-  CircleX,
   Clock,
   Compass,
-  Info,
   Pause,
   Play,
   Radio,
@@ -15,8 +13,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import type { Actor, NowStatus, StoryStep } from "../lib/narrative";
-import { StoryRibbon } from "./StoryRibbon";
+import type { Actor, NowStatus } from "../lib/narrative";
 
 const ACTORS: Record<Actor, { label: string; icon: LucideIcon }> = {
   system: { label: "Tailgate", icon: Radio },
@@ -28,11 +25,8 @@ const ACTORS: Record<Actor, { label: string; icon: LucideIcon }> = {
   problem: { label: "Problem", icon: TriangleAlert },
 };
 
-const OUTCOME_ICON = { good: CircleCheck, bad: CircleX, neutral: Info };
-
 interface Props {
   status: NowStatus;
-  steps: StoryStep[];
   chapter: { index: number; total: number; label: string } | null;
   idle: boolean;
   modelWait: boolean;
@@ -45,9 +39,10 @@ interface Props {
   onStart: () => void;
 }
 
+// One slim line: who is acting, what they are doing, and the controls. The story itself is seen
+// in the Arena scene, so this bar carries no ribbon and no explanatory sentence.
 export function StatusBar({
   status,
-  steps,
   chapter,
   idle,
   modelWait,
@@ -60,8 +55,6 @@ export function StatusBar({
   onStart,
 }: Props) {
   const { label, icon: Icon } = ACTORS[status.actor];
-  const OutcomeIcon = status.outcome ? OUTCOME_ICON[status.outcome.tone] : null;
-  const place = status.place;
 
   return (
     <section
@@ -86,25 +79,22 @@ export function StatusBar({
           <strong>
             {paused ? `Paused: ${status.headline}` : status.headline}
           </strong>
-          {status.detail && (
-            <span className="status-detail">{status.detail}</span>
-          )}
           {modelWait && !paused && (
             <span className="status-wait">
               <Clock size={13} aria-hidden="true" />
-              Waiting for the model (the free tier may be rate limiting)
+              Waiting for the model
             </span>
           )}
           <span className="sr-only">
             {chapter && `Chapter ${chapter.index + 1} of ${chapter.total}. `}
-            {status.outcome?.text}
+            {status.detail} {status.place} {status.outcome?.text}
           </span>
         </div>
         <div className="status-controls">
           {idle && (
             <button className="primary compact" onClick={onStart}>
               <Play size={15} aria-hidden="true" />
-              Watch the recorded demo
+              Recorded demo
             </button>
           )}
           {pacing && (
@@ -129,27 +119,11 @@ export function StatusBar({
           {finished && onReplay && (
             <button className="secondary compact" onClick={onReplay}>
               <RotateCcw size={15} aria-hidden="true" />
-              <span className="btn-text">Replay the story</span>
+              <span className="btn-text">Replay</span>
             </button>
           )}
         </div>
       </div>
-      {!idle && (
-        <div className="status-bottom">
-          <StoryRibbon steps={steps} variant="compact" />
-          {place && <span className="round-chip">{place}</span>}
-          {status.outcome && OutcomeIcon && (
-            <span
-              className={`outcome ${status.outcome.tone}`}
-              aria-hidden="true"
-              title={status.outcome.text}
-            >
-              <OutcomeIcon size={15} />
-              <span>{status.outcome.text}</span>
-            </span>
-          )}
-        </div>
-      )}
     </section>
   );
 }

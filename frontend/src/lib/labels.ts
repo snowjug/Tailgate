@@ -3,7 +3,20 @@ import type { Domain } from "../types";
 const DOMAIN_LABEL: Record<Domain, string> = {
   ecommerce: "E-commerce",
   ticketing: "Ticket booking",
+  devops: "DevOps",
 };
+
+const OPERATION_NAME: Record<Domain, string> = {
+  ecommerce: "Operation Flash Sale",
+  ticketing: "The reservation dilemma",
+  devops: "The release gauntlet",
+};
+
+export function operationName(domain: string): string {
+  return domain in OPERATION_NAME
+    ? OPERATION_NAME[domain as Domain]
+    : sentence(domain);
+}
 
 export function domainLabel(domain: string): string {
   return domain in DOMAIN_LABEL

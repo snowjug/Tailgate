@@ -1,0 +1,219 @@
+import {
+  BookOpen,
+  Check,
+  Hexagon,
+  Layers,
+  ScanLine,
+  ShieldCheck,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { Count } from "../Count";
+import { domainLabel } from "../../lib/labels";
+import type { Scene, SceneTest, TestState } from "../../lib/scene";
+import { GLYPH_ICON, worldIcons } from "./glyphs";
+import type { Layout, Point } from "./geometry";
+
+const STATE_ICON: Record<TestState, typeof Check> = {
+  running: ScanLine,
+  failed: X,
+  fixed: ShieldCheck,
+  unresolved: TriangleAlert,
+  passed: Check,
+};
+
+const STATE_WORD: Record<TestState, string> = {
+  running: "running",
+  failed: "failed",
+  fixed: "fixed",
+  unresolved: "still failing",
+  passed: "passed",
+};
+
+function place(layout: Layout, point: Point): React.CSSProperties {
+  return {
+    left: `${(point.x / layout.width) * 100}%`,
+    top: `${(point.y / layout.height) * 100}%`,
+  };
+}
+
+function chipLabel(test: SceneTest): string {
+  const detail = test.glyph?.value ? `, ${test.glyph.value}` : "";
+  return `${test.id}: ${STATE_WORD[test.state]}${detail}`;
+}
+
+function Chip({ test, fresh }: { test: SceneTest; fresh: boolean }) {
+  const State = STATE_ICON[test.state];
+  const Glyph = test.glyph ? GLYPH_ICON[test.glyph.icon] : null;
+  return (
+    <li
+      className="test-chip"
+      data-state={test.state}
+      data-fresh={fresh}
+      data-testid="scene-test"
+      aria-label={chipLabel(test)}
+      title={chipLabel(test)}
+    >
+      <State size={14} aria-hidden="true" />
+      <span className="mono">{test.id}</span>
+      {Glyph && test.state !== "passed" && (
+        <span className="glyph" data-state={test.state}>
+          <Glyph size={14} aria-hidden="true" />
+          {test.glyph?.value && <b>{test.glyph.value}</b>}
+        </span>
+      )}
+      {test.fromLesson && (
+        <span
+          className="from-lesson"
+          title={`Lesson from ${domainLabel(test.fromLesson)}`}
+        >
+          <BookOpen size={13} aria-hidden="true" />
+        </span>
+      )}
+    </li>
+  );
+}
+
+// Text lives here, in HTML over the scene, so it stays crisp and keeps its own type size.
+// The budget: a word or two per label, ids and numerals, nothing a viewer must read.
+export function Hud({
+  scene,
+  layout,
+  freshTest,
+}: {
+  scene: Scene;
+  layout: Layout;
+  freshTest: string | null;
+}) {
+  const offset = (point: Point, dy: number): Point => ({
+    x: point.x,
+    y: point.y + dy,
+  });
+  const [WorldA] = worldIcons(scene.domain);
+  const version = scene.layers.length
+    ? scene.layers[scene.layers.length - 1].plan
+    : 1;
+  const passing = scene.tests.filter(
+    (t) => t.state === "passed" || t.state === "fixed",
+  ).length;
+  const broke = scene.tests.filter(
+    (t) => t.state !== "passed" && t.state !== "running",
+  ).length;
+  return (
+    <div className="hud">
+      <span
+        className="agent-label"
+        data-tone="cyan"
+        style={place(layout, offset(layout.strategist, layout.coreRadius + 36))}
+      >
+        Strategist
+      </span>
+      <span
+        className="agent-label"
+        data-tone="rose"
+        style={place(layout, offset(layout.nemesis, layout.coreRadius + 36))}
+      >
+        Nemesis
+      </span>
+      <span
+        className="agent-label"
+        data-tone="violet"
+        style={place(
+          layout,
+          offset(layout.hindsight, layout.coreRadius * 0.62 + 28),
+        )}
+      >
+        Hindsight
+      </span>
+
+      <div
+        className="stored"
+        data-tone="violet"
+        style={place(layout, {
+          x: layout.hindsight.x + layout.coreRadius * 0.62 + 96,
+          y: layout.hindsight.y,
+        })}
+      >
+        <BookOpen size={20} aria-hidden="true" />
+        <Count value={scene.stored} className="numeral-sm" />
+      </div>
+
+      {scene.recalled && (
+        <div
+          className="recalled"
+          data-tone="violet"
+          style={place(layout, offset(layout.nemesis, -layout.coreRadius - 34))}
+          title={`${scene.recalled.count} verified lessons recalled from ${scene.recalled.domains.map(domainLabel).join(", ")}`}
+        >
+          <WorldA size={14} aria-hidden="true" />
+          <BookOpen size={14} aria-hidden="true" />
+          <b>×{scene.recalled.count}</b>
+        </div>
+      )}
+
+      <div
+        className="plan-pill"
+        style={place(layout, offset(layout.shield, layout.baseRadius * 0.5))}
+      >
+        <Layers size={14} aria-hidden="true" />
+        <span className="mono">v{version}</span>
+      </div>
+
+      <div
+        className="round-pips"
+        aria-label={`Round ${scene.round} of ${scene.rounds}`}
+        hidden={scene.phase === "completed"}
+      >
+        {Array.from({ length: scene.rounds }, (_, index) => (
+          <Hexagon
+            key={index}
+            size={16}
+            aria-hidden="true"
+            data-on={index < scene.round}
+            data-now={index + 1 === scene.round}
+          />
+        ))}
+      </div>
+
+      <ul
+        className="test-chips"
+        data-align={layout.name === "wide" ? "end" : "center"}
+        style={
+          layout.name === "wide"
+            ? {
+                top: `${(layout.chips.y / layout.height) * 100}%`,
+                right: "2.5%",
+              }
+            : place(layout, layout.chips)
+        }
+        aria-label="Tests in this round"
+      >
+        {scene.current.map((test) => (
+          <Chip
+            key={`${test.round}:${test.id}`}
+            test={test}
+            fresh={freshTest === test.id}
+          />
+        ))}
+      </ul>
+
+      {scene.phase === "completed" && scene.tests.length > 0 && (
+        <div className="result-strip" data-testid="scene-result">
+          <span data-tone="emerald" title="Tests passing at the end">
+            <Check size={18} aria-hidden="true" />
+            <Count value={passing} className="numeral-sm" />
+            <i>/{scene.tests.length}</i>
+          </span>
+          <span data-tone="rose" title="Failures the Verifier proved">
+            <X size={18} aria-hidden="true" />
+            <Count value={broke} className="numeral-sm" />
+          </span>
+          <span data-tone="violet" title="Lessons stored in Hindsight">
+            <BookOpen size={18} aria-hidden="true" />
+            <Count value={scene.stored} className="numeral-sm" />
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

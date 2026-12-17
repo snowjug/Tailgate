@@ -34,4 +34,55 @@
   --radius: 12px;
   --radius-sm: 8px;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--cyan);
+
+  /* One spacing scale (4 px base) and one type scale: new CSS uses these, never ad-hoc values. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --fs-1: 12px;
+  --fs-2: 13px;
+  --fs-3: 14px;
+  --fs-4: 16px;
+  --fs-5: 18px;
+  --fs-6: 22px;
+  --fs-7: 28px;
+  --fs-8: clamp(32px, 4vw, 48px);
+  --fs-numeral: clamp(40px, 6vw, 72px);
+
+  /* Motion tokens, mirrored in src/motion/tokens.ts. */
+  --dur-instant: 90ms;
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-slow: 480ms;
+  --dur-scene: 900ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Glass: a vertical gradient, a hairline, a soft inner highlight and a tone glow. */
+  --glass-top: #18253f;
+  --glass-bottom: #111b2e;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --glass-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glow-cyan: 0 0 34px rgba(34, 211, 238, 0.16);
+  --glow-rose: 0 0 34px rgba(244, 63, 94, 0.16);
+  --glow-violet: 0 0 34px rgba(139, 92, 246, 0.2);
+  --glow-emerald: 0 0 34px rgba(16, 185, 129, 0.16);
+  --glow-amber: 0 0 34px rgba(245, 158, 11, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-instant: 1ms;
+    --dur-fast: 1ms;
+    --dur-base: 1ms;
+    --dur-slow: 1ms;
+    --dur-scene: 1ms;
+  }
 }

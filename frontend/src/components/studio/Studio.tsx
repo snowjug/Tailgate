@@ -1,0 +1,294 @@
+import {
+  Bot,
+  BookOpen,
+  BrainCircuit,
+  Clapperboard,
+  Loader,
+  Play,
+  Radio,
+  SlidersHorizontal,
+  TriangleAlert,
+} from "lucide-react";
+import { useId, useState } from "react";
+import { lowQuota } from "../../lib/quota";
+import {
+  DEFAULT_CONSTRAINTS,
+  DEFAULT_OBJECTIVES,
+  SCENARIOS,
+  decisionFor,
+} from "../../lib/scenarios";
+import type {
+  Connection,
+  Decision,
+  Domain,
+  Health,
+  Provider,
+} from "../../types";
+import { FlowRail } from "./FlowRail";
+import { Glance } from "./Glance";
+import { Worlds } from "./Worlds";
+
+interface Props {
+  health: Health | null;
+  connection: Connection;
+  busy: boolean;
+  onLaunch: (decision: Decision) => void;
+  onRecorded: () => void;
+  onLiveStory: () => void;
+  onRetryConnection: () => void;
+}
+
+const shortModel = (health: Health | null) =>
+  (health?.models?.[0] ?? "real model").split("/").pop();
+
+// The launchpad: pick a world, write the decision, launch. Everything else is a tooltip or a
+// drawer, so the first screen is an invitation rather than a manual.
+export function Studio({
+  health,
+  connection,
+  busy,
+  onLaunch,
+  onRecorded,
+  onLiveStory,
+  onRetryConnection,
+}: Props) {
+  const ids = useId();
+  const [domain, setDomain] = useState<Domain>("ecommerce");
+  const [decision, setDecision] = useState(SCENARIOS.ecommerce);
+  const [objectives, setObjectives] = useState(DEFAULT_OBJECTIVES.ecommerce);
+  const [constraints, setConstraints] = useState(DEFAULT_CONSTRAINTS);
+  const [provider, setProvider] = useState<Provider>("scripted");
+  const [memory, setMemory] = useState(false);
+  const [options, setOptions] = useState(false);
+  const online = connection === "ready" && health !== null;
+  const modelMissing = provider === "groq" && !health?.real_model_configured;
+  const modelUnavailable = online && !health.real_model_configured;
+  const memoryReady = online && health.memory_configured;
+  const storyReady = online && health.memory_configured;
+  const reason = !online
+    ? connection === "checking"
+      ? "Checking the backend…"
+      : "The backend is offline, so live runs are unavailable."
+    : modelMissing
+      ? "The real model is unavailable on this server."
+      : "";
+  const reasonShort = !online
+    ? connection === "checking"
+      ? "Checking"
+      : "Offline"
+    : modelMissing
+      ? "No model key"
+      : "";
+  const low = provider === "groq" && !modelMissing && lowQuota(health?.quota);
+
+  function chooseDomain(value: Domain) {
+    const untouchedDecision = Object.values(SCENARIOS).includes(decision);
+    const untouchedObjectives =
+      Object.values(DEFAULT_OBJECTIVES).includes(objectives);
+    setDomain(value);
+    if (untouchedDecision) setDecision(SCENARIOS[value]);
+    if (untouchedObjectives) setObjectives(DEFAULT_OBJECTIVES[value]);
+  }
+
+  return (
+    <div className="launchpad" data-testid="studio">
+      <div className="launch-top">
+        <p className="lead">Pick a world, then try to break the plan.</p>
+        <Glance
+          connection={connection}
+          health={health}
+          onRetry={onRetryConnection}
+        />
+      </div>
+
+      <Worlds value={domain} onChange={chooseDomain} />
+
+      <form
+        className="deck glass"
+        aria-label="Simulation setup"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (reason) return;
+          onLaunch(
+            decisionFor(domain, {
+              decision,
+              objectives,
+              constraints,
+              provider,
+              memory: memory && memoryReady,
+              // Narrating stakeholder consequences costs a model request per failure.
+              ...(provider === "groq" ? { swarm: false } : {}),
+            }),
+          );
+        }}
+      >
+        <div className="deck-main">
+          <label className="deck-label" htmlFor={`${ids}-decision`}>
+            Decision
+          </label>
+          <textarea
+            id={`${ids}-decision`}
+            className="decision-input"
+            value={decision}
+            minLength={8}
+            maxLength={4000}
+            required
+            rows={2}
+            onChange={(event) => setDecision(event.target.value)}
+          />
+          <div className="deck-controls">
+            <div
+              className="segmented"
+              role="radiogroup"
+              aria-label="Reasoning provider"
+            >
+              <label
+                data-checked={provider === "scripted"}
+                title="Scripted agents with the real Verifier. Labelled scripted everywhere; never model output."
+              >
+                <input
+                  type="radio"
+                  name={`${ids}-provider`}
+                  checked={provider === "scripted"}
+                  onChange={() => setProvider("scripted")}
+                />
+                <Bot size={16} aria-hidden="true" />
+                Scripted
+              </label>
+              <label
+                data-checked={provider === "groq"}
+                data-disabled={modelUnavailable}
+                title={
+                  modelUnavailable
+                    ? "No GROQ_API_KEY on this server, so nothing can be generated by a model."
+                    : `${health?.models?.[0] ?? "A real model"} on the deterministic Verifier. Real-model runs skip the Swarm narration to save free-tier requests.`
+                }
+              >
+                <input
+                  type="radio"
+                  name={`${ids}-provider`}
+                  checked={provider === "groq"}
+                  disabled={modelUnavailable}
+                  onChange={() => setProvider("groq")}
+                />
+                <BrainCircuit size={16} aria-hidden="true" />
+                Real model
+                {online && health.real_model_configured && (
+                  <small className="mono">{shortModel(health)}</small>
+                )}
+              </label>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={memory && memoryReady}
+              disabled={!memoryReady}
+              className="toggle-chip"
+              data-on={memory && memoryReady}
+              onClick={() => setMemory(!memory)}
+              title={
+                memoryReady
+                  ? "Recall and store verified lessons in Hindsight."
+                  : online
+                    ? "No Hindsight key on this server."
+                    : "Unavailable while the backend is not reached."
+              }
+            >
+              <BookOpen size={16} aria-hidden="true" />
+              Memory
+            </button>
+            <button
+              type="button"
+              className="toggle-chip"
+              aria-expanded={options}
+              aria-controls={`${ids}-options`}
+              data-on={options}
+              onClick={() => setOptions(!options)}
+              title="Objectives and guardrails"
+            >
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              Options
+            </button>
+            {low && (
+              <span
+                className="chip rose"
+                title={`About ${Math.round(health?.quota?.remaining ?? 0)} model requests remain, and the owner keeps a reserve for the demo. A real-model run may stop with a quota message. The scripted agents need no quota.`}
+              >
+                <TriangleAlert size={14} aria-hidden="true" />
+                {Math.round(health?.quota?.remaining ?? 0)} left
+                <span className="sr-only">
+                  . Only a few model requests are left today; the owner keeps a
+                  reserve for the demo and a run may stop with a quota message.
+                </span>
+              </span>
+            )}
+          </div>
+          <div id={`${ids}-options`} className="options" hidden={!options}>
+            <div>
+              <label htmlFor={`${ids}-objectives`}>Success</label>
+              <textarea
+                id={`${ids}-objectives`}
+                value={objectives}
+                maxLength={2000}
+                rows={2}
+                onChange={(event) => setObjectives(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor={`${ids}-constraints`}>Guardrails</label>
+              <textarea
+                id={`${ids}-constraints`}
+                value={constraints}
+                maxLength={2000}
+                rows={2}
+                onChange={(event) => setConstraints(event.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="deck-launch">
+          <button
+            className="launch"
+            type="submit"
+            disabled={busy || Boolean(reason)}
+            aria-describedby={`${ids}-why`}
+          >
+            {busy ? (
+              <Loader size={28} className="spin" aria-hidden="true" />
+            ) : (
+              <Play size={28} aria-hidden="true" />
+            )}
+            <span>{busy ? "Running" : "Launch"}</span>
+          </button>
+          <span id={`${ids}-why`} className="launch-why" title={reason}>
+            <span aria-hidden="true">{reasonShort}</span>
+            <span className="sr-only">{reason}</span>
+          </span>
+        </div>
+      </form>
+
+      <div className="launch-foot">
+        <div className="shortcuts">
+          <button className="pill" onClick={onRecorded}>
+            <Clapperboard size={16} aria-hidden="true" />
+            Recorded demo
+          </button>
+          <button
+            className="pill"
+            onClick={onLiveStory}
+            disabled={!storyReady || busy}
+            title={
+              storyReady
+                ? "Run both stories on this backend with real Hindsight memory."
+                : "Needs the backend and a Hindsight key."
+            }
+          >
+            <Radio size={16} aria-hidden="true" />
+            Live story
+          </button>
+        </div>
+        <FlowRail />
+      </div>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { nowStatus, storyProgress } from "../lib/narrative";
+import { nowStatus } from "../lib/narrative";
 import { deriveRun } from "../lib/runView";
 import { recordedStory } from "../replay";
 import { baselineRecord, withConvergence } from "../testing/records";
@@ -19,7 +19,6 @@ function renderBar(props: Partial<Parameters<typeof StatusBar>[0]> = {}) {
   render(
     <StatusBar
       status={nowStatus(view)}
-      steps={storyProgress([view], "proof")}
       chapter={{ index: 1, total: 2, label: "Ticket booking" }}
       idle={false}
       modelWait={false}
@@ -42,16 +41,20 @@ describe("StatusBar", () => {
       "Verifier is executing TK-PAY-AFTER-EXPIRY (seed 42)",
     );
     expect(region).toHaveTextContent("Chapter 2 of 2");
-    expect(screen.getByText("Round 1 of 3")).toBeVisible();
-    expect(screen.getByLabelText("Story progress").children).toHaveLength(6);
+    expect(region).toHaveTextContent("Round 1 of 3");
+  });
+
+  it("carries one short line and no story ribbon or explanatory sentence", () => {
+    renderBar();
+    expect(screen.queryByLabelText("Story progress")).toBeNull();
+    const text = screen.getByRole("status").querySelector("strong");
+    expect(text?.textContent?.length ?? 0).toBeLessThan(80);
   });
 
   it("says it is waiting for the model, muted and never as an alert", () => {
     renderBar({ modelWait: true });
     const region = screen.getByRole("status");
-    expect(region).toHaveTextContent(
-      "Waiting for the model (the free tier may be rate limiting)",
-    );
+    expect(region).toHaveTextContent("Waiting for the model");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -64,12 +67,11 @@ describe("StatusBar", () => {
     const record = withConvergence(baselineRecord("ticketing"));
     const at = record.events.findIndex((item) => item.kind === "converged") + 2;
     const converged = deriveRun(record, at);
-    renderBar({
-      status: nowStatus(converged),
-      steps: storyProgress([converged], "lesson"),
-    });
-    expect(screen.getByText("Converged in round 3")).toBeVisible();
-    expect(screen.queryByText(/Round 3 of 3/)).toBeNull();
+    renderBar({ status: nowStatus(converged) });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Converged in round 3",
+    );
+    expect(screen.getByRole("status")).not.toHaveTextContent("Round 3 of 3");
   });
 
   it("lets a viewer pause and skip the paced reveal with real buttons", () => {
@@ -89,14 +91,13 @@ describe("StatusBar", () => {
   it("hides pacing controls once everything is shown and offers a replay", () => {
     const { onReplay } = renderBar({ pacing: false, finished: true });
     expect(screen.queryByRole("button", { name: "Skip to result" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Replay the story" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replay" }));
     expect(onReplay).toHaveBeenCalledOnce();
   });
 
   it("shows a calm call to action when nothing is running", () => {
     const { onStart } = renderBar({
       status: nowStatus(null),
-      steps: storyProgress([], null),
       chapter: null,
       idle: true,
       pacing: false,
@@ -104,9 +105,7 @@ describe("StatusBar", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "No simulation running",
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Watch the recorded demo" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Recorded demo" }));
     expect(onStart).toHaveBeenCalledOnce();
   });
 });

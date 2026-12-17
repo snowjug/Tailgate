@@ -5,10 +5,17 @@ export const SCENARIOS: Record<Domain, string> = {
     "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
   ticketing:
     "Launch a ticket-booking platform that holds seats while customers complete payment. Prevent double bookings and inconsistent payments.",
+  devops:
+    "Roll out a new release pipeline that deploys to a shared production environment.",
 };
 
-export const DEFAULT_OBJECTIVES =
-  "Maximize successful orders while keeping payment and allocation states consistent.";
+export const DEFAULT_OBJECTIVES: Record<Domain, string> = {
+  ecommerce:
+    "Maximize successful orders while keeping payment and allocation states consistent.",
+  ticketing:
+    "Maximize successful orders while keeping payment and allocation states consistent.",
+  devops: "Keep environments, release records and artifacts consistent.",
+};
 export const DEFAULT_CONSTRAINTS =
   "Prefer existing infrastructure. Every recommendation must survive an executable test.";
 
@@ -18,7 +25,7 @@ export function decisionFor(
 ): Decision {
   return {
     decision: SCENARIOS[domain],
-    objectives: DEFAULT_OBJECTIVES,
+    objectives: DEFAULT_OBJECTIVES[domain],
     constraints: DEFAULT_CONSTRAINTS,
     domain,
     memory: false,

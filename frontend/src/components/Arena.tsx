@@ -17,7 +17,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { buildGraph, focusNode, type Graph } from "../lib/graph";
-import { domainLabel } from "../lib/labels";
+import { domainLabel, operationName } from "../lib/labels";
 import { isFinished } from "../lib/session";
 import type { RunSession } from "../session/useRunSession";
 import { useMediaQuery } from "../session/useMediaQuery";
@@ -195,9 +195,7 @@ export function Arena({ run, onStudio, onBattle }: Props) {
         <header className="graph-head">
           <div className="graph-title">
             <h2 id="arena-title">
-              {view?.request.domain === "ecommerce"
-                ? "Operation Flash Sale"
-                : "The reservation dilemma"}
+              {view ? operationName(view.request.domain) : "Simulation"}
             </h2>
             {view && (
               <p className="decision-line" title={view.request.decision}>
