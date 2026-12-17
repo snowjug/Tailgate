@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { available, running, unavailable } from "../src/testing/manifests";
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -177,12 +176,9 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await screen(page, "Intelligence Lab").click();
   await expect(page.getByText("TBD", { exact: true })).toHaveCount(14);
   await expect(
-    page.getByRole("button", { name: "Run real benchmark" }),
-  ).toBeDisabled();
-  await expect(page.getByText(/Both buttons need the backend/)).toBeVisible();
-  await expect(
     page.locator(".lab").getByText("Can’t reach the backend"),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -307,13 +303,9 @@ test("keyboard focus is always visible", async ({ page }) => {
   expect(outline.width).toBeGreaterThanOrEqual(2);
 });
 
-test("Lab: validated evidence and a running benchmark appear by themselves, with their caption", async ({
+test("Studio flags a low quota once the real model is chosen", async ({
   page,
 }) => {
-  const waiting =
-    "waiting 1h2m3s for Groq quota (61 of 100 daily requests left, 15 kept in reserve)";
-  let evidence: object = unavailable(running({ waiting }));
-  await page.clock.install();
   await page.route("**/api/health", (route) =>
     route.fulfill({
       json: {
@@ -330,40 +322,7 @@ test("Lab: validated evidence and a running benchmark appear by themselves, with
       },
     }),
   );
-  await page.route("**/api/evidence", (route) =>
-    route.fulfill({ json: evidence }),
-  );
   await page.goto("/");
-  await screen(page, "Intelligence Lab").click();
-
-  const lab = page.locator(".lab");
-  await expect(lab.getByText("Benchmark running")).toBeVisible();
-  await expect(lab).toContainText("2 of 5 repetitions measured");
-  await expect(lab).toContainText("49 model requests so far");
-  await expect(lab.getByText(waiting)).toBeVisible();
-  await expect(
-    lab.getByText(/No validated real-model benchmark/),
-  ).toBeVisible();
-  await expect(page.getByText("TBD", { exact: true })).toHaveCount(14);
-  await expect(
-    lab.getByText(/Groq free tier: about 12 of 100 requests left today/),
-  ).toBeVisible();
-
-  // The next check finds the finished, validated benchmark: no ID is typed anywhere.
-  evidence = available();
-  await page.clock.fastForward(10_000);
-  await expect(lab.getByText("Measured", { exact: true })).toBeVisible();
-  await expect(lab.getByText("Benchmark running")).toHaveCount(0);
-  await expect(lab.getByText("3.4 [3, 4]")).toBeVisible();
-  const caption = lab.locator("figcaption");
-  await expect(caption).toContainText("openai/gpt-oss-120b (primary)");
-  await expect(caption).toContainText("5 paired repetitions");
-  await expect(caption).toContainText(
-    "Small sample: indicative, not conclusive.",
-  );
-  await expect(caption).toContainText(
-    "results/groq-0123456789abcdef0123456789abcdef/",
-  );
 
   // The Studio flags it once the real model is chosen and the daily quota is nearly gone.
   await screen(page, "Decision Studio").click();

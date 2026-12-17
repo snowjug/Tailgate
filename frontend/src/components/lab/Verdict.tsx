@@ -1,0 +1,132 @@
+import {
+  BrainCircuit,
+  Equal,
+  FlaskConical,
+  LockKeyhole,
+  Scale,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { isIncomplete, protocolTag } from "../../lib/evidence";
+import { verdictSegments, type Segment } from "../../lib/lab/verdict";
+import type { BenchmarkEntry, Outcome } from "../../types";
+import { metricIcon } from "./icons";
+import { StateBadge } from "./StateBadge";
+import { Tip } from "./Tip";
+
+const MARK: Record<Exclude<Outcome, "unmeasurable">, LucideIcon> = {
+  better: TrendingUp,
+  equal: Equal,
+  worse: TrendingDown,
+};
+
+function Pill({ segment }: { segment: Segment }) {
+  const Icon = metricIcon(segment.key);
+  const Mark =
+    segment.outcome === "unmeasurable" ? null : MARK[segment.outcome];
+  return (
+    <Tip text={segment.title} focusable label={segment.title}>
+      <span className="seg" data-tone={segment.tone}>
+        <Icon size={16} aria-hidden="true" />
+        {Mark ? (
+          <Mark size={16} aria-hidden="true" />
+        ) : (
+          <b className="tbd">TBD</b>
+        )}
+      </span>
+    </Tip>
+  );
+}
+
+// The server's headline, word for word, and one pill per registered metric. The headline is never
+// retyped or recomputed here, and its chip carries no colour: it must not read as good or bad.
+export function Verdict({ entry }: { entry: BenchmarkEntry }) {
+  const { analysis, manifest } = entry;
+  if (entry.state === "invalid" || !manifest)
+    return (
+      <section className="lab-verdict" aria-label="Verdict">
+        <div className="verdict-row">
+          <StateBadge state="invalid" pairs={null} target={null} />
+          <span className="verdict-chip" data-empty="true">
+            <TriangleAlert size={18} aria-hidden="true" />
+            <span>{entry.reason ?? "This record failed validation."}</span>
+          </span>
+        </div>
+      </section>
+    );
+  const verdict = analysis?.verdict;
+  const incomplete = isIncomplete(entry.state);
+  return (
+    <section className="lab-verdict" aria-label="Verdict">
+      <div className="verdict-row">
+        {incomplete && (
+          <StateBadge
+            state={entry.state}
+            pairs={analysis?.pairs ?? 0}
+            target={analysis?.target ?? manifest.request.repetitions}
+          />
+        )}
+        {verdict ? (
+          <Tip text={`${verdict.detail}. Descriptive, small sample.`} focusable>
+            <span className="verdict-chip">
+              <Scale size={18} aria-hidden="true" />
+              <strong>{verdict.headline}</strong>
+            </span>
+          </Tip>
+        ) : (
+          <span className="verdict-chip" data-empty="true">
+            <Scale size={18} aria-hidden="true" />
+            <span>No pair measured yet</span>
+          </span>
+        )}
+        <div className="verdict-badges">
+          <Tip
+            text="A real language model on the deterministic Verifier."
+            focusable
+            label="Real model"
+          >
+            <span className="lab-badge" data-kind="real">
+              <BrainCircuit size={13} aria-hidden="true" />
+              Real model
+            </span>
+          </Tip>
+          {manifest.provenance && (
+            <Tip
+              text={`Pre-registered: the protocol was hashed before measuring (SHA-256 ${manifest.provenance.preregistration_sha256.slice(0, 12)}…), and the server checks it.`}
+              focusable
+              label={`${protocolTag(manifest)}, pre-registered`}
+            >
+              <span className="lab-badge" data-kind="prereg">
+                <LockKeyhole size={13} aria-hidden="true" />
+                Pre-registered
+              </span>
+            </Tip>
+          )}
+          {analysis && !incomplete && (
+            <Tip
+              text="Descriptive, small sample: signs and counts per repetition, not significance."
+              focusable
+              label={`${analysis.pairs} pairs. Descriptive, small sample.`}
+            >
+              <span className="lab-badge" data-kind="sample">
+                <FlaskConical size={13} aria-hidden="true" />
+                {analysis.pairs} pairs
+              </span>
+            </Tip>
+          )}
+        </div>
+      </div>
+      {analysis && (
+        <ul className="verdict-strip" aria-label="Outcome of each metric">
+          {verdictSegments(analysis.metrics).map((segment) => (
+            <li key={segment.key}>
+              <Pill segment={segment} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

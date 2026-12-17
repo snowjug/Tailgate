@@ -57,6 +57,9 @@ const scenes = {
   },
   async lab(page) {
     await nav(page, "Intelligence Lab");
+    // The race starts by itself; once it has finished, Replay shows the same motion again.
+    await page.locator('.race-scroll[data-shown="3"]').waitFor();
+    await page.getByRole("button", { name: "Replay" }).click();
     await page.waitForTimeout(seconds * 1000);
   },
   async vault(page) {

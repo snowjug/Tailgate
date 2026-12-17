@@ -105,17 +105,6 @@ export interface MetricRange {
   max: number;
 }
 
-export interface Benchmark {
-  id: string;
-  status: string;
-  source?: Provider;
-  evidence?: string;
-  memory_backend?: string;
-  notice?: string;
-  error?: string;
-  summary?: Record<"off" | "on", Record<string, MetricRange | null>>;
-}
-
 export interface Quota {
   limit: number;
   remaining: number;
@@ -139,6 +128,7 @@ export interface Running {
   requests_used: number;
   waiting: string | null;
   updated_at: string;
+  protocol_version?: string;
 }
 
 export interface Protocol {
@@ -147,6 +137,14 @@ export interface Protocol {
   reflect?: boolean;
   early_stop?: string;
   reserve_requests?: number;
+}
+
+// Where a v2 benchmark's code and pre-registration came from.
+export interface Provenance {
+  git_revision: string;
+  git_clean: boolean;
+  dirty_paths: string[];
+  preregistration_sha256: string;
 }
 
 export interface Manifest {
@@ -160,12 +158,20 @@ export interface Manifest {
     repetitions: number;
     seed: number;
     attempts?: number;
+    protocol?: string;
   };
+  // Absent on v1, which was measured before protocol versions existed.
+  protocol_version?: string;
+  temperature?: number;
+  nemesis_guidance?: string;
+  provenance?: Provenance;
   models: string[];
   max_rounds?: number;
   tests_per_round?: number;
   pairs: { seed: string; on: string; off: string }[];
   discarded: { repetition: number; attempt: number; reason: string }[];
+  // File name to the SHA-256 the manifest recorded for it.
+  files?: Record<string, string>;
   requests_used: number;
   summary: Record<"off" | "on", Record<string, MetricRange | null>>;
   protocol?: Protocol;
@@ -176,10 +182,99 @@ export interface Manifest {
   };
 }
 
+export type Direction = "higher" | "lower";
+export type Outcome = "better" | "equal" | "worse" | "unmeasurable";
+export type EntryState = "complete" | "partial" | "incomplete" | "invalid";
+
+// One arm of one metric. A null value is a repetition that could not be measured, and a mean
+// exists only when every repetition has a value.
+export interface Arm {
+  values: (number | null)[];
+  mean: number | null;
+  minimum: number | null;
+  maximum: number | null;
+}
+
+export interface SignTest {
+  pairs: number;
+  positive: number;
+  negative: number;
+  ties: number;
+  p_value: number | null;
+  smallest_possible_p: number | null;
+}
+
+export interface MetricRow {
+  key: string;
+  label: string;
+  direction: Direction;
+  off: Arm;
+  on: Arm;
+  differences: (number | null)[];
+  mean_difference: number | null;
+  outcome: Outcome;
+  sign_test: SignTest;
+}
+
+export interface Verdict {
+  better: number;
+  equal: number;
+  worse: number;
+  unmeasurable: number;
+  total: number;
+  not_better: number;
+  headline: string;
+  detail: string;
+}
+
+export interface SequenceAttack {
+  test_id: string;
+  passed: boolean;
+  // The test belongs to the failure class learned in the other domain.
+  transferred: boolean;
+}
+
+export interface SequenceRound {
+  number: number;
+  attacks: SequenceAttack[];
+}
+
+export interface RepetitionSequence {
+  repetition: number;
+  seed: number;
+  off: SequenceRound[];
+  on: SequenceRound[];
+}
+
+export interface ExploratoryRow {
+  key: string;
+  label: string;
+  off: Arm;
+  on: Arm;
+}
+
+export interface Analysis {
+  pairs: number;
+  target: number;
+  metrics: MetricRow[];
+  verdict: Verdict;
+  sequences: RepetitionSequence[];
+  exploratory: ExploratoryRow[];
+}
+
+export interface BenchmarkEntry {
+  id: string;
+  state: EntryState;
+  reason: string | null;
+  manifest: Manifest | null;
+  analysis: Analysis | null;
+}
+
 export interface Evidence {
   available: boolean;
   reason?: string;
   benchmark?: Manifest;
+  benchmarks?: BenchmarkEntry[];
   running?: Running | null;
 }
 
@@ -305,3 +400,19 @@ export interface BankSnapshot {
 }
 
 export type BankResponse = BankSnapshot | { available: false; reason?: string };
+
+export interface FileCheck {
+  name: string;
+  expected: string | null;
+  actual: string | null;
+  ok: boolean;
+}
+
+export interface Verification {
+  id: string;
+  ok: boolean;
+  message: string | null;
+  files: FileCheck[];
+  rules: string[];
+  partial: boolean;
+}

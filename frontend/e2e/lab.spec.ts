@@ -1,0 +1,307 @@
+import { expect, test, type Page } from "@playwright/test";
+import {
+  analysis,
+  partial,
+  entry,
+  racing,
+  recordBody,
+  verification,
+} from "../src/testing/manifests";
+import type { Evidence } from "../src/types";
+
+// The Intelligence Lab against a mocked API: v1 finished, v2 still being measured. Nothing leaves
+// the machine and the data is the same on every run (the numbers are test values, see manifests.ts).
+
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const headline = analysis().verdict.headline;
+const FILES = 15;
+
+interface Mock {
+  evidence?: () => Evidence;
+  tamper?: Record<string, string>;
+  verify?: unknown;
+}
+
+async function mockApi(page: Page, mock: Mock = {}) {
+  await page.route("**/api/health", (route) =>
+    route.fulfill({
+      json: {
+        status: "ok",
+        real_model_configured: true,
+        memory_configured: true,
+      },
+    }),
+  );
+  await page.route("**/api/evidence", (route) =>
+    route.fulfill({ json: (mock.evidence ?? racing)() }),
+  );
+  await page.route("**/api/evidence/*/files/*", (route) => {
+    const name = decodeURIComponent(route.request().url().split("/files/")[1]);
+    return route.fulfill({
+      body: mock.tamper?.[name] ?? recordBody(name),
+      contentType: "application/json",
+    });
+  });
+  await page.route("**/api/evidence/*/verify", (route) =>
+    route.fulfill({ json: mock.verify ?? verification() }),
+  );
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`page error: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
+  return errors;
+}
+
+async function openLab(page: Page) {
+  await page.goto("/");
+  await expect(page.getByText("Backend connected")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Intelligence Lab", exact: true })
+    .click();
+  await expect(page.locator('.lab[data-evidence="available"]')).toBeVisible();
+}
+
+const fits = (page: Page) =>
+  page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+const race = (page: Page) => page.locator(".race-scroll");
+
+test("v1 is published as measured and v2 is labelled incomplete, picked from one row", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockApi(page);
+  await openLab(page);
+
+  const chips = page.getByRole("radiogroup", { name: "Benchmark" });
+  await expect(chips.getByRole("radio")).toHaveCount(2);
+  await expect(chips.getByRole("radio").first()).toContainText("v2");
+  await expect(chips.getByRole("radio").first()).toContainText("3/5");
+  await expect(chips.getByRole("radio").first()).toContainText("Incomplete");
+  const v1 = chips.getByRole("radio", { name: /^v1/ });
+  await expect(v1).toHaveAttribute("aria-checked", "true");
+
+  const verdict = page.getByRole("region", { name: "Verdict" });
+  await expect(verdict.getByText(headline, { exact: true })).toBeVisible();
+  await expect(verdict.getByText("Incomplete")).toHaveCount(0);
+  await expect(
+    verdict
+      .getByRole("list", { name: "Outcome of each metric" })
+      .getByRole("img"),
+  ).toHaveCount(7);
+  await expect(page.getByText("TBD", { exact: true }).first()).toBeVisible();
+
+  await chips.getByRole("radio", { name: /^v2/ }).click();
+  await expect(verdict.getByText("Incomplete")).toBeVisible();
+  await expect(verdict).toContainText("3/5");
+  await expect(verdict.getByText("Pre-registered")).toBeVisible();
+  await expect(page.locator(".pager button")).toHaveCount(3);
+  await expect(page.locator(".plot-row")).toHaveCount(9);
+
+  expect(errors).toEqual([]);
+});
+
+test("the race runs by itself, lane against lane, and can be paused and replayed", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await openLab(page);
+  await expect(race(page)).toHaveAttribute("data-shown", "0");
+  await expect(race(page)).toHaveAttribute("data-shown", "1");
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.waitForTimeout(1800);
+  await expect(race(page)).toHaveAttribute("data-shown", "1");
+  await expect(
+    page.locator('[data-lane="off"] .cell[data-revealed="true"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-lane="on"] .cell[data-revealed="true"]'),
+  ).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(race(page)).toHaveAttribute("data-shown", "3", {
+    timeout: 6000,
+  });
+  await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
+  // Once it has settled the stylesheet is in charge again: nothing is left shrunk or shifted.
+  await expect(
+    page.locator('.atk[style*="transform"], .flag[style*="transform"]'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('[data-stat="attacks"] .lane-stat-value').first(),
+  ).toHaveAttribute("data-value", "4");
+
+  await page.getByRole("button", { name: "Replay" }).click();
+  await expect(race(page)).toHaveAttribute("data-shown", "0");
+  await page.getByRole("button", { name: "Repetition 2" }).click();
+  await expect(race(page)).toHaveAttribute("data-shown", "3", {
+    timeout: 6000,
+  });
+  await expect(page.getByText("Seed 43")).toBeVisible();
+});
+
+test("with reduced motion the race is already finished and nothing is moving", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockApi(page);
+  await openLab(page);
+  await expect(race(page)).toHaveAttribute("data-shown", "3");
+  await expect(page.locator('.cell[data-revealed="false"]')).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Pause|Play|Replay/ }),
+  ).toHaveCount(0);
+  await expect(page.locator(".atk").first()).toBeVisible();
+  const moving = await page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => a.playState === "running").length,
+  );
+  expect(moving).toBe(0);
+});
+
+test("the data drawer is used from the keyboard: it holds focus, closes with Escape and gives focus back", async ({
+  page,
+}) => {
+  await mockApi(page);
+  await openLab(page);
+  const button = page.getByRole("button", { name: "Data", exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Data" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeFocused();
+
+  for (let press = 0; press < 40; press++) {
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(
+        () => document.activeElement?.closest("[role=dialog]") !== null,
+      ),
+    ).toBe(true);
+  }
+  await page.keyboard.press("Shift+Tab");
+  expect(
+    await page.evaluate(
+      () => document.activeElement?.closest("[role=dialog]") !== null,
+    ),
+  ).toBe(true);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
+test("verify in the browser fetches every raw record and hashes it here", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockApi(page);
+  await openLab(page);
+  await page.getByRole("button", { name: "Data", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Data" });
+  await dialog.getByRole("button", { name: "Verify in browser" }).click();
+  await expect(
+    dialog.getByText(`All ${FILES} records match the manifest`),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Matches the manifest")).toHaveCount(FILES);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Verify on server" }).click();
+  await expect(
+    dialog.getByText(
+      `The server's checks pass: ${FILES}/${FILES} records match`,
+    ),
+  ).toBeVisible();
+  await expect(dialog.getByText("make bench-v2")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a record changed after the manifest was written fails verification, loudly and by name", async ({
+  page,
+}) => {
+  await mockApi(page, {
+    tamper: { "3-on-ticketing.json": '{"record":"edited after the fact"}' },
+  });
+  await openLab(page);
+  await page.getByRole("button", { name: "Data", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Data" });
+  await dialog.getByRole("button", { name: "Verify in browser" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    `Verification failed: ${FILES - 1} of ${FILES} records match`,
+  );
+  await expect(dialog.getByLabel("Does not match the manifest")).toHaveCount(1);
+  await expect(
+    dialog.locator("li", { hasText: "3-on-ticketing.json" }),
+  ).toContainText("Hash differs");
+  await expect(dialog.getByLabel("Matches the manifest")).toHaveCount(
+    FILES - 1,
+  );
+});
+
+test("a v2 benchmark grows from 3 to 5 pairs while the Lab is open, and its labels follow", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let evidence: Evidence = racing();
+  await mockApi(page, { evidence: () => evidence });
+  await openLab(page);
+  const v2 = page.getByRole("radio", { name: /^v2/ });
+  await v2.click();
+  await expect(page.locator(".pager button")).toHaveCount(3);
+  await expect(v2).toContainText("3/5");
+
+  evidence = {
+    ...racing(),
+    benchmarks: [entry(), { ...partial(5), state: "complete" }],
+    running: null,
+  };
+  await page.clock.fastForward(10_000);
+  await expect(page.locator(".pager button")).toHaveCount(5);
+  await expect(v2).not.toContainText("Incomplete");
+  await expect(
+    page.getByRole("region", { name: "Verdict" }).getByText("Incomplete"),
+  ).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [360, 740],
+  [768, 1024],
+]) {
+  test(`at ${width}px nothing scrolls sideways and the race scrolls inside its own region`, async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width, height });
+    await mockApi(page);
+    await openLab(page);
+    expect(await fits(page), "v1").toBe(true);
+    await page.getByRole("radio", { name: /^v2/ }).click();
+    await expect(race(page)).toHaveAttribute("data-shown", "3", {
+      timeout: 7000,
+    });
+    expect(await fits(page), "v2").toBe(true);
+
+    if (width === 360) {
+      const region = await race(page).evaluate((element) => ({
+        scrolls: element.scrollWidth > element.clientWidth,
+        focusable: element.tabIndex === 0,
+      }));
+      expect(region).toEqual({ scrolls: true, focusable: true });
+    }
+
+    await page.getByRole("button", { name: "Data", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Data" })).toBeVisible();
+    expect(await fits(page), "drawer").toBe(true);
+    const panel = await page
+      .locator(".drawer-panel")
+      .evaluate((element) => element.getBoundingClientRect().width);
+    expect(panel).toBeLessThanOrEqual(width);
+    expect(errors).toEqual([]);
+  });
+}
