@@ -138,7 +138,12 @@ The frontend bundles committed scripted benchmark records from `results/`.
 Replay advances the persisted events, revealing each completed round and the
 final report only at the corresponding event. It makes no network requests to
 generate a scenario. The replay Memory Vault displays recorded recalled lessons
-with an explicit scripted-fixture label; live mode queries the real API.
+with an explicit scripted-fixture label; live mode queries the real API. Live,
+the Vault draws `GET /api/memory/bank` (a read-only view of the persistent bank:
+verified lessons with their provenance, consolidated observations, the
+`verified-only` directive and the missions) as a constellation, with recalls
+drawn only where a stored run really reused a lesson. Its operations strip lists
+the Hindsight calls of the viewed run from its persisted `memory_op` events.
 
 Validation evidence lives under `results/verification/`, `results/integration/`,
 and `results/demo/`. Screenshots are actual browser captures under
