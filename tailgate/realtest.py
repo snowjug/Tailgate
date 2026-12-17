@@ -709,6 +709,11 @@ def call_row(op: str, calls: list[dict[str, Any]]) -> list[object]:
     ]
 
 
+def by_outcome(rows: list[dict[str, Any]]) -> str:
+    counts = Counter(str(row["outcome"]) for row in rows)
+    return ", ".join(f"{name} x{count}" for name, count in counts.most_common()) or "none"
+
+
 def after_unavailable(runs: list[tuple[dict[str, Any], dict[str, Any]]]) -> list[list[object]]:
     """Where the request after a 503 went, within one run, and whether that one was answered."""
     counts = {"the same model": [0, 0], "the next model": [0, 0]}
@@ -775,15 +780,28 @@ def report(root: Path) -> str:
     ledger = root / "ledger.jsonl"
     if ledger.is_file():
         every = [json.loads(line) for line in ledger.read_text().splitlines()]
-        outcomes = Counter(str(row["outcome"]) for row in every)
-        by_outcome = ", ".join(f"{name} x{count}" for name, count in outcomes.most_common())
+        inside = {(row["at"], row["model"]) for row in rows}
+        outside = [row for row in every if (row["at"], row["model"]) not in inside]
+        # Lines written before the ledger recorded a process id are the probes and the live tests.
+        early = [row for row in outside if "pid" not in row]
+        later = [row for row in outside if "pid" in row]
         parts.append(
             "### Every counted request of the phase\n\n"
             f"`ledger.jsonl` lists {len(every)} requests, each with its time, model, outcome and "
             f"duration (never a body or a key). {len(rows)} of them belong to the saved sessions "
-            f"above; the other {len(every) - len(rows)} are the live tests and the probes of the "
-            f"endpoint. By outcome: {by_outcome}.\n\n"
-            + table([""] + REQUEST_HEADER, [["all", *tally(every)]])
+            f"above; the other {len(outside)} were sent outside them.\n\n"
+            + table(
+                [""] + REQUEST_HEADER + ["By outcome"],
+                [
+                    ["all", *tally(every), by_outcome(every)],
+                    [
+                        "outside the sessions: probes and live tests",
+                        *tally(early),
+                        by_outcome(early),
+                    ],
+                    ["outside the sessions: later checks", *tally(later), by_outcome(later)],
+                ],
+            )
         )
     return "\n\n".join(parts) + "\n"
 

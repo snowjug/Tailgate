@@ -9,7 +9,8 @@ benchmark would be a new protocol with its own pre-registration (none has been r
 Every number below is the output of `python -m tailgate.realtest report`, computed from the records committed under
 [`results/real-test/`](../results/real-test/): each session folder has the run records exactly as `GET /api/runs/{id}`
 returned them, a `meta.json` (provider, models that answered, requests with status and latency, git revision, date) and a
-`NOTE.md`; `ledger.jsonl` lists every counted request of the phase (time, model, outcome, duration; never a body or a key).
+`NOTE.md`; `ledger.jsonl` lists every counted request of the phase (time, model, outcome, duration and the backend's process id;
+never a body or a key).
 Percentiles are nearest rank, and with so few values a p95 is often the maximum. All dates are 2026-12-17 (the VM's clock).
 
 ## What was run
@@ -100,13 +101,18 @@ Whole runs (n = 10): p50 54 s, p95 74.1 s, max 74.1 s.
 
 ### Every counted request of the phase
 
-`ledger.jsonl` lists 116 requests, each with its time, model, outcome and duration (never a body or a key). 82 of them belong to the saved sessions above; the other 34 are the live tests and the probes of the endpoint. By outcome: 200 x77, 503 x29, 400 x5, 404 x3, ReadTimeout x2.
+`ledger.jsonl` lists 123 requests, each with its time, model, outcome and duration (never a body or a key). 82 of them belong to the saved sessions above; the other 41 were sent outside them.
 
-|  | Requests | Answered (200) | 503 | Other | p50 s | p95 s | max s | Answers p50 s | Answers p95 s | Answers max s |
-|---|---|---|---|---|---|---|---|---|---|---|
-| all | 116 | 77 | 29 | 10 | 2.741 | 21.551 | 67.92 | 4.108 | 9.92 | 51.565 |
+|  | Requests | Answered (200) | 503 | Other | p50 s | p95 s | max s | Answers p50 s | Answers p95 s | Answers max s | By outcome |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| all | 123 | 84 | 29 | 10 | 2.592 | 10.638 | 67.92 | 3.65 | 9.722 | 51.565 | 200 x84, 503 x29, 400 x5, 404 x3, ReadTimeout x2 |
+| outside the sessions: probes and live tests | 34 | 20 | 5 | 9 | 1.659 | 60.062 | 67.92 | 3.46 | 9.575 | 51.565 | 200 x20, 503 x5, 400 x4, 404 x3, ReadTimeout x2 |
+| outside the sessions: later checks | 7 | 7 | 0 | 0 | 1.091 | 8.524 | 8.524 | 1.091 | 8.524 | 8.524 | 200 x7 |
 
-The phase's budget was about 250 requests.
+The phase's budget was about 250 requests. The 34 probes and live tests were sent before the sessions (the ledger did not
+record a process id yet): 7 of them were deliberate errors (a field the endpoint refuses, a model that does not exist). The 7
+later requests are one Memory OFF run through a fresh clone's own backend, the literal Getting-started check in
+`docs/PROGRESS.md`; its record was not kept.
 
 ## What the runs showed
 
@@ -144,8 +150,9 @@ Found before the sessions, by probing the real endpoint through the limiter (eve
 * Only one of two system messages reaches the model, so the two are merged into one (with two, the prompt-token count fell
   from 308 to 236 and the model answered in a schema of its own).
 * `seed` is a 400 and is never sent for Gemini; `reasoning_effort` is accepted but did nothing for these models.
-* Latency is bimodal. Two requests sat until the 60 s read timeout, so Gemini now has a 30 s timeout and hands over to the
-  next model after two failed attempts.
+* Latency is bimodal. Of the 27 probe requests that were not deliberate errors, 20 were answered (19 in 0.9 to 9.6 s, one in
+  51.6 s), 2 sat until the 60 s read timeout and 5 were a 503 (the last table above), so Gemini now has a 30 s timeout and
+  hands over to the next model after two failed attempts.
 
 Found by a real browser before the sessions, fixed in `f7b09be`: the faded model name inside the Real model label stacked
 above the invisible radio input, so a click on the middle of the control hit the text and Playwright refused it

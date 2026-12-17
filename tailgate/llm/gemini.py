@@ -27,10 +27,11 @@ from tailgate.llm.compat import OpenAICompatLLM, compact
 from tailgate.llm.limiter import RequestLimiter
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-# Measured 2026-12-17 on the flash-lite models (27 requests, docs/REAL_TEST.md): answers took 0.9
-# to 9.6 s except one that took 51 s, two requests sat until a 60 s read timeout, and five were
-# 503 "high demand". So a request gets 30 s, and a model that fails twice hands over to the next
-# one: "high demand" is per model, and a stall costs a whole timeout.
+# Measured 2026-12-17 on the flash-lite models, in the probes before the real-test sessions (27
+# requests that were not deliberate errors; docs/REAL_TEST.md and results/real-test/ledger.jsonl):
+# 20 were answered, in 0.9 to 9.6 s except one that took 51 s, two sat until a 60 s read timeout,
+# and five were 503 "high demand". So a request gets 30 s, and a model that fails twice hands over
+# to the next one: "high demand" is per model, and a stall costs a whole timeout.
 TIMEOUT_SECONDS = 30
 MAX_ATTEMPTS = 2
 MAX_COMPLETION_TOKENS = 2048

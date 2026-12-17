@@ -701,3 +701,110 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   SCREENSHOTS (the Studio text and a section of real-model screenshots), and the two Studio screenshots regenerated with
   `npm run capture` (the other thirteen differ from the committed ones in under 1% of their pixels, measured, so they were left
   as they are). `make verify` passed: 415 offline Python tests (was 414), 455 unit tests, 34 browser tests, 3 static-page tests.
+- 2026-12-17 19:15 UTC, **the literal fresh-clone check of Getting started** (Phase 3 had not done it), on the pushed `main`
+  (`1103782`): `git clone https://github.com/snowjug/Tailgate.git` into `/tmp` over HTTPS with no credentials, and every command in
+  `env -i HOME PATH LANG`, so that no exported secret could leak in. `make install` took 22.7 s (a `.venv`, 277 npm packages, 0
+  vulnerabilities), `make browser` 3.6 s (it runs `apt-get` through sudo: the libraries were already there and there was no
+  password prompt), and `make verify` 6 min 32 s: ruff clean, 415 offline Python tests, 455 unit tests, 34 browser tests, 3
+  static-page tests, and the clone's working tree was still clean afterwards. Then the real-provider setup. With only `cp
+  .env.example .env` (every value blank) a backend started, `/api/health` said that no memory and no real model was configured, a run
+  with `provider: "gemini"` was refused with HTTP 503 "GEMINI_API_KEY is absent; choose the labelled scripted provider.", and a
+  scripted run completed. With this checkout's `.env` copied in, `make demo` started (it needs ports 8000 and 5173, so the demo in
+  tmux window `app` was stopped for 75 s and started again right after), `/api/health` reported `real_provider: gemini`, the Studio
+  opened in a real browser with the Backend, Memory and Model dots green, "Real model · Gemini · gemini-3.5-flash-lite", the Gemini |
+  Groq choice, and no console error, and one real Gemini run (e-commerce, Memory OFF) through the clone's API completed in three
+  rounds with no error (7 requests, `ledger.jsonl`). Two deviations from the README, on purpose: `env -i` (to be a machine with no
+  exported secrets), and `GEMINI_STATE_DIR` pointed at this checkout's `runs/` so that both checkouts spent from one request counter
+  (a second checkout otherwise has its own). Nothing needed fixing: every step worked as written. Not exercised: `npm run dev` on its own
+  (the demo held port 5173; `make demo` starts the same Vite) and `make bench` (it spends Groq quota). The clone, and the copy of `.env`
+  in it, were deleted. The live public page at the same commit was driven in a real browser too: one origin and 14 requests, none to
+  `/api`, no console warning or error, the Lab verdict "Memory ON was not better on 4 of 7 metrics", and a Studio that says it is a
+  static demo with its live controls disabled.
+
+## Phase 4 final summary
+
+Phase 4 (a real model on every run, a real end-to-end test, a literal fresh-clone check) is complete and pushed to `main`,
+2026-12-17. The public page <https://snowjug.github.io/Tailgate/> serves it and was driven in a real browser after the deploy.
+
+**What was built**
+- **Gemini as a second real provider**, beside Groq. One OpenAI-compatible client is shared (`llm/compat.py`; the Groq client's
+  request bytes are pinned by 11 digests taken before the refactor, so the frozen protocols cannot drift); `gemini.py` merges the two
+  system messages into one (the endpoint reads only one), never sends `seed`, times out after 30 s, hands over to the next model after
+  two failed attempts and ends a run at once, with one message, when the key is rejected; `limiter.py` is this app's own cap (20 a
+  minute and 400 per rolling 24 hours, one file-locked state shared by every process, and a ledger of every request). The API takes
+  `provider: "gemini"`, reports every provider in `/api/health`, pauses a run at the cap as a resumable `interrupted` run, and never
+  falls back to another provider. Benchmarks stay Groq-only and frozen.
+- **A UI that speaks of the provider actually in use**: the Studio names the provider and model, offers a Gemini | Groq choice when
+  both keys exist (Gemini by default), the Live story is played by the chosen real model, and the quota ring, the wait, pause and
+  error copy and the "Real model" badges say which provider. The static Pages page behaves as before.
+- **A real end-to-end test** and the tooling behind it (`python -m tailgate.realtest run | invalid-key | serve | ui | report` and
+  `frontend/scripts/real-run.mjs`, one script for the per-world runs and the Live story): [docs/REAL_TEST.md](REAL_TEST.md), with
+  every record, screenshot and request in `results/real-test/`.
+- **Docs kept true**: README (Getting started for both providers, the tech stack, the diagram, the roadmap), ARCHITECTURE (a
+  Providers section), API, DEMO_SCRIPT (a real-model segment, walked in a real browser), SCREENSHOTS (the Studio shots regenerated and a
+  section of real-model screenshots) and REAL_TEST.
+
+**Evidence**
+- `make verify` at the final commit: ruff clean, 415 offline Python tests (308 at the start of the phase; 9 live deselected), 455 unit
+  tests (427), 34 browser tests (32) and 3 static-page tests. The same ran in a fresh clone of `main` in 6 min 32 s. The 4 `-m live`
+  tests passed against the real Gemini endpoint at `0731698` (48 s).
+- GitHub Actions on the public API, every run successful: `0731698` ci 50111757906 and pages 50111758057; `f7b09be` ci 50117462904 and
+  pages 50117462950; `abb2dc3` ci 50120743670 and pages 50120743137; `ee72f9b` ci 50125988512 and pages 50125988348; `496f824` ci
+  50129669745 and pages 50129669891; `1103782` ci 50133348307 and pages 50133348227.
+- The real test, from `results/real-test/` (the tables are `python -m tailgate.realtest report`): four sessions, 10 real runs, all
+  `completed` with no recorded error, on real Hindsight; 82 requests in the saved sessions and 123 counted by the limiter in all, of a
+  budget of about 250. Answers took p50 4.139 s and p95 9.92 s, whole runs p50 54 s (n = 10), and 24 of the 75 requests to the first
+  model were a 503 "high demand" that the retry or the second model absorbed. The wrong key ended `failed` with one clear message and the
+  backend kept working.
+- The frozen v1 and v2 benchmark evidence still validates (`python -m tailgate.benchmark --evidence <id> --validate`), and nothing under
+  `tailgate/agents/`, `tailgate/protocol.py` or the evidence changed since Phase 3: no prompt and no JSON instruction was changed for
+  Gemini.
+- The literal fresh-clone check passed with nothing to fix (the log above): `make install`, `make browser`, `make verify`, a bare
+  `cp .env.example .env` (a clear refusal for a real provider, a working scripted run) and `make demo` with a copied `.env`, then a real
+  Gemini run through it.
+
+**The results, plainly**
+- A real Gemini model (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as the fallback) plays the whole loop on all three worlds
+  with real Hindsight memory, through the API, the Studio and the Live story on the demo. Failures are found, executed by the Verifier and
+  stored only after that; ticket booking recalled lessons from the persistent bank, which went from 14 to 18 verified lessons.
+- It does not always fix what it finds: 3 of the 8 Memory ON runs ended with a failure unresolved (the UI says "1 unresolved" and "Not a
+  guarantee"), and both Memory OFF runs fixed everything. These are single runs, not a benchmark, and they say nothing about whether
+  memory helps. What Tailgate claims for memory is unchanged: verified lessons are stored, recalled and transferred across domains; an
+  improvement in failure discovery is not demonstrated.
+
+**Readiness checklist**
+- Works end to end with a real model (each seen in this phase): Studio, Real model, Launch and Live story with Gemini; the Arena, Battle
+  Room and Vault on a real run; `POST /api/runs` with `provider: "gemini"`; a 503 absorbed by a retry or the second model; a rejected key
+  ending cleanly; a missing key refused with a clear message; Memory ON retaining only executed failures; a fresh clone following the README.
+- Does not, or only on stand-ins: a real 429 or the daily cap (the pause and resume are tested against a stand-in of Google's error
+  format and a mocked backend); Gemini on the static Pages page (live-only by design); a Gemini benchmark (none requested; it would be
+  protocol v3 with its own pre-registration).
+- The owner must: see the list below.
+
+**What I could not verify, or that is limited**
+- A real Google 429 or a per-day quota wall was never seen, so that handling is only checked against its documented format. The
+  request cap is this app's own guess (20 a minute, 400 a day), not the key's quota, which Google does not report in headers.
+- One afternoon on one network: the 503 rate on `gemini-3.5-flash-lite` (24 of 75) will vary, and `gemini-3.1-flash-lite` answered only as
+  the fallback (7 of 7) after two probe requests of its own timed out at 60 s.
+- One model family, single runs, synthetic simulators, Chromium only; why 3 of 8 Memory ON runs left a failure unresolved was not
+  investigated, and nothing was tuned or re-run to change it.
+- A second checkout has its own request counter unless `GEMINI_STATE_DIR` points at the first one's `runs/`.
+- Not exercised in the fresh clone: `npm run dev` on its own and `make bench` (it spends Groq quota).
+- The persistent bank `tailgate` now also holds the four lessons of the Gemini Live story (the same executed failure maps to the same
+  document, so repeating it upserts).
+
+**For the owner**
+- Choose a LICENSE: the repository has none.
+- Rotate the API keys that were pasted into sessions (the Gemini key included).
+- Check the Gemini project's real quota in Google AI Studio and set `GEMINI_RPM` and `GEMINI_DAILY_CAP` in `.env` to it (the defaults, 20 and
+  400, are conservative guesses). The model chain is `GEMINI_MODELS`; a retired model is skipped for 24 hours.
+- Before a live real-model demo, look at the Studio's quota ring and expect the odd "high demand" retry; the recorded **Real run** and
+  the scripted path need no quota at all.
+- Re-render the explainer video: it still predates the build and shows `TBD` metrics (`docs/video/**` is protected).
+- A further experiment on memory, or a Gemini one, would be a new pre-registered protocol; none has been run.
+
+**Process**: file contents were written with the editor tools; the shell ran programs, read-only inspections, `rm`, `mv` of files the editor
+tools had created, and `cp` of program output (screenshots, the ledger, bank snapshots), and on a few occasions early in the phase I wrote
+throwaway files from the shell, which I reverted or redid with the editor tools when they were tracked. The Gemini key was never printed, logged or
+committed, and `.env` was never edited. The tmux windows `app` and `bench` are still there; the demo in `app` was restarted three times (the
+Gemini backend, the process id in the ledger, and the fresh-clone check, which needed its ports).

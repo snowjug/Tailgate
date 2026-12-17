@@ -281,8 +281,11 @@ def test_the_report_is_computed_from_the_saved_sessions_and_the_ledger(tmp_path)
     assert "| `m` | 2 | 1 | 1 | 0 | 0.5 | 4 | 4 | 4 | 4 | 4 |" in text
     assert "| `recall` | 1 | 0 | 1.5 | 1.5 | 1.5 |" in text
     assert "| the same model | 1 | 0 |" in text and "| the next model | 0 | 0 |" in text
-    assert "lists 4 requests" in text and "the other 2 are the live tests" in text
-    assert "By outcome: 200 x3, 503 x1." in text
+    assert "lists 4 requests" in text and "the other 2 were sent outside them" in text
+    # The fixture's ledger lines carry a process id, so the two outside the session are "later".
+    assert "| outside the sessions: probes and live tests | 0 | 0 | 0 | 0 |" in text
+    assert "| outside the sessions: later checks | 2 | 2 | 0 | 0 |" in text
+    assert "| all | 4 | 3 | 1 | 0 |" in text and "200 x3, 503 x1" in text
 
 
 def test_a_session_on_the_scripted_agents_writes_the_records_and_an_honest_meta(tmp_path):
