@@ -7,7 +7,7 @@ from tailgate.models import timestamp
 from tailgate.verifier.catalog import LESSONS
 from tailgate.verifier.engine import TestResult, execute
 
-OperationName = Literal["recall", "retain", "reflect", "create_bank"]
+OperationName = Literal["recall", "retain", "reflect", "create_bank", "overview"]
 
 
 class Experience(BaseModel):

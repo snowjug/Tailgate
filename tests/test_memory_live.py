@@ -11,7 +11,7 @@ from tailgate.benchmark import Backends, BenchmarkRequest, run_pair
 from tailgate.config import Settings
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.models import Run
-from tailgate.verifier.catalog import REQUIRED_FIXES
+from tailgate.verifier.catalog import LESSONS, REQUIRED_FIXES
 from tailgate.verifier.engine import execute
 
 pytestmark = pytest.mark.live
@@ -226,6 +226,56 @@ def test_missions_directive_upsert_and_tagged_observations_on_a_real_bank():
         assert all("verified" in (item.tags or []) for item in observations)
         reflection = memory.reflect("Which failures should a seat booking platform be tested for?")
         assert reflection.strip()
+    finally:
+        try:
+            memory.delete_bank()
+        finally:
+            memory.close()
+
+
+def test_overview_of_a_real_bank_returns_the_retained_experience_with_its_provenance():
+    settings = Settings()
+    if not settings.hindsight_api_key.get_secret_value():
+        pytest.skip("HINDSIGHT_API_KEY is absent")
+    bank = f"tg-test-{uuid4().hex}"
+    memory = HindsightMemory(bank, settings)
+    try:
+        before = memory.overview()
+        assert before.bank_exists is False and before.lessons == []
+        memory.create_bank()
+        test_id = "TK-PAID-NO-SEAT"
+        failure = execute(test_id, [], 42)
+        resolution = execute(test_id, ["compensating_refund"], 42)
+        identifier = Historian(memory).retain_verified("run-overview", failure, resolution)
+        memory.client.retain(
+            bank_id=bank,
+            document_id="unverified",
+            content="UNVERIFIED-OVERVIEW: seats may be sold twice.",
+            context="Unverified hypothesis, never executed",
+            tags=["hypothetical"],
+            retain_async=False,
+        )
+        memory.drain_operations()
+        overview = memory.overview()
+        assert overview.bank == bank and overview.bank_exists
+        [lesson] = overview.lessons
+        assert lesson.document_id == identifier
+        assert set(lesson.tags) == {"verified", "ticketing", "payment-without-resource"}
+        assert (lesson.test_id, lesson.run_id, lesson.seed) == (test_id, "run-overview", 42)
+        assert (lesson.domain, lesson.failure_class) == ("ticketing", "payment-without-resource")
+        assert lesson.lesson == LESSONS["payment-without-resource"]
+        assert lesson.created_at and lesson.facts, "Hindsight extracts facts from the document"
+        assert overview.counts.unverified_in_bank == 1 and overview.counts.documents == 2
+        assert "UNVERIFIED-OVERVIEW" not in overview.model_dump_json()
+        assert [d.name for d in overview.directives] == ["verified-only"]
+        assert overview.directives[0].priority == 10
+        assert overview.missions.reflect and overview.missions.retain
+        assert overview.missions.observations and overview.settings.observations_enabled
+        assert [op.op for op in overview.operations] == ["overview"] * 4
+        assert all(
+            op.ok and op.source == "hindsight" and op.bank == bank for op in overview.operations
+        )
+        assert all(op.latency_ms > 0 for op in overview.operations), "latency is measured"
     finally:
         try:
             memory.delete_bank()

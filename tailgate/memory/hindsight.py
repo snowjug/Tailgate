@@ -1,6 +1,7 @@
+import asyncio
 import json
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from typing import Any, get_args
 
@@ -8,6 +9,13 @@ from hindsight_client import Hindsight
 
 from tailgate.config import Settings
 from tailgate.memory.models import Experience, MemoryOperation, OperationName, VerifiedExperience
+from tailgate.memory.overview import (
+    MAX_DOCUMENTS,
+    MAX_UNITS,
+    BankOverview,
+    build_overview,
+    collect_pages,
+)
 from tailgate.verifier.catalog import Domain, catalog
 
 BANK_CONFIG = {
@@ -241,3 +249,69 @@ class HindsightMemory:
 
     def close(self) -> None:
         self.client.close()
+
+    # -- Read-only inspection for the Memory Vault. Nothing below writes to the bank. --
+
+    def overview(self) -> BankOverview:
+        """Read the bank as it is: configuration, directives, documents and memory units.
+
+        Every call is recorded as an `overview` operation with its measured latency. A bank that
+        does not exist yet is reported as such; any other failure propagates.
+        """
+        first = len(self.operations)
+        try:
+            with self.recorded("overview") as facts:
+                config = self.client.get_bank_config(bank_id=self.bank_id)
+                facts["detail"] = "read bank configuration: missions and settings"
+            with self.recorded("overview") as facts:
+                directives = list(self.client.list_directives(bank_id=self.bank_id).items)
+                facts["results"] = len(directives)
+                facts["detail"] = "listed directives"
+            with self.recorded("overview") as facts:
+                documents, document_total = collect_pages(
+                    lambda limit, offset: _run_on_sdk_loop(
+                        self.client.documents.list_documents(
+                            bank_id=self.bank_id, limit=limit, offset=offset
+                        )
+                    ),
+                    MAX_DOCUMENTS,
+                )
+                facts["results"] = len(documents)
+                facts["detail"] = f"listed documents: {len(documents)} of {document_total}"
+            with self.recorded("overview") as facts:
+                units, unit_total = collect_pages(
+                    lambda limit, offset: self.client.list_memories(
+                        bank_id=self.bank_id, limit=limit, offset=offset
+                    ),
+                    MAX_UNITS,
+                )
+                facts["results"] = len(units)
+                facts["detail"] = f"listed memory units: {len(units)} of {unit_total}"
+        except Exception as exc:
+            if getattr(exc, "status", None) == 404:
+                return BankOverview.missing(self.bank_id, self.operations[first:])
+            raise
+        return build_overview(
+            self.bank_id,
+            config,
+            directives,
+            documents,
+            units,
+            document_total=document_total,
+            truncated=document_total > len(documents) or unit_total > len(units),
+            operations=self.operations[first:],
+        )
+
+
+def _run_on_sdk_loop(coroutine: Coroutine[Any, Any, Any]) -> Any:
+    """Run an async-only SDK accessor on the loop the SDK's own sync wrappers use.
+
+    The SDK keeps one HTTP session per client, bound to the thread's event loop, so a second
+    loop (for example `asyncio.run`) would break every later call on the same client.
+    """
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+    return loop.run_until_complete(coroutine)
