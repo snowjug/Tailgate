@@ -22,6 +22,10 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   key (`model_not_found`); the fallback model is `openai/gpt-oss-20b`. The real benchmark therefore needs pacing,
   resumable progress and economical prompts; see "Benchmark status" below. Two validated real-model runs are now
   published (v1 and v2); a metric that cannot be measured stays `TBD`.
+- **Phase 4: live real-model runs no longer wait for that quota.** Gemini is a second real provider with this app's own
+  request caps (`GEMINI_RPM` 20 and `GEMINI_DAILY_CAP` 400); the key's real Google quota is unknown (the API sends no rate-limit
+  headers), and a real 429 has never been seen. The benchmarks still use Groq only: a Gemini benchmark would be a new,
+  pre-registered protocol, and none has been run.
 
 ## Decisions
 
@@ -44,6 +48,11 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 - Phase 2, models: `qwen/qwen3-32b` is not available to the key. The fallback chain is configurable
   (`GROQ_FALLBACK_MODEL`, or a comma-separated `GROQ_FALLBACK_MODELS`) and a model answering `model_not_found` is marked
   unusable for the key and skipped.
+- Phase 4, Gemini: the default chain is `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-flash-lite-latest` (chosen from the
+  owner's measurements of the key; `GEMINI_MODELS` changes it), and it was left as it is although the first model answered a 503 "high
+  demand" for 24 of 75 requests in the real test: the sample is small and reordering the chain on it would be tuning. The request shape
+  is the only thing changed for Gemini (one merged system message, no `seed`, `max_completion_tokens`, a 30 s timeout, two attempts per
+  model); no prompt and no JSON instruction was changed, and the Groq client's request bytes are pinned by `tests/test_wire_golden.py`.
 
 ## Log
 
@@ -741,8 +750,8 @@ Phase 4 (a real model on every run, a real end-to-end test, a literal fresh-clon
   `frontend/scripts/real-run.mjs`, one script for the per-world runs and the Live story): [docs/REAL_TEST.md](REAL_TEST.md), with
   every record, screenshot and request in `results/real-test/`.
 - **Docs kept true**: README (Getting started for both providers, the tech stack, the diagram, the roadmap), ARCHITECTURE (a
-  Providers section), API, DEMO_SCRIPT (a real-model segment, walked in a real browser), SCREENSHOTS (the Studio shots regenerated and a
-  section of real-model screenshots) and REAL_TEST.
+  Providers section), API, HINDSIGHT (what proves it, with a real model), DEMO_SCRIPT (a real-model segment, walked in a real
+  browser), SCREENSHOTS (the Studio shots regenerated and a section of real-model screenshots) and REAL_TEST.
 
 **Evidence**
 - `make verify` at the final commit: ruff clean, 415 offline Python tests (308 at the start of the phase; 9 live deselected), 455 unit
