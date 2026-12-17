@@ -13,6 +13,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 <br>
 
+<a href="https://snowjug.github.io/Tailgate/"><img alt="Open the live demo" src="https://img.shields.io/badge/LIVE_DEMO-OPEN_THE_APP-10B981?style=for-the-badge&labelColor=0A1019"></a>
 <img alt="Status: hackathon MVP" src="https://img.shields.io/badge/STATUS-HACKATHON_MVP-F59E0B?style=for-the-badge&labelColor=0A1019">
 <img alt="Memory: Hindsight" src="https://img.shields.io/badge/MEMORY-HINDSIGHT-8B5CF6?style=for-the-badge&labelColor=0A1019">
 <img alt="Adversary: Nemesis" src="https://img.shields.io/badge/ADVERSARY-NEMESIS-F43F5E?style=for-the-badge&labelColor=0A1019">
@@ -647,6 +648,8 @@ Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Sta
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
 ## Getting started
+
+**Just want to look?** Open the live demo: <https://snowjug.github.io/Tailgate/>. It runs entirely in your browser, with nothing to install and no backend: it replays the committed recorded runs and the published benchmark evidence (the Lab can recompute every checksum in the page). It redeploys on every push to `main`. Live runs, real models and Hindsight memory need the steps below.
 
 Requires Python 3.12+, Node 22.12+ and npm. From the repository root:
 
