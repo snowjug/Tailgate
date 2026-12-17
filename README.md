@@ -68,7 +68,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | **Lessons** | Stay inside one conversation | Transfer across sessions and business domains |
 
 > [!NOTE]
-> **Status: hackathon MVP in progress.** This README is the project's design and pitch. The architecture, demo script and benchmark protocol are the build plan. Benchmark cells are deliberately `TBD` and will only ever be filled with numbers measured from real runs.
+> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. The first real Memory ON vs OFF benchmark (5 paired repetitions, one model) is published exactly as measured: **Memory ON did not outperform Memory OFF in this run.** It carried the verified lesson into the new domain but found fewer failure modes ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`, and the one cell without a measured value stays `TBD`.
 
 <br>
 
@@ -97,11 +97,11 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | [0:14](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=13.7) | **The cast** | Four AI roles and one deterministic judge, and the rule that only verified results become memory |
 | [0:21](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=20.9) | **The adversarial loop** | Three rounds of the Flash Sale demo: Nemesis attacks, the Swarm foresees, the Verifier proves, the Strategist counters |
 | [0:54](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=53.9) | **Memory ON vs OFF** | A new domain, a recalled lesson, a fair comparison and the metrics we will measure |
-| [1:09](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=68.7) | **The experience** | The five planned MVP surfaces |
+| [1:09](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=68.7) | **The experience** | The five MVP surfaces, as designed |
 | [1:13](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=72.9) | **Outro** | *It learns how to challenge them better.* |
 
 > [!NOTE]
-> The video illustrates the intended behavior. The three rounds are the illustrative Flash Sale script, the product screens are planned, and every metric still reads `TBD`. Actual outcomes always come from the running test harness.
+> The video was made before the build and illustrates the intended behavior. Its three rounds are the illustrative Flash Sale script, its product screens are design sketches of the five surfaces (now built), and every metric in it reads `TBD`. Measured outcomes come from the running test harness: see [Memory ON vs OFF](#memory-benchmark).
 
 <details>
 <summary><b>Make it yourself</b> (the video is code: an HTML timeline rendered frame by frame)</summary>
@@ -486,16 +486,17 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 
 <!-- benchmark-note:start -->
 > [!NOTE]
-> Measured, not estimated: `openai/gpt-oss-120b` on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (0 infrastructure retries recorded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean [min, max]. Repetitions share nearly the same model behaviour, so the ranges understate real variability and the sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the recalled-lessons section. Raw records and checksums: `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).
+> Measured, not estimated: `openai/gpt-oss-120b` on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (0 attempts discarded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean [min, max]. Repetitions share nearly the same model behaviour, so the ranges understate real variability and the sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the recalled-lessons section. Raw records and checksums: `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).
 <!-- benchmark-note:end -->
 
+**Reading the result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 <br>
 
 <a id="hindsight"></a>
 
 ## 🧠 How Hindsight is used
 
-Hindsight is the memory layer, not an add-on: it is what makes run N+1 better than run N. Tailgate uses all three of its core operations.
+Hindsight is the memory layer, not an add-on: it is what lets run N+1 start from what run N verified. Tailgate uses all three of its core operations.
 
 | Operation | In Tailgate | Who uses it |
 |---|---|---|
@@ -569,7 +570,7 @@ The API is served on `http://localhost:8888` and the memory UI on `http://localh
 
 ## 🖥️ Core product experiences
 
-Five planned surfaces, from putting a decision in to proving that memory helped.
+Five surfaces, from putting a decision in to measuring whether memory helped.
 
 | 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
 |:---:|:---:|:---:|:---:|:---:|

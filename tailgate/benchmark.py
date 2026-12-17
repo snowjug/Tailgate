@@ -514,8 +514,8 @@ def readme_note(manifest: dict[str, object], records: dict[str, list[Run]]) -> s
     )
     return (
         f"{NOTE_START}\n> [!NOTE]\n> {label}{', '.join(f'`{m}`' for m in models)} on the Groq free "
-        f"tier ({quota}), {pairs} paired repetitions ({discarded} infrastructure retries "
-        f"recorded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean "
+        f"tier ({quota}), {pairs} paired repetitions ({discarded} attempts discarded), "
+        f"up to 3 rounds with 2 tests per round, temperature 0. Cells are mean "
         f"[min, max]. Repetitions share nearly the same model behaviour, so the ranges "
         f"understate real variability and the sample is indicative, not conclusive. Memory ON and "
         f"OFF prompts differ only in the recalled-lessons section. Raw records and checksums: "
