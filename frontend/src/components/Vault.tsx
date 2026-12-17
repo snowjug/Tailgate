@@ -17,6 +17,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { fromRecording } from "../lib/bank";
 import { opsOf, opsState, type StepTarget } from "../lib/memoryOps";
 import type { RunView } from "../lib/runView";
@@ -98,7 +99,7 @@ export function Vault({
   useEffect(() => {
     if (!selection || !compact) return;
     const node = root.current?.querySelector(`[data-opener="${selection}"]`);
-    const sheet = root.current?.querySelector<HTMLElement>(
+    const sheet = document.querySelector<HTMLElement>(
       '[data-testid="vault-drawer"]',
     );
     if (!node || !sheet) return;
@@ -130,6 +131,29 @@ export function Vault({
     : null;
 
   const directive = data?.directives[0];
+  const details = described && (
+    <>
+      <div className="v-scrim" aria-hidden="true" onClick={close} />
+      <Drawer
+        selection={selection ?? ""}
+        title={described.title}
+        icon={described.icon}
+        tone={described.tone}
+        onClose={close}
+      >
+        {described.body}
+      </Drawer>
+    </>
+  );
+  // The page shell stacks above the rail and the tab bar, so on a narrow screen the sheet
+  // leaves it; .vault keeps its styles and tokens.
+  const sheet =
+    compact && details
+      ? createPortal(
+          <div className="vault v-portal">{details}</div>,
+          document.body,
+        )
+      : null;
   const stage = (() => {
     if (replay && !recorded.lessons.length)
       return (
@@ -254,21 +278,9 @@ export function Vault({
             </button>
           )}
         </div>
-        {described && (
-          <>
-            <div className="v-scrim" aria-hidden="true" onClick={close} />
-            <Drawer
-              selection={selection ?? ""}
-              title={described.title}
-              icon={described.icon}
-              tone={described.tone}
-              onClose={close}
-            >
-              {described.body}
-            </Drawer>
-          </>
-        )}
+        {!compact && details}
       </div>
+      {sheet}
     </div>
   );
 }

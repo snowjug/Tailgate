@@ -328,6 +328,27 @@ describe("the live bank", () => {
     fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
     expect(scrollBy).toHaveBeenCalled();
   });
+
+  it("puts the sheet outside the page shell on a narrow screen, still closing on Escape", async () => {
+    stubMedia(true, true);
+    window.scrollBy = vi.fn();
+    const { container } = await open();
+    const node = screen.getAllByTestId("lesson-node")[0];
+    node.focus();
+    fireEvent.click(node);
+    const sheet = screen.getByTestId("vault-drawer");
+    expect(container.contains(sheet)).toBe(false);
+    expect(sheet.closest(".vault")).not.toBeNull();
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    expect(screen.queryByTestId("vault-drawer")).toBeNull();
+    expect(node).toHaveFocus();
+  });
+
+  it("keeps the panel inside the page on a wide screen", async () => {
+    const { container } = await open();
+    fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
+    expect(container.contains(screen.getByTestId("vault-drawer"))).toBe(true);
+  });
 });
 
 describe("motion carries meaning", () => {
