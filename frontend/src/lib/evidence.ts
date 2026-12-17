@@ -104,7 +104,7 @@ export function evidenceFacts(manifest: Manifest): EvidenceFacts {
       ? `up to ${count(manifest.max_rounds, "round")} with ${count(manifest.tests_per_round, "test")} per round`
       : null;
   return {
-    sentence: `${models} on the Groq free tier${limits ? ` (${limits})` : ""}, ${count(repetitions, "paired repetition")} (${count(retries, "infrastructure retry", "infrastructure retries")} recorded)${rounds ? `, ${rounds}` : ""}.`,
+    sentence: `${models} on the Groq free tier${limits ? ` (${limits})` : ""}, ${count(repetitions, "paired repetition")} (${count(retries, "attempt")} discarded)${rounds ? `, ${rounds}` : ""}.`,
     models,
     repetitions,
     retries,

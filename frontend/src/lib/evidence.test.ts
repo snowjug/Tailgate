@@ -18,7 +18,7 @@ describe("evidenceFacts", () => {
 
   it("puts everything needed to judge the numbers in one honest sentence", () => {
     expect(facts.sentence).toBe(
-      "openai/gpt-oss-120b (primary), openai/gpt-oss-20b (fallback) on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (1 infrastructure retry recorded), up to 3 rounds with 2 tests per round.",
+      "openai/gpt-oss-120b (primary), openai/gpt-oss-20b (fallback) on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (1 attempt discarded), up to 3 rounds with 2 tests per round.",
     );
     expect(facts.sample).toBe("Small sample: indicative, not conclusive.");
     expect(facts.folder).toBe("results/groq-0123456789abcdef0123456789abcdef/");
@@ -33,7 +33,7 @@ describe("evidenceFacts", () => {
     );
     expect(partial.repetitions).toBe(3);
     expect(partial.sentence).toContain(
-      "3 paired repetitions (0 infrastructure retries recorded)",
+      "3 paired repetitions (0 attempts discarded)",
     );
   });
 
@@ -69,7 +69,7 @@ describe("evidenceFacts", () => {
     expect(bare.rounds).toBeNull();
     expect(bare.waited).toBeNull();
     expect(bare.sentence).toBe(
-      "openai/gpt-oss-120b on the Groq free tier, 5 paired repetitions (0 infrastructure retries recorded).",
+      "openai/gpt-oss-120b on the Groq free tier, 5 paired repetitions (0 attempts discarded).",
     );
   });
 

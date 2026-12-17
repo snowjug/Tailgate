@@ -102,7 +102,7 @@ describe("Intelligence Lab: evidence gating", () => {
       "100 requests per day, 8,000 tokens per minute",
     );
     expect(caption).toHaveTextContent(
-      "5 paired repetitions (1 infrastructure retry recorded)",
+      "5 paired repetitions (1 attempt discarded)",
     );
     expect(caption).toHaveTextContent("Cells are mean [min, max]");
     expect(caption).toHaveTextContent(
