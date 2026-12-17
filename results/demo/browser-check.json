@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-16T18:30:26.646Z",
+  "timestamp": "2026-12-17T11:16:51.485Z",
   "source": "live-browser-against-local-api",
   "provider": "scripted",
-  "run_id": "88e5ad15032341faa685cef200b8ba8e",
+  "run_id": "004dcd48cba14279a29258ce5391b33d",
   "run_status": "completed",
   "executed_final_checks": 3,
   "final_checks_passed": 3,
@@ -14,6 +14,10 @@
       "width": 1280,
       "height": 720
     },
+    "tall": {
+      "width": 1280,
+      "height": 1000
+    },
     "phone": {
       "width": 390,
       "height": 844
@@ -21,10 +25,12 @@
   },
   "screenshots": [
     "decision-studio",
-    "arena-live-status",
+    "arena-attack",
     "simulation-arena",
+    "arena-inspect",
     "battle-room",
     "story-reuse",
+    "presenter-mode",
     "memory-vault",
     "intelligence-lab",
     "mobile-studio",

@@ -382,6 +382,16 @@ quota-bound and takes the longest), then the UI, then the product features, then
   stable document ids, the read gate (the `verified` tag plus an allowlist), that only Nemesis receives the recalled lessons, failure
   behaviour, the recorded memory operations, the three memory modes and the five live tests with what each asserts. The README links to
   it next to its illustrative sketch. No number in it: the benchmark results stay in the generated blocks.
+- 2026-12-17, **real screenshots of the redesigned UI.** The 12 screenshots in `docs/screenshots/` and `docs/SCREENSHOTS.md` still
+  described the Phase 2 screens, and the README showed none of them. `frontend/scripts/capture.mjs` is rewritten for the current UI and
+  produced 14 pictures from a live scripted run (Memory OFF, so the persistent bank is untouched) and the recorded story: Studio, the
+  Arena mid-attack, finished and in Inspect, the story chapter that reuses lessons, presenter mode, Battle Room, Vault (photographed at
+  1280 x 1000 so the whole constellation fits), Lab (the race held on its last round), and five phone screens. It now fails on any page
+  or console error as well as on sideways scrolling, and its evidence (`results/demo/`) records one completed scripted run with 3 of 3
+  executed checks passed, the Lab state it saw (`available`) and no page error. It ran against a private API and dev server, not the
+  owner's demo. `docs/SCREENSHOTS.md` is rewritten to say what each picture shows and what is real in it; the README's "Core product
+  experiences" table gains a row of the real screenshots, and its Studio cell no longer claims an input the Studio does not have
+  ("supporting evidence").
 
 ## Running the demo
 

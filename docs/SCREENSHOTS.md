@@ -1,86 +1,87 @@
 # Running application
 
-These are browser screenshots, not mockups, taken at 1280×720 (desktop) and
-390×844 (phone). Generate them with `make demo` running in another terminal, then
-`cd frontend && npm run capture`. The capture script drives a real local API/SSE
-run (scripted agents, Memory OFF, so the persistent Hindsight bank is never
-written to), replays the committed recorded story for the memory screens, asserts
-that every benchmark cell is either a validated real-model value or `TBD` and that no
-screen scrolls sideways, and writes its raw scripted run and browser assertions
-(including which Lab state it saw) under `results/demo/`.
+These are browser screenshots, not mockups: 1280×720 on a desktop, 1280×1000 for the Memory Vault (so its whole
+constellation fits) and 390×844 on a phone. Generate them with `make demo` running in another terminal, then
+`cd frontend && npm run capture`. The capture script drives a real local API/SSE run (scripted agents, Memory OFF,
+so the persistent Hindsight bank is never written to) and replays the committed real-memory story for the memory
+screens. It fails on any page error or console error and on sideways scrolling, and it writes its raw scripted run and
+its browser assertions, including which Lab state it saw, under `results/demo/`.
 
-The Arena and Battle Room show actual deterministic verifier execution with
-scripted agents, labelled as such. The recorded story (e-commerce, then ticket
-booking) replays two committed scripted runs: the three lessons the first run
-stored are the ones the second recalls. Scripted agents ignore recalled lessons,
-so that part of the story shows the data flow, not a behavioural benefit. The
-Intelligence Lab is different: it shows only validated real-model measurements.
+What is real in them: the Verifier executes the tests (deterministic), the Hindsight calls in the recorded story are
+real (see [results/story/NOTE.md](../results/story/NOTE.md)), and the Lab shows only validated benchmark records. What
+is scripted is labelled on screen: the agents of the live run and of the recorded story carry a `SCRIPTED` badge, and
+the recording carries `RECORDED`.
 
 ## Decision Studio
 
 ![Decision Studio](screenshots/decision-studio.png)
 
-The first screen tells the five-step story (decision, attack, proof, lesson,
-reuse in a new domain) and offers two obvious starts: the instant offline
-**Recorded demo**, and **Run the story live** (e-commerce then ticket booking,
-both with Memory ON). Your own decision sits beside it.
+Pick a world (E-commerce, Ticket booking or DevOps; the number is how many Verifier tests it has), write or keep the
+decision, choose scripted or real agents, Memory on or off, and launch. The three dots say whether the backend, Memory and
+the real model are available. **Recorded demo** replays the two-chapter story offline and **Live story** runs it live;
+the strip underneath is the loop: plan, attack, prove, fix, learn, reuse.
 
 ## Simulation Arena
 
-![Arena while a live run is in progress](screenshots/arena-live-status.png)
+![The Arena while a live run is in progress](screenshots/arena-attack.png)
 
-The always-visible status bar names who is acting (here the Strategist, right
-after the Verifier proved a failure), which round of how many, and where the run
-is in the story. The inspector follows the run and already explains why the first
-test failed.
+The scene is drawn from the run's events. Here the Verifier has just executed `EC-LOAD-TIMEOUT` against plan v1 and the
+plan cracked (90% of the payments timed out); the Strategist, about to revise, glows. Hindsight shows 0 because this run
+has Memory OFF. The bar underneath plays, pauses, steps and scrubs the run.
 
-![Finished live run with the failing test opened in the inspector](screenshots/simulation-arena.png)
+![The finished run](screenshots/simulation-arena.png)
 
-Every node says in words what happened (Failed, Fixed, Verified), not just in
-colour. The inspector shows the violated invariant clauses, the numbers that
-matter before and after the fix, and the countermeasures the Strategist added.
+The same run finished: plan v4 passes 3 of 3 executed checks, and the countermeasures the Strategist added are drawn as
+icons on rings around the plan.
+
+![Inspect mode with the failing test opened](screenshots/arena-inspect.png)
+
+Inspect says in words what happened (Failed, Fixed, Verified). The inspector shows the violated invariant, the measured
+evidence (90.0% of 10,000 payments timed out, limit 1%) and the numbers before and after the fix.
 
 ![Recorded story, ticket-booking chapter](screenshots/story-reuse.png)
 
-In the second chapter the lessons recalled from e-commerce are linked to the
-tests where the Verifier executed the same failure class again.
+In the second chapter the three lessons recalled from e-commerce are listed with the tests where the Verifier executed
+the same failure class again: two of the three matched a test in this run, and the capacity lesson has no matching test.
+The agents are scripted, so this shows what memory recalled and which tests matched, not a behavioural benefit; whether
+memory helps is what the Lab measures.
+
+![Presenter mode](screenshots/presenter-mode.png)
+
+Presenter mode (`P`): the chrome disappears and the story gets the whole screen. `Esc` exits, `1` to `5` switch screens
+and the arrow keys step through the story.
 
 ## Battle Room
 
 ![Battle Room with executed evidence](screenshots/battle-room.png)
 
-The full transcript: the plan, Nemesis' challenge, and for every test why it
-failed (violated clauses), the measured evidence, a before and after view of the
-re-run with the countermeasures added, and a step-by-step trace. Swarm
-consequences are always labelled hypothetical.
+The full transcript, round by round: the plan, Nemesis' attack, the Verifier's result with a before and after (here 90%
+to 0% of payments timed out), the revision and the re-run. Swarm consequences are always labelled hypothetical.
 
 ## Memory Vault
 
 ![Recorded Memory Vault](screenshots/memory-vault.png)
 
-Lessons are grouped by failure class. A lesson that e-commerce stored and ticket
-booking verified again shows the transfer. Live, the Vault reads the real
-Hindsight bank and shows designed loading, empty, unconfigured and unreachable
-states instead of invented content.
+The lessons of the recorded story as a constellation: each lesson was stored only after the Verifier executed the
+failure, and sits with the e-commerce test it came from. A ticket-booking test that verified the same failure class again
+links back to it. **Memory activity** above lists every Hindsight call of the run with its measured latency; a Memory OFF
+run has none. Live, the Vault reads the real Hindsight bank and shows designed loading, empty, unconfigured and
+unreachable states instead of invented content. How memory is used: [HINDSIGHT.md](HINDSIGHT.md).
 
 ## Intelligence Lab
 
-![Intelligence Lab with validated real-model evidence](screenshots/intelligence-lab.png)
+![Intelligence Lab race](screenshots/intelligence-lab.png)
 
-The Lab loads the newest benchmark that passed server-side validation as real-model
-evidence (record checksums, seeds, fairness, one model, no errors). Here:
-`openai/gpt-oss-120b`, 5 paired repetitions, mean [min, max], with the model,
-repetitions, retries, free-tier limits and protocol next to the numbers. Memory ON
-did not outperform OFF in this sample, and the Lab simply shows the numbers; a
-censored metric stays `TBD`. While no validated run exists every cell reads `TBD`
-with the reason, and a benchmark that is running appears as a live progress card
-(a rate-limit wait is shown as normal progress). Scripted and mock runs never
-fill these cells. Analysis: [BENCHMARK.md](BENCHMARK.md).
+The race: the same model and budget with Memory OFF against Memory ON, round by round, drawn from the raw records of the
+newest benchmark that passed server-side validation (here the first benchmark, `gpt-oss-120b`, five paired repetitions;
+the pager switches repetition). The verdict above it states the result as measured, and a metric the benchmark could not
+measure stays `TBD` (amber), never an estimate. While no validated run exists the Lab says so, and a benchmark that is
+still running or incomplete is listed beside the validated one and labelled incomplete wherever its numbers appear.
+Scripted and mock runs never fill it. Analysis: [BENCHMARK.md](BENCHMARK.md).
 
 ## Mobile
 
-On phones the five screens move to a bottom tab bar, the status bar stays pinned
-above the content, and the Arena offers the readable step list instead of a canvas.
+On phones the five screens move to a bottom tab bar and the status stays above the content.
 
 ![Mobile Decision Studio](screenshots/mobile-studio.png)
 ![Mobile Simulation Arena, mid-run](screenshots/mobile-arena.png)

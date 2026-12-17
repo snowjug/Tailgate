@@ -5,8 +5,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 // Regenerates docs/screenshots from the running app (make demo, or make dev + npm run dev).
 // Live parts use the scripted provider with Memory OFF, so the persistent Hindsight bank
-// is never written to. The story screenshots replay the committed recorded runs.
-// CAPTURE_OUT and CAPTURE_EVIDENCE_DIR (absolute paths) redirect the output for dry runs.
+// is never written to. The story screenshots replay the committed real-memory story (results/story).
+// CAPTURE_OUT and CAPTURE_EVIDENCE_DIR (absolute paths) redirect the output for dry runs;
+// TAILGATE_URL points at another dev server.
 const root = new URL("../../", import.meta.url);
 const directory = (variable, fallback) =>
   process.env[variable]
@@ -19,19 +20,27 @@ await mkdir(screenshots, { recursive: true });
 await mkdir(evidence, { recursive: true });
 
 const desktop = { width: 1280, height: 720 };
+// The Vault is taller than a desktop viewport: this height shows the whole constellation.
+const tall = { width: 1280, height: 1000 };
 const phone = { width: 390, height: 844 };
 const taken = [];
 const errors = [];
 
 const nav = (page, name) =>
-  page.getByRole("button", { name, exact: true }).first().click();
+  page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name, exact: true })
+    .click();
 const fits = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 async function open(browser, viewport) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => errors.push(`page error: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
   await page.goto(base);
   await page.getByText("Backend connected", { exact: true }).waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -49,39 +58,47 @@ function shooter(page) {
   };
 }
 
-// The Lab shows numbers only from server-validated real-model evidence; otherwise every
-// cell must read TBD. Either way it must have settled before it is photographed.
-async function settledLab(page) {
-  await page.locator('.lab:not([data-evidence="loading"])').waitFor();
-  const state = await page.locator(".lab").getAttribute("data-evidence");
-  if (state === "available") {
-    await page.locator(".lab .race-scroll").waitFor();
-  } else if (state === "unavailable") {
-    if ((await page.getByText("TBD", { exact: true }).count()) !== 14)
-      throw new Error("Unmeasured benchmark cells must remain TBD");
-  } else throw new Error(`The Lab could not load evidence (${state})`);
-  return state;
-}
-
 // The paced reveal holds each step for under a second; waiting for the status text and
 // shooting at once catches the viewer-visible moment without freezing the app.
 const waitForStatus = (page, pattern) =>
   page.waitForFunction(
     (source) =>
-      new RegExp(source).test(
-        document.querySelector(".status [role=status]")?.textContent ?? "",
+      [...document.querySelectorAll("[role=status]")].some((node) =>
+        new RegExp(source).test(node.textContent ?? ""),
       ),
     pattern.source,
   );
 
-// Puts the first failing verifier result at the top of the viewport, under the sticky bar.
-const scrollToFailure = (page) =>
-  page
-    .locator(".test-card.fail")
-    .first()
-    .evaluate((el) => {
-      el.scrollIntoView({ block: "start" });
-    });
+// The Lab shows numbers only from server-validated real-model evidence; otherwise it says
+// so. Either way it must have settled before it is photographed.
+async function settledLab(page) {
+  await page.locator('.lab:not([data-evidence="loading"])').waitFor();
+  const state = await page.locator(".lab").getAttribute("data-evidence");
+  if (state === "available") await page.locator(".race-scroll").waitFor();
+  else if (state !== "unavailable")
+    throw new Error(`The Lab could not load evidence (${state})`);
+  return state;
+}
+
+// The race plays itself and starts over; hold it on its last round so the picture is complete.
+async function holdRace(page) {
+  const race = page.locator(".race-scroll");
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".race-scroll")?.getAttribute("data-shown") ===
+        "3",
+      null,
+      { timeout: 20_000 },
+    );
+    await page.getByRole("button", { name: "Pause" }).click();
+    await page.mouse.move(640, 24);
+    await page.waitForTimeout(400);
+    if ((await race.getAttribute("data-shown")) === "3") return;
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+  }
+  throw new Error("Could not hold the Lab race on its last round");
+}
 
 const browser = await chromium.launch();
 let record;
@@ -91,14 +108,14 @@ try {
   // Desktop, live run against the real API (scripted agents, Memory OFF).
   const { context, page } = await open(browser, desktop);
   const shoot = shooter(page);
-  await shoot("decision-studio");
+  await shoot("decision-studio", { settle: 1200 });
 
   const submitted = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/runs") &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Enter the arena" }).click();
+  await page.getByRole("button", { name: /^Launch/ }).click();
   const response = await submitted;
   if (response.status() !== 202) throw new Error("Run submission failed");
   const queued = await response.json();
@@ -106,16 +123,19 @@ try {
     page,
     /Strategist is revising the plan after a verified failure/,
   );
-  await shoot("arena-live-status", { settle: 120 });
+  await shoot("arena-attack", { settle: 120 });
 
   await page.getByRole("button", { name: "Skip to result" }).click();
   await waitForStatus(page, /Run complete/);
-  await page.getByRole("button", { name: /^Test EC-LOAD-TIMEOUT\./ }).click();
+  await shoot("simulation-arena", { settle: 1500 });
+
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
   await page
     .getByRole("complementary", { name: "Inspector" })
     .getByText("Why it failed")
     .waitFor();
-  await shoot("simulation-arena");
+  await shoot("arena-inspect", { settle: 800 });
 
   const recordResponse = await page.request.get(
     `${base}/api/runs/${queued.id}`,
@@ -134,33 +154,49 @@ try {
   );
 
   await nav(page, "Battle Room");
-  await page.locator(".test-card.fail").first().waitFor();
-  await scrollToFailure(page);
-  await shoot("battle-room", { keepScroll: true });
+  await page.getByRole("heading", { name: "Round 1" }).waitFor();
+  await shoot("battle-room", { settle: 1000 });
 
   // Desktop, the recorded story: e-commerce stores lessons, ticket booking reuses them.
+  await nav(page, "Decision Studio");
   await page
-    .getByRole("button", { name: "Recorded demo", exact: true })
+    .getByRole("button", { name: /^Recorded demo/ })
+    .first()
     .click();
   await page.getByRole("button", { name: "Skip to result" }).click();
-  await waitForStatus(page, /Run complete/);
-  await page.getByRole("button", { name: "Replay the story" }).waitFor();
+  await page.getByRole("button", { name: "Replay" }).waitFor();
   await nav(page, "Simulation Arena");
-  await page.getByText("Where this run verified them again").waitFor();
-  await shoot("story-reuse");
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await page
+    .getByRole("complementary", { name: "Inspector" })
+    .getByText("Where this run verified them again")
+    .waitFor();
+  await shoot("story-reuse", { settle: 1500 });
+
+  await page.getByRole("button", { name: "Scene", exact: true }).click();
+  await page.keyboard.press("p");
+  await page.getByText("to exit").waitFor();
+  await shoot("presenter-mode", { settle: 1500 });
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize(tall);
   await nav(page, "Memory Vault");
-  await page.locator("article.memory-card").first().waitFor();
-  await page.locator(".transfer-link").first().waitFor();
-  await shoot("memory-vault");
+  await page.getByTestId("vault-constellation").waitFor();
+  await page.getByTestId("lesson-node").first().waitFor();
+  await shoot("memory-vault", { settle: 2500 });
+  await page.setViewportSize(desktop);
+
   await nav(page, "Intelligence Lab");
   labEvidence = await settledLab(page);
+  if (labEvidence === "available") await holdRace(page);
   await shoot("intelligence-lab");
   await context.close();
 
   // Phone: same story, no horizontal scrolling anywhere.
   const mobile = await open(browser, phone);
   const shootPhone = shooter(mobile.page);
-  await shootPhone("mobile-studio");
+  await shootPhone("mobile-studio", { settle: 1200 });
   mobileFits &&= await fits(mobile.page);
   await mobile.page
     .getByRole("button", { name: /^Recorded demo/ })
@@ -173,19 +209,18 @@ try {
   await shootPhone("mobile-arena", { settle: 120 });
   mobileFits &&= await fits(mobile.page);
   await mobile.page.getByRole("button", { name: "Skip to result" }).click();
-  await mobile.page.getByRole("button", { name: "Replay the story" }).waitFor();
+  await mobile.page.getByRole("button", { name: "Replay" }).waitFor();
   await nav(mobile.page, "Battle Room");
-  await mobile.page.locator(".test-card.fail").first().waitFor();
-  await scrollToFailure(mobile.page);
-  await shootPhone("mobile-battle-room", { keepScroll: true });
+  await mobile.page.getByRole("heading", { name: "Round 1" }).waitFor();
+  await shootPhone("mobile-battle-room", { settle: 1000 });
   mobileFits &&= await fits(mobile.page);
   await nav(mobile.page, "Memory Vault");
-  await mobile.page.locator("article.memory-card").first().waitFor();
-  await shootPhone("mobile-memory-vault");
+  await mobile.page.getByTestId(/^vault-(constellation|list)$/).waitFor();
+  await shootPhone("mobile-memory-vault", { settle: 2000 });
   mobileFits &&= await fits(mobile.page);
   await nav(mobile.page, "Intelligence Lab");
   await settledLab(mobile.page);
-  await shootPhone("mobile-intelligence-lab");
+  await shootPhone("mobile-intelligence-lab", { settle: 2000 });
   mobileFits &&= await fits(mobile.page);
   await mobile.context.close();
 
@@ -206,7 +241,7 @@ try {
         intelligence_lab_evidence: labEvidence,
         mobile_no_horizontal_overflow: mobileFits,
         page_errors: errors,
-        viewports: { desktop, phone },
+        viewports: { desktop, tall, phone },
         screenshots: taken,
       },
       null,
