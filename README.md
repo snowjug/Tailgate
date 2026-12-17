@@ -567,6 +567,8 @@ Filtering on the `verified` tag with `tags_match="any_strict"` returns only memo
 
 </details>
 
+The real implementation, call by call (bank missions, the `verified-only` directive, tags, observations, stable document ids, the write gate and the tests that prove it): [docs/HINDSIGHT.md](docs/HINDSIGHT.md).
+
 <details>
 <summary><b>Run Hindsight locally</b> (optional: the sketch above can also point at Hindsight Cloud)</summary>
 

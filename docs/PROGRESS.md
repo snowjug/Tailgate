@@ -376,6 +376,12 @@ quota-bound and takes the longest), then the UI, then the product features, then
   `disabled` guard, clearing the pause on `resumed` and the wait branch each fails exactly the test written for it. Not exercised
   against the real Groq API (the 15-request reserve belongs to benchmark v2); only the stand-in server covers that path. At this
   commit: ruff clean, 304 offline Python tests (was 297), 419 unit tests (was 402), 30 browser tests (was 29), 2 static-page tests.
+- 2026-12-17, **`docs/HINDSIGHT.md`** (a submission requirement): how memory is used, written from the code rather than from the
+  design sketch: the bank configuration (missions, observations, dispositions, the `verified-only` directive), each Hindsight call
+  with the file and function that makes it and the exact parameters, the write gate (the proof is recomputed by re-executing the test),
+  stable document ids, the read gate (the `verified` tag plus an allowlist), that only Nemesis receives the recalled lessons, failure
+  behaviour, the recorded memory operations, the three memory modes and the five live tests with what each asserts. The README links to
+  it next to its illustrative sketch. No number in it: the benchmark results stay in the generated blocks.
 
 ## Running the demo
 
