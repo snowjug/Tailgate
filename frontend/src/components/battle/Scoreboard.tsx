@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { crossDomainLessons, lessonReuse } from "../../lib/lessons";
 import { domainLabel } from "../../lib/labels";
-import { provenanceOf } from "../../lib/provenance";
+import { provenancesOf } from "../../lib/provenance";
 import type { RunView } from "../../lib/runView";
 import { Badge } from "../Badge";
 import { Count } from "../Count";
@@ -128,10 +128,13 @@ export function Scoreboard({
             {done ? "" : " The report is final once the run completes."}
           </span>
         </span>
-        <Badge
-          kind={provenanceOf(origin, view.source)}
-          detail={view.source === "groq" ? view.model : undefined}
-        />
+        {provenancesOf(origin, view.source).map((kind) => (
+          <Badge
+            key={kind}
+            kind={kind}
+            detail={kind === "real" ? view.model : undefined}
+          />
+        ))}
       </div>
     </aside>
   );

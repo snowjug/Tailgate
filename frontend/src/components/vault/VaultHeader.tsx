@@ -20,6 +20,8 @@ interface Props {
   data: VaultData | null;
   bank: string | null;
   provenance: "live" | "recorded" | null;
+  // Who played the agents in a recording: its badge says so beside "Recorded".
+  source: "scripted" | "groq" | null;
   refreshing: boolean;
   mode: SceneMode;
   onMode: (mode: SceneMode) => void;
@@ -33,6 +35,7 @@ export function VaultHeader({
   data,
   bank,
   provenance,
+  source,
   refreshing,
   mode,
   onMode,
@@ -51,7 +54,11 @@ export function VaultHeader({
           <p className="v-bankline">
             {bank && <code>{bank}</code>}
             {provenance && <ProvenanceBadge kind={provenance} />}
-            {provenance === "recorded" && <ProvenanceBadge kind="agents" />}
+            {provenance === "recorded" && (
+              <ProvenanceBadge
+                kind={source === "groq" ? "real-model" : "agents"}
+              />
+            )}
             {data?.fetchedMs != null && (
               <button
                 type="button"

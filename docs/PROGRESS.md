@@ -406,6 +406,17 @@ quota-bound and takes the longest), then the UI, then the product features, then
   removed (searched in the sources, the specs and the scripts first). Copy budget, counted as the words visible inside the first
   1280 x 720 screen of the finished recorded story with the shell included: Studio 134, Arena scene 68 (Inspect 207), Battle Room 328,
   Vault 120, Lab 97; the owner's counts for the Arena and Battle Room were 67 and 338, so the method agrees with theirs.
+- 2026-12-17, **groundwork for a recorded run of the real model** (the brief allows one, about 14 requests, saved as "real model, single
+  run, not a benchmark" and offered beside the scripted recording). Nothing is recorded yet: it waits for benchmark v2 to finish, because
+  it would spend the 15-request reserve that the pacer keeps for the owner's live demo. `python -m tailgate.story --provider groq --out
+  results/story-real` records the same two-chapter story with a real model (no Swarm, to save requests), real Hindsight memory and a
+  pacer that waits for the quota; it writes nothing unless both runs complete, and its note says it is one run, not a benchmark, with
+  the requests and waits it took. The app finds the recording with a glob, so it builds and offers no such button until the files are
+  committed; then the Studio gains a "Real run" pill. A recording of a real model now carries both badges, "Recorded" and "Real model"
+  (it used to be labelled "Real model" alone, which would have read as a live run), and the Vault header says "Real model" instead of
+  the "Scripted" it hard-coded for every recording. A recording that fails to load now says so instead of staying on "Loading". At
+  this commit: 306 offline Python tests (was 304), 426 unit tests (was 419), 31 browser tests, 2 static-page tests; the new guard and
+  the recording argument were each checked by breaking them.
 
 ## Running the demo
 

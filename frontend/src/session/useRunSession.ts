@@ -13,6 +13,7 @@ import { nowStatus, storyProgress } from "../lib/narrative";
 import { CHAPTER_HOLD_MS, isWaitingForModel, revealDelay } from "../lib/pacing";
 import { storyDecisions } from "../lib/scenarios";
 import { deriveRun } from "../lib/runView";
+import { loadRecording, type Recording } from "../recordings";
 import {
   emptySession,
   isFinished,
@@ -126,26 +127,38 @@ export function useRunSession() {
   // The recording is a separate chunk that only loads when someone asks for it. A run started
   // meanwhile bumps `began`, so a late recording never lands in a newer session.
   const began = useRef(0);
-  const startRecorded = useCallback((index = 0) => {
-    const mine = ++began.current;
-    dispatch({
-      type: "begin",
-      origin: "recorded",
-      story: true,
-      active: index,
-      chapters: [
-        newChapter("ecommerce", STORY_LABELS[0]),
-        newChapter("ticketing", STORY_LABELS[1]),
-      ],
-    });
-    dispatch({ type: "starting", index });
-    void import("../replay").then(({ recordedStory }) => {
-      if (began.current !== mine) return;
-      recordedStory().forEach((record, position) =>
-        dispatch({ type: "attach", index: position, record }),
-      );
-    });
-  }, []);
+  const startRecorded = useCallback(
+    (index = 0, recording: Recording = "scripted") => {
+      const mine = ++began.current;
+      dispatch({
+        type: "begin",
+        origin: "recorded",
+        story: true,
+        active: index,
+        chapters: [
+          newChapter("ecommerce", STORY_LABELS[0]),
+          newChapter("ticketing", STORY_LABELS[1]),
+        ],
+      });
+      dispatch({ type: "starting", index });
+      loadRecording(recording)
+        .then((records) => {
+          if (began.current !== mine) return;
+          records.forEach((record, position) =>
+            dispatch({ type: "attach", index: position, record }),
+          );
+        })
+        .catch(() => {
+          if (began.current !== mine) return;
+          dispatch({
+            type: "notice",
+            index,
+            message: "The recording could not be loaded. Reload the page.",
+          });
+        });
+    },
+    [],
+  );
 
   const startRun = useCallback(
     (decision: Decision) => {

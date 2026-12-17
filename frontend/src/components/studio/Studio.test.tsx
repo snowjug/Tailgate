@@ -183,3 +183,39 @@ describe("Studio when the backend or the model is missing", () => {
     expect(within(glance).queryByText("Backend")).toBeNull();
   });
 });
+
+describe("Studio recordings", () => {
+  const renderWith = (onRealRecording?: () => void) =>
+    render(
+      <Studio
+        health={health(78)}
+        connection="ready"
+        busy={false}
+        onLaunch={vi.fn()}
+        onRecorded={() => undefined}
+        onRealRecording={onRealRecording}
+        onLiveStory={() => undefined}
+        onRetryConnection={() => undefined}
+      />,
+    );
+
+  it("offers no real run until one has been recorded", () => {
+    renderWith();
+    expect(screen.queryByRole("button", { name: "Real run" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Recorded demo" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers the recorded real run, says it is not a benchmark, and starts it", () => {
+    const onRealRecording = vi.fn();
+    renderWith(onRealRecording);
+    const button = screen.getByRole("button", { name: "Real run" });
+    expect(button).toHaveAttribute(
+      "title",
+      expect.stringMatching(/not a benchmark/),
+    );
+    fireEvent.click(button);
+    expect(onRealRecording).toHaveBeenCalledTimes(1);
+  });
+});

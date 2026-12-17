@@ -1,12 +1,14 @@
 """Record the guided story against a real Hindsight bank.
 
-The story is two runs: e-commerce stores what it learned, ticket booking recalls it. The agents are
-the labelled scripted ones, so no model request is spent; the memory is real. The two runs are
-written as JSON, with a note about what they are, to be committed and replayed as the recorded
-demo: the Memory Vault's activity strip then shows real Hindsight calls with their measured
-latencies. A disposable bank is created for the story and deleted afterwards.
+The story is two runs: e-commerce stores what it learned, ticket booking recalls it. By default the
+agents are the labelled scripted ones, so no model request is spent; with `--provider groq` a real
+model plays Strategist and Nemesis and the run spends free-tier requests. The memory is real either
+way. The two runs are written as JSON, with a note about what they are, to be committed and replayed
+as a recorded demo: the Memory Vault's activity strip then shows real Hindsight calls with their
+measured latencies. A disposable bank is created for the story and deleted afterwards.
 
     python -m tailgate.story --out results/story
+    python -m tailgate.story --provider groq --out results/story-real
 """
 
 import argparse
@@ -17,11 +19,15 @@ from collections.abc import Callable
 from pathlib import Path
 
 from tailgate.config import Settings
+from tailgate.llm.base import LLM
+from tailgate.llm.groq import GroqLLM
+from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.models import Decision, Run, timestamp
 from tailgate.orchestrator import Orchestrator
+from tailgate.protocol import PROTOCOLS
 
 # The same decisions the Studio sends for its guided story (frontend/src/lib/scenarios.ts).
 STORY: tuple[Decision, ...] = (
@@ -64,6 +70,53 @@ STORY: tuple[Decision, ...] = (
 )
 
 MemoryFactory = Callable[[str, Settings], Memory]
+LLMFactory = Callable[[Decision], LLM]
+
+
+class StoryIncomplete(RuntimeError):
+    """A run did not complete, so there is no story worth saving."""
+
+
+def decisions_for(provider: str) -> list[Decision]:
+    """The decisions as the Studio sends them (a real model skips the Swarm to save requests)."""
+    if provider == "scripted":
+        return list(STORY)
+    return [
+        decision.model_copy(update={"provider": provider, "swarm": False}) for decision in STORY
+    ]
+
+
+def groq_llms(config: Settings, pacer: Pacer) -> LLMFactory:
+    def make(decision: Decision) -> LLM:
+        return GroqLLM(
+            config,
+            seed=decision.seed,
+            temperature=PROTOCOLS[decision.protocol].temperature,
+            pacer=pacer,
+        )
+
+    return make
+
+
+def agents_line(runs: list[Run], pacer: Pacer | None) -> str:
+    if runs[0].source == "scripted":
+        return (
+            "The agents are the labelled scripted ones (`source: scripted`): "
+            "no model request was spent."
+        )
+    models = sorted(
+        {str(event.data["model"]) for run in runs for event in run.events if "model" in event.data}
+    )
+    spent = (
+        f"{pacer.requests} requests, {round(pacer.waited)} s waited for the free-tier limits"
+        if pacer
+        else "free-tier requests"
+    )
+    return (
+        f"The agents are a real language model (`{', '.join(models) or runs[0].model}` through "
+        f"Groq): {spent}. It is one run, not a benchmark: it says nothing about whether memory "
+        "helps."
+    )
 
 
 def record_story(
@@ -71,21 +124,31 @@ def record_story(
     out: Path,
     bank: str,
     memory_factory: MemoryFactory = HindsightMemory,
+    provider: str = "scripted",
+    llm_factory: LLMFactory | None = None,
+    pacer: Pacer | None = None,
 ) -> list[Run]:
     """Run the story on `bank`, write the records and a note into `out`, return the runs."""
+    make_llm = llm_factory or (lambda decision: ScriptedLLM())
     memory = memory_factory(bank, config)
     if isinstance(memory, HindsightMemory):
         memory.create_bank()
     runs: list[Run] = []
     try:
-        for decision in STORY:
-            llm = ScriptedLLM()
-            run = Run(request=decision, source=llm.source, model=llm.model)
-            runs.append(Orchestrator(llm, memory).run(decision, run))
+        for decision in decisions_for(provider):
+            llm = make_llm(decision)
+            try:
+                run = Run(request=decision, source=llm.source, model=llm.model)
+                runs.append(Orchestrator(llm, memory).run(decision, run))
+            finally:
+                llm.close()
     finally:
         if isinstance(memory, HindsightMemory):
             memory.delete_bank()
         memory.close()
+    unfinished = [f"{run.request.domain} {run.status}" for run in runs if run.status != "completed"]
+    if unfinished:
+        raise StoryIncomplete(f"not saved: {', '.join(unfinished)}")
     out.mkdir(parents=True, exist_ok=True)
     for run in runs:
         (out / f"{run.request.domain}.json").write_text(
@@ -103,15 +166,23 @@ def record_story(
         if calls
         else "The memory was an in-process scripted fixture, not Hindsight."
     )
+    errors = [error for run in runs for error in run.errors]
+    errors_line = (
+        f"* {len(errors)} step errors are kept in the records exactly as they happened.\n"
+        if errors
+        else ""
+    )
+    label = "recorded demo" if provider == "scripted" else "recorded real-model run"
     (out / "NOTE.md").write_text(
         "# Recorded story\n\n"
-        f"Recorded {timestamp()} by `python -m tailgate.story`.\n\n"
-        "* The agents are the labelled scripted ones (`source: scripted`): "
-        "no model request was spent.\n"
+        f"Recorded {timestamp()} by `python -m tailgate.story"
+        f"{'' if provider == 'scripted' else f' --provider {provider}'}`.\n\n"
+        f"* {agents_line(runs, pacer)}\n"
         f"* {memory_line}\n"
         "* The Verifier is the real deterministic Verifier; every lesson was stored only after "
         "it executed the failure.\n"
-        "* The app replays these two files as its recorded demo.\n"
+        f"{errors_line}"
+        f"* The app replays these two files as its {label}.\n"
     )
     return runs
 
@@ -119,6 +190,12 @@ def record_story(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="folder for the two records")
+    parser.add_argument(
+        "--provider",
+        choices=["scripted", "groq"],
+        default="scripted",
+        help="who plays Strategist and Nemesis; groq spends free-tier requests",
+    )
     parser.add_argument(
         "--bank",
         help="a disposable bank (must start with tg-test-); default: a fresh one",
@@ -130,11 +207,34 @@ def main(argv: list[str] | None = None) -> int:
             "HINDSIGHT_API_KEY is not set; the story needs a real Hindsight bank.", file=sys.stderr
         )
         return 2
+    if args.provider == "groq" and not config.groq_api_key.get_secret_value():
+        print("GROQ_API_KEY is not set; a real-model story needs it.", file=sys.stderr)
+        return 2
     bank = args.bank or f"tg-test-story-{secrets.token_hex(4)}"
     if not bank.startswith("tg-test-"):
         print("The story only runs on a disposable bank (tg-test-...).", file=sys.stderr)
         return 2
-    runs = record_story(config, args.out, bank)
+    pacer: Pacer | None = None
+    llm_factory: LLMFactory | None = None
+    if args.provider == "groq":
+        pacer = Pacer(
+            state_path=config.runs_dir / "groq-quota.json",
+            announce=lambda message: print(message, flush=True),
+        )
+        llm_factory = groq_llms(config, pacer)
+
+    try:
+        runs = record_story(
+            config,
+            args.out,
+            bank,
+            provider=args.provider,
+            llm_factory=llm_factory,
+            pacer=pacer,
+        )
+    except StoryIncomplete as exc:
+        print(exc, file=sys.stderr)
+        return 1
     for run in runs:
         calls = [e.data for e in run.events if e.kind == "memory_op"]
         total = sum(float(call.get("latency_ms") or 0) for call in calls)

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { StepId } from "../../lib/narrative";
-import { provenanceOf } from "../../lib/provenance";
+import { provenancesOf } from "../../lib/provenance";
 import type { RunSession } from "../../session/useRunSession";
 import { Badge } from "../Badge";
 import { worldIcons } from "./glyphs";
@@ -59,12 +59,14 @@ export function ArenaHead({
             );
           })}
         </div>
-        {view && (
-          <Badge
-            kind={provenanceOf(session.origin ?? "live", view.source)}
-            detail={view.source === "groq" ? view.model : undefined}
-          />
-        )}
+        {view &&
+          provenancesOf(session.origin ?? "live", view.source).map((kind) => (
+            <Badge
+              key={kind}
+              kind={kind}
+              detail={kind === "real" ? view.model : undefined}
+            />
+          ))}
       </div>
       <ol className="rail" aria-label="Story progress">
         {steps.map((step) => {

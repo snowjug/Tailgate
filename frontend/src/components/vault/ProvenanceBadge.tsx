@@ -40,7 +40,7 @@ const META: Record<Provenance, Meta> = {
   "real-model": {
     icon: BrainCircuit,
     text: "Real model",
-    hint: "Answered by the real model",
+    hint: "A real model played the agents, in a recorded run. Each memory call is labelled on its own",
   },
 };
 

@@ -3,14 +3,24 @@
 import json
 from pathlib import Path
 
+import pytest
 from pydantic import SecretStr
 
 from tailgate import story
 from tailgate.config import Settings
+from tailgate.llm.base import StepError
+from tailgate.llm.pacer import Pacer
+from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.scripted import ScriptedMemory
-from tailgate.story import STORY, record_story
+from tailgate.story import STORY, StoryIncomplete, record_story
+from tests.groq_mock import FakeClock, MockGroq, groq
 
 SCENARIOS = Path("frontend/src/lib/scenarios.ts")
+
+
+class BrokenLLM(ScriptedLLM):
+    def complete(self, messages, json_schema=None):
+        raise StepError("the provider is down")
 
 
 def test_the_story_decisions_are_the_ones_the_studio_sends():
@@ -60,6 +70,42 @@ def test_the_files_are_the_records_plus_an_honest_note(tmp_path):
     assert "Hindsight calls" not in note
 
 
+def test_a_real_model_story_is_one_labelled_run_and_says_it_is_not_a_benchmark(tmp_path):
+    clock = FakeClock()
+    pacer = Pacer(clock=clock.time, sleep=clock.sleep)
+    runs = record_story(
+        Settings(_env_file=None),
+        tmp_path,
+        "tg-test-story-unit",
+        lambda bank, config: ScriptedMemory(),
+        provider="groq",
+        llm_factory=lambda decision: groq(MockGroq(), clock, pacer=pacer),
+        pacer=pacer,
+    )
+    assert [run.source for run in runs] == ["groq", "groq"]
+    assert all(run.status == "completed" for run in runs)
+    assert all(run.request.provider == "groq" and not run.request.swarm for run in runs)
+    assert pacer.requests > 0
+    note = (tmp_path / "NOTE.md").read_text()
+    assert "--provider groq" in note and "real language model" in note
+    assert f"{pacer.requests} requests" in note
+    assert "one run, not a benchmark" in note and "recorded real-model run" in note
+    assert "no model request was spent" not in note and "scripted ones" not in note
+
+
+def test_a_story_that_does_not_complete_is_not_saved(tmp_path):
+    out = tmp_path / "out"
+    with pytest.raises(StoryIncomplete, match="ecommerce failed"):
+        record_story(
+            Settings(_env_file=None),
+            out,
+            "tg-test-story-unit",
+            lambda bank, config: ScriptedMemory(),
+            llm_factory=lambda decision: BrokenLLM(),
+        )
+    assert not out.exists()
+
+
 def test_the_command_refuses_without_a_key_and_on_a_bank_that_is_not_disposable(
     tmp_path, monkeypatch, capsys
 ):
@@ -71,4 +117,9 @@ def test_the_command_refuses_without_a_key_and_on_a_bank_that_is_not_disposable(
     monkeypatch.setattr(story, "Settings", lambda: keyed)
     assert story.main(["--out", str(tmp_path / "b"), "--bank", "tailgate"]) == 2
     assert "disposable" in capsys.readouterr().err
+    no_groq = Settings(_env_file=None, hindsight_api_key=SecretStr("k"), groq_api_key=SecretStr(""))
+    monkeypatch.setattr(story, "Settings", lambda: no_groq)
+    assert story.main(["--out", str(tmp_path / "c"), "--provider", "groq"]) == 2
+    assert "GROQ_API_KEY" in capsys.readouterr().err
     assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
+    assert not (tmp_path / "c").exists()

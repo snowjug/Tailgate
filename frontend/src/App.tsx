@@ -24,7 +24,8 @@ import { api } from "./api";
 import { ArenaScreen, type ArenaMode } from "./components/ArenaScreen";
 import { Ambient } from "./components/Ambient";
 import { Badge } from "./components/Badge";
-import { provenanceOf } from "./lib/provenance";
+import { provenancesOf } from "./lib/provenance";
+import { hasRealRecording } from "./recordings";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
 import { RunProblems } from "./components/RunProblems";
@@ -153,6 +154,10 @@ export default function App() {
     run.startRecorded();
     navigate("arena");
   }
+  function realRecorded() {
+    run.startRecorded(0, "real");
+    navigate("arena");
+  }
   function liveStory() {
     run.startLiveStory();
     navigate("arena");
@@ -267,11 +272,15 @@ export default function App() {
           </div>
           <div className="topbar-right">
             {view ? (
-              screen !== "arena" && (
-                <Badge
-                  kind={provenanceOf(session.origin ?? "live", view.source)}
-                  detail={view.source === "groq" ? view.model : undefined}
-                />
+              screen !== "arena" &&
+              provenancesOf(session.origin ?? "live", view.source).map(
+                (kind) => (
+                  <Badge
+                    key={kind}
+                    kind={kind}
+                    detail={kind === "real" ? view.model : undefined}
+                  />
+                ),
               )
             ) : (
               <span className="sandbox-tag">
@@ -334,6 +343,7 @@ export default function App() {
                 busy={busy}
                 onLaunch={launch}
                 onRecorded={recorded}
+                onRealRecording={hasRealRecording ? realRecorded : undefined}
                 onLiveStory={liveStory}
                 onRetryConnection={checkHealth}
               />

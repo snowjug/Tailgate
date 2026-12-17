@@ -34,6 +34,8 @@ interface Props {
   busy: boolean;
   onLaunch: (decision: Decision) => void;
   onRecorded: () => void;
+  // Offered only when a run of the real model has been recorded and committed.
+  onRealRecording?: () => void;
   onLiveStory: () => void;
   onRetryConnection: () => void;
 }
@@ -52,6 +54,7 @@ export function Studio({
   busy,
   onLaunch,
   onRecorded,
+  onRealRecording,
   onLiveStory,
   onRetryConnection,
 }: Props) {
@@ -295,6 +298,16 @@ export function Studio({
             <Clapperboard size={16} aria-hidden="true" />
             Recorded demo
           </button>
+          {onRealRecording && (
+            <button
+              className="pill"
+              onClick={onRealRecording}
+              title="A recorded run of the real model with real Hindsight memory. One run, not a benchmark."
+            >
+              <BrainCircuit size={16} aria-hidden="true" />
+              Real run
+            </button>
+          )}
           <button
             className="pill"
             onClick={onLiveStory}

@@ -256,6 +256,7 @@ export function Vault({
         provenance={
           replay ? "recorded" : state.phase === "ready" ? "live" : null
         }
+        source={view?.source ?? null}
         refreshing={state.phase === "ready" && state.refreshing}
         mode={mode}
         onMode={setMode}
