@@ -194,6 +194,7 @@ function Report({ view }: { view: RunView }) {
     <aside
       className="panel report-panel"
       aria-label="Decision intelligence report"
+      tabIndex={0}
     >
       <span className="eyebrow">Decision intelligence report</span>
       <h2>

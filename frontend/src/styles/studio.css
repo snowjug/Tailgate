@@ -868,6 +868,21 @@
   .options {
     grid-template-columns: minmax(0, 1fr);
   }
+  .deck {
+    padding: var(--space-4);
+  }
+  .deck-controls {
+    min-width: 0;
+  }
+  .segmented {
+    max-width: 100%;
+  }
+  .segmented label {
+    padding: 0 var(--space-3);
+  }
+  .segmented small {
+    display: none;
+  }
   input,
   select,
   textarea {

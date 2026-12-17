@@ -161,6 +161,7 @@ export function Hud({
 
       <div
         className="round-pips"
+        role="img"
         aria-label={`Round ${scene.round} of ${scene.rounds}`}
         hidden={scene.phase === "completed"}
       >
