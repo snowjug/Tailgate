@@ -42,7 +42,9 @@ describe("Arena inspector", () => {
     ).toBeVisible();
 
     fireEvent.click(
-      screen.getByRole("button", { name: /Test TK-PAY-AFTER-EXPIRY\. Fixed/ }),
+      screen.getByRole("button", {
+        name: /Round 1\s*TK-PAY-AFTER-EXPIRY\s*Fixed/,
+      }),
     );
     expect(
       within(inspector).getByRole("heading", { name: "TK-PAY-AFTER-EXPIRY" }),

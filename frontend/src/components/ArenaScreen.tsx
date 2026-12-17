@@ -1,7 +1,13 @@
-import { GitBranch, ScanSearch } from "lucide-react";
+import { GitBranch, Loader, ScanSearch } from "lucide-react";
+import { lazy, Suspense } from "react";
 import type { RunSession } from "../session/useRunSession";
-import { Arena } from "./Arena";
+import { ArenaHead } from "./hero/ArenaHead";
 import { ArenaHero } from "./hero/ArenaHero";
+
+// The graph and its layout code load only when someone inspects a run.
+const Arena = lazy(() =>
+  import("./Arena").then((module) => ({ default: module.Arena })),
+);
 
 export type ArenaMode = "scene" | "inspect";
 
@@ -40,15 +46,29 @@ export function ArenaScreen({
       </button>
     </div>
   );
+  const head = <ArenaHead run={run} extra={switcher} />;
   return (
     <div className="arena-screen">
       {mode === "scene" && !blocked ? (
-        <ArenaHero run={run} extra={switcher} />
+        <ArenaHero run={run} head={head} />
       ) : (
-        <>
-          {!blocked && <div className="inspect-bar">{switcher}</div>}
-          <Arena run={run} onStudio={onStudio} onBattle={onBattle} />
-        </>
+        <div className="arena-hero">
+          {!blocked && head}
+          <Suspense
+            fallback={
+              <div className="panel inspect-loading" aria-busy="true">
+                <Loader size={20} className="spin" aria-hidden="true" />
+              </div>
+            }
+          >
+            <Arena
+              run={run}
+              onStudio={onStudio}
+              onBattle={onBattle}
+              embedded={!blocked}
+            />
+          </Suspense>
+        </div>
       )}
     </div>
   );

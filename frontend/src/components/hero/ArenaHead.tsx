@@ -1,0 +1,88 @@
+import {
+  BookOpen,
+  Repeat2,
+  ScanLine,
+  ShieldCheck,
+  Swords,
+  Target,
+  type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import type { StepId } from "../../lib/narrative";
+import { provenanceOf } from "../../lib/provenance";
+import type { RunSession } from "../../session/useRunSession";
+import { Badge } from "../Badge";
+import { worldIcons } from "./glyphs";
+
+const STEP_ICON: Record<StepId, LucideIcon> = {
+  decision: Target,
+  attack: Swords,
+  proof: ScanLine,
+  fix: ShieldCheck,
+  lesson: BookOpen,
+  reuse: Repeat2,
+};
+
+// The Arena's header, shared by the scene and the graph: the story's worlds, how the run is
+// labelled, how far the story has come, and the switch between the two views.
+export function ArenaHead({
+  run,
+  extra,
+}: {
+  run: RunSession;
+  extra?: ReactNode;
+}) {
+  const { view, session, steps } = run;
+  return (
+    <header className="hero-head">
+      <div className="head-left">
+        <div className="chapters" role="group" aria-label="Story chapters">
+          {session.chapters.map((entry, index) => {
+            const domain =
+              entry.record?.request.domain ??
+              entry.decision?.domain ??
+              "ecommerce";
+            const [Icon] = worldIcons(domain);
+            return (
+              <button
+                key={entry.key}
+                className="chapter-chip"
+                aria-pressed={session.active === index}
+                aria-label={entry.label}
+                title={entry.label}
+                disabled={!entry.record && !entry.starting}
+                onClick={() => run.select(index)}
+              >
+                <Icon size={18} aria-hidden="true" />
+                <span>{entry.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {view && (
+          <Badge
+            kind={provenanceOf(session.origin ?? "live", view.source)}
+            detail={view.source === "groq" ? view.model : undefined}
+          />
+        )}
+      </div>
+      <ol className="rail" aria-label="Story progress">
+        {steps.map((step) => {
+          const Icon = STEP_ICON[step.id];
+          return (
+            <li
+              key={step.id}
+              data-state={step.state}
+              data-current={step.current}
+              title={`${step.label}${step.caption ? `: ${step.caption}` : ""}`}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span className="sr-only">{step.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {extra}
+    </header>
+  );
+}

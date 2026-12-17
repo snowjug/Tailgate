@@ -1,37 +1,14 @@
-import {
-  BookOpen,
-  Loader,
-  Play,
-  Repeat2,
-  ScanLine,
-  ShieldCheck,
-  Swords,
-  Target,
-  type LucideIcon,
-} from "lucide-react";
+import { Loader, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { resultsOf } from "../../lib/events";
 import { sceneOf } from "../../lib/scene";
-import type { StepId } from "../../lib/narrative";
 import { useMediaQuery } from "../../session/useMediaQuery";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
 import type { RunSession } from "../../session/useRunSession";
-import { Badge } from "../Badge";
-import { provenanceOf } from "../../lib/provenance";
 import { Controls } from "./Controls";
 import { TALL, WIDE } from "./geometry";
-import { worldIcons } from "./glyphs";
 import { Hud } from "./Hud";
 import { Scene } from "./Scene";
-
-const STEP_ICON: Record<StepId, LucideIcon> = {
-  decision: Target,
-  attack: Swords,
-  proof: ScanLine,
-  fix: ShieldCheck,
-  lesson: BookOpen,
-  reuse: Repeat2,
-};
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
@@ -42,14 +19,8 @@ const isEditable = (target: EventTarget | null) =>
 // The shield gains a layer per revision, a beam is an attack that was chosen, a crack a failure
 // that was proved, a shard a lesson that was stored or reused. Nothing here is decoration of a
 // result that did not happen; the ambient background is the only decoration.
-export function ArenaHero({
-  run,
-  extra,
-}: {
-  run: RunSession;
-  extra?: ReactNode;
-}) {
-  const { view, session, chapter, steps, status } = run;
+export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
+  const { view, session, chapter, status } = run;
   const reduced = usePrefersReducedMotion();
   const narrow = useMediaQuery("(max-width: 920px)");
   const layout = narrow ? TALL : WIDE;
@@ -147,56 +118,7 @@ export function ArenaHero({
       aria-label="Simulation scene"
       data-testid="arena-hero"
     >
-      <header className="hero-head">
-        <div className="head-left">
-          <div className="chapters" role="group" aria-label="Story chapters">
-            {session.chapters.map((entry, index) => {
-              const domain =
-                entry.record?.request.domain ??
-                entry.decision?.domain ??
-                "ecommerce";
-              const [Icon] = worldIcons(domain);
-              return (
-                <button
-                  key={entry.key}
-                  className="chapter-chip"
-                  aria-pressed={session.active === index}
-                  aria-label={entry.label}
-                  title={entry.label}
-                  disabled={!entry.record && !entry.starting}
-                  onClick={() => run.select(index)}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{entry.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          {view && (
-            <Badge
-              kind={provenanceOf(session.origin ?? "live", view.source)}
-              detail={view.source === "groq" ? view.model : undefined}
-            />
-          )}
-        </div>
-        <ol className="rail" aria-label="Story progress">
-          {steps.map((step) => {
-            const Icon = STEP_ICON[step.id];
-            return (
-              <li
-                key={step.id}
-                data-state={step.state}
-                data-current={step.current}
-                title={`${step.label}${step.caption ? `: ${step.caption}` : ""}`}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span className="sr-only">{step.label}</span>
-              </li>
-            );
-          })}
-        </ol>
-        {extra}
-      </header>
+      {head}
 
       <div
         className="stage"

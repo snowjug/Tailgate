@@ -9,7 +9,9 @@ export const DURATION = {
   scene: 900,
 } as const;
 
-// Anime.js 4 easing strings.
+// The curves behind --ease-* in styles/tokens.css, as strings. Anime.js 4.5 no longer parses
+// "cubicBezier(...)" strings (it warns and goes linear), so animations import the ready-made
+// easing functions from ./easing instead of these strings.
 export const EASE = {
   out: "cubicBezier(.16, 1, .3, 1)",
   inOut: "cubicBezier(.65, 0, .35, 1)",

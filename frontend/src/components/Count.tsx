@@ -1,6 +1,7 @@
 import { animate } from "animejs";
 import { useEffect, useRef, useState } from "react";
-import { DURATION, EASE } from "../motion/tokens";
+import { easing } from "../motion/easing";
+import { DURATION } from "../motion/tokens";
 import { usePrefersReducedMotion } from "../session/usePrefersReducedMotion";
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
@@ -33,7 +34,7 @@ export function Count({
     const run = animate(state, {
       n: value,
       duration: DURATION.slow,
-      ease: EASE.out,
+      ease: easing.out,
       onUpdate: () => {
         shown.current = state.n;
         node.textContent = format(state.n);

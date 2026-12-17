@@ -121,9 +121,7 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   ).toBeVisible();
 
   // Mouse: a click on a graph node opens it, a second click closes it again.
-  const node = page.getByRole("button", {
-    name: /^Test TK-PAY-AFTER-EXPIRY\./,
-  });
+  const node = page.locator("#node-test-1-TK-PAY-AFTER-EXPIRY");
   await node.click();
   await expect(
     inspector.getByRole("heading", { name: "TK-PAY-AFTER-EXPIRY" }),
@@ -222,9 +220,7 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
   await expect(page.getByTestId("arena-stage")).toBeVisible();
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(page.locator(".react-flow")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /^Test TK-PAY-AFTER-EXPIRY\./ }),
-  ).toBeVisible();
+  await expect(page.locator("#node-test-1-TK-PAY-AFTER-EXPIRY")).toBeVisible();
   expect(await fits(), "inspect").toBe(true);
 });
 

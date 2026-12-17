@@ -291,7 +291,7 @@ export default function App() {
           </div>
           <div className="topbar-right">
             {view ? (
-              !immersive && (
+              screen !== "arena" && (
                 <Badge
                   kind={provenanceOf(session.origin ?? "live", view.source)}
                   detail={view.source === "groq" ? view.model : undefined}

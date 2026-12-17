@@ -49,7 +49,7 @@ describe("graph cards", () => {
   it("prints a failed test as its band, id, verdict word and clause, and opens on click", () => {
     const onSelect = list(6);
     const card = screen.getByRole("button", {
-      name: /^Test TK-PAY-AFTER-EXPIRY\. Failed/,
+      name: /Round 1\s*TK-PAY-AFTER-EXPIRY\s*Failed/,
     });
     expect(card).toHaveTextContent("Round 1");
     expect(card).toHaveTextContent("TK-PAY-AFTER-EXPIRY");
@@ -61,7 +61,7 @@ describe("graph cards", () => {
 
   it("prints a plan with every protection it added and one state word", () => {
     list(ticketing.events.length);
-    const plan = screen.getByRole("button", { name: /^Plan Plan v2\./ });
+    const plan = screen.getByRole("button", { name: /^Plan v2/ });
     expect(plan).toHaveTextContent("Verified");
     for (const added of [
       "atomic seat updates",
@@ -75,11 +75,11 @@ describe("graph cards", () => {
   it("marks the Historian's cards: recalled lessons with their origin, stored lessons by test", () => {
     list(ticketing.events.length);
     const memory = screen.getByRole("button", {
-      name: /^Memory Recalled lessons/,
+      name: /^Recalled lessons/,
     });
     expect(memory).toHaveTextContent("E-commerce");
     const stored = screen.getAllByRole("button", {
-      name: /^Lesson Lesson stored/,
+      name: /^Lesson stored/,
     });
     expect(stored).toHaveLength(4);
     expect(stored[0]).toHaveTextContent("Ticket booking");

@@ -99,9 +99,8 @@ for (const width of [1280, 360]) {
     expect(await fits(page), "Arena scene fits").toBe(true);
 
     await page.getByRole("button", { name: "Inspect", exact: true }).click();
-    // The graph's node buttons still carry labels that do not start with their visible text; the
-    // rebuilt Inspect view fixes that and removes this single exclusion.
-    await audit(page, "Arena inspect", ["label-content-name-mismatch"]);
+    await expect(page.getByTestId("arena-inspect")).toBeVisible();
+    await audit(page, "Arena inspect");
     expect(await fits(page), "Arena inspect fits").toBe(true);
 
     for (const name of SCREENS.slice(2)) {

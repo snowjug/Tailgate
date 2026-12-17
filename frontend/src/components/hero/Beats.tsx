@@ -1,6 +1,7 @@
 import { animate } from "animejs";
 import { useEffect, useRef } from "react";
-import { DURATION, EASE } from "../../motion/tokens";
+import { easing } from "../../motion/easing";
+import { DURATION } from "../../motion/tokens";
 import { GLYPH_ICON, STRATEGIST_ICON } from "./glyphs";
 import {
   curve,
@@ -25,7 +26,7 @@ function at(points: Point[], t: number): Point {
 function useFlight(
   group: React.RefObject<SVGGElement | null>,
   points: Point[],
-  options: { duration: number; delay?: number; ease?: string; fade?: boolean },
+  options: { duration: number; delay?: number; fade?: boolean },
 ) {
   useEffect(() => {
     const node = group.current;
@@ -38,7 +39,7 @@ function useFlight(
       t: 1,
       duration: options.duration,
       delay: options.delay ?? 0,
-      ease: options.ease ?? EASE.inOut,
+      ease: easing.inOut,
       onBegin: () => {
         node.style.opacity = "1";
       },
@@ -127,7 +128,7 @@ function Beam({
       t: 1,
       duration,
       delay,
-      ease: EASE.inOut,
+      ease: easing.inOut,
       onBegin: () => {
         node.style.opacity = "1";
         line.style.opacity = "1";
@@ -243,7 +244,7 @@ export function SnapShield({ layout, k }: { layout: Layout; k: number }) {
   const group = useRef<SVGGElement>(null);
   const to = edgeToward(layout.shield, layout.strategist, layout.baseRadius);
   const from = edgeToward(layout.strategist, layout.shield, layout.coreRadius);
-  useFlight(group, [from, to], { duration: 420 * k, ease: EASE.inOut });
+  useFlight(group, [from, to], { duration: 420 * k });
   const Icon = STRATEGIST_ICON;
   return (
     <g ref={group} className="snap" style={{ opacity: 0 }}>

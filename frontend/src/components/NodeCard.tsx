@@ -183,7 +183,6 @@ export function NodeCard({ node, selected, enter, live, onSelect }: CardProps) {
       className={className}
       ref={setCard}
       aria-pressed={selected}
-      aria-label={describeNode(node)}
       onClick={() => onSelect(node.id)}
     >
       {content}
