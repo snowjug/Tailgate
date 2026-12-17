@@ -143,8 +143,17 @@ class Pacer:
                 wait = max(wait, quota.tokens_reset_at - now)
         return wait
 
-    def acquire(self, tokens: int) -> None:
-        """Block until a request of about `tokens` fits inside both budgets."""
+    def pending_wait(self, tokens: int = 1) -> float:
+        """How long the next request of about `tokens` would have to wait right now."""
+        with self.lock:
+            self.merge_shared()
+            return self.wait_needed(tokens, self.clock())
+
+    def acquire(self, tokens: int, on_wait: Callable[[float], None] | None = None) -> None:
+        """Block until a request of about `tokens` fits inside both budgets.
+
+        `on_wait` is told, before every sleep, how long this caller still has to wait.
+        """
         while True:
             with self.lock:
                 self.merge_shared()
@@ -156,9 +165,12 @@ class Pacer:
             if self.max_wait is not None and wait > self.max_wait:
                 raise QuotaExhausted(
                     f"Groq free-tier quota is used up; about {describe_wait(wait)} until the "
-                    "next request is possible"
+                    "next request is possible",
+                    wait_seconds=wait,
                 )
             chunk = min(wait, MAX_SLEEP_SECONDS)
+            if on_wait:
+                on_wait(wait)
             if self.announce:
                 remaining = self.snapshot()
                 left = f"{remaining['remaining']} of {remaining['limit']:.0f}" if remaining else "?"

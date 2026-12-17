@@ -358,6 +358,24 @@ quota-bound and takes the longest), then the UI, then the product features, then
   a block differs from what the evidence says (checked by editing a number: it fails, regenerating fixes it), and `--update-readme` of
   the benchmark tool now delegates to the same writer. 6 new tests for the writer and 3 for the CI annotation hook: 297 offline Python
   tests (was 288).
+- 2026-12-17, **a free-tier wall is a pause, not a failure** (the real path under the Groq quota). Before, a live run that hit the
+  quota recorded a clear step error instead of waiting (the old `docs/API.md` wording). Now the pacer reports every wait it sleeps through, and a wait the interactive
+  API will not sleep through (its limit is 90 s, raised from 30 s so the 60 s token window is slept through) stops the run with status
+  `interrupted` and a `paused` event: no error is recorded, the rounds already verified are saved and nothing is retained as a lesson
+  until a run completes. `POST /api/runs/{id}/resume` continues it (404 unknown, 409 not interrupted, 503 no credentials, 429 with
+  `Retry-After` while the quota still cannot serve a request); the orchestrator already replayed a partly recorded run, so finished
+  rounds are kept and the interrupted round is played again. The UI shows "Paused for the Groq free tier" as a calm note, not an
+  error, with the clock time the next request should be possible (the pause time plus the wait the pacer reported; nothing is shown
+  when no wait is known) and a Resume button for live runs only (a recording and the static page have none); a refusal is shown in
+  place, a short wait reads "Waiting 40 s for the Groq free tier", and the silence chip is suppressed while a wait is announced.
+  Tests: the orchestrator pauses at every cut point of a baseline-plan and a strategist-plan run and resumes to the same outcome as an
+  uninterrupted one; an API test drives the real `GroqLLM` and `Pacer` against a local stand-in for the Groq endpoint (pause, 429 too
+  soon, advance a fake clock, resume, completed); a browser test with a mocked backend (events cut from `results/story`) covers
+  pause, refused resume, resume, completion, and an axe scan of the note. It found that the note announced the pause a second time (the
+  status bar already does), so the note has no live-region role. Mutation-checked: removing the reconnect after a resume, the
+  `disabled` guard, clearing the pause on `resumed` and the wait branch each fails exactly the test written for it. Not exercised
+  against the real Groq API (the 15-request reserve belongs to benchmark v2); only the stand-in server covers that path. At this
+  commit: ruff clean, 304 offline Python tests (was 297), 419 unit tests (was 402), 30 browser tests (was 29), 2 static-page tests.
 
 ## Running the demo
 

@@ -31,6 +31,18 @@ class ProviderError(Exception):
 class QuotaExhausted(ProviderError):
     """The quota needs longer to refill than this caller is willing to wait."""
 
+    def __init__(self, message: str, wait_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.wait_seconds = wait_seconds
+
+
+class QuotaPaused(StepError):
+    """A live run stops here with its progress saved; it resumes once the quota has refilled."""
+
+    def __init__(self, message: str, wait_seconds: float | None = None) -> None:
+        super().__init__(message)
+        self.wait_seconds = wait_seconds
+
 
 class ModelUnavailable(ProviderError):
     """The key cannot use this model (for example `model_not_found`); skip it."""
@@ -116,7 +128,7 @@ def ask[T: BaseModel](
                 detail = str(exc)
             except QuotaExhausted as exc:
                 errors.append(f"{provider.model}: {role} {exc}")
-                raise StepError("; ".join(errors)) from None
+                raise QuotaPaused("; ".join(errors), exc.wait_seconds) from None
             except ProviderError as exc:
                 errors.append(f"{provider.model}: {role} provider request failed ({exc})")
                 break

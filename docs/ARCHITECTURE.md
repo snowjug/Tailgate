@@ -27,7 +27,9 @@ flowchart LR
 
 - `Decision`, role JSON, `TestResult`, `Run`, and `VerifiedExperience` use pydantic.
   The Groq client classifies failures: transient errors back off (honouring `Retry-After`),
-  rate limits are waited out by the pacer, invalid or schema-violating JSON gets up to two
+  rate limits are waited out by the pacer (the interactive API sleeps through a short wait and shows it
+  as a `waiting` event; a wait it will not sleep through pauses the run, `interrupted` with a `paused`
+  event, and the run resumes from its saved record), invalid or schema-violating JSON gets up to two
   repair prompts, then the next model of the configurable fallback chain is tried (a model
   answering `model_not_found` is skipped for good), and only then is the failed step recorded
   with no response bodies or keys. Deterministic normalisers (id spelling, test budget) fix
@@ -76,7 +78,8 @@ flowchart LR
 SQLite connections are per operation and use WAL; mutable state is scoped to an
 application, run or provider instance. This MVP runs one API worker. Startup marks
 queued/running work interrupted rather than pretending it can resume an in-flight
-model call. SSE can reconnect or replay independently of the original worker.
+model call; `POST /api/runs/{id}/resume` continues such a run from its saved record: finished rounds are
+kept and the interrupted round is played again. SSE can reconnect or replay independently of the original worker.
 The demo API is not authenticated: use it locally, not as a public service.
 
 ## DevOps domain

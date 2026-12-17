@@ -52,6 +52,47 @@ export function withResume(record: RunRecord, roundsDone: number): RunRecord {
   return { ...record, events: renumber(events) };
 }
 
+// A live run the free tier stopped after `roundsDone` rounds: interrupted, and saved.
+export function withPause(
+  record: RunRecord,
+  roundsDone: number,
+  waitSeconds: number | null = 3600,
+): RunRecord {
+  const cut = record.events.findIndex(
+    (item) => item.kind === "attack" && item.data.round === roundsDone + 1,
+  );
+  const paused = event("paused", {
+    reason: "quota",
+    wait_seconds: waitSeconds,
+    message: "Groq daily request limit reached.",
+    rounds_done: roundsDone,
+  });
+  return {
+    ...record,
+    status: "interrupted",
+    rounds: record.rounds.slice(0, roundsDone),
+    final_strategy: null,
+    final_regression: [],
+    report: {},
+    events: renumber([...record.events.slice(0, cut), paused]),
+  };
+}
+
+// The run sleeps `seconds` for the free tier right after the event at `index`.
+export function withWait(
+  record: RunRecord,
+  index: number,
+  seconds: number,
+): RunRecord {
+  const events = [...record.events];
+  events.splice(
+    index + 1,
+    0,
+    event("waiting", { seconds, reason: "Groq free-tier limits" }),
+  );
+  return { ...record, events: renumber(events) };
+}
+
 export function withNotes(record: RunRecord, notes: string[]): RunRecord {
   return {
     ...record,

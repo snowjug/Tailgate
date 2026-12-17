@@ -3,6 +3,7 @@ import json
 import pytest
 
 from tailgate.agents.historian import Historian
+from tailgate.llm.base import QuotaExhausted
 from tailgate.llm.scripted import SCRIPTED_FIXES, ScriptedLLM
 from tailgate.memory.models import MemoryOperation, VerifiedExperience
 from tailgate.memory.null import NullMemory
@@ -158,6 +159,78 @@ def outcome(run):
         run.final_strategy.countermeasures,
         [(r.test_id, r.passed) for r in run.final_regression],
     )
+
+
+class QuotaWall(Interruptible):
+    """The free tier running out after `stop_after` requests: what the pacer raises when the wait
+    would be longer than a live run will sit through."""
+
+    def complete(self, messages, json_schema=None):
+        if self.stop_after is not None and len(self.roles) >= self.stop_after:
+            raise QuotaExhausted(
+                "Groq free-tier quota is used up; about 14m24s until the next request is possible",
+                wait_seconds=864,
+            )
+        return super().complete(messages, json_schema)
+
+
+@pytest.mark.parametrize("initial_plan", ["baseline", "strategist"])
+def test_a_quota_wall_pauses_the_run_cleanly_and_it_resumes_to_the_same_outcome(initial_plan):
+    decision = Decision(
+        decision="Launch a ticket platform",
+        domain="ticketing",
+        swarm=False,
+        initial_plan=initial_plan,
+    )
+    whole = Interruptible()
+    baseline = Orchestrator(whole, NullMemory()).run(decision)
+    total = len(whole.roles)
+    for cut in range(total):
+        record = Run(request=decision, source="scripted", model="scripted")
+        paused = Orchestrator(QuotaWall(stop_after=cut), NullMemory()).run(decision, record)
+        kinds = [event.kind for event in paused.events]
+        assert paused.status == "interrupted" and kinds[-1] == "paused", cut
+        assert "completed" not in kinds and paused.completed_at is None, cut
+        wall = paused.events[-1].data
+        assert wall["reason"] == "quota" and wall["wait_seconds"] == 864, cut
+        assert wall["rounds_done"] == len(paused.rounds), cut
+        assert "free-tier quota is used up; about 14m24s" in wall["message"]
+        assert paused.errors == [], "a pause is reported by its event, never as a failure"
+        resumed = Orchestrator(Interruptible(), NullMemory()).run(decision, record)
+        assert resumed.status == "completed" and outcome(resumed) == outcome(baseline), cut
+        kinds = [event.kind for event in resumed.events]
+        assert kinds.count("paused") == 1 and kinds.count("resumed") == 1
+        assert kinds.count("completed") == 1 and kinds.count("started") == 1
+
+
+def test_a_pause_in_one_step_is_never_swallowed_as_that_steps_own_failure():
+    class FirstCallWall(ScriptedLLM):
+        def complete(self, messages, json_schema=None):
+            raise QuotaExhausted("Groq free-tier quota is used up", wait_seconds=30)
+
+    decision = Decision(decision="Launch a ticket platform", domain="ticketing", swarm=False)
+    run = Orchestrator(FirstCallWall(), NullMemory()).run(decision)
+    assert run.status == "interrupted" and run.rounds == []
+    assert [e.kind for e in run.events][-1] == "paused"
+    assert not any(e.kind == "error" for e in run.events)
+
+
+def test_free_tier_waits_become_events_and_stop_being_reported_when_the_run_ends():
+    class Waiting(ScriptedLLM):
+        on_wait = None
+
+        def complete(self, messages, json_schema=None):
+            if self.on_wait:
+                self.on_wait(12.4)
+            return super().complete(messages, json_schema)
+
+    llm = Waiting()
+    decision = Decision(decision="Launch a ticket platform", domain="ticketing", swarm=False)
+    run = Orchestrator(llm, NullMemory()).run(decision)
+    waits = [e.data for e in run.events if e.kind == "waiting"]
+    assert run.status == "completed" and waits
+    assert all(w == {"seconds": 12, "reason": "Groq free-tier limits"} for w in waits)
+    assert llm.on_wait is None, "the hook must not outlive the run that installed it"
 
 
 @pytest.mark.parametrize("initial_plan", ["baseline", "strategist"])

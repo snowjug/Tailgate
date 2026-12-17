@@ -30,6 +30,20 @@ describe("describeError", () => {
     expect(memory.title).toBe("Memory is unavailable");
   });
 
+  it("shows the backend's own wait when the free tier refuses a resume", () => {
+    const friendly = describeError(
+      new ApiError(
+        429,
+        "The Groq free tier needs about 3 h 12 min before the next request. Nothing was lost: resume then.",
+      ),
+      "run",
+    );
+    expect(friendly.title).toBe("The free tier needs a moment");
+    expect(friendly.message).toContain("3 h 12 min");
+    expect(friendly.hint).toBe("");
+    expect(friendly.offline).toBe(false);
+  });
+
   it("distinguishes an unreachable memory service from a missing benchmark", () => {
     expect(
       describeError(new ApiError(503, "Hindsight recall unavailable"), "memory")

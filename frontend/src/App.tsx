@@ -6,10 +6,8 @@ import {
   Layers,
   Loader,
   Play,
-  RefreshCw,
   ShieldCheck,
   Swords,
-  TriangleAlert,
   Wifi,
   WifiOff,
   type LucideIcon,
@@ -29,14 +27,14 @@ import { Badge } from "./components/Badge";
 import { provenanceOf } from "./lib/provenance";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
+import { RunProblems } from "./components/RunProblems";
 import { ScreenLoading } from "./components/ScreenLoading";
 import { StatusBar } from "./components/StatusBar";
 import { Studio } from "./components/studio/Studio";
-import { describeRunError } from "./lib/errors";
 import { focusStep } from "./lib/focusStep";
 import type { StepTarget } from "./lib/memoryOps";
 import { STATIC } from "./static";
-import { useRunSession, type RunSession } from "./session/useRunSession";
+import { useRunSession } from "./session/useRunSession";
 import { usePresenter } from "./session/usePresenter";
 import type { Connection, Decision, Health, Screen } from "./types";
 
@@ -84,74 +82,6 @@ const screens: ScreenInfo[] = [
     icon: FlaskConical,
   },
 ];
-
-function RunProblems({ run }: { run: RunSession }) {
-  const { view, chapter, session } = run;
-  const lost = view && chapter?.notice;
-  const stopped = view && ["failed", "interrupted"].includes(view.phase);
-  return (
-    <>
-      {lost && (
-        <div className="alert" role="alert">
-          <WifiOff size={18} aria-hidden="true" />
-          <div>
-            <strong>The connection to the backend was lost</strong>
-            <p>
-              The run is saved on the server. Reconnect to keep following it.
-            </p>
-            <div className="alert-actions">
-              <button
-                className="secondary compact"
-                onClick={() => run.reconnect(session.active)}
-              >
-                <RefreshCw size={14} aria-hidden="true" />
-                Reconnect
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {view?.errors.map((message) => {
-        const friendly = describeRunError(message);
-        return (
-          <div className="alert" role="alert" key={message}>
-            <TriangleAlert size={18} aria-hidden="true" />
-            <div>
-              <strong>{friendly.title}</strong>
-              <p>
-                {friendly.message} {friendly.hint}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-      {stopped && (
-        <div className="alert" role="alert">
-          <TriangleAlert size={18} aria-hidden="true" />
-          <div>
-            <strong>
-              {view.phase === "failed"
-                ? "The run failed before it finished"
-                : "The run was interrupted"}
-            </strong>
-            <p>
-              Evidence executed before the stop is still shown and still valid.
-              Nothing from an unfinished run is stored as a lesson.
-            </p>
-            <div className="alert-actions">
-              <button
-                className="secondary compact"
-                onClick={() => run.startRecorded()}
-              >
-                Watch the recorded demo
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("studio");
@@ -388,7 +318,14 @@ export default function App() {
           tabIndex={-1}
           className={immersive ? "immersive" : undefined}
         >
-          <RunProblems run={run} />
+          <RunProblems
+            view={view}
+            lost={Boolean(chapter?.notice)}
+            canResume={!STATIC && session.origin === "live"}
+            onReconnect={() => run.reconnect(session.active)}
+            onResume={() => run.resume(session.active)}
+            onRecorded={() => run.startRecorded()}
+          />
           <div className="screen">
             {screen === "studio" && (
               <Studio

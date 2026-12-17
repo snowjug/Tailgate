@@ -3,8 +3,11 @@ import { recordedRun } from "../testing/legacy";
 import {
   baselineRecord,
   withConvergence,
+  withPause,
   withResume,
+  withWait,
 } from "../testing/records";
+import { formatTimeOfDay } from "./format";
 import { BASELINE_NOTE, nowStatus, storyProgress } from "./narrative";
 import { deriveRun } from "./runView";
 import type { RunEvent } from "../types";
@@ -133,6 +136,7 @@ describe("nowStatus", () => {
       events: ticketing.events.slice(0, 4),
     };
     expect(nowStatus(deriveRun(interrupted, 4)).actor).toBe("problem");
+    expect(nowStatus(deriveRun(interrupted, 4)).detail).toContain("Resume");
   });
 
   it("says a recorded demo is loading, not that a decision is being sent to a backend", () => {
@@ -142,6 +146,37 @@ describe("nowStatus", () => {
     const loading = nowStatus(null, { starting: true, recorded: true });
     expect(loading.headline).toBe("Loading the recorded demo");
     expect(loading.detail).toContain("Nothing is sent to a backend");
+  });
+});
+
+describe("nowStatus when the free tier pauses or slows a live run", () => {
+  it("calls a quota pause a pause, not a problem, and says when it can go on", () => {
+    const view = deriveRun(withPause(baselineRecord("ticketing"), 1, 3600), 99);
+    const status = nowStatus(view);
+    expect(status.headline).toBe("Paused for the Groq free tier");
+    expect(status.actor).toBe("system");
+    expect(status.detail).toContain("saved");
+    expect(status.detail).toContain(
+      `from about ${formatTimeOfDay("2026-12-16T18:00:00.000Z")}`,
+    );
+  });
+
+  it("does not guess a time when the free tier gave no wait", () => {
+    const view = deriveRun(withPause(baselineRecord("ticketing"), 1, null), 99);
+    const { detail } = nowStatus(view);
+    expect(detail).toContain("Resume once the free tier has refilled");
+    expect(detail).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  it("says how long the run is sleeping for the free tier, and that it is still working", () => {
+    const record = withWait(baselineRecord("ticketing"), 2, 40);
+    const wait = record.events.findIndex((item) => item.kind === "waiting");
+    const during = nowStatus(deriveRun(record, wait + 1));
+    expect(during.headline).toBe("Waiting 40 s for the Groq free tier");
+    expect(during.working).toBe(true);
+    expect(nowStatus(deriveRun(record, wait + 2)).headline).not.toMatch(
+      /Waiting/,
+    );
   });
 });
 

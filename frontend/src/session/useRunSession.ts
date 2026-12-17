@@ -96,8 +96,10 @@ export function useRunSession() {
     );
     return () => window.clearInterval(timer);
   }, [watching]);
+  // An announced wait already says so in the headline; the silence chip is for unannounced ones.
   const modelWait =
     view !== null &&
+    view.waiting === null &&
     isWaitingForModel({
       source: view.source,
       phase: view.phase,
@@ -181,6 +183,25 @@ export function useRunSession() {
       if (decision) void launch(index, decision);
     },
     [launch, session.chapters],
+  );
+
+  // An interrupted live run continues from its saved record and its events are followed
+  // again. Resolves to the reason the backend refused, or null when the run is going again.
+  const resume = useCallback(
+    async (index: number): Promise<string | null> => {
+      const id = session.chapters[index]?.record?.id;
+      if (!id) return "There is no saved run to resume.";
+      try {
+        const record = await api.resumeRun(id);
+        dispatch({ type: "merge", index, record });
+        dispatch({ type: "reconnect", index });
+        return null;
+      } catch (error) {
+        const friendly = describeError(error, "run");
+        return [friendly.message, friendly.hint].filter(Boolean).join(" ");
+      }
+    },
+    [session.chapters],
   );
 
   // Pace the reveal: a scripted run is finished in about two seconds, so the viewer
@@ -322,6 +343,7 @@ export function useRunSession() {
     startRun,
     startLiveStory,
     retry,
+    resume,
     skip: () => dispatch({ type: "skip" }),
     pause: (paused: boolean) => dispatch({ type: "pause", paused }),
     seek: (upTo: number) =>

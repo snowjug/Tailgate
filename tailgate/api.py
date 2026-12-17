@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,8 +14,9 @@ from fastapi.responses import FileResponse, StreamingResponse
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
+from tailgate.llm.base import LLM
 from tailgate.llm.groq import GroqLLM
-from tailgate.llm.pacer import Pacer
+from tailgate.llm.pacer import Pacer, describe_wait
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
@@ -26,12 +27,18 @@ from tailgate.protocol import PROTOCOLS
 from tailgate.store import Store
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    llm_factory: Callable[[Run], LLM] | None = None,
+    pacer: Pacer | None = None,
+) -> FastAPI:
+    """`llm_factory` and `pacer` let a test put labelled stand-ins in place of the provider."""
     config = settings or Settings()
     store = Store(config.runs_dir / "tailgate.sqlite3")
     evidence = EvidenceIndex([config.results_dir, *config.extra_evidence_dirs])
-    # Interactive runs share the quota file with a running benchmark but never sleep for hours.
-    pacer = Pacer(max_wait=30.0, state_path=config.runs_dir / "groq-quota.json")
+    # Interactive runs share the quota file with a running benchmark. They sleep through a short
+    # wait (the 60 s token window) and pause, resumably, when the daily quota needs longer.
+    pacer = pacer or Pacer(max_wait=90.0, state_path=config.runs_dir / "groq-quota.json")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -57,20 +64,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if memory and not config.hindsight_api_key.get_secret_value():
             raise HTTPException(503, "HINDSIGHT_API_KEY is absent; Memory ON is unavailable.")
 
+    def build_llm(record: Run) -> LLM:
+        if record.source == "groq":
+            return GroqLLM(
+                config,
+                seed=record.request.seed,
+                temperature=PROTOCOLS[record.request.protocol].temperature,
+                pacer=pacer,
+            )
+        return ScriptedLLM()
+
+    make_llm = llm_factory or build_llm
+
     def execute_run(record: Run) -> None:
         llm = None
         memory = None
         try:
-            llm = (
-                GroqLLM(
-                    config,
-                    seed=record.request.seed,
-                    temperature=PROTOCOLS[record.request.protocol].temperature,
-                    pacer=pacer,
-                )
-                if record.source == "groq"
-                else ScriptedLLM()
-            )
+            llm = make_llm(record)
             if record.request.memory:
                 memory = HindsightMemory(config.hindsight_bank, config)
                 memory.create_bank()
@@ -123,6 +133,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         record = store.get(run_id)
         if record is None:
             raise HTTPException(404, "Run not found")
+        return record
+
+    @app.post("/api/runs/{run_id}/resume", status_code=202, response_model=Run)
+    def resume_run(run_id: str, request: Request) -> Run:
+        """Continue an interrupted run from its saved record: a quota pause or a restart."""
+        record = get_run(run_id)
+        if record.status != "interrupted":
+            raise HTTPException(409, "Only an interrupted run can be resumed.")
+        validate_provider(record.source, record.request.memory)
+        wait = pacer.pending_wait() if record.source == "groq" else 0.0
+        if pacer.max_wait is not None and wait > pacer.max_wait:
+            raise HTTPException(
+                429,
+                f"The Groq free tier needs about {describe_wait(wait)} before the next request. "
+                "Nothing was lost: resume then.",
+                headers={"Retry-After": str(round(wait))},
+            )
+        record.status = "queued"
+        store.save(record)
+        request.app.state.executor.submit(execute_run, record.model_copy(deep=True))
         return record
 
     @app.get("/api/runs/{run_id}/events")

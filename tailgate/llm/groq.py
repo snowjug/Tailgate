@@ -33,6 +33,8 @@ def compact(schema: object) -> object:
 
 class GroqLLM:
     source = "groq"
+    # Told how long a request still has to wait for the free-tier limits; set per run.
+    on_wait: Callable[[float], None] | None = None
 
     def __init__(
         self,
@@ -113,7 +115,7 @@ class GroqLLM:
         tokens = characters // 3 + MAX_COMPLETION_TOKENS
         attempts = waits = 0
         while True:
-            self.pacer.acquire(tokens)
+            self.pacer.acquire(tokens, self.on_wait)
             retry_after: str | None = None
             try:
                 response = self.client.post("chat/completions", json=instruction)

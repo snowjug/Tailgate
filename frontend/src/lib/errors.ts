@@ -25,6 +25,13 @@ export function describeError(
       hint: "Start it with make dev (port 8000), or use the recorded demo, which runs fully offline.",
       offline: true,
     };
+  if (status === 429)
+    return {
+      title: "The free tier needs a moment",
+      message: detail || "The Groq free tier is used up for now.",
+      hint: "",
+      offline: false,
+    };
   if (/GROQ_API_KEY/.test(detail))
     return {
       title: "The real model is unavailable",

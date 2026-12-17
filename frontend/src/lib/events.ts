@@ -116,6 +116,37 @@ export function resumedOf(event: RunEvent): number {
   return typeof done === "number" ? done : 0;
 }
 
+export interface Pause {
+  reason: string;
+  waitSeconds: number | null;
+  // When the free tier should allow the next request: the pause time plus the wait it reported.
+  until: string | null;
+  roundsDone: number;
+  message: string;
+}
+
+// A live run stops here when the free tier needs longer than it will wait; it can be resumed.
+export function pausedOf(event: RunEvent): Pause {
+  const { reason, wait_seconds: wait, rounds_done: done, message } = event.data;
+  const waitSeconds = typeof wait === "number" ? wait : null;
+  const at = Date.parse(event.timestamp);
+  return {
+    reason: typeof reason === "string" ? reason : "quota",
+    waitSeconds,
+    until:
+      waitSeconds !== null && Number.isFinite(at)
+        ? new Date(at + waitSeconds * 1000).toISOString()
+        : null,
+    roundsDone: typeof done === "number" ? done : 0,
+    message: typeof message === "string" ? message : "",
+  };
+}
+
+export function waitingOf(event: RunEvent): number | null {
+  const { seconds } = event.data;
+  return typeof seconds === "number" ? seconds : null;
+}
+
 export function convergedOf(
   event: RunEvent,
 ): { round: number; tests: number } | null {

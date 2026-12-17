@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from tailgate.agents import nemesis, strategist, swarm
 from tailgate.agents.historian import Historian
-from tailgate.llm.base import LLM, StepError
+from tailgate.llm.base import LLM, QuotaPaused, StepError
 from tailgate.memory.base import Memory
 from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Event, Round, Run, Strategy, timestamp
@@ -29,6 +29,15 @@ def discoveries(results: list[TestResult]) -> dict[str, TestResult]:
         if not result.passed:
             found.setdefault(result.test_id, result)
     return found
+
+
+def watch_waits(llm: LLM, hook: Callable[[float], None] | None) -> None:
+    """Tell every model in the chain to report its free-tier waits (or stop reporting them)."""
+    node: LLM | None = llm
+    while node is not None:
+        if hasattr(node, "on_wait"):
+            node.on_wait = hook  # type: ignore[attr-defined]
+        node = node.fallback
 
 
 class Orchestrator:
@@ -77,6 +86,10 @@ class Orchestrator:
             emit("resumed", rounds_done=len(record.rounds))
         else:
             emit("started", source=record.source, model=record.model, request=decision.model_dump())
+        watch_waits(
+            self.llm,
+            lambda seconds: emit("waiting", seconds=round(seconds), reason="Groq free-tier limits"),
+        )
         try:
             if decision.memory and not any(e.kind == "recalled" for e in record.events):
                 try:
@@ -105,6 +118,8 @@ class Orchestrator:
                 notes: list[str] = []
                 try:
                     current, model = strategist.plan(self.llm, decision, None, [], notes)
+                except QuotaPaused:
+                    raise
                 except StepError as exc:
                     error("Strategist", exc)
                     current, model = DEGRADED_PLAN, "degraded"
@@ -123,6 +138,8 @@ class Orchestrator:
                         record.reflection,
                         notes,
                     )
+                except QuotaPaused:
+                    raise
                 except StepError as exc:
                     error("Nemesis", exc)
                     continue
@@ -151,6 +168,8 @@ class Orchestrator:
                         impact, model = swarm.consequences(self.llm, current, failure)
                         consequences.append(impact)
                         emit("swarm", round=number, impact=impact.model_dump(), model=model)
+                    except QuotaPaused:
+                        raise
                     except StepError as exc:
                         error("Swarm", exc)
                 revised = current
@@ -167,6 +186,8 @@ class Orchestrator:
                             model=model,
                             adjustments=notes,
                         )
+                    except QuotaPaused:
+                        raise
                     except StepError as exc:
                         error("Strategist revision", exc)
                 regression = run_regression(revised.countermeasures, seen, decision.seed)
@@ -202,9 +223,22 @@ class Orchestrator:
                 "scope": "Synthetic deterministic system, not a production safety guarantee.",
             }
             record.status = "completed" if record.rounds else "failed"
+        except QuotaPaused as exc:
+            # Not a failure: everything so far is verified and saved, so the run can resume.
+            watch_waits(self.llm, None)
+            record.status = "interrupted"
+            emit(
+                "paused",
+                reason="quota",
+                wait_seconds=None if exc.wait_seconds is None else round(exc.wait_seconds),
+                message=str(exc),
+                rounds_done=len(record.rounds),
+            )
+            return record
         except Exception as exc:
             error("run", exc)
             record.status = "failed"
+        watch_waits(self.llm, None)
         record.completed_at = timestamp()
         emit("completed", status=record.status, report=record.report)
         return record

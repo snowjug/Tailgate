@@ -139,6 +139,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(decision),
     }),
+  // Continues an interrupted run (a free-tier pause or a restart) from its saved record.
+  resumeRun: (id: string) =>
+    request<RunRecord>(`/runs/${encodeURIComponent(id)}/resume`, {
+      method: "POST",
+    }),
   memory: (query: string) =>
     request<{
       available: boolean;

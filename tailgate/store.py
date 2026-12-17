@@ -51,7 +51,9 @@ class Store:
             run = Run.model_validate_json(record)
             if run.status in {"queued", "running"}:
                 run.status = "interrupted"
-                run.errors.append("Server restarted before this run finished; submit a new run.")
+                run.errors.append(
+                    "Server restarted before this run finished; resume it or submit a new run."
+                )
                 self.save(run)
         with self.connect() as db:
             jobs = db.execute("SELECT id, record FROM benchmarks").fetchall()

@@ -25,19 +25,29 @@ or `v2`: the declared benchmark settings, that is the extra Nemesis sentence and
 [BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark).
 Missing real-provider credentials return HTTP 503 rather than silently switching providers.
 Bad input returns HTTP 422. A run ends early (event `converged`) once every catalog test of its
-domain has run and passes. When the free-tier quota is exhausted the run records a clear step
-error instead of waiting for hours.
+domain has run and passes. When the free-tier quota is used up the run does not fail and does not sleep
+for hours: a short wait (the 60 s token window) is slept through and reported as `waiting` events, and a
+longer one pauses the run (status `interrupted`, event `paused`) with everything verified so far saved.
+`POST /api/runs/{id}/resume` continues it.
 
 `GET /api/runs/{id}` returns status, provider/source, actual executed evidence and
 traces, plans, hypothetical stakeholder consequences, regressions, recalled
 lessons, retained IDs, errors, and the final report. Unknown IDs return HTTP 404.
 Completion is not a production safety guarantee: inspect `report.unresolved` and
-`report.untested`. Restarted jobs are marked `interrupted`, never left running.
+`report.untested`. Restarted jobs are marked `interrupted`, never left running, and can be resumed too.
+
+`POST /api/runs/{id}/resume` continues an `interrupted` run from its saved record: the rounds already
+executed are kept and the run emits `resumed`. It returns HTTP 202 and the queued run. Unknown IDs return
+404, a run that is not `interrupted` returns 409, missing provider credentials return 503, and when the
+Groq free tier cannot serve the next request within the API's wait limit it returns 429 with a
+`Retry-After` (seconds) and the wait in plain words, so an early resume loses nothing.
 
 `GET /api/runs/{id}/events` streams SSE. Each data frame contains the persisted
 `Event` JSON and a monotonic `id`. Reconnect with `Last-Event-ID` or `?after=...`;
-the stream sends only newer events and closes at a terminal status. Event kinds: `started`,
-`resumed`, `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
+the stream sends only newer events and closes at a terminal status (`completed`, `failed` or `interrupted`).
+Event kinds: `started`, `resumed`, `waiting` (`seconds`, `reason`: the run is sleeping for the free tier),
+`paused` (`reason`, `wait_seconds` or null, `message`, `rounds_done`: the run stopped, resumably),
+`recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
 `swarm`, `revision`, `regression`, `converged`, `retained`, `memory_op`, `error`, `completed`; `strategy`,
 `attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output). Existing runs
 can be fully replayed. Keepalive comments do not represent simulation results.
@@ -134,8 +144,11 @@ It does not imply external-provider availability.
 Groq's free tier allows about 100 requests per day and 8,000 tokens per minute. Every Groq request goes
 through a pacer (`tailgate/llm/pacer.py`) that reads the `x-ratelimit-*` headers, keeps a reserve unused
 (15 requests for benchmarks), never exceeds the token window, and shares its state through
-`runs/groq-quota.json`. The API's pacer never waits longer than 30 seconds. Benchmarks wait for refills
-and resume after interruption: `make bench` continues an unfinished run of the same request.
+`runs/groq-quota.json`. The API's pacer sleeps through a wait of up to 90 seconds (the 60-second token
+window) and shows it as `waiting` events; a longer wait, such as an exhausted daily quota, pauses the
+run instead and `POST /api/runs/{id}/resume` continues it (it answers 429 until the quota allows a
+request). Benchmarks wait for refills and resume after interruption: `make bench` continues an
+unfinished run of the same request.
 
 ## Persistence and deployment
 

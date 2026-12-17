@@ -14,6 +14,7 @@ import {
   consequenceOf,
   convergedOf,
   messageOf,
+  pausedOf,
   planSourceOf,
   recalledOf,
   resultOf,
@@ -22,6 +23,8 @@ import {
   retainedOf,
   roundOf,
   strategyOf,
+  waitingOf,
+  type Pause,
   type PlanSource,
 } from "./events";
 
@@ -66,6 +69,10 @@ export interface RunView {
   converged: { round: number; tests: number } | null;
   resumes: number[];
   pendingResume: number | null;
+  // The free tier stopped this live run; it is saved and can be resumed. Cleared by "resumed".
+  paused: Pause | null;
+  // Seconds the run is sleeping for the free tier's limits right now (the latest wait event).
+  waiting: number | null;
   retained: { experienceId: string; testId: string }[];
   errors: string[];
   report: RunRecord["report"] | null;
@@ -108,6 +115,8 @@ export function deriveRun(
   let converged: RunView["converged"] = null;
   const resumes: number[] = [];
   let pendingResume: number | null = null;
+  let paused: Pause | null = null;
+  let waiting: number | null = null;
   let recalled: RunView["recalled"] = null;
   let report: RunView["report"] = null;
   let latestRegression: TestResult[] = [];
@@ -116,7 +125,15 @@ export function deriveRun(
   for (const event of events) {
     const number = roundOf(event);
     const round = rounds.find((entry) => entry.number === number);
+    // A wait is over as soon as the run does anything else.
+    if (event.kind !== "waiting") waiting = null;
     switch (event.kind) {
+      case "waiting":
+        waiting = waitingOf(event);
+        break;
+      case "paused":
+        paused = pausedOf(event);
+        break;
       case "recalled":
         recalled = recalledOf(event);
         break;
@@ -222,6 +239,7 @@ export function deriveRun(
         const done = resumedOf(event);
         resumes.push(done);
         pendingResume = done;
+        paused = null;
         break;
       }
       case "error": {
@@ -261,6 +279,8 @@ export function deriveRun(
     converged,
     resumes,
     pendingResume,
+    paused,
+    waiting,
     retained,
     errors: unique(errors),
     report,

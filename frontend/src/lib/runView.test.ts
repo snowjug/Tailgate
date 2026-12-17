@@ -4,7 +4,9 @@ import {
   baselineRecord,
   withConvergence,
   withNotes,
+  withPause,
   withResume,
+  withWait,
 } from "../testing/records";
 import { deriveRun } from "./runView";
 
@@ -167,5 +169,59 @@ describe("deriveRun with the current event contract", () => {
     ].map((item, sequence) => ({ ...item, sequence }));
     const view = deriveRun({ ...record, events }, events.length)!;
     expect(view.retained).toHaveLength(4);
+  });
+});
+
+describe("deriveRun when the free tier stops or slows a live run", () => {
+  it("shows a paused run as interrupted, with when the next request is possible", () => {
+    const view = deriveRun(
+      withPause(baselineRecord("ticketing"), 1, 3600),
+      99,
+    )!;
+    expect(view.phase).toBe("interrupted");
+    expect(view.paused).toMatchObject({
+      waitSeconds: 3600,
+      roundsDone: 1,
+      until: "2026-12-16T18:00:00.000Z",
+    });
+    expect(view.rounds).toHaveLength(1);
+    expect(view.errors).toEqual([]);
+  });
+
+  it("does not invent a time when the wait is unknown", () => {
+    const view = deriveRun(
+      withPause(baselineRecord("ticketing"), 1, null),
+      99,
+    )!;
+    expect(view.paused).toMatchObject({ waitSeconds: null, until: null });
+  });
+
+  it("is no longer paused once the run resumes", () => {
+    const paused = withPause(baselineRecord("ticketing"), 1);
+    const resumed = {
+      ...paused,
+      status: "running" as const,
+      events: [
+        ...paused.events,
+        {
+          sequence: paused.events.length,
+          kind: "resumed",
+          timestamp: "2026-12-16T19:00:00+00:00",
+          data: { rounds_done: 1 },
+        },
+      ],
+    };
+    const view = deriveRun(resumed, 99)!;
+    expect(view.phase).toBe("running");
+    expect(view.paused).toBeNull();
+    expect(view.pendingResume).toBe(1);
+  });
+
+  it("shows a wait only until the run does something else", () => {
+    const record = withWait(baselineRecord("ticketing"), 2, 40);
+    const wait = record.events.findIndex((item) => item.kind === "waiting");
+    expect(deriveRun(record, wait)?.waiting).toBeNull();
+    expect(deriveRun(record, wait + 1)?.waiting).toBe(40);
+    expect(deriveRun(record, wait + 2)?.waiting).toBeNull();
   });
 });

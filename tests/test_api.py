@@ -5,12 +5,13 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
-from groq_mock import FakeClock, MockGroq, rehearsal_backends, settings_in
+from groq_mock import FakeClock, MockGroq, QuotaServer, groq, rehearsal_backends, settings_in
 from hindsight_fake import FakeHindsight, Unavailable
 
 from tailgate.api import create_app
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
+from tailgate.llm.pacer import Pacer
 from tailgate.memory.hindsight import HindsightMemory
 
 
@@ -178,6 +179,71 @@ def test_health_reports_the_free_tier_budget_when_a_model_is_configured(tmp_path
         health = keyed.get("/api/health").json()
     assert health["models"] == ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
     assert health["quota"]["limit"] == 100 and 80 <= health["quota"]["remaining"] <= 81
+
+
+def test_a_real_client_run_pauses_at_the_free_tier_wall_and_resumes_through_the_api(tmp_path):
+    """The real Groq client, pacer, orchestrator and API against a stand-in for the free tier."""
+    clock = FakeClock()
+    server = QuotaServer(clock, remaining=4)
+    pacer = Pacer(max_wait=90.0, clock=clock.time, sleep=clock.sleep)
+
+    def factory(record):
+        return groq(server, clock, seed=record.request.seed, pacer=pacer)
+
+    body = {
+        "decision": "Launch a ticket platform holding seats while customers pay.",
+        "provider": "groq",
+        "domain": "ticketing",
+        "swarm": False,
+    }
+    with TestClient(create_app(settings_in(tmp_path), factory, pacer)) as client:
+        run_id = client.post("/api/runs", json=body).json()["id"]
+        paused = wait_for(client, f"/api/runs/{run_id}")
+        assert paused["status"] == "interrupted" and paused["completed_at"] is None
+        wall = paused["events"][-1]
+        assert wall["kind"] == "paused" and wall["data"]["reason"] == "quota"
+        assert 800 < wall["data"]["wait_seconds"] <= 864
+        assert "free-tier quota is used up" in wall["data"]["message"] and paused["errors"] == []
+        assert not any(event["kind"] == "completed" for event in paused["events"])
+
+        too_soon = client.post(f"/api/runs/{run_id}/resume")
+        assert too_soon.status_code == 429 and "resume then" in too_soon.json()["detail"]
+        assert int(too_soon.headers["retry-after"]) > 90
+        assert client.get(f"/api/runs/{run_id}").json()["status"] == "interrupted"
+
+        clock.now += 8000
+        assert client.post(f"/api/runs/{run_id}/resume").status_code == 202
+        done = wait_for(client, f"/api/runs/{run_id}")
+        kinds = [event["kind"] for event in done["events"]]
+        assert done["status"] == "completed" and kinds[-1] == "completed"
+        assert kinds.count("started") == kinds.count("paused") == kinds.count("resumed") == 1
+        assert done["rounds"] and all(result["passed"] for result in done["final_regression"])
+        assert client.post(f"/api/runs/{run_id}/resume").status_code == 409
+        assert client.post("/api/runs/missing/resume").status_code == 404
+
+
+def test_a_short_free_tier_wait_is_slept_through_and_shown_not_turned_into_a_pause(tmp_path):
+    clock = FakeClock()
+    server = QuotaServer(clock, remaining=100, tokens=2500)
+    pacer = Pacer(max_wait=90.0, clock=clock.time, sleep=clock.sleep)
+
+    def factory(record):
+        return groq(server, clock, seed=record.request.seed, pacer=pacer)
+
+    body = {
+        "decision": "Launch a ticket platform holding seats while customers pay.",
+        "provider": "groq",
+        "domain": "ticketing",
+        "swarm": False,
+    }
+    with TestClient(create_app(settings_in(tmp_path), factory, pacer)) as client:
+        run_id = client.post("/api/runs", json=body).json()["id"]
+        done = wait_for(client, f"/api/runs/{run_id}")
+    waits = [event["data"] for event in done["events"] if event["kind"] == "waiting"]
+    assert done["status"] == "completed" and waits, "a token-window wait must be visible"
+    assert all(0 < wait["seconds"] <= 60 for wait in waits)
+    assert not any(event["kind"] == "paused" for event in done["events"])
+    assert sum(clock.sleeps) > 0
 
 
 def test_evidence_endpoint_reports_a_running_real_benchmark_without_publishing_it(tmp_path):

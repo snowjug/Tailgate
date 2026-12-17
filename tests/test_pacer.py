@@ -94,9 +94,22 @@ def test_interactive_callers_fail_fast_instead_of_sleeping_for_hours():
     clock = FakeClock()
     pacer = make(clock, reserve=0, max_wait=30)
     observe(pacer, 0)
-    with pytest.raises(QuotaExhausted, match="14m24s"):
+    with pytest.raises(QuotaExhausted, match="14m24s") as wall:
         pacer.acquire(100)
     assert clock.sleeps == []
+    assert wall.value.wait_seconds == pytest.approx(864.0)
+
+
+def test_a_short_wait_is_reported_to_the_caller_before_it_sleeps():
+    clock = FakeClock()
+    pacer = make(clock, reserve=0, max_wait=30)
+    observe(pacer, 80, tokens=1000, reset="20s")
+    told: list[float] = []
+    pacer.acquire(3000, told.append)
+    assert told == [pytest.approx(20.0)] and sum(clock.sleeps) == pytest.approx(20.0)
+    told.clear()
+    pacer.acquire(100, told.append)
+    assert told == [], "nothing to report while there is nothing to wait for"
 
 
 def test_state_is_shared_through_the_file_so_a_restart_and_the_demo_respect_each_other(tmp_path):

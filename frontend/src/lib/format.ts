@@ -6,6 +6,15 @@ export function formatLatency(ms: number): string {
   return `${seconds >= 10 ? Math.round(seconds) : seconds.toFixed(1)} s`;
 }
 
+// How long a wait is, as a person says it: "40 s", "14 min", "2 h 5 min".
+export function formatWait(seconds: number): string {
+  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 120) return `${minutes} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ""}`;
+}
+
 function parsed(iso: string | null | undefined): Date | null {
   if (!iso) return null;
   const date = new Date(iso);
@@ -26,6 +35,13 @@ export function formatClock(
         timeZone,
       })
     : "";
+}
+
+export function formatTimeOfDay(
+  iso: string | null | undefined,
+  timeZone?: string,
+): string {
+  return formatClock(iso, timeZone).slice(0, 5);
 }
 
 export function formatDate(

@@ -1,7 +1,17 @@
 import { describeRunError } from "./errors";
+import type { Pause } from "./events";
+import { formatTimeOfDay, formatWait } from "./format";
 import { domainLabel } from "./labels";
 import { crossDomainLessons } from "./lessons";
 import type { RoundView, RunView } from "./runView";
+
+// One sentence about a free-tier pause, shared by the status bar and the alert.
+export function pauseDetail(paused: Pause): string {
+  const until = paused.until ? formatTimeOfDay(paused.until) : "";
+  return until
+    ? `Everything verified so far is saved. The next model request is possible from about ${until}.`
+    : "Everything verified so far is saved. Resume once the free tier has refilled.";
+}
 
 // Memory calls are telemetry for the memory timeline, not steps of the story.
 const storyEvents = (view: RunView) =>
@@ -409,11 +419,18 @@ export function nowStatus(
           : "The backend reported a failure.",
       });
     case "interrupted":
-      return status({
-        actor: "problem",
-        headline: "The run was interrupted before it finished",
-        detail: "The backend restarted while it was running. Start it again.",
-      });
+      return view.paused
+        ? status({
+            actor: "system",
+            headline: "Paused for the Groq free tier",
+            detail: pauseDetail(view.paused),
+          })
+        : status({
+            actor: "problem",
+            headline: "The run was interrupted before it finished",
+            detail:
+              "The backend restarted while it was running. Resume it from its saved record, or start again.",
+          });
     case "completed": {
       const passed = view.finalRegression.filter(
         (entry) => entry.passed,
@@ -435,6 +452,14 @@ export function nowStatus(
       });
     }
     default:
+      if (view.waiting !== null)
+        return status({
+          actor: "system",
+          headline: `Waiting ${formatWait(view.waiting)} for the Groq free tier`,
+          detail:
+            "The free tier limits how fast requests may go. The run continues by itself.",
+          working: true,
+        });
       return running(view);
   }
 }
