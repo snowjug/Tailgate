@@ -171,7 +171,7 @@ function MemoryDetails({
                   matches.map((match) => (
                     <button
                       className="link-row"
-                      key={match.testId}
+                      key={`${match.round}:${match.testId}`}
                       onClick={() =>
                         onSelect(`test-${match.round}-${match.testId}`)
                       }

@@ -439,6 +439,25 @@ quota-bound and takes the longest), then the UI, then the product features, then
   v1-only rewrite with the committed README); they now use a v1-only copy for the "v2 stays TBD until it exists" case, assert the
   committed v2 renders as measured with only the censored "Rounds required" at `TBD`, and the command-line test copies both
   benchmarks. The demo script and the Lab screenshots were updated to v2-first and the demo path walked again.
+- 2026-12-17 12:22 UTC, **the recorded run of a real model** (`results/story-real/`, offered in the Studio as "Real run"). One run of
+  `python -m tailgate.story --provider groq`: `openai/gpt-oss-120b` through Groq, 11 requests, 42 s waited for the free tier, 9 real
+  Hindsight calls on the disposable bank `tg-test-story-0194fcf3` (deleted afterwards), no error and no fallback model. I did not
+  re-run it to get a better story, and the records are exactly what came back. The model did not do well in the first chapter: it
+  selected tests it had already run again in rounds 2 and 3 (the weakness named in the v2 registration) and never found the
+  countermeasure for `EC-RESERVATION-EXPIRY`, so plan v4 passes 1 of 2 executed checks and the lesson was retained as unresolved. In
+  ticket booking it recalled 6 lessons, attacked the matching `TK-PAY-AFTER-EXPIRY` in round 1 and finished with 2 of 2; the
+  42 s wait is a real `waiting` event, and the app shows it as "Waiting 42 s for the Groq free tier", which also checks the wording I
+  built for live waits against real data. The Studio pill appears because the recording is committed; both labels show ("Recorded" and
+  "Real model") on the Arena, the Battle Room and the Vault. It is one run, not a benchmark. **Cost: it spent most of the owner's
+  15-request live-demo reserve**; the pacer reported 6 of 100 requests left before the run's last request, and the quota refills at
+  about one request per 14.4 minutes. The brief allows exactly this one run; I did it as soon as v2 finished.
+  **A real bug it exposed:** the inspector listed the tests that re-verified a recalled lesson keyed by test id alone, so a test
+  attacked in several rounds (which a scripted run never does) logged a React duplicate-key error. It is keyed by round and test now;
+  a unit test mounts the inspector on the committed real record and fails when the old key returns (the console error fires twice).
+  Pinned by tests: the committed recording is two `groq` runs of one model with real Hindsight calls and a note that says it is
+  not a benchmark (a scripted file cannot stand in for it); a smoke test and a static-page test play it with no backend, check both
+  labels, the unresolved failure and an empty console. At this commit: ruff clean, 308 offline Python tests (was 307), 427 unit tests
+  (was 426), 32 browser tests (was 31), 3 static-page tests (was 2).
 
 ## Running the demo
 

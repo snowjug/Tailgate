@@ -78,6 +78,10 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 
 ## If there is more time
 
+- **Real run** (Studio): a recorded run of the real model, labelled **Recorded** and **Real model**, with real Hindsight
+  memory. It works offline, spends no quota, and is shown as it happened: in the e-commerce chapter the model never got one
+  check to pass (the Battle Room says "1 unresolved"), and in ticket booking it recalled the lessons and passed both checks.
+  It is one run, not a benchmark, so use it to show that the real path works, not to claim a result.
 - **Live story** (Studio): runs both chapters through the real API with Memory on. The agents are scripted, but the
   Hindsight calls are real and go to the persistent bank, so it needs the Hindsight key and is slower than the scripted
   path: every Hindsight call is a network round trip (several seconds each in the recording).

@@ -223,6 +223,48 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
   expect(await fits(), "inspect").toBe(true);
 });
 
+test("the recorded real-model run is labelled as both, keeps its unresolved failure and logs nothing", async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  page.on("pageerror", (error) =>
+    problems.push(`page error: ${error.message}`),
+  );
+  page.on("console", (message) => {
+    // `offline` aborts the API calls on purpose; the browser logs each one.
+    if (message.text().startsWith("Failed to load resource")) return;
+    if (["error", "warning"].includes(message.type()))
+      problems.push(`console ${message.type()}: ${message.text()}`);
+  });
+  await offline(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Real run" }).click();
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  await expect(status(page)).toContainText("passes 2 of 2");
+  await expect(page.locator('.provenance[data-kind="recorded"]')).toBeVisible();
+  await expect(page.locator('.provenance[data-kind="real"]')).toBeVisible();
+
+  // The real model attacked the same test in several rounds; each round is listed once.
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(
+    inspector.getByText("Where this run verified them again"),
+  ).toBeVisible();
+  expect(
+    await inspector.getByText(/^TK-PAY-AFTER-EXPIRY \(round \d\)/).count(),
+  ).toBeGreaterThan(1);
+
+  // The first chapter ends with a check the model never got to pass, and says so.
+  await page
+    .getByRole("group", { name: "Story chapters" })
+    .getByRole("button", { name: /E-commerce/ })
+    .click();
+  await expect(page.getByText(/passes 1 of 2 executed checks/)).toBeVisible();
+  await screen(page, "Battle Room").click();
+  await expect(page.getByText("1 unresolved")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test("tablet width: the sidebar becomes an icon rail and every screen still fits", async ({
   page,
 }) => {

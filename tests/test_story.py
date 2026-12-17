@@ -93,6 +93,34 @@ def test_a_real_model_story_is_one_labelled_run_and_says_it_is_not_a_benchmark(t
     assert "no model request was spent" not in note and "scripted ones" not in note
 
 
+def test_the_committed_real_run_is_what_it_says_it_is():
+    folder = Path("results/story-real")
+    runs = [
+        json.loads((folder / f"{name}.json").read_text()) for name in ("ecommerce", "ticketing")
+    ]
+    assert [run["source"] for run in runs] == ["groq", "groq"]
+    assert all(run["status"] == "completed" for run in runs)
+    assert all(run["request"]["provider"] == "groq" and run["request"]["memory"] for run in runs)
+    models = {
+        event["data"]["model"]
+        for run in runs
+        for event in run["events"]
+        if "model" in event["data"]
+    }
+    assert models == {"openai/gpt-oss-120b"}, "a fallback model would make it a mixed run"
+    operations = [
+        event["data"] for run in runs for event in run["events"] if event["kind"] == "memory_op"
+    ]
+    assert operations and all(op["source"] == "hindsight" and op["ok"] for op in operations)
+    kinds = [[event["kind"] for event in run["events"]] for run in runs]
+    assert all("test_result" in each and "retained" in each for each in kinds)
+    assert not any(lesson for lesson in runs[0]["lessons"]), "the first chapter starts from nothing"
+    assert runs[1]["lessons"], "the second chapter recalls what the first one retained"
+    note = (folder / "NOTE.md").read_text()
+    assert "real language model" in note and "one run, not a benchmark" in note
+    assert "recorded real-model run" in note and "scripted ones" not in note
+
+
 def test_a_story_that_does_not_complete_is_not_saved(tmp_path):
     out = tmp_path / "out"
     with pytest.raises(StoryIncomplete, match="ecommerce failed"):

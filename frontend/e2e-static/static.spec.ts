@@ -201,6 +201,45 @@ test("every screen opens with no backend, and the published evidence verifies in
   expectNothingBut(seen, origin);
 });
 
+test("the recorded real-model run plays with no backend, labelled as a recording of a real model", async ({
+  page,
+}) => {
+  const seen = watch(page);
+  await page.goto("./");
+  const origin = new URL(page.url()).origin;
+  const pill = page.getByRole("button", { name: "Real run" });
+  await expect(pill).toBeEnabled();
+  expect(await liveOnlyWording(page), "Studio").toEqual([]);
+  await pill.click();
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  await expect(
+    page.locator("[data-testid=arena-hero] [role=status]"),
+  ).toContainText("Run complete");
+  // A replay of a real model's work is both, and never reads as a live run.
+  await expect(page.locator('.provenance[data-kind="recorded"]')).toBeVisible();
+  await expect(page.locator('.provenance[data-kind="real"]')).toBeVisible();
+  await expect(page.locator('.provenance[data-kind="live"]')).toHaveCount(0);
+  expect(await liveOnlyWording(page), "Arena").toEqual([]);
+
+  // The first chapter keeps the failure the model did not fix, and says so.
+  await page
+    .getByRole("group", { name: "Story chapters" })
+    .getByRole("button", { name: /E-commerce/ })
+    .click();
+  await open(page, "Battle Room");
+  await expect(page.getByText("1 unresolved")).toBeVisible();
+  await open(page, "Memory Vault");
+  await expect(page.getByTestId("vault-constellation")).toBeVisible();
+  await expect(
+    page.locator(".v-badge", { hasText: "Real model" }),
+  ).toBeVisible();
+  await expect(page.locator(".v-badge", { hasText: "Scripted" })).toHaveCount(
+    0,
+  );
+
+  expectNothingBut(seen, origin);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

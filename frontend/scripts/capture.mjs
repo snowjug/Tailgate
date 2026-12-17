@@ -191,6 +191,23 @@ try {
   labEvidence = await settledLab(page);
   if (labEvidence === "available") await holdRace(page);
   await shoot("intelligence-lab");
+
+  // The recorded run of a real model, when one is committed: both of its labels, and the check
+  // the model never got to pass.
+  await nav(page, "Decision Studio");
+  const realRun = page.getByRole("button", { name: "Real run" });
+  if (await realRun.count()) {
+    await realRun.click();
+    await page.getByRole("button", { name: "Skip to result" }).click();
+    await page.getByRole("button", { name: "Replay" }).waitFor();
+    await page
+      .getByRole("group", { name: "Story chapters" })
+      .getByRole("button", { name: /E-commerce/ })
+      .click();
+    await page.getByRole("button", { name: "Inspect", exact: true }).click();
+    await page.getByRole("button", { name: "Graph", exact: true }).click();
+    await shoot("real-run", { settle: 1500 });
+  }
   await context.close();
 
   // Phone: same story, no horizontal scrolling anywhere.

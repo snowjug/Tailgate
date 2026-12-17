@@ -51,6 +51,15 @@ memory helps is what the Lab measures.
 Presenter mode (`P`): the chrome disappears and the story gets the whole screen. `Esc` exits, `1` to `5` switch screens
 and the arrow keys step through the story.
 
+![The recorded run of a real model](screenshots/real-run.png)
+
+**Real run** in the Studio replays one recorded run of a real model (`openai/gpt-oss-120b` through Groq, 11 requests) with
+real Hindsight memory, labelled both **Recorded** and **Real model**. It is shown as it happened: in the e-commerce chapter
+the model selected tests it had already run again and never found the countermeasure for `EC-RESERVATION-EXPIRY`, so plan v4
+passes 1 of 2 executed checks and the Battle Room counts 1 unresolved. Ticket booking then recalled the lessons, attacked the
+matching test in round 1 and passed 2 of 2. The recording also keeps a real 42-second wait for the free tier, which the status
+shows as "Waiting 42 s for the Groq free tier". It is one run, not a benchmark.
+
 ## Battle Room
 
 ![Battle Room with executed evidence](screenshots/battle-room.png)

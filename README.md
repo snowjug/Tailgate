@@ -691,7 +691,10 @@ make demo        # Starts the API and frontend; Ctrl+C stops both owned services
 
 Open <http://localhost:5173>. **Recorded demo** works without a model, memory
 credentials, or a backend: it replays a saved run whose agents are scripted and
-whose Hindsight calls were real when it was recorded. **Launch** runs the real
+whose Hindsight calls were real when it was recorded. **Real run** replays one recorded run of a
+real model (`openai/gpt-oss-120b` through Groq) with real Hindsight memory, as it happened,
+including a check the model never passed: one run, not a benchmark (`results/story-real/`).
+**Launch** runs the real
 deterministic Verifier through the local API, with clearly labelled scripted agents by default.
 Scripted outputs are not model reasoning or memory-improvement evidence.
 To run only the offline frontend: `cd frontend && npm run dev`.

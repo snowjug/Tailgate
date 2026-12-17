@@ -141,6 +141,11 @@ The recorded demo replays `results/story/` (written by `python -m tailgate.story
 labelled scripted agents, the real deterministic Verifier and a real Hindsight bank
 that is deleted afterwards, so every `memory_op` event carries the latency Hindsight
 really took. The frontend loads it as its own chunk, only when the demo starts.
+The same two chapters were also recorded once with a real model
+(`python -m tailgate.story --provider groq --out results/story-real`, a single run that
+spends free-tier requests and writes nothing unless both runs complete); the app finds
+that folder with a glob, so it builds and offers no **Real run** button until it is
+committed, and labels it both recorded and a real model.
 Replay advances the persisted events, revealing each completed round and the
 final report only at the corresponding event. It makes no network requests to
 generate a scenario. The replay Memory Vault shows the recorded lessons and the
