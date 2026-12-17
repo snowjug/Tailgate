@@ -10,6 +10,11 @@ request counts, latencies and the revision. It is one run per world, never a ben
     python -m tailgate.realtest run --out results/real-test/<id>
     python -m tailgate.realtest invalid-key --out results/real-test/<id>-invalid-key
     python -m tailgate.realtest serve   # a throwaway stack for a browser test (Ctrl-C cleans up)
+    python -m tailgate.realtest ui --records <folder> --pid <backend pid> --bank <bank> --out <dir>
+
+`ui` writes the same records and `meta.json` for the session `frontend/scripts/real-run.mjs`
+drove in a browser against `serve`; run it after `serve` has stopped, so it can see that the
+bank is gone.
 """
 
 import argparse
@@ -17,6 +22,7 @@ import json
 import math
 import os
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -86,6 +92,8 @@ class RunReport(BaseModel):
     unresolved: list[str]
     untested: list[str]
     retained: int
+    # What the browser showed, for a run driven through the UI.
+    ui: dict[str, Any] | None = None
 
 
 def percentile(values: list[float], share: float) -> float | None:
@@ -307,17 +315,29 @@ def write_json(path: Path, value: object) -> None:
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
-def note(provider: str, reports: list[RunReport]) -> str:
+def note(provider: str, reports: list[RunReport], *, browser: bool = False) -> str:
     models = ", ".join(f"`{m}`" for m in sorted({m for r in reports for m in r.models}))
+    driver = (
+        "a real browser (Playwright, 1280 x 720) through the Decision Studio's Launch button"
+        if browser
+        else "the product's HTTP API (`POST /api/runs`, followed through `GET /api/runs/{id}`)"
+    )
+    screens = (
+        "* `screens/` holds the screenshots the browser script took at 1280 x 720, as JPEG.\n"
+        if browser
+        else ""
+    )
     return (
         "# Real test\n\n"
-        f"Label: **{LABEL}**. Written by `python -m tailgate.realtest`.\n\n"
+        f"Label: **{LABEL}**. Written by `python -m tailgate.realtest`.\n"
+        f"Driven through {driver}.\n\n"
         f"* Provider `{provider}`; models that answered: {models or 'none'}.\n"
         "* Each `<name>.json` is the run record exactly as `GET /api/runs/{id}` returned it. The "
         "Verifier is the real deterministic Verifier; a lesson was stored only after it executed "
         "the failure.\n"
         "* Memory ON runs shared one throwaway Hindsight bank (`tg-test-real-...`), deleted "
         "afterwards. The Memory OFF run used no memory.\n"
+        f"{screens}"
         "* `meta.json` holds request counts (the limiter's counter and the per-request ledger), "
         "latencies, the date and the git revision. Nothing here is aggregated into a benchmark, "
         "and the Lab does not show it.\n"
@@ -364,32 +384,111 @@ def run_session(
                 stopped = "a run was paused by the provider's limits"
                 break
         bank = stack.bank
-    rows = [row for report in reports for row in report.ledger]
     write_json(
         out / "meta.json",
-        {
-            "label": LABEL,
-            "provider": provider,
-            "model_chain": settings.models_for(provider) if provider != "scripted" else [],
-            "caps": {"rpm": settings.gemini_rpm, "daily": settings.gemini_daily_cap}
-            if provider == "gemini"
-            else None,
-            "date": started.isoformat(timespec="seconds"),
-            "code": code_provenance(),
-            "throwaway_bank": bank,
-            "bank_deleted": stack.bank_deleted,
-            "counter_before": before,
-            "counter_after": counted(state),
-            "requests": sum(report.requests for report in reports),
-            "request_seconds": latency([float(r["seconds"]) for r in rows]).model_dump(),
-            "answer_seconds": latency(
-                [float(r["seconds"]) for r in rows if r["outcome"] == 200]
-            ).model_dump(),
-            "stopped": stopped or None,
-            "runs": [report.model_dump() for report in reports],
-        },
+        session_meta(
+            settings,
+            provider,
+            reports,
+            date=started.isoformat(timespec="seconds"),
+            throwaway_bank=bank,
+            bank_deleted=stack.bank_deleted,
+            counter_before=before,
+            counter_after=counted(state),
+            stopped=stopped or None,
+        ),
     )
     (out / "NOTE.md").write_text(note(provider, reports))
+    return reports
+
+
+def session_meta(
+    settings: Settings, provider: str, reports: list[RunReport], **facts: Any
+) -> dict[str, Any]:
+    """What every session's meta.json says; the facts that differ between sessions come in."""
+    rows = [row for report in reports for row in report.ledger]
+    return {
+        "label": LABEL,
+        "provider": provider,
+        "model_chain": settings.models_for(provider) if provider != "scripted" else [],
+        "caps": {"rpm": settings.gemini_rpm, "daily": settings.gemini_daily_cap}
+        if provider == "gemini"
+        else None,
+        "code": code_provenance(),
+        **facts,
+        "requests": sum(report.requests for report in reports),
+        "request_seconds": latency([float(row["seconds"]) for row in rows]).model_dump(),
+        "answer_seconds": latency(
+            [float(row["seconds"]) for row in rows if row["outcome"] == 200]
+        ).model_dump(),
+        "runs": [report.model_dump() for report in reports],
+    }
+
+
+def bank_gone(settings: Settings, bank: str) -> bool | None:
+    """True when Hindsight no longer has the bank, False when it still does, None without a key."""
+    if not settings.hindsight_api_key.get_secret_value():
+        return None
+    memory = HindsightMemory(bank, settings)
+    try:
+        return not memory.overview().bank_exists
+    finally:
+        memory.close()
+
+
+def summarize_browser_session(
+    settings: Settings,
+    records: Path,
+    pid: int,
+    bank: str,
+    out: Path,
+    *,
+    say: Callable[[str], None] = print,
+) -> list[RunReport]:
+    """Write the records and meta.json of a session `frontend/scripts/real-run.mjs` drove.
+
+    The script kept each run's record, the screenshots and its own `summary.json`. Requests and
+    latencies come from the backend's ledger, by process and by each run's own start and end, so
+    a request outside every run would show as `requests_outside_runs`.
+    """
+    driven = json.loads((records / "summary.json").read_text())
+    ledger = settings.gemini_state_path.with_suffix(".jsonl")
+    reports: list[RunReport] = []
+    started: list[str] = []
+    for entry in driven:
+        record = json.loads((records / f"{entry['label']}-run.json").read_text())
+        begun = datetime.fromisoformat(record["created_at"]).timestamp()
+        ended = datetime.fromisoformat(record["completed_at"]).timestamp()
+        rows = ledger_rows(ledger, pid, begun, ended)
+        report = summarize(entry["label"], record, float(entry["seconds"]), rows, len(rows))
+        report.ui = {
+            "status_line": entry["uiStatus"],
+            "console_errors": entry["consoleErrors"],
+            "screenshots": entry["shots"],
+        }
+        reports.append(report)
+        started.append(record["created_at"])
+        write_json(out / f"{report.name}.json", record)
+        say(describe(report))
+    for shot in sorted(records.glob("*.jpg")):
+        (out / "screens").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(shot, out / "screens" / shot.name)
+    provider = reports[0].provider
+    counted_in_runs = sum(report.requests for report in reports)
+    write_json(
+        out / "meta.json",
+        session_meta(
+            settings,
+            provider,
+            reports,
+            driver="a real browser (Playwright, 1280 x 720) through the Decision Studio",
+            date=min(started),
+            throwaway_bank=bank,
+            bank_deleted=bank_gone(settings, bank),
+            requests_outside_runs=len(ledger_rows(ledger, pid, 0, math.inf)) - counted_in_runs,
+        ),
+    )
+    (out / "NOTE.md").write_text(note(provider, reports, browser=True))
     return reports
 
 
@@ -462,7 +561,7 @@ def run_invalid_key(
 def serve(settings: Settings, say: Callable[[str], None] = print) -> None:
     """A throwaway stack for a browser test: print where it is, wait, then clean up."""
     with Stack(settings) as stack:
-        say(f"ready {stack.url} bank {stack.bank}")
+        say(f"ready {stack.url} bank {stack.bank} pid {stack.pid}")
         stopping = False
 
         def stop(signum: int, frame: object) -> None:
@@ -499,11 +598,19 @@ def main(argv: list[str] | None = None) -> int:
                 help="stop instead of starting a run when this many requests are counted",
             )
     commands.add_parser("serve")
+    browser = commands.add_parser("ui")
+    browser.add_argument("--records", type=Path, required=True, help="the script's OUT folder")
+    browser.add_argument("--pid", type=int, required=True, help="the backend pid `serve` printed")
+    browser.add_argument("--bank", required=True, help="the throwaway bank `serve` printed")
+    browser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     settings = Settings()
     if args.command == "serve":
         serve(settings)
         return 0
+    if args.command == "ui":
+        reports = summarize_browser_session(settings, args.records, args.pid, args.bank, args.out)
+        return 0 if reports and all(report.clean for report in reports) else 1
     if args.command == "invalid-key":
         checks = run_invalid_key(settings, args.provider, args.out)
         return 0 if all(value for value in checks.values()) else 1

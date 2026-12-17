@@ -175,6 +175,75 @@ def test_following_a_run_says_each_step_and_gives_up_when_the_run_never_ends(mon
         follow(endless, "r", "run", 0.0, told.append)
 
 
+def test_a_browser_session_is_summarized_from_its_records_and_only_its_own_backends_requests(
+    tmp_path,
+):
+    start = 1_800_000_000.0
+
+    def moment(offset):
+        return datetime.fromtimestamp(start + offset, UTC)
+
+    def line(pid, offset, outcome, seconds):
+        at = moment(offset).isoformat(timespec="milliseconds")
+        return json.dumps(
+            {"at": at, "model": "m", "outcome": outcome, "seconds": seconds, "pid": pid}
+        )
+
+    state = tmp_path / "shared" / "gemini-quota.json"
+    state.parent.mkdir()
+    state.with_suffix(".jsonl").write_text(
+        "\n".join(
+            [
+                line(7, 5, 503, 0.5),
+                line(7, 8, 200, 4.0),
+                line(9, 9, 200, 1.0),  # another backend, in the same window
+                line(7, 900, 200, 2.0),  # this backend, but in no run
+            ]
+        )
+        + "\n"
+    )
+    records = tmp_path / "records"
+    records.mkdir()
+    run = record() | {
+        "rounds": [{}, {}],
+        "created_at": moment(0).isoformat(),
+        "completed_at": moment(20).isoformat(),
+    }
+    (records / "ticketing-on-run.json").write_text(json.dumps(run))
+    (records / "ticketing-on-1-studio.jpg").write_bytes(b"not really a picture")
+    (records / "summary.json").write_text(
+        json.dumps(
+            [
+                {
+                    "label": "ticketing-on",
+                    "seconds": 21,
+                    "uiStatus": "Run complete · plan v3 passes 2 of 2 executed checks",
+                    "consoleErrors": [],
+                    "shots": ["ticketing-on-1-studio.jpg"],
+                }
+            ]
+        )
+    )
+    settings = Settings(_env_file=None, gemini_api_key="placeholder", gemini_state_dir=state.parent)
+    out = tmp_path / "out"
+    told = []
+    reports = realtest.summarize_browser_session(
+        settings, records, 7, "tg-test-real-abc", out, say=told.append
+    )
+    (report,) = reports
+    assert report.requests == 2 and report.attempts == {"200": 1, "503": 1}
+    assert report.seconds == 21.0 and report.ui["status_line"].startswith("Run complete")
+    assert json.loads((out / "ticketing-on.json").read_text())["id"] == "run-1"
+    assert (out / "screens" / "ticketing-on-1-studio.jpg").read_bytes() == b"not really a picture"
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["label"] == "real model, single run, not a benchmark"
+    assert meta["driver"].startswith("a real browser") and meta["provider"] == "gemini"
+    assert meta["requests"] == 2 and meta["requests_outside_runs"] == 1
+    assert meta["date"] == run["created_at"] and meta["bank_deleted"] is None
+    assert meta["runs"][0]["ui"]["screenshots"] == ["ticketing-on-1-studio.jpg"]
+    assert "screens/" in (out / "NOTE.md").read_text() and told
+
+
 def test_a_session_on_the_scripted_agents_writes_the_records_and_an_honest_meta(tmp_path):
     settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
     out = tmp_path / "out"

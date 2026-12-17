@@ -119,7 +119,12 @@ async function run({ world, memory, label }) {
   if (memory) {
     await nav("Memory Vault").click();
     await page.locator(".vault").waitFor();
-    await page.waitForTimeout(2500);
+    // Reading the real bank takes seconds; shoot the constellation, not its loading outline.
+    await page
+      .locator(".v-skeleton")
+      .waitFor({ state: "detached", timeout: 90_000 })
+      .catch(() => undefined);
+    await page.waitForTimeout(1500);
     await shoot("5-vault");
   }
   await writeFile(

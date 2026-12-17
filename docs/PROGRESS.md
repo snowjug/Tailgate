@@ -658,3 +658,16 @@ and v2 stay byte-identical. The Gemini key is in `.env` and `~/.tailgate/secrets
   told apart. A dry run of the browser script on the scripted agents (real Hindsight, throwaway bank) completed in 27 s with no
   console error, and the bank was confirmed deleted afterwards (a recall answered 404). `make verify` passed: 412 offline Python tests
   (was 399), 455 unit tests, 34 browser tests, 3 static-page tests.
+- 2026-12-17 18:25 UTC, **the first real runs are done; the tooling can now record a browser session the same way**. Through the API:
+  four runs (three worlds with Memory ON on one throwaway bank, then Memory OFF), all `completed` and clean; one run with a
+  deliberately wrong key in a throwaway process environment (a placeholder, the real key untouched), which ended `failed` with one
+  clear message after one request, left the backend answering, and let a scripted run complete afterwards. Through the UI with
+  Playwright: the same four runs, launched with the Launch button, each state shot at 1280 x 720 and read. The browser run's
+  screenshots of the Memory Vault showed only its loading outline, because the script waited 2.5 s and reading a real bank takes
+  longer; the script now waits for the constellation, and a dry run of it on the scripted agents showed the bank. New:
+  `python -m tailgate.realtest ui --records <folder> --pid <pid> --bank <bank> --out <dir>` writes a browser session's records,
+  screenshots and `meta.json` from the script's output and the backend's ledger (per run and by process, so a request outside every
+  run would show as `requests_outside_runs`), and checks that the throwaway bank is gone; `serve` prints the backend's pid. A test
+  showed that the first version counted a backend's requests only up to the current time, which loses rows when a clock is a little
+  behind the ledger's; it counts all of them now.
+  `make verify` passed: 413 offline Python tests (was 412), 455 unit tests, 34 browser tests, 3 static-page tests.
