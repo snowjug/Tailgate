@@ -43,7 +43,8 @@ the stream sends only newer events and closes at a terminal status. Event kinds:
 can be fully replayed. Keepalive comments do not represent simulation results.
 
 `memory_op` events are the memory calls of a Memory ON run, each recorded by the adapter that made
-the call and never reconstructed: `op` (`create_bank`, `retain`, `recall`, `reflect`), `source`
+the call and never reconstructed: `op` (`create_bank`, `retain`, `recall`, `reflect`; the read-only
+`overview` also exists but is only produced by `GET /api/memory/bank`, never inside a run), `source`
 (`hindsight`, or `scripted` for the in-process fixture), `bank`, `tags`, `document_ids`, `results`, `latency_ms`,
 `ok` and `error` (only the error type and HTTP status), a short `detail`, the `query`, and a `link` to the step
 the call fed: `{"step": "recalled"}`, `{"step": "retained", "test_id": ..., "experience_id": ...}` or
@@ -58,6 +59,52 @@ an empty list. Before the first Memory ON run creates the bank it returns
 `available: true`, `bank_exists: false` and no experiences. A configured but unreachable
 Hindsight service returns HTTP 503.
 There is deliberately no endpoint for retaining arbitrary hypothetical material.
+
+`GET /api/memory/bank` is the read-only picture of the persistent bank behind the Memory Vault: no call
+it makes writes to Hindsight. Without credentials it returns `{"available": false, "reason": ...}`
+with HTTP 200. A bank that does not exist yet returns `bank_exists: false` with empty lists. An
+unreachable service returns HTTP 503 and no data. Otherwise:
+
+```json
+{
+  "available": true, "source": "hindsight", "bank": "tailgate", "bank_exists": true,
+  "missions": {"reflect": "...", "retain": null, "observations": "..."},
+  "settings": {"observations_enabled": true, "skepticism": 5, "literalism": 5, "empathy": 1},
+  "directives": [{"id": "...", "name": "verified-only", "content": "...", "priority": 10,
+                  "is_active": true, "tags": []}],
+  "lessons": [{"document_id": "...", "tags": ["..."], "domain": "ecommerce",
+               "failure_class": "capacity-overload", "test_id": "EC-LOAD-TIMEOUT", "run_id": "...",
+               "seed": 42, "lesson": "...", "created_at": "...", "updated_at": "...",
+               "facts": [{"id": "...", "type": "world", "text": "..."}],
+               "observation_ids": ["..."]}],
+  "observations": [{"id": "...", "text": "...", "tags": ["..."], "proof_count": 2,
+                    "source_document_ids": ["..."], "source_facts": 2, "updated_at": "..."}],
+  "counts": {"documents": 14, "verified_lessons": 14, "unverified_in_bank": 0, "facts": 38,
+             "observations": 24, "verified_observations": 24, "unverified_observations": 0},
+  "truncated": false,
+  "operations": [{"op": "overview", "source": "hindsight", "latency_ms": 484, "...": "..."}],
+  "reuse": {"runs_examined": 2,
+            "by_document": {"<document id>": [{"run_id": "...", "domain": "ticketing",
+                                               "created_at": "...", "status": "completed",
+                                               "via": "recall",
+                                               "tests": [{"test_id": "TK-PAY-AFTER-EXPIRY",
+                                                          "round": 1, "failed": true,
+                                                          "fixed": true}]}]}},
+  "fetched_ms": 2147
+}
+```
+
+Only documents tagged `verified` and carrying no foreign tag (the same allowlist as recall) are returned
+as `lessons`; every other document is only counted in `unverified_in_bank`. The same rule applies to
+`observations`, which Hindsight itself consolidates from verified facts (`source_document_ids` are
+resolved through their source memory units). `operations` holds one `overview` operation per Hindsight
+read, with its measured latency. `reuse` is computed from the persisted run records of Memory ON runs:
+a run reused a lesson when its recall operation on this bank, answered by Hindsight, returned the
+document (records written before operation logging fall back to their `lessons` list, `via: "lessons"`).
+`tests` are the tests of the lesson's failure class that the run executed afterwards, and `fixed` means
+the test failed and passed again in the same round's regression. A lesson no stored run recalled has an
+empty list. `truncated` is true when the bank holds more documents or memory units than one response
+reads (500 documents, 1000 units).
 
 ## Benchmark
 

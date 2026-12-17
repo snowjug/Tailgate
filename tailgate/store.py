@@ -34,6 +34,16 @@ class Store:
             row = db.execute("SELECT record FROM runs WHERE id = ?", (run_id,)).fetchone()
         return Run.model_validate_json(row[0]) if row else None
 
+    def memory_runs(self, limit: int = 200) -> list[Run]:
+        """The newest runs that had Memory ON, for reuse statistics."""
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT record FROM runs WHERE json_extract(record, '$.request.memory') = 1 "
+                "ORDER BY json_extract(record, '$.created_at') DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [Run.model_validate_json(row[0]) for row in rows]
+
     def interrupt_pending(self) -> None:
         with self.connect() as db:
             records = db.execute("SELECT record FROM runs").fetchall()

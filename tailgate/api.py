@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from tailgate.llm.pacer import Pacer
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
+from tailgate.memory.reuse import compute_reuse
 from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import PROTOCOLS
@@ -181,6 +183,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ) from None
         finally:
             memory.close()
+
+    @app.get("/api/memory/bank")
+    def get_memory_bank() -> dict[str, object]:
+        """The live bank with provenance, and which stored runs reused each lesson."""
+        if not config.hindsight_api_key.get_secret_value():
+            return {"available": False, "reason": "HINDSIGHT_API_KEY is absent."}
+        memory = HindsightMemory(config.hindsight_bank, config)
+        started = time.perf_counter()
+        try:
+            overview = memory.overview()
+        except Exception:
+            raise HTTPException(503, "Hindsight bank unavailable; nothing was invented.") from None
+        finally:
+            memory.close()
+        fetched_ms = round((time.perf_counter() - started) * 1000)
+        reuse = compute_reuse(store.memory_runs(), overview.lessons, overview.bank)
+        return {
+            "available": True,
+            "source": "hindsight",
+            **overview.model_dump(),
+            "reuse": reuse.model_dump(),
+            "fetched_ms": fetched_ms,
+        }
 
     @app.get("/api/evidence")
     def get_evidence() -> dict[str, object]:

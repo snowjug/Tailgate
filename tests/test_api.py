@@ -6,10 +6,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 from groq_mock import FakeClock, MockGroq, rehearsal_backends, settings_in
+from hindsight_fake import FakeHindsight, Unavailable
 
 from tailgate.api import create_app
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
+from tailgate.memory.hindsight import HindsightMemory
 
 
 @pytest.fixture
@@ -312,3 +314,83 @@ def test_extra_evidence_folders_show_a_frozen_checkouts_progress(published, tmp_
         "groq-frozen": "partial",
     }
     assert body["running"]["id"] == "groq-frozen" and body["running"]["protocol_version"] == "v2"
+
+
+def keyed(tmp_path, monkeypatch, fake):
+    """An app whose Memory ON runs and bank reads go to an in-memory fake, not to Hindsight."""
+    monkeypatch.setattr(
+        "tailgate.api.HindsightMemory",
+        lambda bank, settings: HindsightMemory(bank, settings, client=fake),
+    )
+    settings = Settings(
+        runs_dir=tmp_path / "runs",
+        results_dir=tmp_path / "results",
+        hindsight_api_key="k",
+        hindsight_bank="tg-test-api",
+    )
+    return TestClient(create_app(settings))
+
+
+def test_bank_endpoint_without_a_key_is_an_explicit_unavailable_state(client):
+    response = client.get("/api/memory/bank")
+    assert response.status_code == 200
+    assert response.json() == {"available": False, "reason": "HINDSIGHT_API_KEY is absent."}
+
+
+@pytest.mark.parametrize(
+    "fake,expected",
+    [
+        (FakeHindsight(exists=False), (200, False)),
+        (FakeHindsight(exists=True), (200, True)),
+    ],
+)
+def test_bank_endpoint_tells_a_missing_bank_from_an_empty_one(
+    tmp_path, monkeypatch, fake, expected
+):
+    with keyed(tmp_path, monkeypatch, fake) as app:
+        response = app.get("/api/memory/bank")
+    assert response.status_code == expected[0]
+    body = response.json()
+    assert body["available"] is True and body["source"] == "hindsight"
+    assert body["bank"] == "tg-test-api" and body["bank_exists"] is expected[1]
+    assert body["lessons"] == [] and body["observations"] == []
+    assert body["reuse"] == {"runs_examined": 0, "by_document": {}}
+    assert isinstance(body["fetched_ms"], int)
+
+
+def test_bank_endpoint_reports_an_unreachable_service_without_inventing_data(tmp_path, monkeypatch):
+    fake = FakeHindsight(exists=True)
+    fake.failures["list_documents"] = Unavailable("secret detail")
+    with keyed(tmp_path, monkeypatch, fake) as app:
+        response = app.get("/api/memory/bank")
+    assert response.status_code == 503
+    assert "secret detail" not in response.text and "lessons" not in response.json()
+
+
+def test_bank_endpoint_shows_the_stored_lessons_and_which_runs_reused_them(tmp_path, monkeypatch):
+    fake = FakeHindsight()
+    with keyed(tmp_path, monkeypatch, fake) as app:
+        for domain in ("ecommerce", "ticketing"):
+            created = app.post(
+                "/api/runs",
+                json={
+                    "decision": "Launch a flash sale",
+                    "domain": domain,
+                    "provider": "scripted",
+                    "memory": True,
+                },
+            )
+            assert wait_for(app, f"/api/runs/{created.json()['id']}")["status"] == "completed"
+        body = app.get("/api/memory/bank").json()
+        old = app.get("/api/memory").json()
+    assert body["bank_exists"] and body["counts"]["verified_lessons"] == 7
+    assert [d["name"] for d in body["directives"]] == ["verified-only"]
+    assert {lesson["domain"] for lesson in body["lessons"]} == {"ecommerce", "ticketing"}
+    assert all(lesson["test_id"] and lesson["run_id"] for lesson in body["lessons"])
+    assert body["reuse"]["runs_examined"] == 2
+    expiry = next(x for x in body["lessons"] if x["test_id"] == "EC-RESERVATION-EXPIRY")
+    [reuse] = body["reuse"]["by_document"][expiry["document_id"]]
+    assert reuse["domain"] == "ticketing" and reuse["via"] == "recall"
+    assert [t["test_id"] for t in reuse["tests"]] == ["TK-PAY-AFTER-EXPIRY"]
+    assert all(op["op"] == "overview" and op["source"] == "hindsight" for op in body["operations"])
+    assert set(old) == {"available", "bank", "source", "experiences"}
