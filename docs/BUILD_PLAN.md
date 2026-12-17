@@ -17,6 +17,7 @@ tailgate/                       Python 3.12 package (FastAPI backend)
   agents/     strategist.py nemesis.py swarm.py historian.py
   orchestrator.py               up to 3 adversarial rounds, streams events
   benchmark.py                  Memory OFF vs ON harness, metrics, --update-readme
+  report.py                     v1 and v2 side by side in README, BENCHMARK.md and BENCHMARK_V2.md
   store.py                      SQLite run records
   api.py                        FastAPI app + SSE
 tests/                          pytest
@@ -80,7 +81,7 @@ Procedure: run the e-commerce simulation (this seeds memory in the ON arm), then
 - **Fairness is mandatory.** Both arms use the same model, temperature, seed, prompts (the only difference is the recalled-lessons section, empty in the OFF arm), catalog, test budget (default: 3 rounds, at most 2 tests per round) and starting evidence.
 - Metrics, each computed from recorded `TestResult`s and agent outputs and defined precisely in `benchmark.py`: known failure modes discovered; failure detection rate (failing tests / tests run); repeated failed approaches; valid executable tests (Nemesis outputs that resolved to a catalog test and ran); regression tests passed at the end; rounds required to reach all-pass; cross-domain lesson transfer (ticketing failures found first whose `failure_class` has a retained e-commerce experience).
 - Run at least 5 repetitions per arm when a real LLM is available; record seeds, model names, timestamps and every raw record in `results/<benchmark_id>/`. Report mean and range, not just the best run.
-- `python -m tailgate.benchmark --update-readme` rewrites only the metrics table in README.md and refuses to run unless `results/<id>/` exists and the LLM was real (not `scripted`).
+- `python -m tailgate.benchmark --update-readme` (and `python -m tailgate.report --write`) rewrite only the marked comparison block in README.md, which shows v1 and v2 side by side, and refuse to run unless `results/<id>/` exists and the LLM was real (not `scripted`). A benchmark that is not complete and validated shows `TBD`.
 - Without `GROQ_API_KEY`, implement and test the harness with the scripted LLM, leave README cells as `TBD`, and log the blocker in `docs/PROGRESS.md`.
 
 ## Milestones

@@ -346,6 +346,18 @@ quota-bound and takes the longest), then the UI, then the product features, then
   a neutral message for a rejected evidence record and a pre-registration tooltip that no longer claims a server check.
   README: the domain count, the roadmap, the Getting started wording ("Launch", not "Enter the arena") and the verify description were
   stale and are corrected.
+- 2026-12-17, **v1 and v2 side by side, written by a tool** (`python -m tailgate.report --write`, registered in section 7 of the v2
+  pre-registration). The README comparison, the top of `docs/BENCHMARK.md` and the Results section of `docs/BENCHMARK_V2.md` are now
+  generated between marker pairs from the validated evidence only, so nobody types a number: a benchmark that is not complete and
+  validated shows `TBD` in every cell and says why (v2 reads "not published yet" until its raw records are committed; its temperature
+  is labelled "registered", not measured), and mock evidence carries a "(mock)" label and a rehearsal note on every number. For a
+  finished benchmark the Results block lists every repetition, the paired ON minus OFF differences, mean [min, max], the exact sign
+  test labelled descriptive (smallest possible p = 0.0625 with 5 pairs), the attack sequences, requests, incidents, quota waits,
+  discarded attempts and the exploratory metrics; `--publish-incomplete` is the explicit switch for the registered "n of 5,
+  incomplete" outcome. The v1 cells it generates equal the README's old hand-checked cells (pinned in a test), a drift test fails when
+  a block differs from what the evidence says (checked by editing a number: it fails, regenerating fixes it), and `--update-readme` of
+  the benchmark tool now delegates to the same writer. 6 new tests for the writer and 3 for the CI annotation hook: 297 offline Python
+  tests (was 288).
 
 ## Running the demo
 

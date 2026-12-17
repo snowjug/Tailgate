@@ -475,22 +475,42 @@ flowchart LR
 
 Both configurations get **the same LLM, the same input scenario, the same agent instructions, the same initial evidence, the same test budget and the same maximum number of rounds**. The only experimental difference is access to persistent historical experience.
 
-| Metric | 🔕 Memory OFF | 🔔 Memory ON |
-|---|:---:|:---:|
-| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] |
-| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] |
-| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] |
-| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] |
-| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] |
-| Rounds required | `TBD` | `TBD` |
-| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] |
+<!-- benchmark-compare:start -->
+| Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
+|---|:---:|:---:|:---:|:---:|
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | `TBD` | `TBD` |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | `TBD` | `TBD` |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | `TBD` | `TBD` |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | `TBD` | `TBD` |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | `TBD` | `TBD` |
+| Rounds required | `TBD` | `TBD` | `TBD` | `TBD` |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | `TBD` | `TBD` |
 
-<!-- benchmark-note:start -->
 > [!NOTE]
-> Measured, not estimated: `openai/gpt-oss-120b` on the Groq free tier (100 requests per day, 8,000 tokens per minute), 5 paired repetitions (0 attempts discarded), up to 3 rounds with 2 tests per round, temperature 0. Cells are mean [min, max]. Repetitions share nearly the same model behaviour, so the ranges understate real variability and the sample is indicative, not conclusive. Memory ON and OFF prompts differ only in the recalled-lessons section. Raw records and checksums: `results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).
-<!-- benchmark-note:end -->
+> Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
+> 0 the repetitions share nearly the same model behaviour, so their ranges understate real
+> variability. The samples are small, so they are indicative, not conclusive. A benchmark that
+> is not finished and validated shows `TBD` in every cell and says why below; nothing is
+> extrapolated. Memory ON and OFF prompts differ only in the recalled-lessons section. Every
+> repetition, the paired differences, the descriptive sign test and the attack sequences:
+> [BENCHMARK_V2.md](docs/BENCHMARK_V2.md#results) and the Lab.
 
-**Reading the result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
+| | `v1` | `v2` |
+|---|---|---|
+| Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](docs/BENCHMARK_V2.md) |
+| State | complete, validated | not published yet |
+| Model | `openai/gpt-oss-120b` | `TBD` |
+| Temperature | 0 | 0.6 (registered) |
+| Paired repetitions | 5 of 5 | `TBD` of 5 |
+| Budget per run | up to 3 rounds, 2 tests each | `TBD` |
+| Groq free tier | 100 requests per day, 8,000 tokens per minute | `TBD` |
+| Model requests | 112 | `TBD` |
+| Waited for quota | 5 min | `TBD` |
+| Run on | 2026-12-16 | `TBD` |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | `TBD` |
+<!-- benchmark-compare:end -->
+
+**Reading the v1 result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="hindsight"></a>
@@ -676,11 +696,12 @@ its key and never silently falls back to scripted output.
 
 ```bash
 make dev                                            # Backend only; interactive API at /docs
-make bench                                          # Real fair benchmark: 5 pairs, validate, update README table
+make bench                                          # Real fair benchmark: 5 pairs, validate, update the README comparison
 .venv/bin/python -m pytest -m live                  # Real isolated Hindsight integration
 .venv/bin/python -m tailgate.benchmark --provider scripted --repetitions 1
 .venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --validate
 .venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --update-readme
+.venv/bin/python -m tailgate.report --write         # README, docs/BENCHMARK.md and BENCHMARK_V2.md from every validated benchmark
 ```
 
 `make bench` needs both service credentials and stops with a clear message, without

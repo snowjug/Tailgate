@@ -79,10 +79,6 @@ Evidence = Literal["real-model", "mock-transport", "scripted"]
 MIN_REAL_PAIRS = 5
 RESERVE_REQUESTS = 15
 MEMORY_EVENTS = {"recalled", "retained", "memory_op"}
-NOTE_START, NOTE_END = "<!-- benchmark-note:start -->", "<!-- benchmark-note:end -->"
-UNMEASURED_WARNING = re.compile(
-    r"> \[!WARNING\]\n> Nothing in this table has been measured yet\.[^\n]*\n"
-)
 
 
 class BenchmarkRequest(BaseModel):
@@ -590,67 +586,16 @@ def validate_evidence(
     return records
 
 
-def readme_note(manifest: dict[str, object], records: dict[str, list[Run]]) -> str:
-    """The caption printed next to the numbers: what was measured, with what, under which limits."""
-    models = sorted({run.model for runs in records.values() for run in runs})
-    limits = manifest.get("progress", {}).get("quota") or {}  # type: ignore[union-attr]
-    quota = (
-        f"{limits['limit']:,.0f} requests per day, "
-        f"{limits['tokens_per_minute']:,.0f} tokens per minute"
-        if limits.get("limit") and limits.get("tokens_per_minute")
-        else "about 100 requests per day, 8,000 tokens per minute"
-    )
-    pairs = len(manifest["pairs"])  # type: ignore[arg-type]
-    discarded = len(manifest["discarded"])  # type: ignore[arg-type]
-    label = (
-        "MOCK TRANSPORT rehearsal, not evidence: "
-        if manifest["evidence"] == "mock-transport"
-        else "Measured, not estimated: "
-    )
-    return (
-        f"{NOTE_START}\n> [!NOTE]\n> {label}{', '.join(f'`{m}`' for m in models)} on the Groq free "
-        f"tier ({quota}), {pairs} paired repetitions ({discarded} attempts discarded), "
-        f"up to 3 rounds with 2 tests per round, temperature 0. Cells are mean "
-        f"[min, max]. Repetitions share nearly the same model behaviour, so the ranges "
-        f"understate real variability and the sample is indicative, not conclusive. Memory ON and "
-        f"OFF prompts differ only in the recalled-lessons section. Raw records and checksums: "
-        f"`results/{manifest['id']}/`. Analysis: [docs/BENCHMARK.md](docs/BENCHMARK.md).\n"
-        f"{NOTE_END}\n"
-    )
-
-
 def update_readme(
     folder: Path, readme: Path = Path("README.md"), *, allow_mock: bool = False
 ) -> None:
-    records = validate_evidence(folder, allow_mock=allow_mock)
-    manifest = json.loads((folder / "manifest.json").read_text())
-    if manifest.get("protocol_version", "v1") != "v1":
-        raise ValueError("This README table is written for protocol v1 evidence only")
-    suffix = " (mock)" if manifest["evidence"] == "mock-transport" else ""
-    summary = {arm: aggregate(runs) for arm, runs in records.items()}
+    """Rewrites the README's comparison block from the validated evidence beside `folder`."""
+    from tailgate import evidence, report  # here, because both import this module
 
-    def cell(arm: str, key: str) -> str:
-        value = summary[arm][key]
-        if value is None:
-            return "`TBD`"
-        return f"{value['mean']:.3g} [{value['min']:.3g}, {value['max']:.3g}]{suffix}"
-
-    text = readme.read_text()
-    for key, label in METRIC_LABELS.items():
-        pattern = rf"^\| {re.escape(label)} \|.*$"
-        replacement = f"| {label} | {cell('off', key)} | {cell('on', key)} |"
-        text, count = re.subn(pattern, replacement, text, count=1, flags=re.MULTILINE)
-        if count != 1:
-            raise ValueError(f"README metric row missing: {label}")
-    note = readme_note(manifest, records)
-    managed = re.compile(re.escape(NOTE_START) + r".*?" + re.escape(NOTE_END) + r"\n", re.DOTALL)
-    for pattern in (managed, UNMEASURED_WARNING):
-        text, count = pattern.subn(lambda _: note, text, count=1)
-        if count:
-            break
-    else:
-        raise ValueError("README benchmark note anchor missing")
-    readme.write_text(text)
+    validate_evidence(folder, allow_mock=allow_mock)
+    entries = evidence.list_entries([folder.parent], allow_mock=allow_mock)
+    committed = {path.name for path in folder.parent.glob("*") if path.is_dir()}
+    report.update_readme(entries, readme, committed)
 
 
 def describe(manifest: dict[str, object]) -> str:
@@ -731,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"validated: {folder}")
         if args.update_readme:
             update_readme(folder, args.readme)
-            print(f"updated metric rows in {args.readme}")
+            print(f"updated the benchmark comparison in {args.readme}")
     except KeyboardInterrupt:
         print("paused; run the same command again to resume where it stopped", file=sys.stderr)
         return 130

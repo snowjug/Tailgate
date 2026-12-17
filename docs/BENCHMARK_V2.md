@@ -148,4 +148,8 @@ outside the registered text, which is unchanged):
 
 ## Results
 
-`TBD`: the benchmark has not been run yet. This section is filled in from the committed raw records after the run.
+<!-- results:start -->
+`TBD`: this benchmark has not produced published evidence. It runs from a frozen
+checkout and the Lab shows its progress. This section is written from the committed
+raw records by `python -m tailgate.report --write` once they are in `results/`.
+<!-- results:end -->

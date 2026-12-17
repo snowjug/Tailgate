@@ -38,6 +38,7 @@ from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.scripted import ScriptedMemory
 from tailgate.models import Run
 from tailgate.protocol import NEMESIS_V2, PROTOCOLS
+from tailgate.report import COMPARE
 
 WARNING = [
     "> [!WARNING]",
@@ -120,22 +121,24 @@ def test_mock_evidence_can_never_reach_the_readme_through_the_cli(rehearsal, tmp
     assert "(mock)" not in Path("README.md").read_text()
 
 
-def test_labelled_rehearsal_rewrites_only_metric_cells_and_the_managed_note(rehearsal, tmp_path):
+def test_labelled_rehearsal_rewrites_only_the_comparison_block(rehearsal, tmp_path):
     results, _, _ = rehearsal
-    readme = scratch_readme(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text(f"# Scratch README\n\n{COMPARE[0]}\nold\n{COMPARE[1]}\n\nClosing words stay.")
     update_readme(results / "rehearsal", readme, allow_mock=True)
     text = readme.read_text()
-    before, after = TABLE.splitlines(), text.splitlines()
-    assert "Nothing in this table has been measured" not in text
-    assert after[: len(METRIC_LABELS) + 4].count("`TBD`") == 0 and "(mock)" in after[4]
-    assert after[-1] == "Closing words stay untouched." and after[:4] == before[:4]
-    note = text[text.index("<!-- benchmark-note:start -->") :]
-    for fragment in ("MOCK TRANSPORT rehearsal, not evidence", "`primary`", "5 paired repetitions"):
-        assert fragment in note
-    assert "results/rehearsal/" in note and "8,000 tokens per minute" in note
-    assert "temperature 0" in note and "understate real variability" in note
+    assert text.startswith(f"# Scratch README\n\n{COMPARE[0]}\n| Metric | v1 · 🔕 OFF (mock) |")
+    assert text.endswith(f"\n{COMPARE[1]}\n\nClosing words stay.") and "old" not in text
+    flat = text.replace("\n> ", " ")
+    assert (
+        "MOCK TRANSPORT rehearsal, not evidence." in flat and "Measured, not estimated" not in flat
+    )
+    for fragment in ("5 of 5", "results/rehearsal/", "`openai/gpt-oss-120b`", "(mock)"):
+        assert fragment in text
+    rows = [line for line in text.splitlines() if line.startswith("| Known failure modes")]
+    assert len(rows) == 1 and rows[0].count("(mock)") == 2 and rows[0].count("`TBD`") == 2
     update_readme(results / "rehearsal", readme, allow_mock=True)
-    assert readme.read_text() == text and text.count("benchmark-note:start") == 1
+    assert readme.read_text() == text and text.count(COMPARE[0]) == 1
 
 
 def test_a_record_edited_after_the_run_is_detected(rehearsal, tmp_path):
