@@ -1,16 +1,20 @@
 import { defineConfig } from "@playwright/test";
 
+// A second checkout can run its browser tests beside the first by setting PREVIEW_PORT.
+const port = Number(process.env.PREVIEW_PORT ?? 4173);
+const url = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: url,
     viewport: { width: 1440, height: 1000 },
     trace: "retain-on-failure",
   },
   webServer: {
     command: "npm run preview",
-    url: "http://127.0.0.1:4173",
+    url,
     reuseExistingServer: false,
   },
 });
