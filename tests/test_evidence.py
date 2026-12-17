@@ -16,6 +16,7 @@ from tailgate.evidence import (
     export_static,
     list_entries,
     load_entry,
+    main,
     outcome_of,
     sequence_of,
     sign_test,
@@ -322,3 +323,17 @@ def test_the_static_export_is_self_contained_and_hides_invalid_folders(mock_resu
         [*json.loads((exported / "manifest.json").read_text())["files"], "manifest.json"]
     )
     assert verify(exported, allow_mock=True).ok, "the exported copy verifies without the original"
+
+
+def test_the_command_line_exports_the_published_evidence_and_the_copy_still_verifies(
+    tmp_path, capsys
+):
+    assert main(["--results", str(V1_FOLDER.parent), "--export-static", str(tmp_path / "out")]) == 0
+    assert V1_FOLDER.name in capsys.readouterr().out
+    index = json.loads((tmp_path / "out" / "index.json").read_text())
+    published = next(b for b in index["benchmarks"] if b["id"] == V1_FOLDER.name)
+    assert published["state"] == "complete"
+    assert published["analysis"]["verdict"]["headline"] == (
+        "Memory ON was not better on 5 of 7 metrics"
+    )
+    assert verify(tmp_path / "out" / V1_FOLDER.name).ok

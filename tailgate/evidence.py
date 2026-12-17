@@ -7,6 +7,7 @@ The verdict directions and the sign test follow docs/BENCHMARK_V2.md, written be
 existed.
 """
 
+import argparse
 import json
 import math
 import shutil
@@ -513,3 +514,30 @@ def export_static(entries: list[Entry], sources: Iterable[Path], destination: Pa
     }
     (destination / "index.json").write_text(json.dumps(index, indent=2) + "\n")
     return [entry.id for entry in shown]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Export the published evidence for the static page (`python -m tailgate.evidence`)."""
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument(
+        "--results",
+        type=Path,
+        action="append",
+        help="a folder of benchmark folders (default: results); may be repeated",
+    )
+    parser.add_argument(
+        "--export-static",
+        type=Path,
+        required=True,
+        metavar="DIR",
+        help="write index.json and every raw record here, replacing DIR",
+    )
+    args = parser.parse_args(argv)
+    folders = args.results or [Path("results")]
+    shown = export_static(list_entries(folders), folders, args.export_static)
+    print(f"exported {len(shown)} benchmark(s) to {args.export_static}: {', '.join(shown) or '-'}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

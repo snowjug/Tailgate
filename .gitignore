@@ -26,6 +26,8 @@ frontend/dist/
 frontend/.vite/
 frontend/playwright-report/
 frontend/test-results/
+# written by the Pages workflow (python -m tailgate.evidence --export-static) before the build
+frontend/public/evidence/
 *.tsbuildinfo
 
 # local run records and databases (published evidence goes in results/, which IS tracked)
