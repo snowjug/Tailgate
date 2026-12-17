@@ -1,273 +1,196 @@
 import {
   Background,
-  Controls,
-  Handle,
-  MarkerType,
-  Position,
+  BackgroundVariant,
   ReactFlow,
-  applyNodeChanges,
+  ReactFlowProvider,
+  ViewportPortal,
   useReactFlow,
-  type Edge,
   type Node,
-  type NodeChange,
   type NodeProps,
 } from "@xyflow/react";
+import { Maximize2, Minus, Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
+import type { Graph, GraphNode } from "../lib/graph";
+import type { Layout } from "../lib/layout";
 import {
-  BookOpen,
-  Compass,
-  CircleCheck,
-  CircleX,
-  Loader,
-  ShieldCheck,
-  type LucideIcon,
-} from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  STATE_WORD,
-  describeNode,
-  type Graph,
-  type GraphNode,
-  type NodeState,
-} from "../lib/graph";
-import { usePrefersReducedMotion } from "../session/usePrefersReducedMotion";
-
-const KIND_ICON: Record<GraphNode["kind"], LucideIcon> = {
-  plan: Compass,
-  test: ShieldCheck,
-  memory: BookOpen,
-  lesson: BookOpen,
-  outcome: CircleCheck,
-};
-
-const STATE_ICON: Partial<Record<NodeState, LucideIcon>> = {
-  failed: CircleX,
-  unresolved: CircleX,
-  fixed: CircleCheck,
-  passed: CircleCheck,
-  verified: CircleCheck,
-  converged: CircleCheck,
-  running: Loader,
-  verifying: Loader,
-  drafting: Loader,
-};
-
-const WORKING: NodeState[] = ["running", "verifying", "drafting"];
-
-interface CardProps {
-  node: GraphNode;
-  selected: boolean;
-  fresh: boolean;
-  onSelect: (id: string) => void;
-}
-
-export function NodeCard({ node, selected, fresh, onSelect }: CardProps) {
-  const Icon = STATE_ICON[node.state] ?? KIND_ICON[node.kind];
-  return (
-    <button
-      type="button"
-      id={`node-${node.id}`}
-      className={`gnode k-${node.kind} s-${node.state}${selected ? " selected" : ""}${fresh ? " fresh" : ""}`}
-      aria-pressed={selected}
-      aria-label={describeNode(node)}
-      onClick={() => onSelect(node.id)}
-    >
-      <span className="gnode-head">
-        <Icon
-          size={16}
-          aria-hidden="true"
-          className={WORKING.includes(node.state) ? "spin" : undefined}
-        />
-        <span className="gnode-title">{node.title}</span>
-      </span>
-      <span className="gnode-sub">
-        <b>{STATE_WORD[node.state]}</b>
-        {node.subtitle}
-      </span>
-      {node.reused && (
-        <span className="gnode-reuse">
-          <BookOpen size={12} aria-hidden="true" />
-          Lesson from {node.reused}
-        </span>
-      )}
-    </button>
-  );
-}
+  CANVAS_HEIGHT,
+  FIT,
+  canvasHeight,
+  fitViewport,
+  type Size,
+} from "../lib/viewport";
+import { DURATION } from "../motion/tokens";
+import { useElementWidth } from "../session/useElementWidth";
+import type { Fresh } from "../session/useFresh";
+import { EdgeLayer } from "./EdgeLayer";
+import { Legend } from "./Legend";
+import { GlyphIcon, ICON_STROKE, NodeCard, type CardProps } from "./NodeCard";
 
 interface FlowData extends Record<string, unknown> {
   card: CardProps;
 }
 
 function StoryNode({ data }: NodeProps<Node<FlowData, "story">>) {
-  const { node } = data.card;
+  return <NodeCard {...data.card} />;
+}
+
+function LaneNode() {
   return (
-    <>
-      {node.kind === "plan" && (
-        <>
-          <Handle
-            type="target"
-            position={Position.Left}
-            id="in"
-            isConnectable={false}
-          />
-          <Handle
-            type="target"
-            position={Position.Top}
-            id="top"
-            isConnectable={false}
-          />
-          <Handle
-            type="source"
-            position={Position.Bottom}
-            id="out"
-            isConnectable={false}
-            style={{ left: 14 }}
-          />
-        </>
-      )}
-      {node.kind === "outcome" && (
-        <Handle
-          type="target"
-          position={Position.Left}
-          id="in"
-          isConnectable={false}
-        />
-      )}
-      {node.kind === "test" && (
-        <>
-          <Handle
-            type="target"
-            position={Position.Left}
-            id="in"
-            isConnectable={false}
-          />
-          <Handle
-            type="source"
-            position={Position.Right}
-            id="out"
-            isConnectable={false}
-          />
-        </>
-      )}
-      {node.kind === "memory" && (
-        <Handle
-          type="source"
-          position={Position.Bottom}
-          id="out"
-          isConnectable={false}
-          style={{ left: 14 }}
-        />
-      )}
-      <NodeCard {...data.card} />
-    </>
+    <div className="glane">
+      <span className="glane-title">
+        <GlyphIcon name="book" />
+        Historian
+      </span>
+    </div>
   );
 }
 
-const nodeTypes = { story: StoryNode };
-
-function Refit({ count }: { count: number }) {
-  const { fitView } = useReactFlow();
-  const reduced = usePrefersReducedMotion();
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      void fitView({
-        padding: 0.1,
-        maxZoom: 1.15,
-        duration: reduced ? 0 : 250,
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [count, fitView, reduced]);
-  return null;
-}
+const nodeTypes = { story: StoryNode, lane: LaneNode };
 
 interface CanvasProps {
   graph: Graph;
+  layout: Layout;
   selectedId: string | null;
-  freshIds: Set<string>;
+  fresh: Fresh;
+  motion: boolean;
   onSelect: (id: string) => void;
 }
 
-const MARKER: Record<string, string> = {
-  attack: "#fb7185",
-  fix: "#22d3ee",
-  memory: "#a78bfa",
-  converge: "#34d399",
-};
+interface FlowProps extends CanvasProps {
+  size: Size;
+  touched: RefObject<boolean>;
+}
 
-export function FlowCanvas({
-  graph,
-  selectedId,
-  freshIds,
-  onSelect,
-}: CanvasProps) {
-  const [nodes, setNodes] = useState<Node<FlowData, "story">[]>([]);
-  // React Flow reports measured sizes through change events. Keeping them on the nodes
-  // stops a re-created node from staying hidden until it is measured again.
-  const onNodesChange = useCallback(
-    (changes: NodeChange<Node<FlowData, "story">>[]) =>
-      setNodes((current) => applyNodeChanges(changes, current)),
-    [],
+interface ViewportProps {
+  layout: Layout;
+  size: Size;
+  motion: boolean;
+  touched: RefObject<boolean>;
+}
+
+// Keeps the whole graph in view as it grows, until the viewer pans or zooms; the Fit button
+// hands control back.
+function useFit({ layout, size, motion, touched }: ViewportProps) {
+  const { setViewport } = useReactFlow();
+  const fit = useCallback(
+    () =>
+      void setViewport(fitViewport(layout.bounds, size), {
+        duration: motion ? DURATION.base : 0,
+      }),
+    [layout.bounds, size, motion, setViewport],
   );
   useEffect(() => {
-    setNodes((current) =>
-      graph.nodes.map((node) => ({
-        id: node.id,
-        type: "story",
-        position: { x: node.x, y: node.y },
-        width: node.width,
-        measured: current.find((entry) => entry.id === node.id)?.measured,
-        draggable: false,
-        selectable: false,
-        focusable: false,
-        // The card inside is the interactive element; without this React Flow would make a
-        // non-selectable node click-through.
-        style: { pointerEvents: "all" },
-        data: {
-          card: {
-            node,
-            selected: node.id === selectedId,
-            fresh: freshIds.has(node.id),
-            onSelect,
-          },
-        },
-      })),
-    );
-  }, [graph.nodes, selectedId, freshIds, onSelect]);
-  const edges = useMemo<Edge[]>(
-    () =>
-      graph.edges.map((edge) => {
-        const target = graph.nodes.find((node) => node.id === edge.target);
-        return {
-          id: edge.id,
-          source: edge.source,
-          target: edge.target,
-          sourceHandle: "out",
-          targetHandle: edge.kind === "memory" ? "top" : "in",
-          type: "smoothstep",
-          className: `edge ${edge.kind}`,
-          focusable: false,
-          animated:
-            (target !== undefined && WORKING.includes(target.state)) ||
-            (edge.kind === "memory" && graph.latest === "memory"),
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            width: 14,
-            height: 14,
-            color: MARKER[edge.kind],
-          },
-        };
-      }),
-    [graph],
+    if (!touched.current) fit();
+  }, [fit, touched]);
+  return fit;
+}
+
+interface ToolsProps {
+  fit: () => void;
+  touched: RefObject<boolean>;
+}
+
+function ViewportTools({ fit, touched }: ToolsProps) {
+  const { zoomIn, zoomOut } = useReactFlow();
+  const tool = (label: string, Icon: typeof Plus, act: () => void) => (
+    <button
+      type="button"
+      className="vtool"
+      title={label}
+      aria-label={label}
+      onClick={() => {
+        act();
+      }}
+    >
+      <Icon size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+    </button>
   );
+  return (
+    <div className="vtools" role="group" aria-label="Graph view">
+      {tool("Zoom out", Minus, () => {
+        touched.current = true;
+        void zoomOut();
+      })}
+      {tool("Zoom in", Plus, () => {
+        touched.current = true;
+        void zoomIn();
+      })}
+      {tool("Fit the whole graph in view", Maximize2, () => {
+        touched.current = false;
+        fit();
+      })}
+    </div>
+  );
+}
+
+function Flow({
+  graph,
+  layout,
+  size,
+  touched,
+  selectedId,
+  fresh,
+  motion,
+  onSelect,
+}: FlowProps) {
+  const initial = useRef(fitViewport(layout.bounds, size));
+  const nodes = useMemo(() => {
+    const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+    const cards = layout.nodes.flatMap((placed) => {
+      const node = byId.get(placed.id);
+      if (!node) return [];
+      return [
+        {
+          id: placed.id,
+          type: "story",
+          position: { x: placed.x, y: placed.y },
+          width: placed.width,
+          height: placed.height,
+          draggable: false,
+          selectable: false,
+          focusable: false,
+          // The card inside is the interactive element; without this React Flow would make a
+          // non-selectable node click-through.
+          style: { pointerEvents: "all" as const },
+          data: {
+            card: {
+              node,
+              selected: node.id === selectedId,
+              enter: fresh.nodes.get(node.id) ?? null,
+              live: motion,
+              onSelect,
+            },
+          },
+        } satisfies Node<FlowData, "story">,
+      ];
+    });
+    const lanes = layout.lanes.map(
+      (lane) =>
+        ({
+          id: `lane-${lane.id}`,
+          type: "lane",
+          position: { x: lane.rect.x, y: lane.rect.y },
+          width: lane.rect.width,
+          height: lane.rect.height,
+          zIndex: -1,
+          draggable: false,
+          selectable: false,
+          focusable: false,
+          style: { pointerEvents: "none" as const },
+          domAttributes: { "aria-hidden": true },
+          data: {},
+        }) satisfies Node,
+    );
+    return [...lanes, ...cards];
+  }, [graph.nodes, layout, selectedId, fresh.nodes, motion, onSelect]);
   return (
     <ReactFlow
       nodes={nodes}
-      edges={edges}
-      onNodesChange={onNodesChange}
+      edges={[]}
       nodeTypes={nodeTypes}
-      fitView
-      minZoom={0.4}
-      maxZoom={1.5}
+      defaultViewport={initial.current}
+      minZoom={FIT.minZoom}
+      maxZoom={1.6}
       colorMode="dark"
       nodesDraggable={false}
       nodesConnectable={false}
@@ -277,29 +200,72 @@ export function FlowCanvas({
       disableKeyboardA11y
       zoomOnScroll={false}
       preventScrolling={false}
+      onMoveStart={(event) => {
+        if (event) touched.current = true;
+      }}
       aria-label="Adversarial simulation graph. Every node is a button."
     >
-      <Background color="#25344a" gap={24} />
-      <Controls showInteractive={false} />
-      <Refit count={graph.nodes.length} />
+      <Background
+        variant={BackgroundVariant.Dots}
+        gap={24}
+        size={1.2}
+        color="var(--line)"
+      />
+      <ViewportPortal>
+        <EdgeLayer layout={layout} graph={graph} enter={fresh.edges} />
+      </ViewportPortal>
     </ReactFlow>
+  );
+}
+
+function Canvas(props: CanvasProps) {
+  const { layout } = props;
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const touched = useRef(false);
+  const height =
+    width === null ? CANVAS_HEIGHT.min : canvasHeight(layout.bounds, width);
+  const size = useMemo(() => ({ width: width ?? 0, height }), [width, height]);
+  const fit = useFit({ layout, size, motion: props.motion, touched });
+  return (
+    <>
+      <div ref={ref} className="flow" style={{ height }}>
+        {width !== null && <Flow {...props} size={size} touched={touched} />}
+      </div>
+      <footer className="graph-foot">
+        <Legend />
+        <ViewportTools fit={fit} touched={touched} />
+      </footer>
+    </>
+  );
+}
+
+// The canvas is as tall as the graph is at the zoom its width allows: nothing is left empty
+// and the text stays at the size the layout was drawn for.
+export function FlowCanvas(props: CanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <Canvas {...props} />
+    </ReactFlowProvider>
   );
 }
 
 export function BranchList({
   graph,
   selectedId,
-  freshIds,
+  fresh,
+  motion,
   onSelect,
-}: CanvasProps) {
+}: Omit<CanvasProps, "layout">) {
   const memory = graph.nodes.find((node) => node.kind === "memory");
   const plans = graph.nodes.filter((node) => node.kind === "plan");
   const lessons = graph.nodes.filter((node) => node.kind === "lesson");
+  const pending = graph.nodes.filter((node) => node.kind === "pending");
   const card = (node: GraphNode) => (
     <NodeCard
       node={node}
       selected={node.id === selectedId}
-      fresh={freshIds.has(node.id)}
+      enter={fresh.nodes.get(node.id) ?? null}
+      live={motion}
       onSelect={onSelect}
     />
   );
@@ -313,7 +279,10 @@ export function BranchList({
             {graph.nodes
               .filter(
                 (node) =>
-                  (node.kind === "test" || node.kind === "outcome") &&
+                  (node.kind === "test" ||
+                    node.kind === "outcome" ||
+                    (node.kind === "pending" &&
+                      node.ref.version !== undefined)) &&
                   node.ref.version === plan.ref.version,
               )
               .map((node) => (
@@ -322,9 +291,17 @@ export function BranchList({
           </ul>
         </li>
       ))}
+      {pending
+        .filter((node) => node.ref.version === undefined)
+        .map((node) => (
+          <li key={node.id}>{card(node)}</li>
+        ))}
       {lessons.length > 0 && (
         <li className="branch lessons-row">
-          <span className="eyebrow violet-text">Stored in Hindsight</span>
+          <span className="gn-lane">
+            <GlyphIcon name="book" />
+            Historian
+          </span>
           <ul className="branch-tests">
             {lessons.map((node) => (
               <li key={node.id}>{card(node)}</li>

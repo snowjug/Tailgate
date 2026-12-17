@@ -3,6 +3,7 @@ import {
   BookOpen,
   CircleCheck,
   CircleX,
+  Clock,
   Compass,
   ShieldCheck,
   X,
@@ -25,6 +26,16 @@ import {
   TestHeader,
   Verdict,
 } from "./Evidence";
+
+// Explanations live here, closed until the viewer asks for them.
+function Details({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="more">
+      <summary>{title}</summary>
+      <div className="more-body">{children}</div>
+    </details>
+  );
+}
 
 interface Props {
   view: RunView;
@@ -71,19 +82,28 @@ function PlanDetails({
             ))}
           </div>
         ) : (
-          <p>No protections yet: this is the plan as submitted.</p>
+          <p className="muted-text">No protections yet</p>
         )}
         {version === 1 && view.openingSource === "baseline" && (
-          <p className="field-help">
-            <b>Baseline plan:</b> the decision as submitted, no model call.
-          </p>
+          <span
+            className="chip"
+            title="The decision as submitted. No model call."
+          >
+            Baseline
+          </span>
         )}
-        {plan && <p className="field-help">{plan.rationale}</p>}
-        <Adjustments
-          notes={
-            version === 1 ? view.openingNotes : (created?.revisionNotes ?? [])
-          }
-        />
+        {plan && (
+          <Details title="Why this plan">
+            <p>{plan.rationale}</p>
+            <Adjustments
+              notes={
+                version === 1
+                  ? view.openingNotes
+                  : (created?.revisionNotes ?? [])
+              }
+            />
+          </Details>
+        )}
       </Section>
       {created?.regression && (
         <Section level={3} title="Re-verified against this plan">
@@ -130,10 +150,13 @@ function MemoryDetails({
   if (!lessons.length)
     return (
       <Section level={3} title="Nothing to recall yet">
-        <p>
-          Hindsight holds no verified lessons for this bank. Nothing was
-          invented. Run a simulation with Memory ON to store the first one.
-        </p>
+        <p className="muted-text">No verified lessons stored.</p>
+        <Details title="Why it is empty">
+          <p>
+            Hindsight holds no verified lessons for this bank. Nothing was
+            invented. Run a simulation with Memory ON to store the first one.
+          </p>
+        </Details>
       </Section>
     );
   return (
@@ -200,12 +223,14 @@ function MemoryDetails({
         </ul>
       </Section>
       {view.source === "scripted" && (
-        <p className="field-help">
-          Scripted agents follow a fixed script and do not read recalled
-          lessons. The overlap above is real, but only a measured model
-          benchmark can show memory changing the attacker’s choices (see the
-          Intelligence Lab, which stays TBD until it exists).
-        </p>
+        <Details title="About this evidence">
+          <p>
+            Scripted agents follow a fixed script and do not read recalled
+            lessons. The overlap above is real, but only a measured model
+            benchmark can show memory changing the attacker’s choices (see the
+            Intelligence Lab, which stays TBD until it exists).
+          </p>
+        </Details>
       )}
     </>
   );
@@ -217,18 +242,27 @@ function OutcomeDetails({ view }: { view: RunView }) {
   const early = converged.round < view.request.max_rounds;
   return (
     <>
-      <p>
-        By round {converged.round}, every one of the {converged.tests} catalog
-        tests for this domain had been executed, and all of them pass against
-        plan v{view.planVersion}.
-      </p>
-      <p className="field-help">
-        {early
-          ? `The run stopped in round ${converged.round} of ${view.request.max_rounds}: further rounds had nothing left to attack.`
-          : "This was the last round the run was allowed."}{" "}
-        Passing every catalog test says nothing about risks outside the
-        synthetic model.
-      </p>
+      <div className="chips">
+        <span className="chip">Round {converged.round}</span>
+        <span className="chip added">
+          {converged.tests} of {converged.tests} pass
+        </span>
+        <span className="chip">plan v{view.planVersion}</span>
+      </div>
+      <Details title="What this means">
+        <p>
+          By round {converged.round}, every one of the {converged.tests} catalog
+          tests for this domain had been executed, and all of them pass against
+          plan v{view.planVersion}.
+        </p>
+        <p>
+          {early
+            ? `The run stopped in round ${converged.round} of ${view.request.max_rounds}: further rounds had nothing left to attack.`
+            : "This was the last round the run was allowed."}{" "}
+          Passing every catalog test says nothing about risks outside the
+          synthetic model.
+        </p>
+      </Details>
     </>
   );
 }
@@ -240,18 +274,26 @@ function LessonDetails({ view, node }: { view: RunView; node: GraphNode }) {
   const row = round?.tests.find((entry) => entry.testId === node.ref.testId);
   return (
     <>
-      <p>
-        Stored in Hindsight only after the Verifier executed the failure
-        {row?.rerun?.passed ? " and re-verified the fix" : ""}.
-      </p>
+      <div className="chips">
+        <span className="chip violet">Verified</span>
+        {row?.rerun?.passed && (
+          <span className="chip added">Fix re-verified</span>
+        )}
+      </div>
       {row?.result && (
         <p className="muted-text">
           {failureClassLabel(row.result.failure_class)} · {node.ref.testId}
         </p>
       )}
-      <p className="field-help">
-        Record <code>{node.ref.experienceId}</code>
-      </p>
+      <Details title="About this lesson">
+        <p>
+          Stored in Hindsight only after the Verifier executed the failure
+          {row?.rerun?.passed ? " and re-verified the fix" : ""}.
+        </p>
+        <p>
+          Record <code>{node.ref.experienceId}</code>
+        </p>
+      </Details>
     </>
   );
 }
@@ -262,6 +304,7 @@ const KIND: Record<GraphNode["kind"], { label: string; icon: LucideIcon }> = {
   memory: { label: "Hindsight memory", icon: BookOpen },
   lesson: { label: "Stored lesson", icon: BookOpen },
   outcome: { label: "Run result", icon: CircleCheck },
+  pending: { label: "Not run yet", icon: Clock },
 };
 
 export function Inspector({
@@ -273,12 +316,7 @@ export function Inspector({
   onSelect,
   onBattle,
 }: Props) {
-  let body: ReactNode = (
-    <p>
-      Nodes appear here as the run unfolds. Select one to see exactly why it
-      passed or failed.
-    </p>
-  );
+  let body: ReactNode = <p className="muted-text">Select a node</p>;
   let subtitle = "";
   if (node) {
     const round =
@@ -363,8 +401,12 @@ export function Inspector({
       </div>
       {canOpen && (
         <footer className="inspector-foot">
-          <button className="secondary compact" onClick={onBattle}>
-            Open the full transcript in the Battle Room
+          <button
+            className="secondary compact"
+            aria-label="Open the full transcript in the Battle Room"
+            onClick={onBattle}
+          >
+            Full transcript
             <ArrowRight size={14} aria-hidden="true" />
           </button>
         </footer>

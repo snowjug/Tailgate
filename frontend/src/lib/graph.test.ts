@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { recordedStory } from "../replay";
-import { baselineRecord, withConvergence } from "../testing/records";
-import { buildGraph, focusNode } from "./graph";
+import { layoutViolations } from "../testing/layoutChecks";
+import {
+  baselineRecord,
+  syntheticRecord,
+  withConvergence,
+} from "../testing/records";
+import { crossings } from "./geometry";
+import { buildGraph, describeNode, focusNode } from "./graph";
+import { layoutGraph, SPACE } from "./layout";
 import { deriveRun } from "./runView";
 
 const [ecommerce, ticketing] = recordedStory();
@@ -73,10 +80,10 @@ describe("buildGraph", () => {
     ).toBe("empty");
   });
 
-  it("keeps nodes on separate positions so nothing overlaps", () => {
+  it("gives every edge its own id", () => {
     const graph = build(ticketing, ticketing.events.length);
-    const positions = graph.nodes.map((node) => `${node.x}:${node.y}`);
-    expect(new Set(positions).size).toBe(positions.length);
+    const ids = graph.edges.map((edge) => edge.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
@@ -129,8 +136,6 @@ describe("buildGraph when a run converges", () => {
       subtitle: "Round 3: all 5 catalog tests pass",
     });
     expect(graph.edges.some((edge) => edge.kind === "converge")).toBe(true);
-    const positions = graph.nodes.map((entry) => `${entry.x}:${entry.y}`);
-    expect(new Set(positions).size).toBe(positions.length);
   });
 
   it("leads the inspector to the result when it is the latest step", () => {
@@ -141,5 +146,248 @@ describe("buildGraph when a run converges", () => {
         (entry) => entry.kind === "outcome",
       ),
     ).toBe(false);
+  });
+});
+
+describe("buildGraph placeholders", () => {
+  const pending = (graph: ReturnType<typeof buildGraph>) =>
+    graph.nodes.filter((node) => node.kind === "pending");
+
+  it("shows the rounds the plan still allows as placeholders, never as results", () => {
+    const planned = build(ticketing, 3);
+    expect(pending(planned).map((node) => node.title)).toEqual([
+      "Round 1",
+      "Round 2",
+      "Round 3",
+    ]);
+    expect(describeNode(pending(planned)[1])).toBe("Round 2: not run yet.");
+    for (const node of pending(planned)) {
+      expect(node.state).toBe("pending");
+      expect(node.clause).toBeNull();
+    }
+    // Round 1 will attack plan v1; no later round is promised a plan before its turn comes.
+    expect(pending(planned).map((node) => node.ref.version)).toEqual([
+      1,
+      undefined,
+      undefined,
+    ]);
+    // Once round 1 is attacking, the next round has no plan to sit under yet.
+    const attacking = build(ticketing, 4);
+    expect(pending(attacking).map((node) => node.title)).toEqual([
+      "Round 2",
+      "Round 3",
+    ]);
+    expect(
+      pending(attacking).every((node) => node.ref.version === undefined),
+    ).toBe(true);
+  });
+
+  it("places the next round under the revised plan once the revision has arrived", () => {
+    const revised = build(ticketing, 9);
+    const [next, later] = pending(revised);
+    expect(revised.nodes.some((node) => node.id === "plan-2")).toBe(true);
+    expect(next).toMatchObject({ title: "Round 2", ref: { version: 2 } });
+    expect(later.ref.version).toBeUndefined();
+    expect(revised.edges.find((edge) => edge.target === next.id)?.source).toBe(
+      "plan-2",
+    );
+  });
+
+  it("removes every placeholder when the run completes, converges or stops", () => {
+    expect(pending(build(ticketing, ticketing.events.length))).toEqual([]);
+    const converged = withConvergence(baselineRecord("ticketing"));
+    const at = converged.events.findIndex((e) => e.kind === "converged") + 1;
+    expect(pending(buildGraph(deriveRun(converged, at)))).toEqual([]);
+    for (const status of ["interrupted", "failed"] as const) {
+      const stopped = {
+        ...ticketing,
+        status,
+        events: ticketing.events.slice(0, 9),
+      };
+      const view = deriveRun(stopped, 9);
+      expect(view?.phase).toBe(status);
+      expect(pending(buildGraph(view))).toEqual([]);
+    }
+  });
+
+  it("never invents a round beyond the run's own limit", () => {
+    const record = {
+      ...ticketing,
+      request: { ...ticketing.request, max_rounds: 2 },
+    };
+    expect(
+      pending(buildGraph(deriveRun(record, 4))).map((n) => n.title),
+    ).toEqual(["Round 2"]);
+  });
+});
+
+describe("buildGraph edges", () => {
+  it("draws a reuse link only to the tests that reproduce a recalled failure class", () => {
+    const graph = build(ticketing, ticketing.events.length);
+    const reuse = graph.edges.filter((edge) => edge.kind === "reuse");
+    expect(reuse.map((edge) => edge.target).sort()).toEqual([
+      "test-1-TK-PAY-AFTER-EXPIRY",
+      "test-2-TK-REPEATED-CALLBACK",
+    ]);
+    expect(new Set(reuse.map((edge) => edge.source))).toEqual(
+      new Set(["memory"]),
+    );
+  });
+
+  it("links every stored lesson to the failure that produced it", () => {
+    const graph = build(ticketing, ticketing.events.length);
+    const stores = graph.edges.filter((edge) => edge.kind === "store");
+    expect(stores).toHaveLength(4);
+    for (const edge of stores) {
+      const lesson = graph.nodes.find((node) => node.id === edge.target);
+      const test = graph.nodes.find((node) => node.id === edge.source);
+      expect(test?.ref.testId).toBe(lesson?.ref.testId);
+      expect(test?.clause).not.toBeNull();
+    }
+  });
+
+  it("carries the first violated clause of every failed test", () => {
+    const graph = build(ticketing, 6);
+    expect(byId(graph, "test-1-TK-PAY-AFTER-EXPIRY")?.clause).toBe(
+      "2 customers hold the same seat (limit 1)",
+    );
+    expect(
+      byId(
+        build(ticketing, ticketing.events.length),
+        "test-3-TK-CANCEL-BOOK-RACE",
+      )?.clause,
+    ).toBeNull();
+  });
+});
+
+describe("layoutGraph", () => {
+  const steps = (record: typeof ticketing) =>
+    Array.from({ length: record.events.length + 1 }, (_, count) => count);
+
+  it("keeps every rule at every step of both recorded runs", () => {
+    for (const record of [ecommerce, ticketing])
+      for (const count of steps(record)) {
+        const layout = layoutGraph(build(record, count));
+        expect(
+          layoutViolations(layout),
+          `${record.request.domain} at ${count}`,
+        ).toEqual([]);
+      }
+  });
+
+  it("keeps every rule when the run converges, stops early or is only a baseline", () => {
+    const records = [
+      withConvergence(baselineRecord("ticketing")),
+      baselineRecord("ecommerce"),
+      { ...ticketing, status: "interrupted" as const },
+    ];
+    for (const record of records)
+      for (const count of steps(record))
+        expect(layoutViolations(layoutGraph(build(record, count)))).toEqual([]);
+  });
+
+  it("is deterministic: the same run always gives the same drawing", () => {
+    const graph = build(ticketing, ticketing.events.length);
+    expect(layoutGraph(graph)).toEqual(layoutGraph(graph));
+    expect(layoutGraph(graph)).toEqual(
+      layoutGraph(build(ticketing, ticketing.events.length)),
+    );
+  });
+
+  it("lays the recorded demo out in round columns with the plan above its tests", () => {
+    const graph = build(ticketing, ticketing.events.length);
+    const layout = layoutGraph(graph);
+    const at = (id: string) => layout.nodes.find((node) => node.id === id)!;
+    const columns = ["plan-1", "plan-2", "plan-3"].map((id) => at(id).x);
+    expect(columns).toEqual([0, 268, 536]);
+    for (const node of graph.nodes.filter((entry) => entry.kind === "test")) {
+      const plan = at(`plan-${node.ref.version}`);
+      expect(at(node.id).x).toBe(plan.x);
+      expect(at(node.id).y).toBeGreaterThanOrEqual(
+        plan.y + plan.height + SPACE.gap,
+      );
+    }
+    // The memory node sits above the first plan; the stored lessons form a lane below the tests.
+    expect(
+      at("memory").y + at("memory").height + SPACE.gap,
+    ).toBeLessThanOrEqual(at("plan-1").y);
+    const lowest = Math.max(
+      ...graph.nodes
+        .filter((n) => n.kind === "test")
+        .map((n) => at(n.id).y + at(n.id).height),
+    );
+    for (const node of graph.nodes.filter((entry) => entry.kind === "lesson"))
+      expect(at(node.id).y).toBeGreaterThanOrEqual(lowest + SPACE.gap);
+    expect(layout.lanes).toHaveLength(1);
+  });
+
+  it("routes the recorded demo with only the two crossings the layout cannot avoid", () => {
+    const layout = layoutGraph(build(ticketing, ticketing.events.length));
+    let count = 0;
+    layout.edges.forEach((edge, index) => {
+      for (const other of layout.edges.slice(index + 1))
+        if (edge.bundle !== other.bundle)
+          count += crossings(edge.points, other.points);
+    });
+    // A revised round's lower test and the upper test that stores a lesson share one gutter.
+    expect(count).toBeLessThanOrEqual(2);
+  });
+
+  it("stays sound on far larger and wordier runs", () => {
+    const cases = [
+      { rounds: 6, testsPerRound: 3 },
+      { rounds: 4, testsPerRound: 2, longWords: 18 },
+      { rounds: 5, testsPerRound: 4, longWords: 40, memory: false },
+      { rounds: 3, testsPerRound: 1, longWords: 8, finishesClean: false },
+    ];
+    for (const options of cases) {
+      const record = syntheticRecord(options);
+      const view = deriveRun(record, record.events.length);
+      const layout = layoutGraph(buildGraph(view));
+      expect(layoutViolations(layout), JSON.stringify(options)).toEqual([]);
+      expect(layout.nodes.length).toBeGreaterThan(8);
+    }
+  });
+
+  it("reserves the room that long text needs and never prints a clause longer than three lines", () => {
+    const short = syntheticRecord({ rounds: 2, testsPerRound: 1 });
+    const long = syntheticRecord({
+      rounds: 2,
+      testsPerRound: 1,
+      longWords: 60,
+    });
+    const height = (record: typeof short, id: string) =>
+      layoutGraph(
+        buildGraph(deriveRun(record, record.events.length)),
+      ).nodes.find((node) => node.id === id)!.height;
+    expect(height(long, "plan-2")).toBeGreaterThan(
+      height(short, "plan-2") + 100,
+    );
+    const tall = height(
+      long,
+      "test-1-TK-SYNTH-A-VERY-LONG-TEST-IDENTIFIER-1-0",
+    );
+    expect(tall).toBeGreaterThan(height(short, "test-1-TK-SYNTH-1-0"));
+    expect(tall).toBeLessThan(height(short, "test-1-TK-SYNTH-1-0") + 160);
+  });
+
+  it("can fail: the checker reports a node dragged onto its neighbour", () => {
+    const layout = layoutGraph(build(ticketing, ticketing.events.length));
+    expect(layoutViolations(layout)).toEqual([]);
+    const moved = {
+      ...layout,
+      nodes: layout.nodes.map((node) =>
+        node.id === "plan-2"
+          ? { ...node, x: layout.nodes[0].x, y: layout.nodes[0].y }
+          : node,
+      ),
+    };
+    const problems = layoutViolations(moved);
+    expect(problems.some((problem) => /overlap|apart/.test(problem))).toBe(
+      true,
+    );
+    expect(problems.some((problem) => /passes through/.test(problem))).toBe(
+      true,
+    );
   });
 });

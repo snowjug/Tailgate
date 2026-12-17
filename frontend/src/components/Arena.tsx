@@ -16,68 +16,28 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { buildGraph, focusNode, type Graph } from "../lib/graph";
+import { buildGraph, focusNode } from "../lib/graph";
 import { domainLabel, operationName } from "../lib/labels";
+import { layoutGraph } from "../lib/layout";
+import { READABLE_ZOOM, widthZoom } from "../lib/viewport";
 import { isFinished } from "../lib/session";
 import type { RunSession } from "../session/useRunSession";
+import { useElementWidth } from "../session/useElementWidth";
+import { useFresh } from "../session/useFresh";
 import { useMediaQuery } from "../session/useMediaQuery";
 import { usePrefersReducedMotion } from "../session/usePrefersReducedMotion";
 import { BranchList, FlowCanvas } from "./GraphView";
 import { Inspector } from "./Inspector";
 import { LessonFlight } from "./LessonFlight";
+import { ICON_STROKE } from "./NodeCard";
 import { StateCard } from "./StateCard";
 
 interface Props {
   run: RunSession;
   onStudio: () => void;
   onBattle: () => void;
-}
-
-function useFreshIds(graph: Graph): Set<string> {
-  const known = useRef<Set<string> | null>(null);
-  const previous = known.current;
-  const fresh = useMemo(
-    () =>
-      new Set(
-        previous
-          ? graph.nodes
-              .filter((node) => !previous.has(node.id))
-              .map((n) => n.id)
-          : [],
-      ),
-    [graph.nodes, previous],
-  );
-  useEffect(() => {
-    known.current = new Set(graph.nodes.map((node) => node.id));
-  }, [graph.nodes]);
-  return fresh;
-}
-
-function Legend() {
-  return (
-    <ul className="legend" aria-label="Legend">
-      <li>
-        <CircleX size={14} aria-hidden="true" className="rose-text" />
-        Test failed
-      </li>
-      <li>
-        <Check size={14} aria-hidden="true" className="emerald-text" />
-        Fix verified
-      </li>
-      <li>
-        <span className="swatch plan" aria-hidden="true" />
-        Revised plan
-      </li>
-      <li>
-        <span className="swatch memory" aria-hidden="true" />
-        Hindsight memory
-      </li>
-      <li>
-        <span className="swatch running" aria-hidden="true" />
-        Executing
-      </li>
-    </ul>
-  );
+  // The parent already shows the title and the story: draw the graph and the inspector only.
+  embedded?: boolean;
 }
 
 function Skeleton() {
@@ -90,19 +50,112 @@ function Skeleton() {
   );
 }
 
-export function Arena({ run, onStudio, onBattle }: Props) {
+interface ToggleProps {
+  layout: "graph" | "list";
+  onChange: (layout: "graph" | "list") => void;
+}
+
+function LayoutToggle({ layout, onChange }: ToggleProps) {
+  return (
+    <div className="segmented" role="group" aria-label="Arena layout">
+      <button
+        aria-pressed={layout === "graph"}
+        onClick={() => onChange("graph")}
+      >
+        <Network size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+        Graph
+      </button>
+      <button aria-pressed={layout === "list"} onClick={() => onChange("list")}>
+        <ListTree size={15} strokeWidth={ICON_STROKE} aria-hidden="true" />
+        List
+      </button>
+    </div>
+  );
+}
+
+export function Arena(props: Props) {
+  const { run, onStudio } = props;
+  const { session, chapter, view } = run;
+
+  if (!chapter || (!view && !chapter.starting && !chapter.notice))
+    return (
+      <div data-testid="arena-inspect">
+        <StateCard
+          icon={ShieldCheck}
+          center
+          title="No simulation yet"
+          actions={
+            <>
+              <button
+                className="primary"
+                title="Replays real, executed Verifier evidence. Needs no backend and no model."
+                onClick={() => run.startRecorded()}
+              >
+                <Play size={16} aria-hidden="true" />
+                Watch the recorded demo
+              </button>
+              <button className="secondary" onClick={onStudio}>
+                Write your own decision
+              </button>
+            </>
+          }
+        />
+      </div>
+    );
+
+  if (!view && chapter.notice)
+    return (
+      <div data-testid="arena-inspect">
+        <StateCard
+          icon={CloudOff}
+          tone="error"
+          title="The run could not start"
+          actions={
+            <>
+              {chapter.decision && (
+                <button
+                  className="primary"
+                  onClick={() => run.retry(session.active)}
+                >
+                  <RefreshCw size={16} aria-hidden="true" />
+                  Try again
+                </button>
+              )}
+              <button className="secondary" onClick={() => run.startRecorded()}>
+                Watch the recorded demo instead
+              </button>
+            </>
+          }
+        >
+          {chapter.notice}
+        </StateCard>
+      </div>
+    );
+
+  return <ArenaView {...props} />;
+}
+
+function ArenaView({ run, onBattle, embedded = false }: Props) {
   const { session, chapter, view } = run;
   const compact = useMediaQuery("(max-width: 699px)");
+  const stacked = useMediaQuery("(max-width: 1000px)");
+  const reduced = usePrefersReducedMotion();
+  const motion = !reduced && !session.fast;
+  const [panel, panelWidth] = useElementWidth<HTMLElement>();
   const [mode, setMode] = useState<"graph" | "list" | null>(null);
-  const layout = mode ?? (compact ? "list" : "graph");
   const graph = useMemo(() => buildGraph(view), [view]);
-  const fresh = useFreshIds(graph);
+  const drawing = useMemo(() => layoutGraph(graph), [graph]);
+  const readable =
+    panelWidth === null ||
+    graph.nodes.length === 0 ||
+    widthZoom(drawing.bounds, panelWidth) >= READABLE_ZOOM;
+  const layout = mode ?? (compact || !readable ? "list" : "graph");
   const [picked, setPicked] = useState<{ key: string; id: string } | null>(
     null,
   );
-  const reduced = usePrefersReducedMotion();
   const inspector = useRef<HTMLDivElement>(null);
   const key = `${chapter?.key}:${view?.id}`;
+  const fresh = useFresh(graph, motion, key);
   const selected = picked?.key === key ? picked.id : null;
 
   const select = useCallback(
@@ -113,12 +166,12 @@ export function Arena({ run, onStudio, onBattle }: Props) {
     [key],
   );
   useEffect(() => {
-    if (selected && compact)
+    if (selected && stacked)
       inspector.current?.scrollIntoView({
         block: "nearest",
         behavior: reduced ? "auto" : "smooth",
       });
-  }, [selected, compact, reduced]);
+  }, [selected, stacked, reduced]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !selected) return;
@@ -126,57 +179,6 @@ export function Arena({ run, onStudio, onBattle }: Props) {
     setPicked(null);
     requestAnimationFrame(() => document.getElementById(`node-${id}`)?.focus());
   };
-
-  if (!chapter || (!view && !chapter.starting && !chapter.notice))
-    return (
-      <StateCard
-        icon={ShieldCheck}
-        center
-        title="No simulation yet"
-        hint="The recorded demo needs no backend and no model: it replays real, executed verifier evidence."
-        actions={
-          <>
-            <button className="primary" onClick={() => run.startRecorded()}>
-              <Play size={16} aria-hidden="true" />
-              Watch the recorded demo
-            </button>
-            <button className="secondary" onClick={onStudio}>
-              Write your own decision
-            </button>
-          </>
-        }
-      >
-        Submit a decision in the Studio, or watch Nemesis attack a plan right
-        now.
-      </StateCard>
-    );
-
-  if (!view && chapter.notice)
-    return (
-      <StateCard
-        icon={CloudOff}
-        tone="error"
-        title="The run could not start"
-        actions={
-          <>
-            {chapter.decision && (
-              <button
-                className="primary"
-                onClick={() => run.retry(session.active)}
-              >
-                <RefreshCw size={16} aria-hidden="true" />
-                Try again
-              </button>
-            )}
-            <button className="secondary" onClick={() => run.startRecorded()}>
-              Watch the recorded demo instead
-            </button>
-          </>
-        }
-      >
-        {chapter.notice}
-      </StateCard>
-    );
 
   const focused = view ? focusNode(view, graph) : null;
   const shown = graph.nodes.find((node) => node.id === selected) ?? focused;
@@ -188,41 +190,36 @@ export function Arena({ run, onStudio, onBattle }: Props) {
     !!next &&
     !run.session.fast &&
     !reduced;
+  const toggle = !compact && (
+    <LayoutToggle layout={layout} onChange={setMode} />
+  );
 
   return (
-    <div className="arena" onKeyDown={onKeyDown}>
-      <section className="panel graph-panel" aria-labelledby="arena-title">
-        <header className="graph-head">
-          <div className="graph-title">
-            <h2 id="arena-title">
-              {view ? operationName(view.request.domain) : "Simulation"}
-            </h2>
-            {view && (
-              <p className="decision-line" title={view.request.decision}>
-                <b>Decision</b> {view.request.decision}
-              </p>
-            )}
-          </div>
-          {!compact && (
-            <div className="segmented" role="group" aria-label="Arena layout">
-              <button
-                aria-pressed={layout === "graph"}
-                onClick={() => setMode("graph")}
-              >
-                <Network size={15} aria-hidden="true" />
-                Graph
-              </button>
-              <button
-                aria-pressed={layout === "list"}
-                onClick={() => setMode("list")}
-              >
-                <ListTree size={15} aria-hidden="true" />
-                List
-              </button>
+    <div className="arena" data-testid="arena-inspect" onKeyDown={onKeyDown}>
+      <section
+        className="panel graph-panel"
+        ref={panel}
+        aria-labelledby={embedded ? undefined : "arena-title"}
+        aria-label={embedded ? "Simulation graph" : undefined}
+      >
+        {embedded ? (
+          toggle && <div className="graph-bar">{toggle}</div>
+        ) : (
+          <header className="graph-head">
+            <div className="graph-title">
+              <h2 id="arena-title">
+                {view ? operationName(view.request.domain) : "Simulation"}
+              </h2>
+              {view && (
+                <p className="decision-line" title={view.request.decision}>
+                  <b>Decision</b> {view.request.decision}
+                </p>
+              )}
             </div>
-          )}
-        </header>
-        {session.story && session.chapters.length > 1 && (
+            {toggle}
+          </header>
+        )}
+        {!embedded && session.story && session.chapters.length > 1 && (
           <div className="chapters" role="group" aria-label="Story chapters">
             {session.chapters.map((entry, index) => (
               <button
@@ -265,29 +262,31 @@ export function Arena({ run, onStudio, onBattle }: Props) {
                 tone="error"
                 title="Nothing was executed"
               >
-                The run stopped before the first step, so there is no evidence
-                to show. Nothing was stored as a lesson.
+                Nothing was stored.
               </StateCard>
             ) : (
               <Skeleton />
             )
           ) : layout === "graph" ? (
             <FlowCanvas
+              key={key}
               graph={graph}
+              layout={drawing}
               selectedId={selected}
-              freshIds={fresh}
+              fresh={fresh}
+              motion={motion}
               onSelect={select}
             />
           ) : (
             <BranchList
               graph={graph}
               selectedId={selected}
-              freshIds={fresh}
+              fresh={fresh}
+              motion={motion}
               onSelect={select}
             />
           )}
         </div>
-        {layout === "graph" && <Legend />}
       </section>
       <div ref={inspector} className="inspector-wrap">
         {view && (
