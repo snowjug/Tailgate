@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-Domain = Literal["ecommerce", "ticketing"]
+Domain = Literal["ecommerce", "ticketing", "devops"]
 
 
 class TestSpec(BaseModel):
@@ -71,11 +71,59 @@ def catalog(domain: Domain | None = None) -> list[TestSpec]:
             description="Cancellation, new booking and delayed confirmation interleave.",
             invariant="Seat ownership agrees with active bookings; no lost updates",
         ),
+        TestSpec(
+            id="DO-RETRIED-JOB",
+            domain="devops",
+            failure_class="duplicate-event",
+            description="A pipeline job is redelivered to its runner and resubmitted by a retry.",
+            invariant="One applied deployment per pipeline job",
+        ),
+        TestSpec(
+            id="DO-STALE-LEASE",
+            domain="devops",
+            failure_class="async-payment-after-reservation-expiry",
+            description=(
+                "A deploy finishes after its environment lock lease expired "
+                "and another pipeline took the environment."
+            ),
+            invariant="No two pipelines deploy to one environment; release and lease states agree",
+        ),
+        TestSpec(
+            id="DO-ENV-CLAIM",
+            domain="devops",
+            failure_class="concurrent-allocation",
+            description="Two pipelines concurrently try to claim the same free environment.",
+            invariant="At most one pipeline holds an environment lock",
+        ),
+        TestSpec(
+            id="DO-ARTIFACT-NO-RECORD",
+            domain="devops",
+            failure_class="payment-without-resource",
+            description="An artifact is published while writing its release record fails.",
+            invariant="Every published artifact has a release record",
+        ),
+        TestSpec(
+            id="DO-ROLLBACK-RACE",
+            domain="devops",
+            failure_class="race",
+            description="A rollback, a new deploy and a delayed completion event interleave.",
+            invariant="The live release agrees with the release records; no lost updates",
+        ),
     ]
     return [spec for spec in specs if domain is None or spec.domain == domain]
 
 
 def countermeasures(domain: Domain) -> list[str]:
+    if domain == "devops":
+        return [
+            "idempotency_keys",
+            "dedupe_events",
+            "lease_validation",
+            "deploy_reconciliation",
+            "release_state_machine",
+            "atomic_environment_lock",
+            "compensating_unpublish",
+        ]
     shared = [
         "reservation_validation",
         "payment_reconciliation",
@@ -116,6 +164,17 @@ REQUIRED_FIXES: dict[str, frozenset[str]] = {
     "TK-REPEATED-CALLBACK": frozenset({"idempotency_keys", "dedupe_events"}),
     "TK-PAID-NO-SEAT": frozenset({"compensating_refund"}),
     "TK-CANCEL-BOOK-RACE": frozenset({"atomic_seat_updates", "state_transition_rules"}),
+    "DO-RETRIED-JOB": frozenset({"idempotency_keys", "dedupe_events"}),
+    "DO-STALE-LEASE": frozenset(
+        {
+            "lease_validation",
+            "deploy_reconciliation",
+            "release_state_machine",
+        }
+    ),
+    "DO-ENV-CLAIM": frozenset({"atomic_environment_lock"}),
+    "DO-ARTIFACT-NO-RECORD": frozenset({"compensating_unpublish"}),
+    "DO-ROLLBACK-RACE": frozenset({"atomic_environment_lock", "release_state_machine"}),
 }
 
 

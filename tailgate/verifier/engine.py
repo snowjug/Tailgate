@@ -3,7 +3,7 @@ from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tailgate.sim import ecommerce, lifecycle, ticketing
+from tailgate.sim import devops, ecommerce, lifecycle, ticketing
 from tailgate.sim.observation import Observation
 from tailgate.verifier.catalog import Domain, catalog, countermeasures
 from tailgate.verifier.invariants import INVARIANTS
@@ -23,6 +23,11 @@ SIMULATORS: dict[str, Simulator] = {
     ),
     "TK-PAID-NO-SEAT": ticketing.paid_without_seat,
     "TK-CANCEL-BOOK-RACE": ticketing.cancel_book_race,
+    "DO-RETRIED-JOB": devops.retried_job,
+    "DO-STALE-LEASE": devops.stale_lease,
+    "DO-ENV-CLAIM": devops.environment_claim,
+    "DO-ARTIFACT-NO-RECORD": devops.unrecorded_artifact,
+    "DO-ROLLBACK-RACE": devops.rollback_race,
 }
 
 
