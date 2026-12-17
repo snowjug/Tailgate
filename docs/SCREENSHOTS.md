@@ -73,11 +73,12 @@ unreachable states instead of invented content. How memory is used: [HINDSIGHT.m
 ![Intelligence Lab race](screenshots/intelligence-lab.png)
 
 The race: the same model and budget with Memory OFF against Memory ON, round by round, drawn from the raw records of the
-newest benchmark that passed server-side validation (here the first benchmark, `gpt-oss-120b`, five paired repetitions;
-the pager switches repetition). The verdict above it states the result as measured, and a metric the benchmark could not
-measure stays `TBD` (amber), never an estimate. While no validated run exists the Lab says so, and a benchmark that is
-still running or incomplete is listed beside the validated one and labelled incomplete wherever its numbers appear.
-Scripted and mock runs never fill it. Analysis: [BENCHMARK.md](BENCHMARK.md).
+newest benchmark that passed server-side validation (here the second, pre-registered one, `gpt-oss-120b` at temperature
+0.6 and five paired repetitions; the v1 chip switches to the first benchmark and the numbers switch repetition). The verdict
+above it states the result as measured, and a metric the benchmark could not measure stays `TBD` (amber), never an estimate.
+While no validated run exists the Lab says so, and a benchmark that is still running or incomplete is listed beside the
+validated one and labelled incomplete wherever its numbers appear. Scripted and mock runs never fill it. Analyses:
+[BENCHMARK.md](BENCHMARK.md) for v1 and [BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result) for v2.
 
 ## Mobile
 

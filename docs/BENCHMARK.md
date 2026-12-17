@@ -16,13 +16,13 @@ evidence only, so a benchmark that is not finished shows `TBD`. The sections bel
 <!-- benchmark-compare:start -->
 | Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
 |---|:---:|:---:|:---:|:---:|
-| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | `TBD` | `TBD` |
-| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | `TBD` | `TBD` |
-| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | `TBD` | `TBD` |
-| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | `TBD` | `TBD` |
-| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | `TBD` | `TBD` |
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
 | Rounds required | `TBD` | `TBD` | `TBD` | `TBD` |
-| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | `TBD` | `TBD` |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
@@ -36,16 +36,16 @@ evidence only, so a benchmark that is not finished shows `TBD`. The sections bel
 | | `v1` | `v2` |
 |---|---|---|
 | Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](BENCHMARK_V2.md) |
-| State | complete, validated | not published yet |
-| Model | `openai/gpt-oss-120b` | `TBD` |
-| Temperature | 0 | 0.6 (registered) |
-| Paired repetitions | 5 of 5 | `TBD` of 5 |
-| Budget per run | up to 3 rounds, 2 tests each | `TBD` |
-| Groq free tier | 100 requests per day, 8,000 tokens per minute | `TBD` |
-| Model requests | 112 | `TBD` |
-| Waited for quota | 5 min | `TBD` |
-| Run on | 2026-12-16 | `TBD` |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | `TBD` |
+| State | complete, validated | complete, validated |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` |
+| Temperature | 0 | 0.6 |
+| Paired repetitions | 5 of 5 | 5 of 5 |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each |
+| Groq free tier | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute |
+| Model requests | 112 | 94 |
+| Waited for quota | 5 min | 405 min |
+| Run on | 2026-12-16 | 2026-12-17 |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/) |
 <!-- benchmark-compare:end -->
 
 ## Setup (v1)

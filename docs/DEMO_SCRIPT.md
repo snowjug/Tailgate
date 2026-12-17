@@ -61,15 +61,16 @@ to the ticket-booking test that verified the same failure class again.
 
 ### 2:20 Does memory help? (30 s)
 
-Click **Intelligence Lab**. The race starts by itself: a Memory OFF lane against a Memory ON lane, round by round, for five
-repetitions (the numbers pick one). The verdict reads "Memory ON was not better on 5 of 7 metrics", and one metric is an amber
-`TBD`. Click **Data**, then **Verify in browser**: every raw record is hashed again and compared with the manifest ("All 15
-records match the manifest").
+Click **Intelligence Lab**. It opens on the second benchmark, v2 (the lock means it was pre-registered), with the first, v1, as
+a chip beside it. The race starts by itself: a Memory OFF lane against a Memory ON lane, round by round, for five repetitions
+(the numbers pick one). The verdict reads "Memory ON was not better on 4 of 7 metrics", and one metric is an amber `TBD`. Click
+the **v1** chip for the first benchmark ("not better on 5 of 7"). Click **Data**, then **Verify in browser**: every raw record
+of the selected benchmark is hashed again and compared with its manifest ("All 15 records match the manifest").
 
-> Say: "This is the first real benchmark, shown exactly as measured. In this sample memory did not beat the control on most
-> metrics, and we publish that. The second benchmark was pre-registered before it ran, so we cannot tune it; its status is in
-> `docs/BENCHMARK_V2.md`, and it appears here once its records validate. What memory demonstrably does today is carry a
-> verified lesson into a new domain, which the Vault shows."
+> Say: "These are the two real benchmarks, shown exactly as measured. The second was pre-registered before it ran, so we could
+> not tune it, and it did not support its hypothesis: in this sample memory did not make the agents find more failure modes.
+> We publish that. What memory demonstrably does is carry a verified lesson into a new domain, which the Vault shows.
+> `docs/BENCHMARK_V2.md` has the reading."
 
 ### 2:50 Close (10 s)
 
@@ -88,7 +89,7 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 
 ## What not to claim
 
-- Not that memory made the agents better: the measured benchmark says otherwise so far. Claim the verified transfer.
+- Not that memory made the agents better: neither measured benchmark shows that. Claim the verified transfer.
 - Not that the scripted agents are a model, or that a completed run is a production safety guarantee ("Not a guarantee" is
   on the Battle Room for a reason).
 - Not a number the Lab shows as `TBD`.

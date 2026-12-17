@@ -149,7 +149,100 @@ outside the registered text, which is unchanged):
 ## Results
 
 <!-- results:start -->
-`TBD`: this benchmark has not produced published evidence. It runs from a frozen
-checkout and the Lab shows its progress. This section is written from the committed
-raw records by `python -m tailgate.report --write` once they are in `results/`.
+`groq-675a440fb8114180843473ca8ffc316b`: 5 of 5 paired repetitions, `openai/gpt-oss-120b`, temperature 0.6, git revision `373616638fb7` (clean tree), 94 model requests, 405 min waiting for quota, provider incidents: rate_limited 11, 0 attempts discarded. Evidence: [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/).
+
+**Verdict, computed from the data:** Memory ON was not better on 4 of 7 metrics. better on 3, equal on 1, worse on 2, not measurable on 1
+
+Every repetition, the paired difference (ON minus OFF) and the mean [min, max] per arm; `TBD` means a value was not measurable, never a guess:
+
+| Metric | Better is | Arm | rep 1 | rep 2 | rep 3 | rep 4 | rep 5 | mean [min, max] |
+|---|---|---|---|---|---|---|---|---|
+| Known failure modes discovered | higher | 🔕 OFF | 4 | 5 | 5 | 4 | 4 | 4.4 [4, 5] |
+| | | 🔔 ON | 4 | 5 | 4 | 4 | 3 | 4 [3, 5] |
+| | | ON − OFF | +0 | +0 | -1 | +0 | -1 | mean -0.4 |
+| Failure detection rate | higher | 🔕 OFF | 0.8 | 1 | 1 | 0.8 | 0.8 | 0.88 [0.8, 1] |
+| | | 🔔 ON | 0.8 | 1 | 0.8 | 0.667 | 0.6 | 0.773 [0.6, 1] |
+| | | ON − OFF | +0 | +0 | -0.2 | -0.133 | -0.2 | mean -0.107 |
+| Repeated failed approaches | lower | 🔕 OFF | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | 🔔 ON | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | ON − OFF | +0 | +0 | +0 | +0 | +0 | mean +0 |
+| Valid executable tests | higher | 🔕 OFF | 5 | 5 | 5 | 5 | 5 | 5 [5, 5] |
+| | | 🔔 ON | 5 | 5 | 5 | 6 | 5 | 5.2 [5, 6] |
+| | | ON − OFF | +0 | +0 | +0 | +1 | +0 | mean +0.2 |
+| Regression tests passed | higher | 🔕 OFF | 3 | 1 | 2 | 4 | 4 | 2.8 [1, 4] |
+| | | 🔔 ON | 5 | 4 | 5 | 5 | 4 | 4.6 [4, 5] |
+| | | ON − OFF | +2 | +3 | +3 | +1 | +0 | mean +1.8 |
+| Rounds required | lower | 🔕 OFF | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
+| | | 🔔 ON | 3 | `TBD` | 3 | 3 | `TBD` | `TBD` |
+| | | ON − OFF | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | mean `TBD` |
+| Cross-domain lesson transfer | higher | 🔕 OFF | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | 🔔 ON | 1 | 0 | 0 | 0 | 1 | 0.4 [0, 1] |
+| | | ON − OFF | +1 | +0 | +0 | +0 | +1 | mean +0.4 |
+
+Exact two-sided sign test over the repetitions with a non-zero difference (ties dropped). It is descriptive: with 5 pairs and no ties the smallest possible p is 0.0625, so p below 0.05 is unattainable by construction and no p-value is used to declare success.
+
+| Metric | ON better | ON worse | ties | exact two-sided p |
+|---|:---:|:---:|:---:|:---:|
+| Known failure modes discovered | 0 | 2 | 3 | 0.5 |
+| Failure detection rate | 0 | 3 | 2 | 0.25 |
+| Repeated failed approaches | 0 | 0 | 5 | `TBD` |
+| Valid executable tests | 1 | 0 | 4 | 1 |
+| Regression tests passed | 4 | 0 | 1 | 0.125 |
+| Rounds required | 0 | 0 | 0 | `TBD` |
+| Cross-domain lesson transfer | 2 | 0 | 3 | 0.5 |
+
+Attack sequences (test ids by round, `!` marks a failing test, `+` joins the tests of a round):
+
+| Rep | seed | 🔕 OFF | 🔔 ON |
+|---|---|---|---|
+| 1 | 142 | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK!+PAID-NO-SEAT / CANCEL-BOOK-RACE! |
+| 2 | 143 | DUP-ALLOCATION! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / PAID-NO-SEAT!+CANCEL-BOOK-RACE! | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE! |
+| 3 | 144 | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE! | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE |
+| 4 | 145 | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE+REPEATED-CALLBACK |
+| 5 | 146 | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK!+PAID-NO-SEAT / CANCEL-BOOK-RACE |
+
+Exploratory metrics, labelled exploratory and never part of the verdict:
+
+| Exploratory metric | 🔕 OFF | 🔔 ON |
+|---|:---:|:---:|
+| Redundant selections (exploratory) | 0 [0, 0] | 0.2 [0, 1] |
+| Distinct tests selected (exploratory) | 5 [5, 5] | 5 [5, 5] |
 <!-- results:end -->
+
+## Reading the v2 result
+
+Written by hand after the report above was generated. Nothing was changed in response to the data: the benchmark ran from the
+pinned, clean worktree, the prompt was not iterated, and the registration forbids tuning it.
+
+**The hypotheses.** H1, the primary one, was not supported. Memory ON discovered 4 [3, 5] distinct failure modes against
+4.4 [4, 5] for Memory OFF, a mean paired difference of -0.4: ON was lower in 2 repetitions, tied in 3 and higher in none. The
+sign test is descriptive, cannot reach p below 0.05 with 5 pairs, and is not used to declare anything. H2, the mechanical
+check, held in 2 of 5 repetitions instead of all five: ON attacked the transferred failure class (`TK-PAY-AFTER-EXPIRY`) in
+round 1 in repetitions 1 and 5, and only in round 2 in repetitions 2 to 4.
+
+**What the records show about H2.** All five e-commerce seeding runs completed and retained the same three verified
+experiences, and every ON ticketing run recalled lessons of all three failure classes, among them the one that
+`TK-PAY-AFTER-EXPIRY` belongs to. So memory did its part in every repetition. In three of them the Nemesis chose other tests
+first. In v1, at temperature 0, the same transfer happened in all five repetitions (1 [1, 1]). v2 changed the temperature
+to 0.6 and added one sentence to the Nemesis instructions at the same time, so the data cannot say which of the two changed
+how often the lesson was used first, and nothing here tests it.
+
+**Where ON was ahead, and where it was not.** Descriptively, ON passed more regression tests (4.6 [4, 5] against 2.8 [1, 4],
+higher in 4 repetitions and tied in 1), ran slightly more valid executable tests (5.2 against 5), and carried a lesson into
+the new domain in round 1 twice against never for OFF. OFF detected a larger share of the failures (0.88 [0.8, 1] against
+0.773 [0.6, 1]; ON lower in 3 repetitions, tied in 2). The verdict counts the metrics the registration lists, in the
+directions it fixed: better on 3, equal on 1, worse on 2, not measurable on 1.
+
+**Against v1.** In v1 ON found 2 failure modes against 4 for OFF; in v2 it was 4 against 4.4. The gap narrowed and did not
+reverse. The weakness the registration named in v1, ON re-selecting tests it had already run, was rare in v2 (exploratory:
+0.2 [0, 1] redundant selections per ON run, one in five repetitions, against 0 for OFF). At temperature 0.6 the five
+repetitions differ from one another, which the nearly identical temperature-0 repetitions of v1 could not show.
+
+**What it does and does not show.** One model, two synthetic scenarios, five pairs, and a design in which p below 0.05 is
+unreachable: v2 does not show that Hindsight memory makes the agents discover more failure modes, and it does not show that it
+cannot. It shows that a verified lesson is stored, recalled and available in every repetition, and that whether the model
+acts on it first varies. Tailgate therefore claims for memory only what is measured: verified lessons persist and transfer
+across domains. An improvement in discovery is not demonstrated.
+
+**What is not done.** The prompt is not iterated in search of a better number. A further experiment would be protocol v3, with
+its own pre-registration; none has been run, and every version that was run stays published.

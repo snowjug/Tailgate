@@ -69,7 +69,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | **Lessons** | Stay inside one conversation | Transfer across sessions and business domains |
 
 > [!NOTE]
-> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. The first real Memory ON vs OFF benchmark (5 paired repetitions, one model) is published exactly as measured: **Memory ON did not outperform Memory OFF in this run.** It carried the verified lesson into the new domain but found fewer failure modes ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`, and the one cell without a measured value stays `TBD`.
+> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Two real Memory ON vs OFF benchmarks (5 paired repetitions each, one model) are published exactly as measured, the second pre-registered before it ran: **in neither did Memory ON discover more failure modes than Memory OFF.** It carried the verified lesson into the new domain in all five repetitions of the first and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`, and the one metric that could not be measured stays `TBD`.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -478,13 +478,13 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 <!-- benchmark-compare:start -->
 | Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
 |---|:---:|:---:|:---:|:---:|
-| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | `TBD` | `TBD` |
-| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | `TBD` | `TBD` |
-| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | `TBD` | `TBD` |
-| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | `TBD` | `TBD` |
-| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | `TBD` | `TBD` |
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
 | Rounds required | `TBD` | `TBD` | `TBD` | `TBD` |
-| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | `TBD` | `TBD` |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
@@ -498,19 +498,22 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 | | `v1` | `v2` |
 |---|---|---|
 | Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](docs/BENCHMARK_V2.md) |
-| State | complete, validated | not published yet |
-| Model | `openai/gpt-oss-120b` | `TBD` |
-| Temperature | 0 | 0.6 (registered) |
-| Paired repetitions | 5 of 5 | `TBD` of 5 |
-| Budget per run | up to 3 rounds, 2 tests each | `TBD` |
-| Groq free tier | 100 requests per day, 8,000 tokens per minute | `TBD` |
-| Model requests | 112 | `TBD` |
-| Waited for quota | 5 min | `TBD` |
-| Run on | 2026-12-16 | `TBD` |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | `TBD` |
+| State | complete, validated | complete, validated |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` |
+| Temperature | 0 | 0.6 |
+| Paired repetitions | 5 of 5 | 5 of 5 |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each |
+| Groq free tier | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute |
+| Model requests | 112 | 94 |
+| Waited for quota | 5 min | 405 min |
+| Run on | 2026-12-16 | 2026-12-17 |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](results/groq-675a440fb8114180843473ca8ffc316b/) |
 <!-- benchmark-compare:end -->
 
 **Reading the v1 result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
+
+**Reading the v2 result.** The second benchmark was pre-registered before it ran (temperature 0.6, one added Nemesis sentence, new seeds), and it did not support its hypothesis either: Memory ON discovered 4 [3, 5] distinct failure modes against 4.4 [4, 5] for OFF. The verified lesson was recalled in all five repetitions, but the matching test was attacked in round 1 in only two of them; ON passed more regression tests (4.6 against 2.8) and OFF detected a larger share of failures (0.88 against 0.773). Five pairs cannot reach p below 0.05, so this is descriptive, and two settings changed at once, so it cannot say which mattered. What Tailgate shows for memory is verified transfer across domains, not a demonstrated improvement in discovery. The report with every repetition is [docs/BENCHMARK_V2.md](docs/BENCHMARK_V2.md#results), and its reading is [there too](docs/BENCHMARK_V2.md#reading-the-v2-result).
+
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="hindsight"></a>

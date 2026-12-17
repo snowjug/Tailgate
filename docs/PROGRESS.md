@@ -10,7 +10,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
-| M4 Benchmark | complete: harness, pacing, resume and one real run (5 paired repetitions, see "Benchmark status") |
+| M4 Benchmark | complete: harness, pacing, resume and two real runs (v1, and the pre-registered v2; 5 paired repetitions each, see "Benchmark status") |
 | M5 API | complete |
 | M6 Frontend | complete |
 | M7 Polish | complete |
@@ -20,8 +20,8 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 - **Groq free-tier quota** (measured by the owner from `x-ratelimit-*` headers): about 100 requests per day
   (refilling roughly one every 14.4 minutes) and 8,000 tokens per minute. `qwen/qwen3-32b` does not exist for this
   key (`model_not_found`); the fallback model is `openai/gpt-oss-20b`. The real benchmark therefore needs pacing,
-  resumable progress and economical prompts; see "Benchmark status" below. Until a validated real-model run
-  completes, the README and Lab metrics stay `TBD`.
+  resumable progress and economical prompts; see "Benchmark status" below. Two validated real-model runs are now
+  published (v1 and v2); a metric that cannot be measured stays `TBD`.
 
 ## Decisions
 
@@ -168,7 +168,8 @@ only then written to the README by `make bench`.
   A rate-limit wait, including a 429 with `Retry-After`, is normal operation and not a failed attempt.
 - The estimated token cost of a request must fit the per-minute window; a request larger than the whole window fails.
 - State is shared through the file, so a restarted benchmark and the API demo respect each other's usage. The demo's
-  pacer never sleeps more than 30 s and reports `quota` in `/api/health`.
+  pacer sleeps through a wait of up to 90 s (the token window), otherwise pauses the run so it can be resumed, and
+  reports `quota` in `/api/health`.
 - Models that answer `model_not_found` are skipped for good; prompts and the schema are compact.
 
 **Resume**: every orchestrator event rewrites the run record; a rerun of `make bench` finds the unfinished manifest of
@@ -192,6 +193,14 @@ after seeing the numbers. 39 of the 112 requests were retries or repair prompts 
 later commits count rate limits, server errors, network errors and repairs per benchmark.
 The provider refilled faster than the owner's 14.4-minute estimate (header at 26 of 100 after 112 requests in 8 minutes);
 the pacer follows the headers, so it adapts either way.
+
+**Status: v2 measured** (pre-registered in [BENCHMARK_V2.md](BENCHMARK_V2.md) before its first request). It ran from a pinned,
+clean worktree on 2026-12-17 from 05:12 to 12:01 UTC: `openai/gpt-oss-120b` at temperature 0.6, 5 paired repetitions, 94 model
+requests, 0 discarded attempts, 11 rate-limit incidents and 405 minutes of waiting for quota. The records were copied unchanged
+into `results/groq-675a440fb8114180843473ca8ffc316b/` and validated there with the evidence gate. The tables are written by
+`python -m tailgate.report --write`; the reading was written by hand and is in
+[BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result). The primary hypothesis H1 was not supported (ON 4 [3, 5] against OFF
+4.4 [4, 5] distinct failure modes) and the mechanical check H2 held in 2 of 5 repetitions. Nothing was tuned afterwards.
 
 ## Phase 2: audit, harden and elevate
 
@@ -417,6 +426,19 @@ quota-bound and takes the longest), then the UI, then the product features, then
   the "Scripted" it hard-coded for every recording. A recording that fails to load now says so instead of staying on "Loading". At
   this commit: 306 offline Python tests (was 304), 426 unit tests (was 419), 31 browser tests, 2 static-page tests; the new guard and
   the recording argument were each checked by breaking them.
+- 2026-12-17 12:01 UTC, **benchmark v2 finished and is published.** It completed at 12:01 UTC, hours before the 16:00 UTC I had
+  last projected: its final run needed one request fewer than I assumed, because its third round found no failure to revise.
+  Procedure, as pre-registered: copy the folder unchanged into `results/`, re-validate it there with
+  `python -m tailgate.benchmark --evidence <id> --validate`, write the tables with `python -m tailgate.report --write`, write the
+  reading by hand. The result is stated plainly in the README, in
+  [BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result) and in the Lab: H1 not supported, H2 in 2 of 5 repetitions, and the
+  records show why H2 failed in the other three (every ON run recalled the three seeded lessons, but the Nemesis attacked the
+  matching test first in only two). The Lab now opens on v2, the newest benchmark, with v1 as a chip beside it (`defaultChoice`
+  already ordered by newest; clicking each chip, Verify in browser passed for both: "All 15 records match the manifest"). Two tests
+  of the report assumed that the repository held no v2 yet (one asserted TBD for v2 against the real `results/`, the other compared a
+  v1-only rewrite with the committed README); they now use a v1-only copy for the "v2 stays TBD until it exists" case, assert the
+  committed v2 renders as measured with only the censored "Rounds required" at `TBD`, and the command-line test copies both
+  benchmarks. The demo script and the Lab screenshots were updated to v2-first and the demo path walked again.
 
 ## Running the demo
 

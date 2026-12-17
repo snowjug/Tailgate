@@ -25,6 +25,7 @@ from tailgate.report import (
 
 ROOT = Path(__file__).resolve().parents[1]
 V1_ID = "groq-ffcfecf0cc12480eb84dc225eb0179c9"
+V2_ID = "groq-675a440fb8114180843473ca8ffc316b"
 V2 = PROTOCOLS["v2"]
 CLEAN = {"git_revision": "a" * 40, "git_clean": True, "dirty_paths": []}
 
@@ -77,8 +78,25 @@ def mock_v2(tmp_path_factory):
     return settings.results_dir
 
 
-def test_the_published_v1_is_shown_as_measured_and_v2_stays_tbd_until_it_exists():
+def test_the_committed_benchmarks_are_shown_as_measured_and_only_the_censored_metric_is_tbd():
     entries = list_entries([ROOT / "results"])
+    block = render_compare(entries, {entry.id for entry in entries})
+    rows = rows_of(block)
+    assert list(rows) == list(METRIC_LABELS.values())
+    for label, (off, on) in V1_CELLS.items():
+        assert rows[label][:2] == [off, on], label
+    assert "| State | complete, validated | complete, validated |" in block
+    assert "| Temperature | 0 | 0.6 |" in block
+    assert f"[`results/{V2_ID}/`](results/{V2_ID}/)" in block
+    for label, cells in rows.items():
+        # A repetition that never reached all five tests censors "Rounds required".
+        assert cells[2:] == [TBD, TBD] if label == "Rounds required" else TBD not in cells, label
+    assert MOCK_NOTE not in block and "(mock)" not in block
+
+
+def test_v2_stays_tbd_and_unpublished_until_its_evidence_exists(tmp_path):
+    shutil.copytree(ROOT / "results" / V1_ID, tmp_path / "results" / V1_ID)
+    entries = list_entries([tmp_path / "results"])
     block = render_compare(entries, {entry.id for entry in entries})
     rows = rows_of(block)
     assert list(rows) == list(METRIC_LABELS.values())
@@ -153,6 +171,7 @@ def test_the_command_line_rewrites_only_the_markers_and_a_second_run_changes_not
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, tmp_path / name)
     shutil.copytree(ROOT / "results" / V1_ID, tmp_path / "results" / V1_ID)
+    shutil.copytree(ROOT / "results" / V2_ID, tmp_path / "results" / V2_ID)
     readme = tmp_path / "README.md"
     original = readme.read_text(encoding="utf-8")
     readme.write_text(
