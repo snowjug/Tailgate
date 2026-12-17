@@ -1,5 +1,4 @@
 import {
-  configure,
   fireEvent,
   render,
   screen,
@@ -10,9 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reducedMotion, stubApi } from "../../testing/labApi";
 import { V1_ID, entry, partial, verification } from "../../testing/manifests";
 import { Data } from "./Data";
-
-// jsdom renders the 15 progress updates of a verification slowly on a small machine.
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => reducedMotion(true));
 afterEach(() => vi.unstubAllGlobals());

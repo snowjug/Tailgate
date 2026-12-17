@@ -35,5 +35,11 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     pool: "forks",
     maxWorkers: 1,
+    // Longer than the 5 s that Testing Library waits for async UI, so a slow runner reports the
+    // missing element and not a bare timeout.
+    testTimeout: 20_000,
+    // Hooks in definition order: the shared cleanup unmounts before a file's afterEach unstubs
+    // its globals, so an effect that is still pending never meets a half-restored window.
+    sequence: { hooks: "list" },
   },
 });

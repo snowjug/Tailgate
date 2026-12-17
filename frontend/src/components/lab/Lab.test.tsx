@@ -1,11 +1,4 @@
-import {
-  act,
-  configure,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reducedMotion, stubApi } from "../../testing/labApi";
 import {
@@ -20,9 +13,6 @@ import {
 } from "../../testing/manifests";
 import { Lab } from "../Lab";
 import LabScreen from "./LabScreen";
-
-// jsdom renders the 15 progress updates of a verification slowly on a small machine.
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   localStorage.clear();
