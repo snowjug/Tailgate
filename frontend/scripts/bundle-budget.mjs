@@ -1,0 +1,51 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+
+// A budget, not a measurement: it keeps the first screen light. Screens that are not needed to
+// start (the graph, the Vault, the Lab) must stay in their own lazily loaded chunks.
+const KB = 1024;
+const budget = {
+  entryRaw: 470 * KB,
+  entryGzip: 135 * KB,
+  anyOtherRaw: 250 * KB,
+  totalRaw: 950 * KB,
+};
+
+const dir = new URL("../dist/assets/", import.meta.url).pathname;
+const chunks = [];
+for (const name of (await readdir(dir)).filter((file) =>
+  file.endsWith(".js"),
+)) {
+  const bytes = await readFile(join(dir, name));
+  chunks.push({ name, raw: bytes.length, gzip: gzipSync(bytes).length });
+}
+if (chunks.length === 0)
+  throw new Error("No build found: run npm run build first.");
+
+const kb = (n) => `${(n / KB).toFixed(1)} kB`;
+const entry = chunks.find((chunk) => chunk.name.startsWith("index-"));
+const problems = [];
+if (!entry) problems.push("no entry chunk (index-*.js) in dist/assets");
+else {
+  if (entry.raw > budget.entryRaw)
+    problems.push(`entry ${kb(entry.raw)} > ${kb(budget.entryRaw)}`);
+  if (entry.gzip > budget.entryGzip)
+    problems.push(`entry gzip ${kb(entry.gzip)} > ${kb(budget.entryGzip)}`);
+}
+for (const chunk of chunks)
+  if (chunk !== entry && chunk.raw > budget.anyOtherRaw)
+    problems.push(`${chunk.name} ${kb(chunk.raw)} > ${kb(budget.anyOtherRaw)}`);
+const total = chunks.reduce((sum, chunk) => sum + chunk.raw, 0);
+if (total > budget.totalRaw)
+  problems.push(`all scripts ${kb(total)} > ${kb(budget.totalRaw)}`);
+
+for (const chunk of chunks.sort((a, b) => b.raw - a.raw))
+  console.log(
+    `${kb(chunk.raw).padStart(10)}  ${kb(chunk.gzip).padStart(9)} gzip  ${chunk.name}`,
+  );
+console.log(`${kb(total).padStart(10)}  total`);
+if (problems.length > 0) {
+  console.error(`Over budget:\n  ${problems.join("\n  ")}`);
+  process.exit(1);
+}

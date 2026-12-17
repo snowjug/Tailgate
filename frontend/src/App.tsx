@@ -14,7 +14,14 @@ import {
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+} from "react";
 import { api } from "./api";
 import { ArenaScreen, type ArenaMode } from "./components/ArenaScreen";
 import { Ambient } from "./components/Ambient";
@@ -22,13 +29,20 @@ import { Badge } from "./components/Badge";
 import { provenanceOf } from "./lib/provenance";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
+import { ScreenLoading } from "./components/ScreenLoading";
 import { StatusBar } from "./components/StatusBar";
 import { Studio } from "./components/studio/Studio";
-import { Vault } from "./components/Vault";
 import { describeRunError } from "./lib/errors";
+import { focusStep } from "./lib/focusStep";
+import type { StepTarget } from "./lib/memoryOps";
 import { STATIC } from "./static";
 import { useRunSession, type RunSession } from "./session/useRunSession";
 import type { Connection, Decision, Health, Screen } from "./types";
+
+// The Vault and its constellation load when the screen is opened.
+const Vault = lazy(() =>
+  import("./components/Vault").then((module) => ({ default: module.Vault })),
+);
 
 interface ScreenInfo {
   id: Screen;
@@ -210,6 +224,12 @@ export default function App() {
     run.startLiveStory();
     navigate("arena");
   }
+  // From the Vault's drawer to the exact step a memory call fed: the graph is where that node lives.
+  function openStep(target: StepTarget) {
+    if (target.screen === "arena") setArenaMode("inspect");
+    navigate(target.screen);
+    if (target.nodeId) focusStep(target, 4000);
+  }
 
   const busy = Boolean(
     view &&
@@ -382,14 +402,17 @@ export default function App() {
               <Battle run={run} onStudio={() => navigate("studio")} />
             )}
             {screen === "vault" && (
-              <Vault
-                replay={session.origin === "recorded"}
-                online={connection === "ready"}
-                view={view}
-                views={run.views}
-                onRecorded={recorded}
-                onStudio={() => navigate("studio")}
-              />
+              <Suspense fallback={<ScreenLoading />}>
+                <Vault
+                  replay={session.origin === "recorded"}
+                  online={connection === "ready"}
+                  view={view}
+                  views={run.views}
+                  onRecorded={recorded}
+                  onStudio={() => navigate("studio")}
+                  onOpenStep={openStep}
+                />
+              </Suspense>
             )}
             {screen === "lab" && <Lab health={health} />}
           </div>

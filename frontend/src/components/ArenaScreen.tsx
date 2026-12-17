@@ -1,8 +1,9 @@
-import { GitBranch, Loader, ScanSearch } from "lucide-react";
+import { GitBranch, ScanSearch } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { RunSession } from "../session/useRunSession";
 import { ArenaHead } from "./hero/ArenaHead";
 import { ArenaHero } from "./hero/ArenaHero";
+import { ScreenLoading } from "./ScreenLoading";
 
 // The graph and its layout code load only when someone inspects a run.
 const Arena = lazy(() =>
@@ -54,13 +55,7 @@ export function ArenaScreen({
       ) : (
         <div className="arena-hero">
           {!blocked && head}
-          <Suspense
-            fallback={
-              <div className="panel inspect-loading" aria-busy="true">
-                <Loader size={20} className="spin" aria-hidden="true" />
-              </div>
-            }
-          >
+          <Suspense fallback={<ScreenLoading />}>
             <Arena
               run={run}
               onStudio={onStudio}

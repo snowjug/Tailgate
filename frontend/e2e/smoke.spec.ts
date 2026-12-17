@@ -171,8 +171,8 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await expect(
     page.getByRole("heading", { name: "The lesson outlives the scenario." }),
   ).toBeVisible();
-  await expect(page.locator(".memory-card")).toHaveCount(3);
-  await expect(page.locator(".transfer-link")).toHaveCount(2);
+  await expect(page.getByTestId("lesson-node")).toHaveCount(3);
+  await expect(page.getByTestId("transfer-link")).toHaveCount(2);
 
   await screen(page, "Intelligence Lab").click();
   await expect(page.getByText("TBD", { exact: true })).toHaveCount(14);
