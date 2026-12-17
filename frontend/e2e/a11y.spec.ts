@@ -32,8 +32,11 @@ async function mockApi(page: Page) {
   await page.route("**/api/evidence", (route) =>
     route.fulfill({ json: available() }),
   );
-  await page.route("**/api/memory*", (route) =>
-    route.fulfill({ json: { experiences: [], query: "", available: true } }),
+  await page.route("**/api/memory**", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { detail: "Hindsight is not reachable in this test." },
+    }),
   );
 }
 

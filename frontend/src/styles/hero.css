@@ -137,7 +137,8 @@ main.immersive {
 /* The stage keeps its aspect ratio so the HUD, placed by percentage, lines up with the drawing. */
 .stage {
   position: relative;
-  width: min(100%, calc((100vh - 222px) * 16 / 9));
+  container-type: inline-size;
+  width: min(100%, calc((100vh - var(--chrome, 222px)) * 16 / 9));
   min-width: min(100%, 320px);
   margin-inline: auto;
   aspect-ratio: 16 / 9;
@@ -164,7 +165,7 @@ main.immersive {
   overflow: clip;
 }
 .stage[data-layout="tall"] {
-  width: min(100%, calc((100vh - 222px) * 720 / 980));
+  width: min(100%, calc((100vh - var(--chrome, 222px)) * 720 / 980));
   aspect-ratio: 720 / 980;
 }
 .scene {
@@ -528,7 +529,7 @@ main.immersive {
   pointer-events: auto;
 }
 .agent-label {
-  font-size: var(--fs-2);
+  font-size: max(var(--fs-2), 1.05cqw);
   font-weight: 800;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -572,7 +573,7 @@ main.immersive {
   border: 1px solid rgba(34, 211, 238, 0.5);
   background: rgba(6, 22, 30, 0.85);
   color: var(--cyan);
-  font-size: var(--fs-1);
+  font-size: max(var(--fs-1), 0.85cqw);
   font-weight: 700;
 }
 .round-pips {
@@ -613,7 +614,7 @@ main.immersive {
   border-radius: 999px;
   background: rgba(13, 22, 38, 0.88);
   color: var(--text-2);
-  font-size: var(--fs-1);
+  font-size: max(var(--fs-1), 0.9cqw);
   white-space: nowrap;
   transition:
     border-color var(--dur-base) var(--ease-out),

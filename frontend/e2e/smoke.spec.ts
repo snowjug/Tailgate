@@ -258,7 +258,7 @@ test("live states: configuration problems are explained, never hidden or faked",
       },
     }),
   );
-  await page.route("**/api/memory*", (route) =>
+  await page.route("**/api/memory**", (route) =>
     route.fulfill({
       status: 503,
       json: {

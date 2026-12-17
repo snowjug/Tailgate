@@ -1,4 +1,4 @@
-import { GitBranch, ScanSearch } from "lucide-react";
+import { GitBranch, Presentation, ScanSearch } from "lucide-react";
 import { lazy, Suspense } from "react";
 import type { RunSession } from "../session/useRunSession";
 import { ArenaHead } from "./hero/ArenaHead";
@@ -19,35 +19,47 @@ export function ArenaScreen({
   onMode,
   onStudio,
   onBattle,
+  onPresent,
 }: {
   run: RunSession;
   mode: ArenaMode;
   onMode: (mode: ArenaMode) => void;
   onStudio: () => void;
   onBattle: () => void;
+  onPresent: () => void;
 }) {
   const blocked = !run.view && Boolean(run.chapter?.notice);
-  const switcher = (
-    <div className="view-switch" role="group" aria-label="View">
+  const actions = (
+    <div className="head-actions">
+      <div className="view-switch" role="group" aria-label="View">
+        <button
+          aria-pressed={mode === "scene"}
+          onClick={() => onMode("scene")}
+          title="Scene"
+        >
+          <GitBranch size={16} aria-hidden="true" />
+          <span>Scene</span>
+        </button>
+        <button
+          aria-pressed={mode === "inspect"}
+          onClick={() => onMode("inspect")}
+          title="Inspect every node"
+        >
+          <ScanSearch size={16} aria-hidden="true" />
+          <span>Inspect</span>
+        </button>
+      </div>
       <button
-        aria-pressed={mode === "scene"}
-        onClick={() => onMode("scene")}
-        title="Scene"
+        className="icon-button present-button"
+        onClick={onPresent}
+        aria-label="Present"
+        title="Present (P)"
       >
-        <GitBranch size={16} aria-hidden="true" />
-        <span>Scene</span>
-      </button>
-      <button
-        aria-pressed={mode === "inspect"}
-        onClick={() => onMode("inspect")}
-        title="Inspect every node"
-      >
-        <ScanSearch size={16} aria-hidden="true" />
-        <span>Inspect</span>
+        <Presentation size={18} aria-hidden="true" />
       </button>
     </div>
   );
-  const head = <ArenaHead run={run} extra={switcher} />;
+  const head = <ArenaHead run={run} extra={actions} />;
   return (
     <div className="arena-screen">
       {mode === "scene" && !blocked ? (

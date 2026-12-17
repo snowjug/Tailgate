@@ -37,6 +37,7 @@ import { focusStep } from "./lib/focusStep";
 import type { StepTarget } from "./lib/memoryOps";
 import { STATIC } from "./static";
 import { useRunSession, type RunSession } from "./session/useRunSession";
+import { usePresenter } from "./session/usePresenter";
 import type { Connection, Decision, Health, Screen } from "./types";
 
 // The Vault and its constellation load when the screen is opened.
@@ -239,10 +240,22 @@ export default function App() {
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
   const immersive = screen === "arena" && arenaMode === "scene";
+  const presenter = usePresenter(
+    useCallback((index: number) => navigate(screens[index].id), [navigate]),
+  );
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      data-presenting={presenter.presenting}
+      data-idle={presenter.presenting && presenter.idle}
+    >
       <Ambient />
+      {presenter.presenting && (
+        <p className="presenter-hint glass" role="status">
+          <kbd>Esc</kbd> to exit · <kbd>1</kbd>–<kbd>5</kbd> screens
+        </p>
+      )}
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -396,6 +409,7 @@ export default function App() {
                 onMode={setArenaMode}
                 onStudio={() => navigate("studio")}
                 onBattle={() => navigate("battle")}
+                onPresent={presenter.toggle}
               />
             )}
             {screen === "battle" && (

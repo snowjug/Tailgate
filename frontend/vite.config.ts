@@ -17,6 +17,8 @@ export default defineConfig({
     host: "127.0.0.1",
     port: Number(process.env.PREVIEW_PORT ?? 4173),
     strictPort: true,
+    // The browser tests must never reach a backend that happens to be running on this machine.
+    proxy: {},
   },
   build: {
     rollupOptions: {

@@ -1,0 +1,77 @@
+/* Presenter mode (P): the chrome steps aside and the story fills the screen. */
+
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app[data-presenting="true"] {
+  --chrome: 150px;
+}
+.app[data-presenting="true"] .sidebar,
+.app[data-presenting="true"] .topbar,
+.app[data-presenting="true"] .status,
+.app[data-presenting="true"] .page-footer,
+.app[data-presenting="true"] .skip-link,
+.app[data-presenting="true"] .view-switch,
+.app[data-presenting="true"] .present-button {
+  display: none;
+}
+.app[data-presenting="true"] .main-shell {
+  width: 100%;
+  margin-left: 0;
+}
+.app[data-presenting="true"] main {
+  max-width: none;
+  padding: var(--space-3) var(--space-5) var(--space-4);
+}
+
+/* Nobody is moving: the controls and the pointer step aside too. */
+.controls {
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+.app[data-presenting="true"][data-idle="true"] {
+  cursor: none;
+}
+.app[data-presenting="true"][data-idle="true"] .controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.presenter-hint {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 60;
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-2);
+  pointer-events: none;
+  animation: hint-away 4.5s var(--ease-out) forwards;
+}
+.presenter-hint kbd {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+}
+@keyframes hint-away {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .presenter-hint {
+    animation-timing-function: step-end;
+  }
+}
