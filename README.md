@@ -52,9 +52,9 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 <div align="center">
 
-| 🤖 **4 AI roles** | 🧪 **1 Verifier** | 🔁 **≤ 3 rounds** | 🌐 **2 launch domains** | 🖥️ **5 experiences** |
+| 🤖 **4 AI roles** | 🧪 **1 Verifier** | 🔁 **≤ 3 rounds** | 🌐 **3 domains** | 🖥️ **5 experiences** |
 |:---:|:---:|:---:|:---:|:---:|
-| Strategist · Nemesis<br>Swarm · Historian | a deterministic<br>test engine | per simulation<br>in the MVP | e-commerce and<br>ticket booking | Studio · Arena · Battle Room<br>Vault · Lab |
+| Strategist · Nemesis<br>Swarm · Historian | a deterministic<br>test engine | per simulation<br>in the MVP | e-commerce, tickets<br>and DevOps | Studio · Arena · Battle Room<br>Vault · Lab |
 
 </div>
 
@@ -611,7 +611,7 @@ Three non-negotiables:
 |:---:|:---:|:---:|
 | A working multi-round Strategist vs Nemesis simulation with **executable tests** | Persistent retention and retrieval of **verified experiences across sessions** | A live comparison showing **whether historical memory improves** adversarial testing |
 
-The first domains are **e-commerce** and **ticket booking**. The architecture is built to extend into software engineering, DevOps, banking operations, aviation, logistics and business strategy.
+The three domains built so far are **e-commerce**, **ticket booking** and **DevOps** (pipeline and release failures that share failure classes with the other two, so a lesson can cross over). The architecture is built to extend into software engineering, banking operations, aviation, logistics and business strategy.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -625,9 +625,10 @@ The first domains are **e-commerce** and **ticket booking**. The architecture is
 - [x] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
 - [x] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
 - [x] **Memory Benchmark:** measured Memory ON vs OFF comparison
-- [x] E-commerce and ticket-booking scenarios end to end
+- [x] E-commerce, ticket-booking and DevOps scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
-- [ ] More domains: software engineering, DevOps, banking operations, aviation, logistics, business strategy
+- [x] A public static demo on GitHub Pages, checked in a real browser before every deploy
+- [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -656,13 +657,14 @@ Requires Python 3.12+, Node 22.12+ and npm. From the repository root:
 ```bash
 make install
 make browser     # Chromium + Linux libraries for the browser checks; may require sudo
-make verify      # Python lint/tests, frontend lint/tests/typecheck/build, browser smoke
+make verify      # Python lint/tests, frontend lint/tests/typecheck/build, browser tests, the static Pages build in a browser
 make demo        # Starts the API and frontend; Ctrl+C stops both owned services
 ```
 
 Open <http://localhost:5173>. **Recorded demo** works without a model, memory
-credentials, or a backend. **Enter the arena** runs the real deterministic
-Verifier through the local API, with clearly labelled scripted agents by default.
+credentials, or a backend: it replays a saved run whose agents are scripted and
+whose Hindsight calls were real when it was recorded. **Launch** runs the real
+deterministic Verifier through the local API, with clearly labelled scripted agents by default.
 Scripted outputs are not model reasoning or memory-improvement evidence.
 To run only the offline frontend: `cd frontend && npm run dev`.
 

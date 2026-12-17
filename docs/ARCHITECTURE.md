@@ -134,16 +134,29 @@ cells or the Lab's real-model table; the mock transport only rehearses the pipel
 
 ## Replay and evidence
 
-The frontend bundles committed scripted benchmark records from `results/`.
+The recorded demo replays `results/story/` (written by `python -m tailgate.story`): the
+labelled scripted agents, the real deterministic Verifier and a real Hindsight bank
+that is deleted afterwards, so every `memory_op` event carries the latency Hindsight
+really took. The frontend loads it as its own chunk, only when the demo starts.
 Replay advances the persisted events, revealing each completed round and the
 final report only at the corresponding event. It makes no network requests to
-generate a scenario. The replay Memory Vault displays recorded recalled lessons
-with an explicit scripted-fixture label; live mode queries the real API. Live,
+generate a scenario. The replay Memory Vault shows the recorded lessons and the
+recorded Hindsight calls, labelled as a saved run with scripted agents; live mode
+queries the real API. Live,
 the Vault draws `GET /api/memory/bank` (a read-only view of the persistent bank:
 verified lessons with their provenance, consolidated observations, the
 `verified-only` directive and the missions) as a constellation, with recalls
 drawn only where a stored run really reused a lesson. Its operations strip lists
 the Hindsight calls of the viewed run from its persisted `memory_op` events.
+
+The same frontend builds as a static page (`VITE_STATIC=1`), which GitHub Pages serves
+under `/Tailgate/`: it replays the recording and reads the benchmark evidence that
+`python -m tailgate.evidence --export-static` wrote next to it, and it makes no `/api`
+request. Live-only controls are disabled with one short reason. `make static-check`
+builds that page and drives it in a real browser (`frontend/e2e-static/`: zero `/api`
+requests, zero console errors, every screen, the Lab verdict, and Verify in browser
+re-hashing every raw record). CI runs it, and the Pages workflow runs it on the folder
+it is about to publish, so a broken page never reaches the deploy job.
 
 Validation evidence lives under `results/verification/`, `results/integration/`,
 and `results/demo/`. Screenshots are actual browser captures under

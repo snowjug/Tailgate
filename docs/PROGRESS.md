@@ -301,6 +301,51 @@ quota-bound and takes the longest), then the UI, then the product features, then
   Process note: three small edits were made with a script instead of the editor tool; each result was reviewed and kept.
   Still to do for the UI: the Lab race, the Memory Vault constellation, tablet and phone passes for the old views,
   accessibility (axe) and copy-budget checks on every screen, screenshots.
+- 2026-12-17, **UI redesign, the rest of the screens** (owner updates 2 to 4). The Inspect view (the graph of the same run) and the
+  Battle Room sit on the glass system: a round log with the violated clauses and the fix behind Details. The Memory Vault is a
+  constellation (a cluster per failure class, a lesson per verified countermeasure, recalls drawn only where a stored run really reused
+  one, details in a drawer) fed by the read-only `GET /api/memory/bank`, with an operations strip of the Hindsight calls of the viewed
+  run. Presenter mode (`P`, Esc, `1` to `5`) gives the story the whole screen and fades the controls. The Lab is a race of two lanes
+  (Memory OFF against ON, one attack timeline per repetition) with paired dot plots, the server's verdict word for word and a Data drawer
+  with Verify in browser; the finished Lab shows 77 visible words at 1280x720 (the owner measured 454 before). Arena, Vault and Lab load
+  on demand, and `npm run budget` (entry chunk 470 KiB, 135 gzip, other chunks 250, total 950) is part of `verify`. axe finds no serious
+  or critical issue on any screen at 1280 and 360 px (`e2e/a11y.spec.ts`). The owner found a real bug in `scripts/motion-review.mjs` (it took
+  the first `.webm` in a shared folder, so two screens got one contact sheet): each screen now records into its own folder and the video
+  is the file written for that very page; the motion of Studio, Battle Room and Vault was reviewed again with the fixed script.
+  Process note: after the three script edits noted above, one more small edit was made with a script instead of the editor tool, and the
+  Lab agent made one (a rename in its own new file); each result was reviewed and kept, and everything since goes through the editor tools.
+- 2026-12-17, **the recorded demo now plays real memory** (`python -m tailgate.story`, committed as `results/story/`). Both stories run
+  with the labelled scripted agents and the real Verifier against a disposable Hindsight bank (`tg-test-story-d3c8269c`, deleted
+  afterwards), so no model request was spent. 12 Hindsight calls were made and kept as `memory_op` events with their measured latency:
+  bank creation 1.8 s, recall 0.4 s and 0.6 s, reflect 5.4 s and 6.7 s, seven retains between 3.3 s and 6.8 s. The ticketing story
+  recalled the three lessons the e-commerce story retained (the real recall returned nine facts for them). The Vault's activity strip
+  draws those calls, and its wording was corrected because the previous recording had no calls: a recording is now "a saved run" with
+  "scripted agents", and the About drawer says its Hindsight calls were real only when the recording carries them. The recording is its
+  own lazy chunk, loaded when the demo starts (entry chunk 369 KiB, was 429 KiB with the old recording bundled).
+- 2026-12-17, **a flaky unit test, fixed at its root** (owner update 6: CI run 50012994798 on `75982f9` failed once on "shows the Lab once
+  its code has loaded", 344 ms in, and passed on `861feb7`). It was not a slow chunk: that file already imports the Lab statically and
+  waited 5 s. On a pristine checkout of `75982f9` the Lab test file failed 1 run in 8 with `TypeError: window.matchMedia is not a
+  function`, thrown from a passive effect. Cause: vitest runs after-hooks in reverse order, so a file's `afterEach` unstubbed `matchMedia`
+  before the shared cleanup unmounted, and cleanup flushes any effect still pending, which then met a window without `matchMedia`.
+  The error lands on whichever test is running, which is why different tests failed on different runs. Commit `364308a`: hooks run in
+  definition order (cleanup first), jsdom gets a baseline `matchMedia`, Testing Library waits 5 s for async UI everywhere (1 s before,
+  outside two files) and the test timeout is 20 s. 16 of 16 runs of the two Lab test files passed with two CPU hogs running (load average
+  above 5 on 2 vCPUs). The same hunt hardened two browser tests of the Lab race that polled for a state which lasts 450 ms (the race
+  starts over at 0): a full run of the suite had one of them miss it while I was running another browser on the same two cores. They now
+  record every transition and passed 8 of 8 runs at a load average of 7; the Playwright limits are 60 s per test and 10 s per assertion.
+- 2026-12-17, **the public page is now gated** (owner update 5: GitHub Pages is live and every push to `main` redeploys it).
+  `make static-check` (also part of `make verify`, a step in `ci.yml`, and a gate in `pages.yml` that serves the very folder about to be
+  published) builds with `VITE_STATIC=1` under `/Tailgate/` and drives it in a real browser (`frontend/e2e-static/`): no request to `/api` or
+  to any other origin, no console error or failed request, every screen on desktop and phone, no wording that only fits a live backend,
+  the Lab verdict equal to the exported headline, the Hindsight calls visible in the Vault, presenter mode, and Verify in browser
+  re-hashing every raw record against the manifest. The spec was made to fail on purpose and did, each time with a message that names
+  the cause: a build without `VITE_STATIC` ("Backend offline" instead of "Static demo"), a static build with a stray `/api` call and a
+  console error, a missing evidence index, and one raw record changed after the manifest was written. The static copy was also
+  fixed where it still spoke of a backend: one "Static page" chip in the Studio, the real-model, Memory and Live story controls disabled
+  with one reason ("Live runs need the backend."), "No live bank on this page" in the Vault, no "Checking backend" flash on first paint,
+  a neutral message for a rejected evidence record and a pre-registration tooltip that no longer claims a server check.
+  README: the domain count, the roadmap, the Getting started wording ("Launch", not "Enter the arena") and the verify description were
+  stale and are corrected.
 
 ## Running the demo
 
