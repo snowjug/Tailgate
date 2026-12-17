@@ -223,6 +223,19 @@ is now locked in by a test.
 | The unverified path is impossible by construction | holds, now guarded: forged objects built with `model_construct` are revalidated at the adapter, and an AST test fails if any code other than `HindsightMemory.retain` writes document content to the SDK or any other module imports the SDK | `test_adapter_revalidates_objects_built_without_validation`, `test_document_content_reaches_hindsight_only_through_the_verified_retain_method` | bf25122 |
 | Memory ON and OFF differ only in the recalled-lessons section | holds, now proven: every prompt of both arms is compared; the OFF arm never reads a populated memory | `test_memory_on_and_off_prompts_differ_only_in_the_recalled_lessons_section` | - |
 
+## Phase 3: the complete product, a good UI and accurate published results
+
+Mission: finish the product (UI, memory visibility, a third domain, a public static demo), publish every benchmark that
+was run, and keep every claim true. Newest entries last. Plan order: pre-register and start benchmark v2 first (it is
+quota-bound and takes the longest), then the UI, then the product features, then docs.
+
+### Log
+
+- 2026-12-17 04:50 UTC, **benchmark v2 pre-registered** in [BENCHMARK_V2.md](BENCHMARK_V2.md) before any v2 request:
+  hypothesis, the three declared changes (one Nemesis sentence, temperature 0.6, seeds 142 to 146), metrics and their
+  directions, stop rules and the reporting plan. v1 stays published as measured. The quota file was last updated 10.7 hours
+  before this entry (24 requests left then); no v2 request has been sent.
+
 ## Running the demo
 
 Use `make install`, `make browser`, `make verify`, then `make demo`.
