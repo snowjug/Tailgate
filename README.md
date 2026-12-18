@@ -744,7 +744,10 @@ real model (`openai/gpt-oss-120b` through Groq) with real Hindsight memory, as i
 including a check the model never passed: one run, not a benchmark (`results/story-real/`).
 **Launch** runs the real
 deterministic Verifier through the local API, with clearly labelled scripted agents by default;
-choose **Real model** and a real provider plays the agents (one run is about 5 to 10 Gemini requests).
+choose **Real model** and a real provider plays the agents (one run is about 5 to 10 Gemini requests). A Gemini run uses
+the *live profile*, three orchestration levers that, in a small measurement of single runs
+([docs/REAL_TEST.md](docs/REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find); not a benchmark), made real runs test
+more of the catalog and fix more of the failures they found.
 Scripted outputs are not model reasoning or memory-improvement evidence.
 To run only the offline frontend: `cd frontend && npm run dev`.
 

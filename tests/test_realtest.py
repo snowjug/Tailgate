@@ -363,7 +363,9 @@ def handmade_live_record():
         "status": "completed",
         "rounds": rounds,
         "events": [
+            event("waiting", seconds=30, reason="Gemini request limits"),
             event("revision", round=1, plan=plan("x"), repair=repair),
+            event("waiting", seconds=12, reason="Gemini request limits"),
             event("revision", round=2, plan=plan("x")),
             event("converged", round=2),
         ],
@@ -386,6 +388,7 @@ def test_a_live_run_is_read_from_its_record_never_from_a_claim():
         "repairs": 1,
         "repair_added": 1,
         "converged": True,
+        "waited": 42,
     }
 
 

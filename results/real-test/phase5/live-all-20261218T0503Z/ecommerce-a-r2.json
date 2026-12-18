@@ -1,0 +1,1393 @@
+{
+  "id": "5d54318055b7427da44a3285980c0d5c",
+  "created_at": "2026-12-18T05:03:54.211437+00:00",
+  "completed_at": "2026-12-18T05:04:11.430261+00:00",
+  "request": {
+    "decision": "Launch a 50% festival flash sale on our existing payment and inventory infrastructure",
+    "objectives": "Keep payments and resource allocations consistent.",
+    "constraints": "Use existing infrastructure where possible.",
+    "domain": "ecommerce",
+    "memory": false,
+    "provider": "gemini",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": false,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": [
+      "fresh_tests",
+      "revision_repair",
+      "carry_failures"
+    ]
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-LOAD-TIMEOUT",
+          "EC-RESERVATION-EXPIRY"
+        ],
+        "hypothesis": "Flash sale traffic surges will overwhelm the finite-capacity payment processor and race conditions will cause inventory to be oversold when holds expire",
+        "rationale": "The 50% festival flash sale directly stresses payment throughput and inventory hold consistency under high concurrency"
+      },
+      "results": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.9,
+            "retries": 9000,
+            "valid": false
+          },
+          "violations": [
+            "90.0% of 10,000 payments timed out (limit 1%)",
+            "9,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0010: all 1,000 workers busy: order 46 is rejected",
+            "1.0010: 9,000 of 10,000 payments timed out (90.0%); 9,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": false,
+            "payment_state": "paid",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired",
+            "the payment for an expired inventory hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency and prevent race conditions and timeouts.",
+        "countermeasures": [
+          "waiting_queue",
+          "idempotency_keys",
+          "atomic_reservation_updates",
+          "state_transition_rules",
+          "payment_reconciliation"
+        ],
+        "rationale": "To address the 90.0% timeout rate and retry storm during the flash sale, a waiting_queue limits concurrent traffic to match infrastructure capacity, while idempotency_keys prevent duplicate processing of retried requests. To resolve the inventory oversell and state desynchronization issues, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles between inventory holds and payments, and payment_reconciliation detects and corrects mismatched states such as paid orders with expired reservations."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.7,
+            "retries": 7000,
+            "valid": false
+          },
+          "violations": [
+            "70.0% of 10,000 payments timed out (limit 1%)",
+            "7,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+            "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired"
+          ],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency and prevent race conditions and timeouts.",
+        "countermeasures": [
+          "waiting_queue",
+          "idempotency_keys",
+          "atomic_reservation_updates",
+          "state_transition_rules",
+          "payment_reconciliation"
+        ],
+        "rationale": "To address the 90.0% timeout rate and retry storm during the flash sale, a waiting_queue limits concurrent traffic to match infrastructure capacity, while idempotency_keys prevent duplicate processing of retried requests. To resolve the inventory oversell and state desynchronization issues, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles between inventory holds and payments, and payment_reconciliation detects and corrects mismatched states such as paid orders with expired reservations."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-DUPLICATE-CALLBACK"
+        ],
+        "hypothesis": "Concurrent duplicate payment confirmations will bypass idempotency checks due to race conditions in worker state processing.",
+        "rationale": "The system has already failed load timeouts and reservation expiries while using existing infrastructure. Testing duplicate callbacks will reveal if our current idempotency keys and state transition rules properly handle concurrent worker updates without duplicating processing."
+      },
+      "results": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 4,
+            "holders": 1,
+            "valid": false
+          },
+          "violations": [
+            "4 orders were created for 1 payment"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication.",
+        "countermeasures": [
+          "waiting_queue",
+          "idempotency_keys",
+          "atomic_reservation_updates",
+          "state_transition_rules",
+          "payment_reconciliation",
+          "dedupe_events",
+          "reservation_validation"
+        ],
+        "rationale": "To address the duplicate orders caused by callback retries, dedupe_events and reservation_validation are added. To resolve timeouts and retry storms, the waiting_queue limits concurrent traffic, while idempotency_keys prevent duplicate processing. To prevent inventory oversells and state desynchronization, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles, and payment_reconciliation corrects mismatched states."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.7,
+            "retries": 7000,
+            "valid": false
+          },
+          "violations": [
+            "70.0% of 10,000 payments timed out (limit 1%)",
+            "7,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+            "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication.",
+        "countermeasures": [
+          "waiting_queue",
+          "idempotency_keys",
+          "atomic_reservation_updates",
+          "state_transition_rules",
+          "payment_reconciliation",
+          "dedupe_events",
+          "reservation_validation"
+        ],
+        "rationale": "To address the duplicate orders caused by callback retries, dedupe_events and reservation_validation are added. To resolve timeouts and retry storms, the waiting_queue limits concurrent traffic, while idempotency_keys prevent duplicate processing. To prevent inventory oversells and state desynchronization, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles, and payment_reconciliation corrects mismatched states."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-LOAD-TIMEOUT",
+          "EC-RESERVATION-EXPIRY"
+        ],
+        "hypothesis": "Under festival flash sale traffic, the existing payment processor will time out without circuit breakers and backpressure controls, and inventory holds will race against delayed payment confirmations without strict TTL validation.",
+        "rationale": "All three catalog tests have failed initially, and tests EC-LOAD-TIMEOUT and EC-RESERVATION-EXPIRY have not been re-run since adding the new countermeasures like waiting_queue and atomic_reservation_updates. Re-running them will validate if the current countermeasures successfully prevent timeouts and inventory double-allocations."
+      },
+      "results": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.7,
+            "retries": 7000,
+            "valid": false
+          },
+          "violations": [
+            "70.0% of 10,000 payments timed out (limit 1%)",
+            "7,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+            "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication, further supported by infrastructure capacity expansion to prevent timeout failures.",
+        "countermeasures": [
+          "waiting_queue",
+          "idempotency_keys",
+          "atomic_reservation_updates",
+          "state_transition_rules",
+          "payment_reconciliation",
+          "dedupe_events",
+          "reservation_validation",
+          "capacity_increase"
+        ],
+        "rationale": "To resolve the EC-LOAD-TIMEOUT failure where 70.0% of payments timed out due to insufficient system capacity, we preserve all existing countermeasures and add capacity_increase to handle the high concurrency and prevent timeout rates from exceeding the 1% limit."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0.0,
+            "retries": 0,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-18T05:03:54.363296+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "Launch a 50% festival flash sale on our existing payment and inventory infrastructure",
+          "objectives": "Keep payments and resource allocations consistent.",
+          "constraints": "Use existing infrastructure where possible.",
+          "domain": "ecommerce",
+          "memory": false,
+          "provider": "gemini",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": false,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": [
+            "fresh_tests",
+            "revision_repair",
+            "carry_failures"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "strategy",
+      "timestamp": "2026-12-18T05:03:54.372013+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:03:55.344721+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "EC-LOAD-TIMEOUT",
+            "EC-RESERVATION-EXPIRY"
+          ],
+          "hypothesis": "Flash sale traffic surges will overwhelm the finite-capacity payment processor and race conditions will cause inventory to be oversold when holds expire",
+          "rationale": "The 50% festival flash sale directly stresses payment throughput and inventory hold consistency under high concurrency"
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:03:57.171711+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.9,
+            "retries": 9000,
+            "valid": false
+          },
+          "violations": [
+            "90.0% of 10,000 payments timed out (limit 1%)",
+            "9,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0010: all 1,000 workers busy: order 46 is rejected",
+            "1.0010: 9,000 of 10,000 payments timed out (90.0%); 9,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:03:57.188953+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": false,
+            "payment_state": "paid",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired",
+            "the payment for an expired inventory hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:03:58.766310+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency and prevent race conditions and timeouts.",
+          "countermeasures": [
+            "waiting_queue",
+            "idempotency_keys",
+            "atomic_reservation_updates",
+            "state_transition_rules",
+            "payment_reconciliation"
+          ],
+          "rationale": "To address the 90.0% timeout rate and retry storm during the flash sale, a waiting_queue limits concurrent traffic to match infrastructure capacity, while idempotency_keys prevent duplicate processing of retried requests. To resolve the inventory oversell and state desynchronization issues, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles between inventory holds and payments, and payment_reconciliation detects and corrects mismatched states such as paid orders with expired reservations."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:03:59.578890+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": false,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 1000,
+              "timeout_rate": 0.7,
+              "retries": 7000,
+              "valid": false
+            },
+            "violations": [
+              "70.0% of 10,000 payments timed out (limit 1%)",
+              "7,000 customer retries re-entered the system"
+            ],
+            "trace": [
+              "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+              "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+              "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No oversell; payment and fulfilment states agree",
+            "evidence": {
+              "holders": 2,
+              "expired_payer_holds_unit": true,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": false
+            },
+            "violations": [
+              "2 customers hold the same stock unit (limit 1)",
+              "the late payment re-claimed a stock unit after its inventory hold expired"
+            ],
+            "trace": [
+              "1.0000: inventory hold expires and the stock unit returns to sale",
+              "2.0000: another customer takes the returned stock unit",
+              "3.6394: the payer's payment confirmation arrives late"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:04:00.731863+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "hypothesis": "Concurrent duplicate payment confirmations will bypass idempotency checks due to race conditions in worker state processing.",
+          "rationale": "The system has already failed load timeouts and reservation expiries while using existing infrastructure. Testing duplicate callbacks will reveal if our current idempotency keys and state transition rules properly handle concurrent worker updates without duplicating processing."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:04:00.746209+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 4,
+            "holders": 1,
+            "valid": false
+          },
+          "violations": [
+            "4 orders were created for 1 payment"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:04:04.359327+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication.",
+          "countermeasures": [
+            "waiting_queue",
+            "idempotency_keys",
+            "atomic_reservation_updates",
+            "state_transition_rules",
+            "payment_reconciliation",
+            "dedupe_events",
+            "reservation_validation"
+          ],
+          "rationale": "To address the duplicate orders caused by callback retries, dedupe_events and reservation_validation are added. To resolve timeouts and retry storms, the waiting_queue limits concurrent traffic, while idempotency_keys prevent duplicate processing. To prevent inventory oversells and state desynchronization, atomic_reservation_updates ensure exclusive stock holds, state_transition_rules enforce valid lifecycles, and payment_reconciliation corrects mismatched states."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:04:05.104429+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": false,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 1000,
+              "timeout_rate": 0.7,
+              "retries": 7000,
+              "valid": false
+            },
+            "violations": [
+              "70.0% of 10,000 payments timed out (limit 1%)",
+              "7,000 customer retries re-entered the system"
+            ],
+            "trace": [
+              "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+              "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+              "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No oversell; payment and fulfilment states agree",
+            "evidence": {
+              "holders": 1,
+              "expired_payer_holds_unit": false,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "1.0000: inventory hold expires and the stock unit returns to sale",
+              "2.0000: another customer takes the returned stock unit",
+              "3.6394: the payer's payment confirmation arrives late"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One order and one allocation per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 1,
+              "holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: provider confirms the payment",
+              "0.0250: provider redelivers the identical event (1)",
+              "0.0250: provider redelivers the identical event (2)",
+              "0.0250: provider redelivers the identical event (3)",
+              "0.0250: provider sends a new event id for the same payment (1)",
+              "1.0250: allocation worker 1 commits against a stale snapshot",
+              "1.0250: allocation worker 2 commits against a stale snapshot",
+              "1.0250: allocation worker 3 commits against a stale snapshot"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:04:06.318157+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "EC-LOAD-TIMEOUT",
+            "EC-RESERVATION-EXPIRY"
+          ],
+          "hypothesis": "Under festival flash sale traffic, the existing payment processor will time out without circuit breakers and backpressure controls, and inventory holds will race against delayed payment confirmations without strict TTL validation.",
+          "rationale": "All three catalog tests have failed initially, and tests EC-LOAD-TIMEOUT and EC-RESERVATION-EXPIRY have not been re-run since adding the new countermeasures like waiting_queue and atomic_reservation_updates. Re-running them will validate if the current countermeasures successfully prevent timeouts and inventory double-allocations."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:04:06.929036+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.7,
+            "retries": 7000,
+            "valid": false
+          },
+          "violations": [
+            "70.0% of 10,000 payments timed out (limit 1%)",
+            "7,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0030: order 5078 queues until t=4.00s, past the 3s customer limit",
+            "10.0010: 7,000 of 10,000 payments timed out (70.0%); 7,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:04:06.959013+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:04:10.393424+00:00",
+      "data": {
+        "round": 3,
+        "plan": {
+          "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication, further supported by infrastructure capacity expansion to prevent timeout failures.",
+          "countermeasures": [
+            "waiting_queue",
+            "idempotency_keys",
+            "atomic_reservation_updates",
+            "state_transition_rules",
+            "payment_reconciliation",
+            "dedupe_events",
+            "reservation_validation",
+            "capacity_increase"
+          ],
+          "rationale": "To resolve the EC-LOAD-TIMEOUT failure where 70.0% of payments timed out due to insufficient system capacity, we preserve all existing countermeasures and add capacity_increase to handle the high concurrency and prevent timeout rates from exceeding the 1% limit."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:04:10.702084+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "passed": true,
+            "invariant": "Timeout rate <= 1% and no retry storm",
+            "evidence": {
+              "orders": 10000,
+              "capacity": 4000,
+              "timeout_rate": 0.0,
+              "retries": 0,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+              "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No oversell; payment and fulfilment states agree",
+            "evidence": {
+              "holders": 1,
+              "expired_payer_holds_unit": false,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "1.0000: inventory hold expires and the stock unit returns to sale",
+              "2.0000: another customer takes the returned stock unit",
+              "3.6394: the payer's payment confirmation arrives late"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One order and one allocation per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 1,
+              "holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: provider confirms the payment",
+              "0.0250: provider redelivers the identical event (1)",
+              "0.0250: provider redelivers the identical event (2)",
+              "0.0250: provider redelivers the identical event (3)",
+              "0.0250: provider sends a new event id for the same payment (1)",
+              "1.0250: allocation worker 1 commits against a stale snapshot",
+              "1.0250: allocation worker 2 commits against a stale snapshot",
+              "1.0250: allocation worker 3 commits against a stale snapshot"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "capacity_increase",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules",
+              "waiting_queue"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "converged",
+      "timestamp": "2026-12-18T05:04:10.714000+00:00",
+      "data": {
+        "round": 3,
+        "tests": 3
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "completed",
+      "timestamp": "2026-12-18T05:04:11.430288+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "EC-LOAD-TIMEOUT",
+            "EC-RESERVATION-EXPIRY",
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "unresolved": [],
+          "untested": [],
+          "countermeasures": [
+            "waiting_queue",
+            "idempotency_keys",
+            "atomic_reservation_updates",
+            "state_transition_rules",
+            "payment_reconciliation",
+            "dedupe_events",
+            "reservation_validation",
+            "capacity_increase"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [],
+  "reflection": "",
+  "retained": [],
+  "final_regression": [
+    {
+      "test_id": "EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "passed": true,
+      "invariant": "Timeout rate <= 1% and no retry storm",
+      "evidence": {
+        "orders": 10000,
+        "capacity": 4000,
+        "timeout_rate": 0.0,
+        "retries": 0,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+        "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No oversell; payment and fulfilment states agree",
+      "evidence": {
+        "holders": 1,
+        "expired_payer_holds_unit": false,
+        "refunded": true,
+        "payment_state": "refunded",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "1.0000: inventory hold expires and the stock unit returns to sale",
+        "2.0000: another customer takes the returned stock unit",
+        "3.6394: the payer's payment confirmation arrives late"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One order and one allocation per payment",
+      "evidence": {
+        "payments": 1,
+        "claims": 1,
+        "holders": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: provider confirms the payment",
+        "0.0250: provider redelivers the identical event (1)",
+        "0.0250: provider redelivers the identical event (2)",
+        "0.0250: provider redelivers the identical event (3)",
+        "0.0250: provider sends a new event id for the same payment (1)",
+        "1.0250: allocation worker 1 commits against a stale snapshot",
+        "1.0250: allocation worker 2 commits against a stale snapshot",
+        "1.0250: allocation worker 3 commits against a stale snapshot"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Launch a 50% festival flash sale utilizing existing payment and inventory infrastructure with added safeguards to handle high concurrency, prevent race conditions, avoid timeouts, and ensure deduplication, further supported by infrastructure capacity expansion to prevent timeout failures.",
+    "countermeasures": [
+      "waiting_queue",
+      "idempotency_keys",
+      "atomic_reservation_updates",
+      "state_transition_rules",
+      "payment_reconciliation",
+      "dedupe_events",
+      "reservation_validation",
+      "capacity_increase"
+    ],
+    "rationale": "To resolve the EC-LOAD-TIMEOUT failure where 70.0% of payments timed out due to insufficient system capacity, we preserve all existing countermeasures and add capacity_increase to handle the high concurrency and prevent timeout rates from exceeding the 1% limit."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "EC-LOAD-TIMEOUT",
+      "EC-RESERVATION-EXPIRY",
+      "EC-DUPLICATE-CALLBACK"
+    ],
+    "unresolved": [],
+    "untested": [],
+    "countermeasures": [
+      "waiting_queue",
+      "idempotency_keys",
+      "atomic_reservation_updates",
+      "state_transition_rules",
+      "payment_reconciliation",
+      "dedupe_events",
+      "reservation_validation",
+      "capacity_increase"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  }
+}

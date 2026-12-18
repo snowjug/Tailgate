@@ -70,6 +70,7 @@ flowchart LR
 | `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence |
 | `llm/`, `agents/` | Provider resilience (a shared client, Groq and Gemini on top of it), quota pacing and request limiting, compact validated role contracts |
 | `orchestrator.py` | Round budget, early convergence, resume from recorded rounds, event history |
+| `live.py` | The live profile's levers (`fresh_tests`, `revision_repair`, `carry_failures`) and which a Gemini run gets by default; the standard orchestration is the empty list |
 | `memory/` | Real Hindsight, no-memory arm, explicitly scripted test fixture |
 | `store.py` | SQLite snapshots; bound-parameter queries; restart interruption |
 | `benchmark.py` | Paired experiments, raw records, metrics, README evidence gate |
@@ -96,6 +97,18 @@ budget. The Gemini client merges the two system messages into one (the endpoint 
 `seed`, times out after 30 s, hands over to the next model after two failed attempts, and ends a run at once with one message
 when the key is rejected. A run never falls back to another provider, and benchmarks stay Groq-only. How it behaved against
 the real endpoint is in [REAL_TEST.md](REAL_TEST.md).
+
+## Live profile
+
+A real model on the API often tested the same two tests again and again, answered a failure with an unchanged plan, or lost
+sight of a failure the Nemesis had stopped attacking ([REAL_TEST.md](REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find)
+has the records). `Decision.live` lists the levers a run uses and is stored in its `request`; the empty list is the standard
+orchestration that every benchmark runs, and the Groq wire digests, the protocol pin and both evidence folders still pass for it.
+`fresh_tests` appends the v2 Nemesis sentence to the Nemesis instructions, `revision_repair` makes `strategist.revise` ask a second
+time when a revision adds no countermeasure (the failing evidence and the countermeasures not yet in the plan, never which one
+fixes which), and `carry_failures` adds the failures the previous round's regression still fails to what the Strategist sees.
+`POST /api/runs` gives a Gemini run all three when it does not say, and `validate_pair` refuses any run with a lever as benchmark
+evidence. `python -m tailgate.realtest live | adopt | probe | quota-probe | live-report` measure it from committed records.
 
 ## DevOps domain
 

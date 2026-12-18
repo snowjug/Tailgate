@@ -150,7 +150,7 @@ def create_app(
     @app.post("/api/runs", status_code=202, response_model=Run)
     def create_run(decision: Decision, request: Request) -> Run:
         validate_provider(decision.provider, decision.memory)
-        if decision.provider in REAL_PROVIDERS and "live" not in decision.model_fields_set:
+        if decision.provider == "gemini" and "live" not in decision.model_fields_set:
             decision = decision.model_copy(update={"live": list(LIVE_DEFAULT)})
         record = Run(
             request=decision,

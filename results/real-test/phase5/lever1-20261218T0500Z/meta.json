@@ -1,0 +1,395 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "provider": "gemini",
+  "model_chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest"
+  ],
+  "caps": {
+    "rpm": 20,
+    "daily": 400
+  },
+  "code": {
+    "git_revision": "c0959fa9b9cb700287d09dee57a924fd70ff7c46",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "date": "2026-12-18T05:00:16+00:00",
+  "throwaway_bank": "tg-test-real-b77b1bd9",
+  "bank_deleted": true,
+  "counter_before": 146,
+  "counter_after": 168,
+  "stopped": null,
+  "arm": "lever1",
+  "levers": [
+    "fresh_tests"
+  ],
+  "requests": 22,
+  "request_seconds": {
+    "n": 23,
+    "min": 0.173,
+    "p50": 1.271,
+    "p95": 2.984,
+    "max": 3.26
+  },
+  "answer_seconds": {
+    "n": 22,
+    "min": 0.844,
+    "p50": 1.271,
+    "p95": 2.984,
+    "max": 3.26
+  },
+  "runs": [
+    {
+      "name": "ecommerce-a",
+      "run_id": "5833a55d88f34fe28f727fab3425dece",
+      "domain": "ecommerce",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 14.4,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 5,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:00:32.892+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.219
+        },
+        {
+          "at": "2026-12-18T05:00:35.747+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.271
+        },
+        {
+          "at": "2026-12-18T05:00:39.747+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.884
+        },
+        {
+          "at": "2026-12-18T05:00:42.153+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.425
+        },
+        {
+          "at": "2026-12-18T05:00:44.257+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.057
+        }
+      ],
+      "attempts": {
+        "200": 5
+      },
+      "request_seconds": {
+        "n": 5,
+        "min": 1.057,
+        "p50": 1.271,
+        "p95": 2.884,
+        "max": 2.884
+      },
+      "answer_seconds": {
+        "n": 5,
+        "min": 1.057,
+        "p50": 1.271,
+        "p95": 2.884,
+        "max": 2.884
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    },
+    {
+      "name": "ecommerce-a-r2",
+      "run_id": "650c7d374b5146f98e9ebf2d553b4886",
+      "domain": "ecommerce",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 16.2,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 6,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:00:46.790+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.97
+        },
+        {
+          "at": "2026-12-18T05:00:49.685+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.326
+        },
+        {
+          "at": "2026-12-18T05:00:51.317+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.368
+        },
+        {
+          "at": "2026-12-18T05:00:52.385+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.002
+        },
+        {
+          "at": "2026-12-18T05:00:54.167+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.844
+        },
+        {
+          "at": "2026-12-18T05:00:58.206+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 3.26
+        }
+      ],
+      "attempts": {
+        "200": 6
+      },
+      "request_seconds": {
+        "n": 6,
+        "min": 0.844,
+        "p50": 1.002,
+        "p95": 3.26,
+        "max": 3.26
+      },
+      "answer_seconds": {
+        "n": 6,
+        "min": 0.844,
+        "p50": 1.002,
+        "p95": 3.26,
+        "max": 3.26
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY",
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    },
+    {
+      "name": "ticketing-a",
+      "run_id": "4b749745ebc34f8a86070f05637f5dbf",
+      "domain": "ticketing",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 6.1,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 4,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:01:03.413+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.267
+        },
+        {
+          "at": "2026-12-18T05:01:04.742+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.292
+        },
+        {
+          "at": "2026-12-18T05:01:06.119+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.337
+        },
+        {
+          "at": "2026-12-18T05:01:07.390+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.194
+        }
+      ],
+      "attempts": {
+        "200": 4
+      },
+      "request_seconds": {
+        "n": 4,
+        "min": 1.194,
+        "p50": 1.267,
+        "p95": 1.337,
+        "max": 1.337
+      },
+      "answer_seconds": {
+        "n": 4,
+        "min": 1.194,
+        "p50": 1.267,
+        "p95": 1.337,
+        "max": 1.337
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "TK-PAY-AFTER-EXPIRY",
+        "TK-DUP-ALLOCATION"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    },
+    {
+      "name": "devops-a",
+      "run_id": "1278e1e453ff4d4c8da20a49e12d2ce9",
+      "domain": "devops",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 60.8,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 7,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:01:07.390+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.194
+        },
+        {
+          "at": "2026-12-18T05:01:09.218+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.027
+        },
+        {
+          "at": "2026-12-18T05:01:10.325+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.072
+        },
+        {
+          "at": "2026-12-18T05:01:12.675+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.286
+        },
+        {
+          "at": "2026-12-18T05:01:12.912+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 429,
+          "seconds": 0.173
+        },
+        {
+          "at": "2026-12-18T05:02:02.224+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.257
+        },
+        {
+          "at": "2026-12-18T05:02:04.832+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.568
+        },
+        {
+          "at": "2026-12-18T05:02:07.868+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.984
+        }
+      ],
+      "attempts": {
+        "200": 7,
+        "429": 1
+      },
+      "request_seconds": {
+        "n": 8,
+        "min": 0.173,
+        "p50": 1.194,
+        "p95": 2.984,
+        "max": 2.984
+      },
+      "answer_seconds": {
+        "n": 7,
+        "min": 1.027,
+        "p50": 2.257,
+        "p95": 2.984,
+        "max": 2.984
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "DO-ENV-CLAIM",
+        "DO-ARTIFACT-NO-RECORD",
+        "DO-STALE-LEASE",
+        "DO-RETRIED-JOB"
+      ],
+      "unresolved": [
+        "DO-ARTIFACT-NO-RECORD",
+        "DO-STALE-LEASE",
+        "DO-RETRIED-JOB"
+      ],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    }
+  ]
+}

@@ -22,7 +22,12 @@ orchestrator budget), `tests_per_round`, `provider` (`scripted`, `groq` or `gemi
 Hindsight reflection, which saves model requests), `initial_plan` (`baseline`, the default, attacks the
 decision as submitted; `strategist` lets the model propose the first plan) and `protocol` (`v1`, the default,
 or `v2`: the declared benchmark settings, that is the extra Nemesis sentence and temperature 0.6 of
-[BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark).
+[BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark) and `live`
+(the live-profile levers of this run, a list of `fresh_tests`, `revision_repair` and `carry_failures`, described in
+[REAL_TEST.md](REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find) and `tailgate/live.py`; a run with
+`provider: "gemini"` that does not send the field gets all three, because that is what was measured, `"live": []` is the
+standard orchestration, and a Groq or scripted run gets none unless it asks). The levers a run used are recorded in its
+`request.live`, a run with any lever is never accepted as benchmark evidence, and `/api/benchmark` never sets one.
 Missing real-provider credentials return HTTP 503 naming the variable (`GROQ_API_KEY` or `GEMINI_API_KEY`)
 rather than silently switching providers. A run with `provider: "gemini"` is a single run: its record says
 `source: "gemini"`, every step records the model that answered, and nothing aggregates it into a benchmark
@@ -56,7 +61,9 @@ limits, "Groq free-tier limits" or "Gemini request limits"),
 `paused` (`reason`, `wait_seconds` or null, `message`, `rounds_done`: the run stopped, resumably),
 `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
 `swarm`, `revision`, `regression`, `converged`, `retained`, `memory_op`, `error`, `completed`; `strategy`,
-`attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output). Existing runs
+`attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output), and a `revision` carries
+`repair` (`not_yet_chosen` and `added`) when the live profile's `revision_repair` asked the Strategist a second time.
+Existing runs
 can be fully replayed. Keepalive comments do not represent simulation results.
 
 `memory_op` events are the memory calls of a Memory ON run, each recorded by the adapter that made
@@ -164,7 +171,8 @@ key) and a `quota`:
 
 `real_provider` is what "Real model" means by default: the first configured provider, Gemini before Groq
 (`null` with no key), and `real_model_configured`, `models` and `quota` describe that provider (they are
-Groq's when only Groq has a key, exactly as before). Groq's `quota` is the provider's own free-tier estimate
+Groq's when only Groq has a key, exactly as before). `live_levers` is the list a Gemini run gets when it does not
+name its own `live` levers. Groq's `quota` is the provider's own free-tier estimate
 from its last response (`null` until one was seen). Gemini sends no limit headers, so its `quota` is what
 this app has spent against its own caps: `limit` is `GEMINI_DAILY_CAP` (default 400) over a rolling 24
 hours, `used` the requests sent in that window, `per_minute` is `GEMINI_RPM` (default 20) and `wait_seconds`

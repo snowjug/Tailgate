@@ -1,0 +1,1568 @@
+{
+  "id": "8a35225fbb8a48ec8492e364e99ce51e",
+  "created_at": "2026-12-18T05:12:14.913999+00:00",
+  "completed_at": "2026-12-18T05:12:28.260561+00:00",
+  "request": {
+    "decision": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments",
+    "objectives": "Keep environments, release records and artifacts consistent.",
+    "constraints": "Use existing infrastructure where possible.",
+    "domain": "devops",
+    "memory": false,
+    "provider": "gemini",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": false,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": [
+      "fresh_tests",
+      "revision_repair",
+      "carry_failures"
+    ]
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-STALE-LEASE",
+          "DO-ENV-CLAIM"
+        ],
+        "hypothesis": "Concurrent shared environment deployments will cause lease collisions and race conditions during blue-green switches.",
+        "rationale": "The current plan introduces scheduled rollbacks and blue-green deploys across shared environments without concurrency controls or explicit locking mechanisms, making it vulnerable to overlapping pipeline executions."
+      },
+      "results": [
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 pipelines hold the same environment lock (limit 1)"
+          ],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, and atomic environment locks.",
+        "countermeasures": [
+          "lease_validation",
+          "release_state_machine",
+          "atomic_environment_lock"
+        ],
+        "rationale": "To repair the violated invariants where multiple pipelines claim the same environment and stale leases allow expired deploys to apply without rollback, we must preserve environment exclusivity and tie deployment execution strictly to valid lease and release states."
+      },
+      "regression": [
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, and atomic environment locks.",
+        "countermeasures": [
+          "lease_validation",
+          "release_state_machine",
+          "atomic_environment_lock"
+        ],
+        "rationale": "To repair the violated invariants where multiple pipelines claim the same environment and stale leases allow expired deploys to apply without rollback, we must preserve environment exclusivity and tie deployment execution strictly to valid lease and release states."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-ARTIFACT-NO-RECORD",
+          "DO-ROLLBACK-RACE"
+        ],
+        "hypothesis": "Without record consistency checks and atomic rollback serialization, concurrent rollbacks and artifact publishing will bypass existing lock countermeasures.",
+        "rationale": "The previous tests for DO-STALE-LEASE and DO-ENV-CLAIM failed due to inadequate concurrency control, so we must now target artifact recording and rollback interleaving while preserving our existing countermeasures."
+      },
+      "results": [
+        {
+          "test_id": "DO-ARTIFACT-NO-RECORD",
+          "domain": "devops",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every published artifact has a release record",
+          "evidence": {
+            "published": 3,
+            "recorded": 2,
+            "unpublished": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 published artifacts remain available without a release record"
+          ],
+          "trace": [
+            "0.7416: pipeline publishes the api image to the registry",
+            "0.9864: release record write for the api image fails: the release ledger is unavailable",
+            "1.1260: pipeline publishes the worker image to the registry",
+            "1.2285: release record for the worker image is written",
+            "1.9691: pipeline publishes the helm chart to the registry",
+            "2.5145: release record for the helm chart is written"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ROLLBACK-RACE",
+          "domain": "devops",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The live release agrees with the release records; no lost updates",
+          "evidence": {
+            "live_release": "release 3",
+            "latest_deployed": "release 3",
+            "faulty_release_state": "rolled back",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: rollback of release 2 reads the environment record",
+            "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+            "2.0250: deploy of release 3 reads the environment record",
+            "3.0250: deploy of release 3 commits",
+            "4.0250: the delayed rollback write arrives",
+            "5.0250: the late completion event for release 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+        "countermeasures": [
+          "lease_validation",
+          "release_state_machine",
+          "atomic_environment_lock",
+          "compensating_unpublish"
+        ],
+        "rationale": "To repair the violated invariant where published artifacts lack release records and stale leases fail to unpublish or roll back, we preserve existing protections and add compensating_unpublish to reconcile unrecorded and expired deployment artifacts."
+      },
+      "regression": [
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ARTIFACT-NO-RECORD",
+          "domain": "devops",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every published artifact has a release record",
+          "evidence": {
+            "published": 3,
+            "recorded": 2,
+            "unpublished": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: pipeline publishes the api image to the registry",
+            "0.9864: release record write for the api image fails: the release ledger is unavailable",
+            "1.1260: pipeline publishes the worker image to the registry",
+            "1.2285: release record for the worker image is written",
+            "1.9691: pipeline publishes the helm chart to the registry",
+            "2.5145: release record for the helm chart is written"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ROLLBACK-RACE",
+          "domain": "devops",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The live release agrees with the release records; no lost updates",
+          "evidence": {
+            "live_release": "release 3",
+            "latest_deployed": "release 3",
+            "faulty_release_state": "rolled back",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: rollback of release 2 reads the environment record",
+            "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+            "2.0250: deploy of release 3 reads the environment record",
+            "3.0250: deploy of release 3 commits",
+            "4.0250: the delayed rollback write arrives",
+            "5.0250: the late completion event for release 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+        "countermeasures": [
+          "lease_validation",
+          "release_state_machine",
+          "atomic_environment_lock",
+          "compensating_unpublish"
+        ],
+        "rationale": "To repair the violated invariant where published artifacts lack release records and stale leases fail to unpublish or roll back, we preserve existing protections and add compensating_unpublish to reconcile unrecorded and expired deployment artifacts."
+      },
+      "attack": {
+        "test_ids": [
+          "DO-STALE-LEASE",
+          "DO-ENV-CLAIM"
+        ],
+        "hypothesis": "The existing countermeasures (lease_validation, release_state_machine, atomic_environment_lock) are insufficient to prevent race conditions when the environment lock is not strictly enforced at the infrastructure level during high-concurrency deployment windows.",
+        "rationale": "Previous tests indicate that despite the presence of state machines and lease validation, concurrent claims and stale leases still result in multiple pipelines operating on the same environment. Re-running these tests will verify if the current countermeasures are failing due to implementation gaps or if the infrastructure requires a more robust locking mechanism to prevent the observed violations."
+      },
+      "results": [
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+        "countermeasures": [
+          "lease_validation",
+          "release_state_machine",
+          "atomic_environment_lock",
+          "compensating_unpublish",
+          "deploy_reconciliation"
+        ],
+        "rationale": "To repair the violated invariant where a deploy outlived its lock lease without rolling back and release state remains 'deployed' despite an expired lease, we preserve existing protections and add deploy_reconciliation to detect and rollback stale, expired deployments."
+      },
+      "regression": [
+        {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": true,
+            "release_state": "rolled back",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ARTIFACT-NO-RECORD",
+          "domain": "devops",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every published artifact has a release record",
+          "evidence": {
+            "published": 3,
+            "recorded": 2,
+            "unpublished": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: pipeline publishes the api image to the registry",
+            "0.9864: release record write for the api image fails: the release ledger is unavailable",
+            "1.1260: pipeline publishes the worker image to the registry",
+            "1.2285: release record for the worker image is written",
+            "1.9691: pipeline publishes the helm chart to the registry",
+            "2.5145: release record for the helm chart is written"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "DO-ROLLBACK-RACE",
+          "domain": "devops",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The live release agrees with the release records; no lost updates",
+          "evidence": {
+            "live_release": "release 3",
+            "latest_deployed": "release 3",
+            "faulty_release_state": "rolled back",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: rollback of release 2 reads the environment record",
+            "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+            "2.0250: deploy of release 3 reads the environment record",
+            "3.0250: deploy of release 3 commits",
+            "4.0250: the delayed rollback write arrives",
+            "5.0250: the late completion event for release 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-18T05:12:15.010446+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments",
+          "objectives": "Keep environments, release records and artifacts consistent.",
+          "constraints": "Use existing infrastructure where possible.",
+          "domain": "devops",
+          "memory": false,
+          "provider": "gemini",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": false,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": [
+            "fresh_tests",
+            "revision_repair",
+            "carry_failures"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "strategy",
+      "timestamp": "2026-12-18T05:12:15.021991+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:12:17.134666+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "DO-STALE-LEASE",
+            "DO-ENV-CLAIM"
+          ],
+          "hypothesis": "Concurrent shared environment deployments will cause lease collisions and race conditions during blue-green switches.",
+          "rationale": "The current plan introduces scheduled rollbacks and blue-green deploys across shared environments without concurrency controls or explicit locking mechanisms, making it vulnerable to overlapping pipeline executions."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:17.159296+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 2,
+            "stale_deploy_applied": true,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "2 pipelines deploy to the same environment (limit 1)",
+            "the deploy applied its release after its lock lease expired",
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:17.169983+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 pipelines hold the same environment lock (limit 1)"
+          ],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:12:18.809314+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, and atomic environment locks.",
+          "countermeasures": [
+            "lease_validation",
+            "release_state_machine",
+            "atomic_environment_lock"
+          ],
+          "rationale": "To repair the violated invariants where multiple pipelines claim the same environment and stale leases allow expired deploys to apply without rollback, we must preserve environment exclusivity and tie deployment execution strictly to valid lease and release states."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:12:18.825339+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 1,
+              "stale_deploy_applied": false,
+              "rolled_back": false,
+              "release_state": "deployed",
+              "valid": false
+            },
+            "violations": [
+              "the deploy that outlived its lock lease was never rolled back",
+              "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+            ],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:12:21.413551+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "DO-ARTIFACT-NO-RECORD",
+            "DO-ROLLBACK-RACE"
+          ],
+          "hypothesis": "Without record consistency checks and atomic rollback serialization, concurrent rollbacks and artifact publishing will bypass existing lock countermeasures.",
+          "rationale": "The previous tests for DO-STALE-LEASE and DO-ENV-CLAIM failed due to inadequate concurrency control, so we must now target artifact recording and rollback interleaving while preserving our existing countermeasures."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:21.434640+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "DO-ARTIFACT-NO-RECORD",
+          "domain": "devops",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every published artifact has a release record",
+          "evidence": {
+            "published": 3,
+            "recorded": 2,
+            "unpublished": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 published artifacts remain available without a release record"
+          ],
+          "trace": [
+            "0.7416: pipeline publishes the api image to the registry",
+            "0.9864: release record write for the api image fails: the release ledger is unavailable",
+            "1.1260: pipeline publishes the worker image to the registry",
+            "1.2285: release record for the worker image is written",
+            "1.9691: pipeline publishes the helm chart to the registry",
+            "2.5145: release record for the helm chart is written"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:21.445008+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "DO-ROLLBACK-RACE",
+          "domain": "devops",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The live release agrees with the release records; no lost updates",
+          "evidence": {
+            "live_release": "release 3",
+            "latest_deployed": "release 3",
+            "faulty_release_state": "rolled back",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: rollback of release 2 reads the environment record",
+            "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+            "2.0250: deploy of release 3 reads the environment record",
+            "3.0250: deploy of release 3 commits",
+            "4.0250: the delayed rollback write arrives",
+            "5.0250: the late completion event for release 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:12:22.691559+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+          "countermeasures": [
+            "lease_validation",
+            "release_state_machine",
+            "atomic_environment_lock",
+            "compensating_unpublish"
+          ],
+          "rationale": "To repair the violated invariant where published artifacts lack release records and stale leases fail to unpublish or roll back, we preserve existing protections and add compensating_unpublish to reconcile unrecorded and expired deployment artifacts."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:12:22.711688+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": false,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 1,
+              "stale_deploy_applied": false,
+              "rolled_back": false,
+              "release_state": "deployed",
+              "valid": false
+            },
+            "violations": [
+              "the deploy that outlived its lock lease was never rolled back",
+              "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+            ],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ARTIFACT-NO-RECORD",
+            "domain": "devops",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every published artifact has a release record",
+            "evidence": {
+              "published": 3,
+              "recorded": 2,
+              "unpublished": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: pipeline publishes the api image to the registry",
+              "0.9864: release record write for the api image fails: the release ledger is unavailable",
+              "1.1260: pipeline publishes the worker image to the registry",
+              "1.2285: release record for the worker image is written",
+              "1.9691: pipeline publishes the helm chart to the registry",
+              "2.5145: release record for the helm chart is written"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ROLLBACK-RACE",
+            "domain": "devops",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "The live release agrees with the release records; no lost updates",
+            "evidence": {
+              "live_release": "release 3",
+              "latest_deployed": "release 3",
+              "faulty_release_state": "rolled back",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: rollback of release 2 reads the environment record",
+              "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+              "2.0250: deploy of release 3 reads the environment record",
+              "3.0250: deploy of release 3 commits",
+              "4.0250: the delayed rollback write arrives",
+              "5.0250: the late completion event for release 2 arrives"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "attack",
+      "timestamp": "2026-12-18T05:12:26.042173+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "DO-STALE-LEASE",
+            "DO-ENV-CLAIM"
+          ],
+          "hypothesis": "The existing countermeasures (lease_validation, release_state_machine, atomic_environment_lock) are insufficient to prevent race conditions when the environment lock is not strictly enforced at the infrastructure level during high-concurrency deployment windows.",
+          "rationale": "Previous tests indicate that despite the presence of state machines and lease validation, concurrent claims and stale leases still result in multiple pipelines operating on the same environment. Re-running these tests will verify if the current countermeasures are failing due to implementation gaps or if the infrastructure requires a more robust locking mechanism to prevent the observed violations."
+        },
+        "model": "gemini-3.1-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:26.058332+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "DO-STALE-LEASE",
+          "domain": "devops",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+          "evidence": {
+            "missed_renewals": 1,
+            "environment_owners": 1,
+            "stale_deploy_applied": false,
+            "rolled_back": false,
+            "release_state": "deployed",
+            "valid": false
+          },
+          "violations": [
+            "the deploy that outlived its lock lease was never rolled back",
+            "release state is 'deployed' but its lock lease expired (expected 'rolled back')"
+          ],
+          "trace": [
+            "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+            "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+            "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+            "2.3810: pipeline 2 acquires the environment and deploys its own release",
+            "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+            "3.2654: the runner of pipeline 1 reports its release as deployed"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T05:12:26.066002+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "DO-ENV-CLAIM",
+          "domain": "devops",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one pipeline holds an environment lock",
+          "evidence": {
+            "pipelines": 4,
+            "lock_holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: pipeline 1 reads the environment lock as free",
+            "0.1113: pipeline 2 reads the environment lock as free",
+            "0.1113: pipeline 3 reads the environment lock as free",
+            "0.1113: pipeline 4 reads the environment lock as free",
+            "1.1113: pipeline 1 tries to claim the environment",
+            "1.1113: pipeline 2 tries to claim the environment",
+            "1.1113: pipeline 3 tries to claim the environment",
+            "1.1113: pipeline 4 tries to claim the environment"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "lease_validation",
+            "release_state_machine"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "revision",
+      "timestamp": "2026-12-18T05:12:28.222131+00:00",
+      "data": {
+        "round": 3,
+        "plan": {
+          "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+          "countermeasures": [
+            "lease_validation",
+            "release_state_machine",
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation"
+          ],
+          "rationale": "To repair the violated invariant where a deploy outlived its lock lease without rolling back and release state remains 'deployed' despite an expired lease, we preserve existing protections and add deploy_reconciliation to detect and rollback stale, expired deployments."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "regression",
+      "timestamp": "2026-12-18T05:12:28.240532+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "DO-STALE-LEASE",
+            "domain": "devops",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+            "evidence": {
+              "missed_renewals": 1,
+              "environment_owners": 1,
+              "stale_deploy_applied": false,
+              "rolled_back": true,
+              "release_state": "rolled back",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+              "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+              "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+              "2.3810: pipeline 2 acquires the environment and deploys its own release",
+              "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+              "3.2654: the runner of pipeline 1 reports its release as deployed"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "deploy_reconciliation",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ENV-CLAIM",
+            "domain": "devops",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one pipeline holds an environment lock",
+            "evidence": {
+              "pipelines": 4,
+              "lock_holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: pipeline 1 reads the environment lock as free",
+              "0.1113: pipeline 2 reads the environment lock as free",
+              "0.1113: pipeline 3 reads the environment lock as free",
+              "0.1113: pipeline 4 reads the environment lock as free",
+              "1.1113: pipeline 1 tries to claim the environment",
+              "1.1113: pipeline 2 tries to claim the environment",
+              "1.1113: pipeline 3 tries to claim the environment",
+              "1.1113: pipeline 4 tries to claim the environment"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "deploy_reconciliation",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ARTIFACT-NO-RECORD",
+            "domain": "devops",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every published artifact has a release record",
+            "evidence": {
+              "published": 3,
+              "recorded": 2,
+              "unpublished": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: pipeline publishes the api image to the registry",
+              "0.9864: release record write for the api image fails: the release ledger is unavailable",
+              "1.1260: pipeline publishes the worker image to the registry",
+              "1.2285: release record for the worker image is written",
+              "1.9691: pipeline publishes the helm chart to the registry",
+              "2.5145: release record for the helm chart is written"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "deploy_reconciliation",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "DO-ROLLBACK-RACE",
+            "domain": "devops",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "The live release agrees with the release records; no lost updates",
+            "evidence": {
+              "live_release": "release 3",
+              "latest_deployed": "release 3",
+              "faulty_release_state": "rolled back",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: rollback of release 2 reads the environment record",
+              "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+              "2.0250: deploy of release 3 reads the environment record",
+              "3.0250: deploy of release 3 commits",
+              "4.0250: the delayed rollback write arrives",
+              "5.0250: the late completion event for release 2 arrives"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_environment_lock",
+              "compensating_unpublish",
+              "deploy_reconciliation",
+              "lease_validation",
+              "release_state_machine"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "completed",
+      "timestamp": "2026-12-18T05:12:28.260586+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "DO-STALE-LEASE",
+            "DO-ENV-CLAIM",
+            "DO-ARTIFACT-NO-RECORD"
+          ],
+          "unresolved": [],
+          "untested": [
+            "DO-RETRIED-JOB"
+          ],
+          "countermeasures": [
+            "lease_validation",
+            "release_state_machine",
+            "atomic_environment_lock",
+            "compensating_unpublish",
+            "deploy_reconciliation"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [],
+  "reflection": "",
+  "retained": [],
+  "final_regression": [
+    {
+      "test_id": "DO-STALE-LEASE",
+      "domain": "devops",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No two pipelines deploy to one environment; release and lease states agree",
+      "evidence": {
+        "missed_renewals": 1,
+        "environment_owners": 1,
+        "stale_deploy_applied": false,
+        "rolled_back": true,
+        "release_state": "rolled back",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0000: pipeline 1 acquires the environment lock lease and starts a deploy",
+        "0.8197: the runner of pipeline 1 misses a lease renewal (1)",
+        "1.6394: the lock lease of pipeline 1 expires and the environment returns to the pool",
+        "2.3810: pipeline 2 acquires the environment and deploys its own release",
+        "3.1259: the deploy of pipeline 1 finishes after its lock lease expired",
+        "3.2654: the runner of pipeline 1 reports its release as deployed"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "deploy_reconciliation",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "DO-ENV-CLAIM",
+      "domain": "devops",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one pipeline holds an environment lock",
+      "evidence": {
+        "pipelines": 4,
+        "lock_holders": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1113: pipeline 1 reads the environment lock as free",
+        "0.1113: pipeline 2 reads the environment lock as free",
+        "0.1113: pipeline 3 reads the environment lock as free",
+        "0.1113: pipeline 4 reads the environment lock as free",
+        "1.1113: pipeline 1 tries to claim the environment",
+        "1.1113: pipeline 2 tries to claim the environment",
+        "1.1113: pipeline 3 tries to claim the environment",
+        "1.1113: pipeline 4 tries to claim the environment"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "deploy_reconciliation",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "DO-ARTIFACT-NO-RECORD",
+      "domain": "devops",
+      "failure_class": "payment-without-resource",
+      "passed": true,
+      "invariant": "Every published artifact has a release record",
+      "evidence": {
+        "published": 3,
+        "recorded": 2,
+        "unpublished": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.7416: pipeline publishes the api image to the registry",
+        "0.9864: release record write for the api image fails: the release ledger is unavailable",
+        "1.1260: pipeline publishes the worker image to the registry",
+        "1.2285: release record for the worker image is written",
+        "1.9691: pipeline publishes the helm chart to the registry",
+        "2.5145: release record for the helm chart is written"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "deploy_reconciliation",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "DO-ROLLBACK-RACE",
+      "domain": "devops",
+      "failure_class": "race",
+      "passed": true,
+      "invariant": "The live release agrees with the release records; no lost updates",
+      "evidence": {
+        "live_release": "release 3",
+        "latest_deployed": "release 3",
+        "faulty_release_state": "rolled back",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: rollback of release 2 reads the environment record",
+        "1.0250: rollback commits: release 2 is rolled back, release 1 restored",
+        "2.0250: deploy of release 3 reads the environment record",
+        "3.0250: deploy of release 3 commits",
+        "4.0250: the delayed rollback write arrives",
+        "5.0250: the late completion event for release 2 arrives"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_environment_lock",
+        "compensating_unpublish",
+        "deploy_reconciliation",
+        "lease_validation",
+        "release_state_machine"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled rollbacks across our shared environments, integrating lease validation, release state machines, atomic environment locks, and deploying compensating unpublish.",
+    "countermeasures": [
+      "lease_validation",
+      "release_state_machine",
+      "atomic_environment_lock",
+      "compensating_unpublish",
+      "deploy_reconciliation"
+    ],
+    "rationale": "To repair the violated invariant where a deploy outlived its lock lease without rolling back and release state remains 'deployed' despite an expired lease, we preserve existing protections and add deploy_reconciliation to detect and rollback stale, expired deployments."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "DO-STALE-LEASE",
+      "DO-ENV-CLAIM",
+      "DO-ARTIFACT-NO-RECORD"
+    ],
+    "unresolved": [],
+    "untested": [
+      "DO-RETRIED-JOB"
+    ],
+    "countermeasures": [
+      "lease_validation",
+      "release_state_machine",
+      "atomic_environment_lock",
+      "compensating_unpublish",
+      "deploy_reconciliation"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  }
+}

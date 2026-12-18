@@ -573,6 +573,7 @@ def live_metrics(record: dict[str, Any]) -> dict[str, Any]:
         "repairs": repairs,
         "repair_added": added,
         "converged": any(e["kind"] == "converged" for e in record["events"]),
+        "waited": sum(e["data"]["seconds"] for e in record["events"] if e["kind"] == "waiting"),
     }
 
 
@@ -1231,7 +1232,7 @@ def probe_table(root: Path) -> str:
     rows = []
     for path in sorted((root / "probes").glob("*.json")):
         saved = json.loads(path.read_text())
-        for one in saved["probes"]:
+        for one in saved.get("probes", []):
             passing = [test for test, passed in one.get("passing_after", {}).items() if passed]
             rows.append(
                 [
@@ -1251,6 +1252,32 @@ def probe_table(root: Path) -> str:
     header = ["Probe", "Mode", "Asked", "State", "Answered by", "Seconds", "Requests"]
     return "\n\n### Probes: the Strategist asked again from recorded states\n\n" + table(
         header + ["Added", "Failing tests now passing"], rows
+    )
+
+
+def quota_table(root: Path) -> str:
+    """One row per `quota-probe` file under `root/probes`, or nothing."""
+    rows = []
+    for path in sorted((root / "probes").glob("*.json")):
+        saved = json.loads(path.read_text())
+        if "quotas_violated" not in saved:
+            continue
+        rows.append(
+            [
+                f"`{saved['model']}`",
+                saved["http"],
+                saved["status"] or "none",
+                "<br>".join(f"`{q['quotaId']}`" for q in saved["quotas_violated"]) or "none",
+                "yes" if saved["every_violated_quota_is_this_model_s"] else "no",
+                saved["retry_delay_seconds"] if saved["retry_delay_seconds"] is not None else "n/a",
+                saved["counter_after"] - saved["counter_before"],
+            ]
+        )
+    if not rows:
+        return ""
+    header = ["Model", "HTTP", "Status", "Quotas violated", "All of them this model's"]
+    return "\n\n### Quota probes: one request each about a model\n\n" + table(
+        header + ["Retry delay s", "Requests"], rows
     )
 
 
@@ -1282,8 +1309,9 @@ def live_report(root: Path) -> str:
         )
         + "\n\n### Every run\n\n"
         + table(
-            ["Arm", "Run", "Status", "Rounds", "Requests", "Seconds", "Executed", "Found"]
-            + ["Fixed", "Unresolved", "Untested", "Re-selected", "Empty revisions", "Repairs"],
+            ["Arm", "Run", "Status", "Rounds", "Requests", "Seconds", "Waited s", "Executed"]
+            + ["Found", "Fixed", "Unresolved", "Untested", "Re-selected", "Empty revisions"]
+            + ["Repairs"],
             [
                 [
                     meta["arm"],
@@ -1292,6 +1320,7 @@ def live_report(root: Path) -> str:
                     metrics["rounds"],
                     run["requests"],
                     run["seconds"],
+                    metrics["waited"],
                     metrics["executed"],
                     metrics["found"],
                     metrics["fixed"],
@@ -1318,6 +1347,7 @@ def live_report(root: Path) -> str:
             [arm_row(a, [r for r in further if r[0]["arm"] == a]) for a in arms_further],
         )
         + probe_table(root)
+        + quota_table(root)
         + "\n"
     )
 

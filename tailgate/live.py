@@ -19,7 +19,7 @@ from typing import Literal
 
 LiveLever = Literal["fresh_tests", "revision_repair", "carry_failures"]
 
-# What `POST /api/runs` gives a real-model run that does not say: all three levers, from the
-# measurement in docs/REAL_TEST.md (a client sends `"live": []` for the standard orchestration).
-# The scripted provider and the benchmarks never get a default.
+# What `POST /api/runs` gives a Gemini run that does not say: all three levers, from the
+# measurement in docs/REAL_TEST.md, which used Gemini only (a client sends `"live": []` for the
+# standard orchestration). Groq runs, the scripted provider and the benchmarks get none.
 LIVE_DEFAULT: tuple[LiveLever, ...] = ("fresh_tests", "revision_repair", "carry_failures")

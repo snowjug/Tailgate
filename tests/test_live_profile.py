@@ -241,13 +241,12 @@ def settings_for(folder):
         runs_dir=folder / "runs",
         results_dir=folder / "results",
         gemini_api_key=FAKE_GEMINI_KEY,
+        groq_api_key="test-placeholder-groq-key",
         hindsight_api_key="",
     )
 
 
-def test_a_real_provider_run_gets_the_default_levers_unless_it_says_otherwise(
-    tmp_path, monkeypatch
-):
+def test_a_gemini_run_gets_the_default_levers_unless_it_says_otherwise(tmp_path, monkeypatch):
     monkeypatch.setattr("tailgate.api.LIVE_DEFAULT", ("fresh_tests", "revision_repair"))
     body = {**TICKETING, "provider": "gemini"}
     with TestClient(create_app(settings_for(tmp_path), lambda record: ScriptedLLM())) as client:
@@ -257,8 +256,10 @@ def test_a_real_provider_run_gets_the_default_levers_unless_it_says_otherwise(
         assert client.post("/api/runs", json={**body, "live": []}).json()["request"]["live"] == []
         own = client.post("/api/runs", json={**body, "live": ["carry_failures"]})
         assert own.json()["request"]["live"] == ["carry_failures"]
-        scripted = {**TICKETING, "provider": "scripted"}
-        assert client.post("/api/runs", json=scripted).json()["request"]["live"] == []
+        # Only Gemini was measured, so Groq and the scripted provider keep the standard run.
+        for provider in ("groq", "scripted"):
+            other = client.post("/api/runs", json={**TICKETING, "provider": provider})
+            assert other.json()["request"]["live"] == []
 
 
 def saved_session(tmp_path):

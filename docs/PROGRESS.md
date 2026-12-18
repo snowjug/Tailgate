@@ -24,8 +24,14 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   published (v1 and v2); a metric that cannot be measured stays `TBD`.
 - **Phase 4: live real-model runs no longer wait for that quota.** Gemini is a second real provider with this app's own
   request caps (`GEMINI_RPM` 20 and `GEMINI_DAILY_CAP` 400); the key's real Google quota is unknown (the API sends no rate-limit
-  headers), and a real 429 has never been seen. The benchmarks still use Groq only: a Gemini benchmark would be a new,
-  pre-registered protocol, and none has been run.
+  headers). Phase 5 saw the first real 429s: three on `gemini-3.5-flash-lite` at the 17th to 19th request of a minute (waited
+  out by the client as designed, so a `GEMINI_RPM` below 20 may suit this key; the answers' bodies are not kept, so which quota was
+  hit is unknown) and three on `gemini-3.1-pro-preview`, which has no free-tier quota on this key (`results/real-test/phase5/probes/`).
+  The benchmarks still use Groq only: a Gemini benchmark would be a new, pre-registered protocol, and none has been run.
+- **Phase 5, for the owner to decide: a per-model quota walls the whole key.** Google's quotas are per model, but a daily-quota 429 blocks
+  the shared limiter for every model and process until midnight Pacific (the documented "a daily wall is a pause, never a silent
+  fallback"). A model without quota in `GEMINI_MODELS` would therefore pause every run; scoping the block to the model, with or without
+  falling back to the next one, is a design change that was not made. `quota-probe` asks one model one question around the client.
 
 ## Decisions
 
@@ -53,6 +59,11 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   demand" for 24 of 75 requests in the real test: the sample is small and reordering the chain on it would be tuning. The request shape
   is the only thing changed for Gemini (one merged system message, no `seed`, `max_completion_tokens`, a 30 s timeout, two attempts per
   model); no prompt and no JSON instruction was changed, and the Groq client's request bytes are pinned by `tests/test_wire_golden.py`.
+- Phase 5, the live profile: real-model orchestration changes live in `tailgate/live.py` as levers recorded in the run's `request`, never in
+  `protocol.py`, the benchmark prompts or the standard path (an empty `live` is byte-identical to before), and a run with a lever is never
+  benchmark evidence. A Gemini run gets all three levers by default because that is what was measured (Gemini only); Groq and scripted runs
+  get none. The Strategist's frozen "add only the fewest that the failures justify" instruction was not changed although the model then adds
+  one countermeasure per round (`DO-STALE-LEASE`): changing it would be iterating prompts in search of a number.
 
 ## Log
 
@@ -819,3 +830,45 @@ tools had created, and `cp` of program output (screenshots, the ledger, bank sna
 throwaway files from the shell, which I reverted or redid with the editor tools when they were tracked. The Gemini key was never printed, logged or
 committed, and `.env` was never edited. The tmux windows `app` and `bench` are still there; the demo in `app` was restarted three times (the
 Gemini backend, the process id in the ledger, and the fresh-clone check, which needed its ports).
+
+## Phase 5: real runs that resolve what they find, then a redesigned UI
+
+Mission (`phase5-brief.md`): Part 1, make real runs fix more of what the Verifier proves without touching anything the frozen
+benchmarks use (on `main`); Part 2, redesign the UI (on branch `dev`, merged into `main` only when every gate passes). The hard rules
+are unchanged. `main` was `1c5822c`, with the rollback tag `pre-redesign-2026-12-18`.
+
+### Log
+
+- 2026-12-18 05:30 UTC, **Part 1: the live profile** (details, every run and every table: [REAL_TEST.md](REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find)).
+  *Why real runs left failures unresolved*, read from the four runs the owner's assistant sent to `POST /api/runs`: the Nemesis
+  re-attacks tests that already ran (4 re-selections in each e-commerce run; `EC-DUPLICATE-CALLBACK` never ran), a revision after a
+  repeated failure can be the unchanged plan, and the Strategist is shown only the failures of the round's own attack, so a failure the
+  revision did not fix is never shown again (`DO-RETRIED-JOB`). *What was built*: `Decision.live`, a list of levers recorded in the run's
+  `request` (empty is the standard orchestration, whose Groq wire digests, protocol pin and both frozen evidence folders still pass):
+  `fresh_tests` (the v2 Nemesis sentence), `revision_repair` (a second Strategist ask after a revision that adds nothing, with the failing
+  evidence and the names not yet in the plan, never which one fixes which) and `carry_failures` (the failures the last regression still
+  fails stay in front of the Strategist; not in the brief's list, it is the fix for the third cause). `validate_pair` refuses a run with a
+  lever as benchmark evidence. `python -m tailgate.realtest` gained `live` (an arm of Memory OFF runs of named cases), `adopt` (the
+  baseline: runs the demo backend already made, with their ledger lines), `probe` (replay a recorded Strategist state with the repair or
+  another model; the Verifier judges the plan), `quota-probe` (one request about a model's quota, around the client) and `live-report`.
+  *Measured* (94 of the 100 requests allowed, counter 146 to 240, all in `results/real-test/phase5/ledger.jsonl`; single runs, n = 4 per arm
+  on the baseline's four cases, plus 3 further cases for the baseline and the full profile, where the brief asked for 6): on the same four
+  cases the baseline had 1 of 4 runs with nothing unresolved, 5 failures left unresolved, 5 of 10 found failures fixed and 4 tests never
+  executed; `fresh_tests` alone 3 of 4, 3, 8 of 11 and 0 (but a worse DevOps run); all three levers 3 of 4, 1, 11 of 12 and 0. On the three
+  further cases the full profile executed 12 of 13 catalog tests (the baseline 8) and fixed 9 of the 10 failures it found; over all seven
+  cases 20 of 22 against 12 of 17. `revision_repair` never triggered in a whole run, so it was measured on four recorded empty-revision
+  states instead: every answer added `capacity_increase`, two also `reservation_validation` (both failing tests pass), where the recorded
+  empty revisions fixed none. *Not built*: a stronger Strategist (lever 3; `gemini-3.1-pro-preview` answers 429 on four per-model free-tier
+  quotas on this key, `quota-probe`; the brief's other candidates took 40 s and timed out) and more rounds (lever 4; capped at 3, and the budget
+  went to levers 1 to 3). *Defaults*: `POST /api/runs` gives a Gemini run all three levers when it does not say (`"live": []` opts out), Groq
+  and scripted runs get none because only Gemini was measured. *Found*: the first real 429s (three on the primary model, waited out as
+  designed in 33 to 47 s; three on the pro model) and one side effect of mine: my first stronger-model probe went through the ordinary client,
+  whose handling read the pro model's per-model 429 as a daily wall and blocked the shared limiter for every model and process until midnight
+  Pacific; I killed my probe by its pid and cleared the block through the limiter's own locked API four minutes later (the demo made no request
+  in that window). *Limits*: one model, one network, single runs, no significance claim, the VM was loaded (seconds are not speeds), and the
+  levers `revision_repair` and `carry_failures` were not separated in whole runs.
+  *Checks*: ruff clean; `make verify` passed on the first commit (434 Python tests, 455 unit tests, 34 browser tests, 3 static-page tests); the
+  later commits only changed Python (the live-profile tests, the realtest tooling, the default) and ran lint and the Python suite.
+  `python -m tailgate.benchmark --evidence <id> --validate` passes for both frozen folders.
+- Process note: the first draft of the strategist change was written from the shell to `/tmp` by mistake, deleted at once and redone with the
+  editor tools; no tracked file was written from the shell.

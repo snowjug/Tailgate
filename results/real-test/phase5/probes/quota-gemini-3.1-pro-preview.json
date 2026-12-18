@@ -1,0 +1,52 @@
+{
+  "label": "one request about a model's quota, not a benchmark",
+  "model": "gemini-3.1-pro-preview",
+  "http": 429,
+  "status": "RESOURCE_EXHAUSTED",
+  "seconds": 0.38,
+  "quotas_violated": [
+    {
+      "quotaId": "GenerateContentInputTokensPerModelPerDay-FreeTier",
+      "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_input_token_count",
+      "quotaDimensions": {
+        "model": "gemini-3.1-pro",
+        "location": "global"
+      }
+    },
+    {
+      "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+      "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+      "quotaDimensions": {
+        "location": "global",
+        "model": "gemini-3.1-pro"
+      }
+    },
+    {
+      "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+      "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+      "quotaDimensions": {
+        "model": "gemini-3.1-pro",
+        "location": "global"
+      }
+    },
+    {
+      "quotaId": "GenerateContentInputTokensPerModelPerMinute-FreeTier",
+      "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_input_token_count",
+      "quotaDimensions": {
+        "location": "global",
+        "model": "gemini-3.1-pro"
+      }
+    }
+  ],
+  "retry_delay_seconds": 9443.0,
+  "client_would_read_a_daily_wall": true,
+  "every_violated_quota_is_this_model_s": true,
+  "date": "2026-12-18T05:22:35+00:00",
+  "code": {
+    "git_revision": "78c34da3e0f880d75036807e22f9eef26571ca23",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "counter_before": 239,
+  "counter_after": 240
+}

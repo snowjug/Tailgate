@@ -1,0 +1,248 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "mode": "repair",
+  "date": "2026-12-18T05:09:33+00:00",
+  "code": {
+    "git_revision": "6883c9af0c2b2cb8d9e34754c8d35c0c8e1e428c",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "counter_before": 192,
+  "counter_after": 197,
+  "probes": [
+    {
+      "mode": "repair",
+      "run": "4cd7d58eb0a140ab8d55f51f6385d88e",
+      "round": 2,
+      "models_asked": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest"
+      ],
+      "seconds": 2.6,
+      "plan_before": [
+        "waiting_queue",
+        "idempotency_keys",
+        "atomic_reservation_updates",
+        "state_transition_rules",
+        "payment_reconciliation"
+      ],
+      "failing_tests": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "notes": [],
+      "error": null,
+      "model": "gemini-3.5-flash-lite",
+      "plan_after": [
+        "waiting_queue",
+        "idempotency_keys",
+        "atomic_reservation_updates",
+        "state_transition_rules",
+        "payment_reconciliation",
+        "capacity_increase"
+      ],
+      "added": [
+        "capacity_increase"
+      ],
+      "passing_after": {
+        "EC-LOAD-TIMEOUT": true,
+        "EC-RESERVATION-EXPIRY": false
+      },
+      "state": "ecommerce-a:2",
+      "session": "baseline-owner-20261218T0404Z",
+      "requests": 1,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:09:34.983+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.727
+        }
+      ]
+    },
+    {
+      "mode": "repair",
+      "run": "4cd7d58eb0a140ab8d55f51f6385d88e",
+      "round": 3,
+      "models_asked": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest"
+      ],
+      "seconds": 2.5,
+      "plan_before": [
+        "waiting_queue",
+        "idempotency_keys",
+        "atomic_reservation_updates",
+        "state_transition_rules",
+        "payment_reconciliation"
+      ],
+      "failing_tests": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "notes": [],
+      "error": null,
+      "model": "gemini-3.5-flash-lite",
+      "plan_after": [
+        "waiting_queue",
+        "idempotency_keys",
+        "atomic_reservation_updates",
+        "state_transition_rules",
+        "payment_reconciliation",
+        "capacity_increase",
+        "reservation_validation"
+      ],
+      "added": [
+        "capacity_increase",
+        "reservation_validation"
+      ],
+      "passing_after": {
+        "EC-LOAD-TIMEOUT": true,
+        "EC-RESERVATION-EXPIRY": true
+      },
+      "state": "ecommerce-a:3",
+      "session": "baseline-owner-20261218T0404Z",
+      "requests": 1,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:09:34.983+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.727
+        },
+        {
+          "at": "2026-12-18T05:09:38.097+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.031
+        }
+      ]
+    },
+    {
+      "mode": "repair",
+      "run": "e57ac1ae1df8446b845a626ff26372db",
+      "round": 2,
+      "models_asked": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest"
+      ],
+      "seconds": 2.4,
+      "plan_before": [
+        "waiting_queue",
+        "idempotency_keys",
+        "state_transition_rules",
+        "atomic_reservation_updates",
+        "payment_reconciliation"
+      ],
+      "failing_tests": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "notes": [],
+      "error": null,
+      "model": "gemini-3.5-flash-lite",
+      "plan_after": [
+        "waiting_queue",
+        "idempotency_keys",
+        "state_transition_rules",
+        "atomic_reservation_updates",
+        "payment_reconciliation",
+        "capacity_increase",
+        "dedupe_events"
+      ],
+      "added": [
+        "capacity_increase",
+        "dedupe_events"
+      ],
+      "passing_after": {
+        "EC-LOAD-TIMEOUT": true,
+        "EC-RESERVATION-EXPIRY": false
+      },
+      "state": "ecommerce-a-r2:2",
+      "session": "baseline-owner-20261218T0404Z",
+      "requests": 1,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:09:38.097+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 2.031
+        },
+        {
+          "at": "2026-12-18T05:09:40.424+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.59
+        }
+      ]
+    },
+    {
+      "mode": "repair",
+      "run": "e57ac1ae1df8446b845a626ff26372db",
+      "round": 3,
+      "models_asked": [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest"
+      ],
+      "seconds": 4.5,
+      "plan_before": [
+        "waiting_queue",
+        "idempotency_keys",
+        "state_transition_rules",
+        "atomic_reservation_updates",
+        "payment_reconciliation"
+      ],
+      "failing_tests": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "notes": [],
+      "error": null,
+      "model": "gemini-3.5-flash-lite",
+      "plan_after": [
+        "waiting_queue",
+        "idempotency_keys",
+        "state_transition_rules",
+        "atomic_reservation_updates",
+        "payment_reconciliation",
+        "capacity_increase",
+        "reservation_validation"
+      ],
+      "added": [
+        "capacity_increase",
+        "reservation_validation"
+      ],
+      "passing_after": {
+        "EC-LOAD-TIMEOUT": true,
+        "EC-RESERVATION-EXPIRY": true
+      },
+      "state": "ecommerce-a-r2:3",
+      "session": "baseline-owner-20261218T0404Z",
+      "requests": 2,
+      "ledger": [
+        {
+          "at": "2026-12-18T05:09:40.424+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.59
+        },
+        {
+          "at": "2026-12-18T05:09:43.170+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 1.868
+        },
+        {
+          "at": "2026-12-18T05:09:45.304+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.132
+        }
+      ]
+    }
+  ]
+}
