@@ -207,6 +207,13 @@ describe("live Vault states", () => {
     expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
   });
 
+  it("does not call the backend offline while it is still being asked", () => {
+    const { container } = renderVault({ online: false, checking: true });
+    expect(screen.queryByText("Backend offline")).toBeNull();
+    expect(container.querySelector(".v-skeleton")).not.toBeNull();
+    expect(screen.queryAllByTestId("lesson-node")).toHaveLength(0);
+  });
+
   it("says Hindsight did not answer, offers a retry and claims nothing live", async () => {
     answer(503, {
       detail: "Hindsight bank unavailable; nothing was invented.",

@@ -33,6 +33,8 @@ import { VaultSkeleton, VaultState } from "./vault/VaultState";
 interface Props {
   replay: boolean;
   online: boolean;
+  // The backend has not answered yet: it is not known to be offline, so the Vault does not say so.
+  checking?: boolean;
   // The Pages build: there is no backend to read a live bank from, only recordings.
   staticPage?: boolean;
   view: RunView | null;
@@ -46,6 +48,7 @@ interface Props {
 export function Vault({
   replay,
   online,
+  checking = false,
   staticPage = false,
   view,
   views,
@@ -156,6 +159,7 @@ export function Vault({
           action={{ label: "Replay the story", onClick: onRecorded }}
         />
       );
+    if (!replay && checking && !online) return <VaultSkeleton />;
     if (!replay && !online)
       return staticPage ? (
         <VaultState

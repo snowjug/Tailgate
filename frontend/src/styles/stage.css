@@ -14,7 +14,8 @@
   height: 100dvh;
   overflow: clip;
   --room-top: 176px;
-  --room-bottom: 84px;
+  /* The dock stands 86 px from the bottom edge; the tall stage keeps clear of it. */
+  --room-bottom: 102px;
 }
 .arena-hero[data-view="scene"][data-layout="tall"] {
   box-sizing: border-box;
@@ -54,12 +55,19 @@
   transition: transform calc(var(--dur-scene) * var(--k, 1)) var(--ease-in-out);
   will-change: transform;
 }
-/* In the close-up the screen belongs to the broken shield and its number: the chips that the zoom
-   would crop at the edges step aside (the film strip and the Battle Room keep the list). */
-.camera .test-chips {
+/* In the close-up the screen belongs to the broken shield and its number: what the zoom would crop
+   at the edges or slide under the dock steps aside (the film strip and the Battle Room keep the
+   list of tests, and Hindsight comes back with the next beat). */
+.camera .test-chips,
+.camera .core[data-tone="violet"],
+.camera .agent-label[data-tone="violet"],
+.camera .stored {
   transition: opacity calc(var(--dur-base) * var(--k, 1)) var(--ease-out);
 }
-.camera[data-closeup="true"] .test-chips {
+.camera[data-closeup="true"] .test-chips,
+.camera[data-closeup="true"] .core[data-tone="violet"],
+.camera[data-closeup="true"] .agent-label[data-tone="violet"],
+.camera[data-closeup="true"] .stored {
   opacity: 0;
 }
 .scene {
@@ -475,9 +483,10 @@
     display: none;
   }
   .killcam-reading {
-    top: 34%;
+    /* Below the control line, which takes three rows (about 215 px) on a phone. */
+    top: max(34%, 300px);
   }
   .killcam-number {
-    font-size: clamp(56px, 15.5vw, 88px);
+    font-size: clamp(48px, 13vw, 88px);
   }
 }

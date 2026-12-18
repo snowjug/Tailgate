@@ -889,3 +889,42 @@ are unchanged. `main` was `1c5822c`, with the rollback tag `pre-redesign-2026-12
   "Live story" are the Mode and Agents choices); one old test (`StatusBar` idle call to action) was replaced because the idle bar was dead
   code once the Home has the launch bar, and the pacing test now states the kill-cam hold (1.9 s on a proved failure) as the one exception
   to "never longer than a beat". Browser specs and the other places (Battle Room, Vault, Lab) are next.
+- 2026-12-18 07:00 to 09:50 UTC, **Part 2: the other places, the specs, the audit.** *Battle Room* is a replay booth: one snapping card
+  per round (a still of the round that cracks only where a test failed, the before and after numeral from `lib/headline.ts`, the
+  round's tests), a one-line scoreboard, and the old transcript moved into a per-round sheet behind **Details**. *Vault*: no stat
+  cards (the counters are numerals in the header line), the Hindsight strip kept to one slim line, node size by reuse, three depths of
+  parallax, details in a bottom sheet that the map rises above. *Lab*: the verdict as the headline, seven two-word tiles with paired
+  bars (the values are in each tooltip and in the data drawer's table), the race above the fold at 1280x720 (the lanes tighten on a
+  short screen). Presenter mode and every Playwright spec were rewritten for the new shell (`e2e/helpers.ts` holds what they share);
+  no test was deleted or weakened to go green: each rewritten test keeps its old assertion in the new vocabulary, and the old UI's
+  affordances that no longer exist (the idle status bar, "Recorded demo" twice) lost their tests with them, as noted above.
+  *The audit* (`frontend/scripts/ui-audit.mjs`: 26 states at 1440x900, 1280x720, 768x1024 and 390x844, live, offline and loading;
+  `vault-audit.mjs` for the Vault's designed states; every JPEG about 1100 px wide, opened and critiqued) found, and I fixed: gate
+  posts of the Home's backdrop peeking out behind Launch; backdrop landmarks drawing lines through the Battle, Vault and Lab numbers
+  (they recede there now); the finished Arena on a phone hiding its result strip behind three rows of controls; the close-up's number
+  colliding with floodlights at 768 px and with Nemesis' label at 390 px; the Vault's activity strip stacking its bars in one column
+  at 768 px; the Customize sheet clipping the guardrails text; Battle's third card wrapping its header; the camera's follow cropping
+  Nemesis' test chips and the Strategist's label at the stage's edge (the pan is capped and a unit test fails with the old inset);
+  and one real accessibility defect, found by the 768 px axe run: the Launch button faded its background separately from its label, so
+  for a moment axe read the label over the wrong colour (contrast 1.07). *Motion review*: a video per screen in its own folder
+  (`motion-review.mjs`: studio, arena, battle, vault, lab and a `shell` scene that walks the dock through all five places), eight or
+  twelve frames each, opened. Notes: the dock pan between places reads as one camera move; the kill cam's number counts while the shield
+  cracks and the vignette stays under the control line; nothing flickers at a place change (the view-transition promise rejection that
+  logged "Transition was skipped" on a quick double click was real, found by the static spec, and is handled); the Lab race and the Vault
+  pulses loop calmly; the one thing I could not make look right in a contact sheet, a mid-count frame of the number, is a sampling
+  artefact of 8 to 12 frames. *Measured, not guessed*: visible words at 1280x720 in a real browser (`word-count.mjs`; a word is a visible
+  word, a paragraph is 25 or more in one `<p>`): Home 47 (budget 100; Phase 3 had 134), Arena 27 (50; 68), Battle Room 71 (220; 328),
+  Vault 52 (90; 120), Lab 76 (80; 97), no paragraph on any default view. Long tasks over a full 51 s recorded playback of the production
+  build (`long-tasks.mjs`, PerformanceObserver and the trace's thread time side by side): the last run, with the machine's load average at
+  5.2, saw one long task of 60 ms; earlier runs, with the other project on this VM keeping the load at 7 to 14, saw up to 313 ms of wall
+  clock for tasks whose CPU time was 14 to 17 ms (the wall clock counts time spent waiting for a CPU), and the CPU time never exceeded
+  17 ms or 50 ms in any run. The bundle budget holds unchanged (918.3 kB of 950 kB total).
+  *Tests added*: `e2e/focus.spec.ts` (the Tab order of every screen, and at each stop the pixels around the control with and without
+  the focus; a control run with the rings removed must be caught), axe at 1280, 768, 390 and 360 px live and at 1280, 768 and 390 px on
+  the static build, the live specs now fail on console warnings as well as errors, the close-up and the capsule rules in the offline
+  smoke test (each fails when its rule is removed), and unit tests for the film strip, the camera, the headline and the test state.
+  One flake of my own found in the full run (the focus sweep photographing during the place-change transition) was fixed by waiting for
+  the transition to end and then repeated three times. *Docs*: ARCHITECTURE has "The interface", SCREENSHOTS and DEMO_SCRIPT were rewritten
+  (every step of the script walked in a real browser; with a model key the Home now opens on Real model, as the brief asks, so the script
+  chooses Scripted first), README's Getting started and gallery captions, HINDSIGHT's vocabulary, and `docs/screenshots/` regenerated
+  with `npm run capture` (19 pictures; new ones for the close-up, Customize, a round's details and a lesson's details).

@@ -131,6 +131,11 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await expect(
     page.locator('.camera[data-closeup="true"] .test-chips'),
   ).toHaveCSS("opacity", "0");
+  // Hindsight's counter would slide under the dock in the zoom, so it steps aside too.
+  await expect(page.locator('.camera[data-closeup="true"] .stored')).toHaveCSS(
+    "opacity",
+    "0",
+  );
 
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(status(page)).toContainText(

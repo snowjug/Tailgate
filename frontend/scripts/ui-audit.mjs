@@ -181,7 +181,8 @@ for (const size of chosen) {
       await shoot("arena-killcam", { full: false, settle: 700 });
     });
     await page.getByRole("button", { name: "Skip to result" }).click();
-    await shoot("arena-complete", { full: false });
+    // The camera eases back to the overview for about a second after the skip.
+    await shoot("arena-complete", { full: false, settle: 1600 });
     await guarded(`${size} inspect`, async () => {
       await page.getByRole("button", { name: "Inspect", exact: true }).click();
       await shoot("arena-inspect");

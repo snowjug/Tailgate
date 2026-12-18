@@ -323,6 +323,7 @@ export default function App() {
               <Vault
                 replay={session.origin === "recorded"}
                 online={connection === "ready"}
+                checking={connection === "checking"}
                 staticPage={connection === "static"}
                 view={view}
                 views={run.views}

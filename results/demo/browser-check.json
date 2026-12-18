@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-18T09:29:19.385Z",
+  "timestamp": "2026-12-18T10:34:55.595Z",
   "source": "live-browser-against-local-api",
   "provider": "scripted",
-  "run_id": "e5101ac9780f4e328d8817bb0688d616",
+  "run_id": "7b9b7a8f8a3e48c8893176b675364357",
   "run_status": "completed",
   "executed_final_checks": 3,
   "final_checks_passed": 3,
