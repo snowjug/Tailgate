@@ -1071,9 +1071,16 @@ time box (it started at about 05:50 UTC). Everything below was measured or seen 
   `GEMINI_RPM` and `GEMINI_DAILY_CAP` to the real quota (unchanged from Phase 4).
 
 **After the merge** (gate 7)
-- Part 1's push `f6b095b` is green on the public Actions API: ci 50234095400 and pages 50234095413.
-- The merge commit's own ci and pages runs, and a drive of the live page in a real browser, had not run when this text was committed;
-  the next commit records them.
+- `main` was fast-forwarded `f6b095b..f4961f6` (published with `git push origin dev:main` through the pre-push hook, so the owner's
+  working tree was never flipped through the old UI). On the public Actions API both runs of `f4961f6` succeeded: ci 50285874557 (6 min
+  42 s) and pages 50285874623. Part 1's push `f6b095b` had succeeded too: ci 50234095400 and pages 50234095413. The runs of the commit
+  that records these ids cannot be listed in it.
+- The published page, <https://snowjug.github.io/Tailgate/>, was driven once in a real browser (Chromium) after the deploy, 11:33 UTC;
+  what it saw is in `results/demo/pages-check/` (`seen.json` and a contact sheet of seven pictures): HTTP 200, the new Home ("Fail in
+  simulation. Win in reality."), lamps reading "Backend none: this page replays records", Run and Story selectable but unable to launch
+  ("Static demo"), Recording with Scripted playing to "Run complete · plan v3 passes 5 of 5 executed checks", the Battle Room's three
+  round cards, three lessons in the Vault, the Lab's "Memory ON was not better on 4 of 7 metrics" and, behind Data, **Verify in
+  browser** answering "All 15 records match the manifest"; zero requests to `/api` and no console error or warning.
 
 **Process**: tracked files were written with the editor tools; the shell ran programs, read-only inspections, `rm`, `cp` of program output
 (screenshots, run records, ledger lines) and the validation commands. I did slip on one rule: at least seven throwaway probe scripts in

@@ -1,0 +1,57 @@
+{
+  "httpStatus": 200,
+  "title": "Decision Studio · Tailgate",
+  "headline": "Fail in simulation. Win in reality.",
+  "lamps": "System status: Backend none: this page replays records, Memory unavailable, Model unavailable, Quota not reported",
+  "mode": [
+    {
+      "label": "Run",
+      "checked": false,
+      "disabled": false
+    },
+    {
+      "label": "Story",
+      "checked": false,
+      "disabled": false
+    },
+    {
+      "label": "Recording",
+      "checked": true,
+      "disabled": false
+    }
+  ],
+  "agents": [
+    {
+      "label": "Scripted",
+      "checked": true,
+      "disabled": false
+    },
+    {
+      "label": "Real model",
+      "checked": false,
+      "disabled": false
+    }
+  ],
+  "launchEnabled": true,
+  "Run chosen": {
+    "launchEnabled": false,
+    "reason": "Static demo"
+  },
+  "Story chosen": {
+    "launchEnabled": false,
+    "reason": "Static demo"
+  },
+  "reason": null,
+  "realRecordingOffered": true,
+  "arenaStatus": "Run complete · plan v3 passes 5 of 5 executed checks",
+  "battleRounds": [
+    "Round 1",
+    "Round 2",
+    "Round 3"
+  ],
+  "vaultLessons": 3,
+  "labVerdict": "Memory ON was not better on 4 of 7 metrics",
+  "verify": "All 15 records match the manifest",
+  "apiRequests": 0,
+  "problems": []
+}
