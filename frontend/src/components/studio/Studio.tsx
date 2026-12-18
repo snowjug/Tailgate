@@ -385,7 +385,7 @@ export function Studio({
           id={`${ids}-constraints`}
           value={constraints}
           maxLength={2000}
-          rows={2}
+          rows={3}
           onChange={(event) => setConstraints(event.target.value)}
         />
         <div className="sheet-row">

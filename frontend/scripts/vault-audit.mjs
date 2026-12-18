@@ -53,8 +53,17 @@ async function jpeg(png, width) {
   return Buffer.from(base64, "base64");
 }
 
-const nav = (page, name) =>
-  page.getByRole("button", { name, exact: true }).first().click();
+// A place in the dock; the backdrop pans for 900 ms once the place is swapped.
+async function nav(page, name) {
+  await page.getByRole("button", { name, exact: true }).first().click();
+  await page.waitForTimeout(1300);
+}
+
+// The lamps in the rail say whether the backend answered.
+const lamps = (page, state) =>
+  page
+    .getByRole("button", { name: new RegExp(`^System status: ${state}`) })
+    .waitFor();
 
 async function open(size, { mocks, offline = false, tag } = {}) {
   const context = await browser.newContext({ viewport: viewports[size] });
@@ -168,7 +177,7 @@ const states = {
 };
 
 async function toVault(page) {
-  await page.getByText("Backend connected", { exact: true }).waitFor();
+  await lamps(page, "Backend connected");
   await nav(page, "Memory Vault");
 }
 
@@ -219,7 +228,7 @@ for (const size of chosen) {
       tag: "recorded",
     });
     const shoot = shooter(page, size);
-    await page.getByText("Backend offline").waitFor();
+    await lamps(page, "Backend offline");
     await nav(page, "Memory Vault");
     await shoot("vault-offline", { settle: 500 });
     await page.getByRole("button", { name: "Open recorded demo" }).click();
@@ -235,8 +244,11 @@ if (story) {
   const first = chosen[0];
   await guarded("story", async () => {
     const { context, page } = await open(first, { tag: "story" });
-    await page.getByText("Backend connected", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Live story", exact: true }).click();
+    await lamps(page, "Backend connected");
+    // The story is a mode of the Home's launch bar, played here by the scripted agents.
+    await page.getByRole("radio", { name: "Story", exact: true }).check();
+    await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+    await page.getByRole("button", { name: /^Launch/ }).click();
     // Done when the second chapter is the active one and its run is complete; skip the pacing.
     const finished = () =>
       page.evaluate(() => {

@@ -4,9 +4,10 @@ import { dirname, resolve } from "node:path";
 
 // One screenshot for review: the app at a viewport, after some clicks, as a JPEG about 1100 px wide.
 //   SHOT_OUT=/tmp/home.jpg node scripts/shot.mjs
-//   SHOT_W=390 SHOT_H=844 SHOT_CLICK="Memory Vault,Recorded demo" SHOT_WAIT=1500 ...
-// Clicks are button, radio or link names, in order; "key:Control+k" presses a key and "seek:8"
-// moves the Arena's scrubber to the eighth event. Needs the app on
+//   SHOT_W=390 SHOT_H=844 SHOT_CLICK="Memory Vault,Recording,Launch" SHOT_WAIT=1500 ...
+// Clicks are button, radio or link names, in order; "key:Control+k" presses a key, "seek:8"
+// moves the Arena's scrubber to the eighth event and "wait:.killcam-reading" waits for a CSS
+// selector to appear. Needs the app on
 // TAILGATE_URL (default http://127.0.0.1:5173). Console errors and warnings are printed.
 const base = process.env.TAILGATE_URL ?? "http://127.0.0.1:5173";
 const out = resolve(process.env.SHOT_OUT ?? "/tmp/shot.jpg");
@@ -32,6 +33,8 @@ await page.goto(base);
 await page.waitForTimeout(wait);
 for (const step of steps) {
   if (step.startsWith("key:")) await page.keyboard.press(step.slice(4));
+  else if (step.startsWith("wait:"))
+    await page.locator(step.slice(5)).first().waitFor({ timeout: 60_000 });
   else if (step.startsWith("seek:"))
     await page
       .getByRole("slider", { name: "Scrub through the run" })

@@ -455,7 +455,7 @@
     display: none;
   }
   .killcam-reading {
-    top: 34%;
+    top: 27%;
     left: var(--space-4);
   }
 }
@@ -467,9 +467,9 @@
     display: none;
   }
   .killcam-reading {
-    top: 38%;
+    top: 34%;
   }
   .killcam-number {
-    font-size: clamp(64px, 18vw, 96px);
+    font-size: clamp(56px, 15.5vw, 88px);
   }
 }

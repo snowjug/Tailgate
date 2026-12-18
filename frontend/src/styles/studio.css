@@ -311,6 +311,9 @@
   font-size: var(--fs-4);
   line-height: 1.5;
   resize: vertical;
+  /* Grows with what is typed where the browser can; the rows attribute is the fallback. */
+  field-sizing: content;
+  min-height: calc(2lh + 2 * var(--space-3) + 2px);
 }
 .sheet textarea:focus-visible {
   outline: 2px solid var(--cyan);

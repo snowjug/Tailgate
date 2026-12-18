@@ -20,12 +20,11 @@ await mkdir(screenshots, { recursive: true });
 await mkdir(evidence, { recursive: true });
 
 const desktop = { width: 1280, height: 720 };
-// The Vault is taller than a desktop viewport: this height shows the whole constellation.
-const tall = { width: 1280, height: 1000 };
 const phone = { width: 390, height: 844 };
 const taken = [];
 const errors = [];
 
+// The dock is a navigation landmark whose buttons carry the places' long names.
 const nav = (page, name) =>
   page
     .getByRole("navigation", { name: "Main navigation" })
@@ -33,6 +32,14 @@ const nav = (page, name) =>
     .click();
 const fits = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+// The Home's launch bar: choose how the run is played, then launch it. The recording is the
+// saved story played by the scripted agents: nothing is computed and nothing is spent.
+async function playRecording(page) {
+  await page.getByRole("radio", { name: "Recording", exact: true }).check();
+  await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+  await page.getByRole("button", { name: /^Launch/ }).click();
+}
 
 async function open(browser, viewport) {
   const context = await browser.newContext({ viewport });
@@ -42,7 +49,9 @@ async function open(browser, viewport) {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
   await page.goto(base);
-  await page.getByText("Backend connected", { exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: /^System status: Backend connected/ })
+    .waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { context, page };
 }
@@ -110,6 +119,9 @@ try {
   const shoot = shooter(page);
   await shoot("decision-studio", { settle: 1200 });
 
+  // The Home opens on the real model when the server has a key; the capture plays the scripted
+  // agents with Memory OFF.
+  await page.getByRole("radio", { name: "Scripted", exact: true }).check();
   const submitted = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/runs") &&
@@ -119,6 +131,11 @@ try {
   const response = await submitted;
   if (response.status() !== 202) throw new Error("Run submission failed");
   const queued = await response.json();
+  // The kill cam: the camera moves in on the broken shield and the measured number counts up.
+  await page
+    .locator('.killcam[data-on="true"] .killcam-reading')
+    .waitFor({ timeout: 60_000 });
+  await shoot("arena-killcam", { settle: 1000 });
   await waitForStatus(
     page,
     /Strategist is revising the plan after a verified failure/,
@@ -154,15 +171,20 @@ try {
   );
 
   await nav(page, "Battle Room");
-  await page.getByRole("heading", { name: "Round 1" }).waitFor();
+  await page.getByRole("heading", { name: "Round 1", exact: true }).waitFor();
   await shoot("battle-room", { settle: 1000 });
+  await page.getByRole("button", { name: "Details of round 1" }).click();
+  await page.getByRole("dialog", { name: "Round 1 in full" }).waitFor();
+  await shoot("battle-details", { settle: 900 });
+  await page.keyboard.press("Escape");
 
   // Desktop, the recorded story: e-commerce stores lessons, ticket booking reuses them.
   await nav(page, "Decision Studio");
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await page.getByRole("button", { name: /Customize/ }).click();
+  await page.getByRole("dialog").waitFor();
+  await shoot("studio-customize", { settle: 900 });
+  await page.keyboard.press("Escape");
+  await playRecording(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   await page.getByRole("button", { name: "Replay" }).waitFor();
   await nav(page, "Simulation Arena");
@@ -180,12 +202,14 @@ try {
   await shoot("presenter-mode", { settle: 1500 });
   await page.keyboard.press("Escape");
 
-  await page.setViewportSize(tall);
   await nav(page, "Memory Vault");
   await page.getByTestId("vault-constellation").waitFor();
   await page.getByTestId("lesson-node").first().waitFor();
   await shoot("memory-vault", { settle: 2500 });
-  await page.setViewportSize(desktop);
+  await page.getByTestId("lesson-node").first().click();
+  await page.getByTestId("vault-drawer").waitFor();
+  await shoot("memory-vault-details", { settle: 1200 });
+  await page.keyboard.press("Escape");
 
   await nav(page, "Intelligence Lab");
   labEvidence = await settledLab(page);
@@ -195,9 +219,11 @@ try {
   // The recorded run of a real model, when one is committed: both of its labels, and the check
   // the model never got to pass.
   await nav(page, "Decision Studio");
-  const realRun = page.getByRole("button", { name: "Real run" });
-  if (await realRun.count()) {
-    await realRun.click();
+  await page.getByRole("radio", { name: "Recording", exact: true }).check();
+  const realAgents = page.getByRole("radio", { name: /Real model/ });
+  if (await realAgents.isEnabled()) {
+    await realAgents.check();
+    await page.getByRole("button", { name: /^Launch/ }).click();
     await page.getByRole("button", { name: "Skip to result" }).click();
     await page.getByRole("button", { name: "Replay" }).waitFor();
     await page
@@ -215,10 +241,7 @@ try {
   const shootPhone = shooter(mobile.page);
   await shootPhone("mobile-studio", { settle: 1200 });
   mobileFits &&= await fits(mobile.page);
-  await mobile.page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecording(mobile.page);
   await waitForStatus(
     mobile.page,
     /Strategist is revising the plan after a verified failure/,
@@ -228,7 +251,9 @@ try {
   await mobile.page.getByRole("button", { name: "Skip to result" }).click();
   await mobile.page.getByRole("button", { name: "Replay" }).waitFor();
   await nav(mobile.page, "Battle Room");
-  await mobile.page.getByRole("heading", { name: "Round 1" }).waitFor();
+  await mobile.page
+    .getByRole("heading", { name: "Round 1", exact: true })
+    .waitFor();
   await shootPhone("mobile-battle-room", { settle: 1000 });
   mobileFits &&= await fits(mobile.page);
   await nav(mobile.page, "Memory Vault");
@@ -258,7 +283,7 @@ try {
         intelligence_lab_evidence: labEvidence,
         mobile_no_horizontal_overflow: mobileFits,
         page_errors: errors,
-        viewports: { desktop, tall, phone },
+        viewports: { desktop, phone },
         screenshots: taken,
       },
       null,

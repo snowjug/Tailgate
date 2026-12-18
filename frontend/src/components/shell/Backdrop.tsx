@@ -21,7 +21,6 @@ export function Backdrop({ place }: { place: Screen }) {
       </div>
       <div className="backdrop-world">
         <svg className="landmark" data-place="studio" viewBox="0 0 1000 600">
-          <path d="M60 400V386a22 22 0 0 1 44 0V400M896 400V386a22 22 0 0 1 44 0V400" />
           <path d="M40 400H960" strokeDasharray="2 14" />
         </svg>
         <svg className="landmark" data-place="arena" viewBox="0 0 1000 600">

@@ -69,7 +69,8 @@ function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(`page error: ${error.message}`));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+    if (["error", "warning"].includes(message.type()))
+      errors.push(`console ${message.type()}: ${message.text()}`);
   });
   return errors;
 }

@@ -14,7 +14,7 @@ import { resolve } from "node:path";
 // Options (environment): OUT (folder, default /tmp/real-ui), WORLDS (default
 // ecommerce,ticketing,devops), PROVIDER (gemini, groq or scripted; default gemini), MEMORY_OFF
 // (a world to run once more with Memory OFF, for example ecommerce), RUN_TIMEOUT_S (default 540).
-// STORY=1 plays the Studio's Live story instead (the two runs of the guided story), on whatever
+// STORY=1 plays the Studio's Story mode instead (the two runs of the guided story), on whatever
 // bank the backend uses: point TAILGATE_URL at the running demo to play it where the owner watches.
 const base = process.env.TAILGATE_URL ?? "http://127.0.0.1:5174";
 const out = resolve(process.env.OUT ?? "/tmp/real-ui");
@@ -38,7 +38,7 @@ const browser = await chromium.launch();
 const summary = [];
 const problems = [];
 
-// A fresh page on the Studio with the real model (and its provider) chosen.
+// A fresh page on the Studio with the agents chosen (the real model by default).
 async function open() {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 720 },
@@ -60,11 +60,26 @@ async function open() {
     shots.push(`${label}-${name}.jpg`);
   };
   await page.goto(base);
-  await page.getByText("Backend connected", { exact: true }).waitFor();
+  await page
+    .getByRole("button", { name: /^System status: Backend connected/ })
+    .waitFor();
   await page.evaluate(() => document.fonts.ready);
+  await page
+    .getByRole("radio", {
+      name: provider === "scripted" ? "Scripted" : /Real model/,
+      exact: provider === "scripted",
+    })
+    .check();
+  return { context, page, errors, shots, shoot };
+}
+
+// The sheet behind Customize holds the choice of provider and the Memory switch.
+async function customize(page, { memory } = {}) {
+  await page.getByRole("button", { name: /Customize/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Customize the run" });
+  await sheet.waitFor();
   if (provider !== "scripted") {
-    await page.getByRole("radio", { name: /Real model/ }).check();
-    const choice = page.getByRole("radiogroup", {
+    const choice = sheet.getByRole("radiogroup", {
       name: "Real model provider",
     });
     if (await choice.count())
@@ -72,7 +87,13 @@ async function open() {
         .getByRole("radio", { name: provider === "gemini" ? "Gemini" : "Groq" })
         .check();
   }
-  return { context, page, errors, shots, shoot };
+  if (memory !== undefined) {
+    const toggle = sheet.getByRole("switch", { name: "Memory" });
+    if ((await toggle.getAttribute("aria-checked")) !== String(memory))
+      await toggle.click();
+  }
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "hidden" });
 }
 
 const nav = (page, name) =>
@@ -169,9 +190,7 @@ async function keep(entry) {
 async function run({ world, memory, label }) {
   const { context, page, errors, shots, shoot } = await open();
   await page.getByRole("radio", { name: LABELS[world] }).check();
-  const switchMemory = page.getByRole("switch", { name: "Memory" });
-  if ((await switchMemory.getAttribute("aria-checked")) !== String(memory))
-    await switchMemory.click();
+  await customize(page, { memory });
   await shoot(label, "1-studio");
 
   const created = page.waitForResponse(
@@ -207,7 +226,7 @@ async function run({ world, memory, label }) {
   });
 }
 
-// The Studio's Live story: two runs, the second reusing what the first stored.
+// The Studio's Story mode: two runs, the second reusing what the first stored.
 async function liveStory() {
   const { context, page, errors, shots, shoot } = await open();
   const posted = [];
@@ -221,7 +240,9 @@ async function liveStory() {
         .then((body) => posted.push({ id: body.id, at: Date.now() }));
   });
   await shoot("story", "1-studio");
-  await page.getByRole("button", { name: /^Live story/ }).click();
+  await customize(page);
+  await page.getByRole("radio", { name: "Story", exact: true }).check();
+  await page.getByRole("button", { name: /^Launch/ }).click();
   await page
     .getByRole("heading", { name: "Simulation Arena", level: 1 })
     .waitFor();
@@ -234,7 +255,7 @@ async function liveStory() {
     while (!posted[index] && Date.now() < deadline)
       await page.waitForTimeout(1000);
     if (!posted[index]) {
-      problems.push(`${step.label}: the Live story never started it`);
+      problems.push(`${step.label}: the Story never started it`);
       break;
     }
     const { id, at } = posted[index];

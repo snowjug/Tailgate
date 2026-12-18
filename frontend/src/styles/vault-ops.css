@@ -75,7 +75,8 @@
 
 .vault .v-strip {
   display: flex;
-  flex: 1;
+  /* A basis, so a strip that cannot fit beside the title takes a row of its own. */
+  flex: 1 1 320px;
   flex-wrap: wrap;
   align-items: center;
   min-width: 0;

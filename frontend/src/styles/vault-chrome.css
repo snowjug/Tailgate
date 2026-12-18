@@ -659,6 +659,8 @@
     gap: 4px;
   }
   .vault .v-state {
-    margin: 32px auto;
+    margin-block: 32px;
+    /* The stage runs edge to edge on a phone; this card keeps the page's side margin. */
+    margin-inline: max(var(--space-4), calc((100% - 420px) / 2));
   }
 }
