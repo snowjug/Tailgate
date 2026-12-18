@@ -93,9 +93,13 @@ export function Hud({
   const version = scene.layers.length
     ? scene.layers[scene.layers.length - 1].plan
     : 1;
-  const passing = scene.tests.filter(
-    (t) => t.state === "passed" || t.state === "fixed",
-  ).length;
+  // The verdict is the final regression's, as in the Battle Room: a test picked in two rounds is
+  // one test. A run with no final regression is counted by its rows.
+  const passing = scene.final.total
+    ? scene.final.passing
+    : scene.tests.filter((t) => t.state === "passed" || t.state === "fixed")
+        .length;
+  const total = scene.final.total || scene.tests.length;
   const broke = scene.tests.filter(
     (t) => t.state !== "passed" && t.state !== "running",
   ).length;
@@ -222,7 +226,7 @@ export function Hud({
           <span data-tone="emerald" title="Tests passing at the end">
             <Check size={18} aria-hidden="true" />
             <Count value={passing} className="numeral-sm" />
-            <i>/{scene.tests.length}</i>
+            <i>/{total}</i>
           </span>
           <span data-tone="rose" title="Failures the Verifier proved">
             <X size={18} aria-hidden="true" />

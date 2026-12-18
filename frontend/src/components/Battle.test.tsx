@@ -8,6 +8,7 @@ import {
   withNotes,
   withoutSwarm,
   withResume,
+  withStillFailing,
 } from "../testing/records";
 import type { RunRecord } from "../types";
 import type { RunSession } from "../session/useRunSession";
@@ -150,9 +151,20 @@ describe("Battle booth", () => {
     const first = within(round(1).querySelector<HTMLElement>(".headline")!);
     expect(first.getByText("90%")).toHaveClass("num");
     expect(first.getByText("0%")).toHaveClass("after");
+    expect(first.getByText("0%")).not.toHaveAttribute("data-held");
     expect(first.getByText("Payments that timed out")).toBeInTheDocument();
     expect(first.getByText(/Measured:/)).toBeInTheDocument();
     expect(first.getByText(/After the fix:/)).toBeInTheDocument();
+  });
+
+  it("keeps the failure's colour and says so while the test still fails after the revision", () => {
+    renderBattle(withStillFailing(recordedRun("ecommerce"), "EC-LOAD-TIMEOUT"));
+    const first = within(round(1).querySelector<HTMLElement>(".headline")!);
+    expect(first.getByText("0%")).toHaveAttribute("data-held", "false");
+    expect(
+      first.getByText(/After the fix, still failing:/),
+    ).toBeInTheDocument();
+    expect(first.queryByText(/^After the fix: $/)).toBeNull();
   });
 
   it("counts the tests that held when a round proved nothing", () => {

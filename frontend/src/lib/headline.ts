@@ -7,6 +7,9 @@ export interface Headline {
   tone: "rose" | "emerald";
   before: string;
   after: string | null;
+  // Whether the test passed when the Verifier ran it again after the revision; null until it has.
+  // A number that improved is not a fix: the after value is green only when this is true.
+  held: boolean | null;
   label: string;
   testId: string | null;
 }
@@ -23,6 +26,7 @@ export function headlineOf(round: RoundView): Headline | null {
         tone: "rose",
         before: stat.before,
         after: stat.after !== null && stat.changed ? stat.after : null,
+        held: failed.rerun ? failed.rerun.passed : null,
         label: stat.label,
         testId: failed.testId,
       };
@@ -34,6 +38,7 @@ export function headlineOf(round: RoundView): Headline | null {
     tone: held === ran.length ? "emerald" : "rose",
     before: `${held}/${ran.length}`,
     after: null,
+    held: null,
     label: "tests held",
     testId: null,
   };

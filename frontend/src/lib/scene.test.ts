@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import realRun from "../../../results/real-test/phase5/ui-smoke/run.json";
 import { recordedRun } from "../replay";
 import type { TestResult } from "../types";
 import { beatOf, glyphOf, sceneOf } from "./scene";
@@ -163,6 +164,21 @@ describe("sceneOf", () => {
       done.tests.every((test) => ["fixed", "passed"].includes(test.state)),
     ).toBe(true);
     expect(done.phase).toBe("completed");
+  });
+
+  it("states the final regression's verdict, not one per row: a test the Nemesis picked twice is one test", () => {
+    // A real Gemini run (results/real-test/phase5/ui-smoke): the Nemesis picked EC-LOAD-TIMEOUT
+    // and EC-RESERVATION-EXPIRY again in round 3, so the scene has five rows for three tests.
+    const real = structuredClone(realRun) as unknown as typeof ticketing;
+    const done = at(real, real.events.length);
+    expect(done.tests).toHaveLength(5);
+    expect(done.final).toEqual({ passing: 2, total: 3 });
+    // The scripted recordings pick every test once, so there the two agree.
+    const scripted = at(ticketing, ticketing.events.length);
+    expect(scripted.final).toEqual({
+      passing: scripted.tests.length,
+      total: scripted.tests.length,
+    });
   });
 
   it("derives the beat from the last revealed event only", () => {

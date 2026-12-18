@@ -77,6 +77,7 @@ export function ArenaHero({
     layers: [],
     tests: [],
     current: [],
+    final: { passing: 0, total: 0 },
     shield: "idle" as const,
     stored: 0,
     recalled: null,

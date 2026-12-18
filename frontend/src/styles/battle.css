@@ -159,6 +159,11 @@
 .headline[data-tone="emerald"] .num {
   color: var(--emerald-text);
 }
+/* A number that improved is not a fix: while the test still fails after the revision, the after
+   value keeps the rose of the failure. */
+.num.after[data-held="false"] {
+  color: var(--rose-text);
+}
 .headline-numbers svg {
   flex: none;
   color: var(--muted);

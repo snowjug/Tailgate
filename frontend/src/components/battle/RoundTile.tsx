@@ -91,8 +91,15 @@ export function RoundTile({
             {headline.after !== null && (
               <>
                 <ArrowRight size={30} aria-hidden="true" />
-                <span className="num after">
-                  <span className="sr-only">After the fix: </span>
+                <span
+                  className="num after"
+                  data-held={headline.held === false ? "false" : undefined}
+                >
+                  <span className="sr-only">
+                    {headline.held === false
+                      ? "After the fix, still failing: "
+                      : "After the fix: "}
+                  </span>
                   {headline.after}
                 </span>
               </>

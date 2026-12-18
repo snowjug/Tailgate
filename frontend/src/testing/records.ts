@@ -113,6 +113,21 @@ export function withoutSwarm(record: RunRecord): RunRecord {
   };
 }
 
+// The same run, except that a test the first revision was meant to fix still fails when the
+// Verifier runs it again: its numbers can improve while the verdict stays a failure.
+export function withStillFailing(record: RunRecord, testId: string): RunRecord {
+  let changed = false;
+  const events = record.events.map((item) => {
+    if (changed || item.kind !== "regression") return item;
+    const results = (item.data.results as TestResult[]).map((result) =>
+      result.test_id === testId ? { ...result, passed: false } : result,
+    );
+    changed = true;
+    return { ...item, data: { ...item.data, results } };
+  });
+  return { ...record, events };
+}
+
 export interface SyntheticOptions {
   rounds: number;
   testsPerRound: number;

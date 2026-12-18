@@ -127,6 +127,10 @@ export interface Scene {
   layers: Layer[];
   tests: SceneTest[];
   current: SceneTest[];
+  // The finished run's verdict, as the Battle Room's scoreboard states it: how many of the tests
+  // of the final regression pass. A test the Nemesis picked in two rounds is still one test here,
+  // while `tests` has a row for every time it was picked.
+  final: { passing: number; total: number };
   shield: Shield;
   stored: number;
   recalled: { count: number; domains: string[] } | null;
@@ -238,6 +242,10 @@ export function sceneOf(view: RunView): Scene {
     layers,
     tests,
     current: tests.filter((test) => test.round === last?.number),
+    final: {
+      passing: view.finalRegression.filter((result) => result.passed).length,
+      total: view.finalRegression.length,
+    },
     shield,
     stored: view.retained.length,
     lessonClasses: [...new Set(foreign.map((lesson) => lesson.failure_class))],
