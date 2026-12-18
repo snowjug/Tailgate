@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { available } from "../src/testing/manifests";
+import { playRecorded } from "./helpers";
 
 // Every screen, at a desktop and a phone width: no serious or critical axe violation, no console
 // error or page error, no sideways scrolling. The API is mocked, so nothing leaves the machine
@@ -97,16 +98,22 @@ const fits = (page: Page) =>
     () => document.documentElement.scrollWidth <= window.innerWidth,
   );
 
+// The lamps in the rail say the backend answered: their button's name starts with it.
+const connected = (page: Page) =>
+  expect(
+    page.getByRole("button", { name: /^System status: Backend connected/ }),
+  ).toBeVisible();
+
 for (const width of [1280, 360]) {
   test(`every screen is accessible, quiet and fits at ${width}px`, async ({
     page,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await page.setViewportSize({ width, height: width === 360 ? 740 : 720 });
     await mockApi(page);
     const errors = watchErrors(page);
     await page.goto("/");
-    await expect(page.getByText("Backend connected")).toBeVisible();
+    await connected(page);
 
     const nav = page.getByRole("navigation", { name: "Main navigation" });
     const open = async (name: string) => {
@@ -114,11 +121,22 @@ for (const width of [1280, 360]) {
       await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     };
 
-    await audit(page, "Studio");
-    expect(await fits(page), "Studio fits").toBe(true);
+    await audit(page, "Home");
+    expect(await fits(page), "Home fits").toBe(true);
     await page.getByRole("radio", { name: /Real model/ }).check();
-    await audit(page, "Studio, a real model chosen");
-    expect(await fits(page), "Studio with a real model fits").toBe(true);
+    await audit(page, "Home, a real model chosen");
+    expect(await fits(page), "Home with a real model fits").toBe(true);
+    await page.getByRole("button", { name: /Customize/ }).click();
+    // Audit the sheet where it comes to rest, not while it slides in.
+    await page
+      .getByRole("dialog", { name: "Customize the run" })
+      .evaluate((element) =>
+        Promise.all(
+          element.getAnimations().map((animation) => animation.finished),
+        ),
+      );
+    await audit(page, "Home, the Customize sheet");
+    await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("radio", { name: "Scripted" }).check();
 
     await open("Simulation Arena");
@@ -150,7 +168,7 @@ test("every action can be reached and used from the keyboard", async ({
 }) => {
   await mockApi(page);
   await page.goto("/");
-  await expect(page.getByText("Backend connected")).toBeVisible();
+  await connected(page);
 
   // Worlds are one radio group: Tab lands on the chosen one, the arrows move the choice.
   const worlds = page.getByRole("radiogroup", { name: "Choose a world" });
@@ -164,7 +182,7 @@ test("every action can be reached and used from the keyboard", async ({
   ).toBeFocused();
 
   // The scene is steppable without a pointer.
-  await page.getByRole("button", { name: "Recorded demo" }).first().click();
+  await playRecorded(page);
   await page.getByRole("button", { name: "Pause" }).click();
   const scrub = page.getByRole("slider", { name: "Scrub through the run" });
   await scrub.focus();

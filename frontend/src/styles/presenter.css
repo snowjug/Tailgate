@@ -1,40 +1,25 @@
 /* Presenter mode (P): the chrome steps aside and the story fills the screen. */
 
-.head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.app[data-presenting="true"] {
-  --chrome: 150px;
-}
-.app[data-presenting="true"] .sidebar,
-.app[data-presenting="true"] .topbar,
+.app[data-presenting="true"] .rail,
+.app[data-presenting="true"] .dock,
 .app[data-presenting="true"] .status,
-.app[data-presenting="true"] .page-footer,
 .app[data-presenting="true"] .skip-link,
 .app[data-presenting="true"] .view-switch,
 .app[data-presenting="true"] .present-button {
   display: none;
 }
-.app[data-presenting="true"] .main-shell {
-  width: 100%;
-  margin-left: 0;
-}
-.app[data-presenting="true"] main {
-  max-width: none;
-  padding: var(--space-3) var(--space-5) var(--space-4);
+.app[data-presenting="true"] .arena-hero[data-view="scene"] .hero-head {
+  top: var(--space-4);
 }
 
-/* Nobody is moving: the controls and the pointer step aside too. */
-.controls {
+/* Nobody is moving: the control line and the pointer step aside too. */
+.hero-head {
   transition: opacity var(--dur-slow) var(--ease-out);
 }
 .app[data-presenting="true"][data-idle="true"] {
   cursor: none;
 }
-.app[data-presenting="true"][data-idle="true"] .controls {
+.app[data-presenting="true"][data-idle="true"] .hero-head {
   opacity: 0;
   pointer-events: none;
 }

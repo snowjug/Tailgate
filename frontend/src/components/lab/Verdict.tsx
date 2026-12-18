@@ -17,7 +17,6 @@ import {
 } from "../../lib/lab/verdict";
 import { STATIC } from "../../static";
 import type { BenchmarkEntry, Outcome } from "../../types";
-import { metricIcon } from "./icons";
 import { StateBadge } from "./StateBadge";
 import { Tip } from "./Tip";
 
@@ -27,19 +26,40 @@ const MARK: Record<Exclude<Outcome, "unmeasurable">, LucideIcon> = {
   worse: TrendingDown,
 };
 
+// A bar is only its length: the numbers it stands for are in the tooltip and in the plots below,
+// so the tile stays a few words.
+function Bar({ arm, share }: { arm: "off" | "on"; share: number | null }) {
+  return (
+    <span className="seg-bar" data-arm={arm} aria-hidden="true">
+      <span className="seg-track">
+        {share !== null && (
+          <i style={{ width: `${Math.max(share * 100, 2)}%` }} />
+        )}
+      </span>
+    </span>
+  );
+}
+
 function Pill({ segment }: { segment: Segment }) {
-  const Icon = metricIcon(segment.key);
   const Mark =
     segment.outcome === "unmeasurable" ? null : MARK[segment.outcome];
   return (
-    <Tip text={segment.title} focusable label={segment.title}>
+    <Tip
+      text={`${segment.title}. Memory OFF ${segment.off.text}, ON ${segment.on.text}.`}
+      focusable
+      label={segment.title}
+    >
       <span className="seg" data-tone={segment.tone}>
-        <Icon size={16} aria-hidden="true" />
-        {Mark ? (
-          <Mark size={16} aria-hidden="true" />
-        ) : (
-          <b className="tbd">TBD</b>
-        )}
+        <span className="seg-top">
+          <span className="seg-label">{segment.label}</span>
+          {Mark ? (
+            <Mark size={16} aria-hidden="true" />
+          ) : (
+            <b className="tbd">TBD</b>
+          )}
+        </span>
+        <Bar arm="off" share={segment.off.share} />
+        <Bar arm="on" share={segment.on.share} />
       </span>
     </Tip>
   );

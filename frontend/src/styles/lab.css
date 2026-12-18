@@ -17,10 +17,9 @@
   gap: var(--space-3) var(--space-5);
 }
 .lab-intro {
-  font-size: var(--fs-5);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  font-weight: 500;
 }
 .data-button {
   display: inline-flex;
@@ -123,11 +122,9 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--text-2);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1.4;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .lab-badge b {
@@ -248,32 +245,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-5);
 }
+/* The headline is the server's sentence, set large and left uncoloured: it must not read as good
+   or bad. */
 .verdict-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 10px var(--space-5);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 16px;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.08),
-    rgba(255, 255, 255, 0.03)
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 10px 30px rgba(0, 0, 0, 0.35);
   color: var(--text);
-  font-size: var(--fs-6);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: clamp(28px, 3.5vw, 48px);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 .verdict-chip > svg {
   flex: none;
-  color: var(--violet-text);
+  width: 0.7em;
+  height: 0.7em;
+  color: var(--muted);
 }
 .verdict-chip[data-empty="true"] {
   font-size: var(--fs-4);
@@ -295,24 +285,57 @@
 .verdict-strip .tip-host {
   display: block;
 }
+/* One metric: its two-word name, whether memory helped, and the two means as paired bars. */
 .seg {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid;
+  border-radius: 16px;
+  text-align: left;
+}
+.seg-top {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 6px;
-  height: 38px;
-  border: 1px solid;
-  border-radius: 12px;
-  font-weight: 700;
+  font-size: var(--fs-3);
+  font-weight: 650;
+}
+.seg-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seg-bar {
+  display: block;
+}
+.seg-track {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.seg-track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.seg-bar[data-arm="off"] i {
+  background: var(--cyan);
+}
+.seg-bar[data-arm="on"] i {
+  background: var(--violet);
 }
 .seg[data-tone="emerald"] {
   border-color: rgba(16, 185, 129, 0.5);
-  background: rgba(16, 185, 129, 0.12);
+  background: rgba(16, 185, 129, 0.1);
   color: var(--emerald-text);
 }
 .seg[data-tone="rose"] {
   border-color: rgba(244, 63, 94, 0.5);
-  background: rgba(244, 63, 94, 0.12);
+  background: rgba(244, 63, 94, 0.1);
   color: var(--rose-text);
 }
 .seg[data-tone="slate"] {
@@ -323,14 +346,11 @@
 .seg[data-tone="amber"] {
   border: 1px dashed rgba(245, 158, 11, 0.6);
   background: rgba(245, 158, 11, 0.08);
+  color: var(--text-2);
 }
 .tbd {
   color: var(--amber);
   font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.seg .tbd {
-  font-size: var(--fs-1);
 }
 
 /* The race */
@@ -574,9 +594,8 @@
 }
 .cell-round {
   padding-top: 7px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.1em;
   color: var(--muted);
 }
 .cell-attacks {
@@ -632,7 +651,7 @@
   border: 1px solid;
   border-radius: 999px;
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -682,10 +701,8 @@
   padding: var(--space-3) var(--space-2) 0;
   border-top: 1px dashed rgba(255, 255, 255, 0.12);
   color: var(--text-2);
-  font-size: var(--fs-1);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--fs-2);
+  font-weight: 650;
 }
 .plot-rows {
   margin: 0;
@@ -841,7 +858,6 @@
   border: 1px dashed rgba(245, 158, 11, 0.6);
   background: rgba(245, 158, 11, 0.08);
   color: var(--amber);
-  letter-spacing: 0.08em;
 }
 
 /* The data drawer */
@@ -919,10 +935,8 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   color: var(--text-2);
-  font-size: var(--fs-1);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--fs-2);
+  font-weight: 650;
 }
 .data-note {
   color: var(--muted);
@@ -1098,7 +1112,7 @@
 }
 .files code {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .file-why {
   color: var(--rose-text);
@@ -1226,9 +1240,8 @@
 
 /* Tablets and phones: lanes keep their numerals at the left, and each plot row stacks */
 @media (max-width: 899px) {
-  .verdict-chip {
-    padding: var(--space-3) var(--space-4);
-    font-size: var(--fs-5);
+  .verdict-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .lane-head {
     flex-direction: column;
@@ -1253,10 +1266,8 @@
   .mean-value::before {
     content: attr(data-arm);
     margin-right: 6px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 650;
     color: var(--muted);
   }
 }
@@ -1266,7 +1277,7 @@
     font-size: var(--fs-4);
   }
   .verdict-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lab-race,
   .lab-plots {

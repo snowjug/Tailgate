@@ -415,9 +415,8 @@
   gap: 8px;
   margin-bottom: 8px;
   color: var(--text-2);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
 }
 .vault .v-quote {
   margin: 0;
@@ -442,9 +441,7 @@
 }
 .vault .v-fact dt {
   color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
 }
 .vault .v-fact dd {
   min-width: 0;
@@ -556,9 +553,8 @@
   min-height: 32px;
   color: var(--text-2);
   cursor: pointer;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
 }
 .vault .v-more summary:hover {
   color: var(--text);

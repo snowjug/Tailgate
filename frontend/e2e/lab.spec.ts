@@ -59,7 +59,9 @@ function watchErrors(page: Page): string[] {
 
 async function openLab(page: Page) {
   await page.goto("/");
-  await expect(page.getByText("Backend connected")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^System status: Backend connected/ }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Intelligence Lab", exact: true })
     .click();

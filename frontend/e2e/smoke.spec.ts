@@ -1,13 +1,20 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  HERO_STATUS,
+  offline,
+  place,
+  playRealRecording,
+  playRecorded,
+  status,
+} from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-const offline = (page: Page) =>
-  page.route("**/api/**", (route) => route.abort());
-const HERO_STATUS = "[data-testid=arena-hero] [role=status]";
-const status = (page: Page) => page.locator(HERO_STATUS);
-const screen = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+// The lamps in the rail say the backend answered: their button's name starts with it.
+const connected = (page: Page) =>
+  expect(
+    page.getByRole("button", { name: /^System status: Backend connected/ }),
+  ).toBeVisible();
 
 // Records every distinct status text, so a short-lived step can never be missed by polling.
 async function recordStatuses(page: Page) {
@@ -41,21 +48,11 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Decision Studio", level: 1 }),
+    page.getByRole("heading", {
+      name: "Fail in simulation. Win in reality.",
+      level: 1,
+    }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("radiogroup", { name: "Choose a world" }).getByRole("radio"),
-  ).toHaveCount(3);
-  await expect(
-    page.getByRole("list", { name: "How it works" }).getByRole("listitem"),
-  ).toHaveCount(6);
-  await expect(
-    page.getByLabel("System").getByText("Backend", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("Offline", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Live story" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
-  const steps = page.getByLabel("Story progress");
 
   // The first Tab stop is the skip link, and it works.
   await page.keyboard.press("Tab");
@@ -67,17 +64,30 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
     .poll(() => page.evaluate(() => document.activeElement?.id))
     .toBe("main");
 
+  await expect(
+    page.getByRole("radiogroup", { name: "Choose a world" }).getByRole("radio"),
+  ).toHaveCount(3);
+  // Without a backend the recording is the way in, and everything live says why it is off.
+  await expect(
+    page.getByRole("radio", { name: "Recording", exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: /^System status: Backend offline/ }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "Story", exact: true }).check();
+  await expect(page.getByText("Offline", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
+  await page.getByRole("radio", { name: "Recording", exact: true }).check();
+  await expect(page.getByRole("button", { name: /^Launch/ })).toBeEnabled();
+
   // Paced reveal: the status names the actor and the step, not just "running".
   await recordStatuses(page);
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   await expect(
     page.getByRole("heading", { name: "Simulation Arena", level: 1 }),
   ).toBeVisible();
   await expect
-    .poll(() => statuses(page), { timeout: 12000 })
+    .poll(() => statuses(page), { timeout: 20000 })
     .toEqual(
       expect.arrayContaining([
         expect.stringContaining("Historian is recalling verified lessons"),
@@ -108,12 +118,14 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await expect(page.getByTestId("scene-result")).toBeVisible();
   await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Ticket booking/ }),
+    page.getByRole("button", { name: "Ticket booking" }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(steps.locator("[data-state=done]")).toHaveCount(6);
 
   // The scene is the story; Inspect is the same run as a graph of every node.
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(
+    page.getByLabel("Story progress").locator("[data-state=done]"),
+  ).toHaveCount(6);
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(
     inspector.getByText("Where this run verified them again"),
@@ -147,38 +159,45 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   ).toHaveCount(0);
   await expect(node).toBeFocused();
 
-  // Battle Room: the log of rounds; the violated clauses and the fix sit behind Details.
+  // Battle Room: a card per round; the violated clauses and the fix sit in the round's sheet.
   await page
     .getByRole("group", { name: "Story chapters" })
     .getByRole("button", { name: /E-commerce/ })
     .click();
-  await screen(page, "Battle Room").click();
-  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await place(page, "Battle Room").click();
+  await expect(
+    page.getByRole("heading", { name: "Round 1", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("EC-LOAD-TIMEOUT").first()).toBeVisible();
   await expect(page.getByLabel("Final regression")).toBeVisible();
-  await page.locator(".result-card summary").first().click();
+  await page.getByRole("button", { name: "Details of round 1" }).click();
+  const sheet = page.getByRole("dialog", { name: "Round 1 in full" });
+  await sheet.locator(".result-card summary").first().click();
   await expect(
-    page.getByText("90.0% of 10,000 payments timed out (limit 1%)").first(),
+    sheet.getByText("90.0% of 10,000 payments timed out (limit 1%)").first(),
   ).toBeVisible();
   await expect(
-    page.getByText("Before and after the fix").first(),
+    sheet.getByText("Before and after the fix").first(),
   ).toBeVisible();
-  await expect(page.getByText("Before · plan v1").first()).toBeVisible();
-  await expect(page.getByText("After · plan v2").first()).toBeVisible();
+  await expect(sheet.getByText("Before · plan v1").first()).toBeVisible();
+  await expect(sheet.getByText("After · plan v2").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 
-  await screen(page, "Memory Vault").click();
+  await place(page, "Memory Vault").click();
   await expect(
     page.getByRole("heading", { name: "The lesson outlives the scenario." }),
   ).toBeVisible();
   await expect(page.getByTestId("lesson-node")).toHaveCount(3);
   await expect(page.getByTestId("transfer-link")).toHaveCount(2);
 
-  await screen(page, "Intelligence Lab").click();
-  await expect(page.getByText("TBD", { exact: true })).toHaveCount(14);
+  await place(page, "Intelligence Lab").click();
   await expect(
     page.locator(".lab").getByText("Can’t reach the backend"),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(
+    page.locator(".lab").getByRole("button", { name: "Try again" }),
+  ).toBeVisible();
 
   expect(errors).toEqual([]);
 });
@@ -194,10 +213,7 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
   expect(await fits()).toBe(true);
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   for (const name of [
     "Simulation Arena",
@@ -206,8 +222,12 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
     "Intelligence Lab",
     "Decision Studio",
   ]) {
-    await screen(page, name).click();
-    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await place(page, name).click();
+    await expect(
+      name === "Decision Studio"
+        ? page.getByRole("heading", { name: /Fail in simulation/, level: 1 })
+        : page.getByRole("heading", { name, level: 1 }),
+    ).toBeVisible();
     expect(await fits(), name).toBe(true);
   }
   const bar = await page
@@ -215,7 +235,7 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
     .boundingBox();
   expect(bar?.y).toBeGreaterThan(700);
   // Phones get the readable list instead of a canvas that would shrink the text.
-  await screen(page, "Simulation Arena").click();
+  await place(page, "Simulation Arena").click();
   await expect(page.getByTestId("arena-stage")).toBeVisible();
   await page.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(page.locator(".react-flow")).toHaveCount(0);
@@ -238,7 +258,7 @@ test("the recorded real-model run is labelled as both, keeps its unresolved fail
   });
   await offline(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Real run" }).click();
+  await playRealRecording(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(status(page)).toContainText("passes 2 of 2");
   await expect(page.locator('.provenance[data-kind="recorded"]')).toBeVisible();
@@ -260,12 +280,12 @@ test("the recorded real-model run is labelled as both, keeps its unresolved fail
     .getByRole("button", { name: /E-commerce/ })
     .click();
   await expect(page.getByText(/passes 1 of 2 executed checks/)).toBeVisible();
-  await screen(page, "Battle Room").click();
+  await place(page, "Battle Room").click();
   await expect(page.getByText("1 unresolved")).toBeVisible();
   expect(problems).toEqual([]);
 });
 
-test("tablet width: the sidebar becomes an icon rail and every screen still fits", async ({
+test("tablet width: the dock floats at the bottom and every screen still fits", async ({
   page,
 }) => {
   await offline(page);
@@ -275,16 +295,13 @@ test("tablet width: the sidebar becomes an icon rail and every screen still fits
     page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
-  const rail = await page.locator(".sidebar").boundingBox();
-  expect(rail?.width).toBeLessThan(90);
-  // Short labels under the icons; the long ones are gone, yet every button keeps its full name.
-  await expect(page.locator(".nav-short").first()).toBeVisible();
-  await expect(page.locator(".nav-text").first()).toBeHidden();
-  await expect(screen(page, "Battle Room")).toBeVisible();
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  const dock = await page.locator(".dock").boundingBox();
+  // A floating pill, centred, not a bar across the screen.
+  expect(dock!.width).toBeLessThan(560);
+  expect(Math.abs(dock!.x + dock!.width / 2 - 384)).toBeLessThan(4);
+  expect(dock!.y).toBeGreaterThan(900);
+  await expect(place(page, "Battle Room")).toBeVisible();
+  await playRecorded(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   for (const name of [
     "Simulation Arena",
@@ -293,12 +310,14 @@ test("tablet width: the sidebar becomes an icon rail and every screen still fits
     "Intelligence Lab",
     "Decision Studio",
   ]) {
-    await screen(page, name).click();
-    await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+    await place(page, name).click();
+    await expect(
+      name === "Decision Studio"
+        ? page.getByRole("heading", { name: /Fail in simulation/, level: 1 })
+        : page.getByRole("heading", { name, level: 1 }),
+    ).toBeVisible();
     expect(await fits(), name).toBe(true);
   }
-  const content = await page.locator("main").boundingBox();
-  expect(content?.width).toBeGreaterThan(640);
 });
 
 test("reduced motion shows the finished story at once and keeps the controls honest", async ({
@@ -307,10 +326,7 @@ test("reduced motion shows the finished story at once and keeps the controls hon
   await page.emulateMedia({ reducedMotion: "reduce" });
   await offline(page);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   await expect(status(page)).toContainText("Run complete", { timeout: 3000 });
   await expect(page.getByRole("button", { name: "Pause" })).toHaveCount(0);
   const animations = await page.evaluate(
@@ -318,6 +334,11 @@ test("reduced motion shows the finished story at once and keeps the controls hon
       document.getAnimations().filter((a) => a.playState === "running").length,
   );
   expect(animations).toBe(0);
+  // The camera stays put and the kill cam shows no zoom: the finished scene is still.
+  await expect(page.locator(".camera")).toHaveCSS(
+    "transform",
+    "matrix(1, 0, 0, 1, 0, 0)",
+  );
 });
 
 test("live states: configuration problems are explained, never hidden or faked", async ({
@@ -352,7 +373,7 @@ test("live states: configuration problems are explained, never hidden or faked",
       : route.continue(),
   );
   await page.goto("/");
-  await expect(page.getByText("Backend connected")).toBeVisible();
+  await connected(page);
 
   await expect(page.getByRole("radio", { name: /Real model/ })).toBeDisabled();
   await expect(page.getByRole("radio", { name: "Scripted" })).toBeChecked();
@@ -364,7 +385,7 @@ test("live states: configuration problems are explained, never hidden or faked",
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.locator("body")).not.toContainText("Traceback");
 
-  await screen(page, "Memory Vault").click();
+  await place(page, "Memory Vault").click();
   await expect(page.getByText("Hindsight did not answer")).toBeVisible();
   await expect(page.getByRole("button", { name: /Try again/ })).toBeVisible();
 });
@@ -381,7 +402,7 @@ test("keyboard focus is always visible", async ({ page }) => {
   expect(outline.width).toBeGreaterThanOrEqual(2);
 });
 
-test("Studio flags a low quota once the real model is chosen", async ({
+test("the Home flags a low quota while the real model is chosen", async ({
   page,
 }) => {
   await page.route("**/api/health", (route) =>
@@ -402,13 +423,15 @@ test("Studio flags a low quota once the real model is chosen", async ({
   );
   await page.goto("/");
 
-  // The Studio flags it once the real model is chosen and the daily quota is nearly gone.
-  await screen(page, "Decision Studio").click();
-  await page.getByRole("radio", { name: /Real model/ }).check();
+  // With a key the real model is the default; the chip says how few requests are left.
+  await place(page, "Decision Studio").click();
+  await expect(page.getByRole("radio", { name: /Real model/ })).toBeChecked();
   await expect(page.getByText(/12 left/)).toBeVisible();
+  await page.getByRole("radio", { name: "Scripted" }).check();
+  await expect(page.getByText(/12 left/)).toHaveCount(0);
 });
 
-test("Studio offers Gemini and Groq when both have a key, defaults to Gemini and launches the one chosen", async ({
+test("the Home offers Gemini and Groq when both have a key, defaults to Gemini and launches the one chosen", async ({
   page,
 }) => {
   const gemini = [
@@ -457,7 +480,7 @@ test("Studio offers Gemini and Groq when both have a key, defaults to Gemini and
       },
     }),
   );
-  // Refusing the run is the cheapest way to read exactly what the Studio sent.
+  // Refusing the run is the cheapest way to read exactly what the Home sent.
   await page.route("**/api/runs", (route) => {
     launched.push(route.request().postDataJSON());
     return route.fulfill({
@@ -470,10 +493,12 @@ test("Studio offers Gemini and Groq when both have a key, defaults to Gemini and
   });
   await page.goto("/");
 
+  // The provider choice lives in the Customize sheet; Gemini is the default.
+  await page.getByRole("button", { name: /Customize/ }).click();
   const choice = page.getByRole("radiogroup", { name: "Real model provider" });
   await expect(choice.getByRole("radio")).toHaveCount(2);
-  await page.getByRole("radio", { name: /Real model/ }).check();
   await expect(choice.getByRole("radio", { name: "Gemini" })).toBeChecked();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByRole("radio", { name: /Real model/ }),
   ).toHaveAccessibleName(/Gemini · gemini-3\.5-flash-lite/);
@@ -487,8 +512,10 @@ test("Studio offers Gemini and Groq when both have a key, defaults to Gemini and
   await expect(page.getByText(/no Gemini key/).first()).toBeVisible();
   expect(launched[0]).toMatchObject({ provider: "gemini", swarm: false });
 
-  await screen(page, "Decision Studio").click();
+  await place(page, "Decision Studio").click();
+  await page.getByRole("button", { name: /Customize/ }).click();
   await choice.getByRole("radio", { name: "Groq" }).check();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByRole("radio", { name: /Real model/ }),
   ).toHaveAccessibleName(/Groq · gpt-oss-120b/);

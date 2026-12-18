@@ -1,18 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { offline, playRecorded } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 720 } });
-
-const offline = (page: Page) =>
-  page.route("**/api/**", (route) => route.abort());
 
 async function openRecordedVault(page: Page, { skip = true } = {}) {
   await offline(page);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   // Reduced motion shows the finished story at once, so there is nothing to skip.
   if (skip) await page.getByRole("button", { name: "Skip to result" }).click();
   await page

@@ -18,6 +18,8 @@ export interface Decision {
   swarm?: boolean;
   reflect?: boolean;
   initial_plan?: "baseline" | "strategist";
+  // The live-profile levers of a real-provider run (empty is the standard orchestration).
+  live?: string[];
 }
 
 export interface Strategy {
@@ -134,6 +136,8 @@ export interface Health {
   quota?: Quota | null;
   real_provider?: RealProvider | null;
   providers?: Partial<Record<RealProvider, ProviderHealth>>;
+  // The levers a Gemini run gets when it does not name any.
+  live_levers?: string[];
 }
 
 export interface Running {

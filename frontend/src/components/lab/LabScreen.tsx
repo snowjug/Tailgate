@@ -81,6 +81,14 @@ export default function LabScreen() {
         <p className="lab-intro">
           Same model, same budget: only memory differs.
         </p>
+        {chips.length > 0 && (
+          <Picker
+            chips={chips}
+            selected={selectedId}
+            now={Date.now()}
+            onSelect={setPicked}
+          />
+        )}
         <Data entry={entry} />
       </header>
       {error && <Problem error={error} busy={loading} onRetry={refresh} />}
@@ -89,14 +97,6 @@ export default function LabScreen() {
           No benchmark yet
           {evidence?.reason ? ` · ${evidence.reason}` : ""}
         </p>
-      )}
-      {chips.length > 0 && (
-        <Picker
-          chips={chips}
-          selected={selectedId}
-          now={Date.now()}
-          onSelect={setPicked}
-        />
       )}
       {phase === "available" && entry && <Verdict entry={entry} />}
       <Race key={selectedId ?? "none"} sequences={analysis?.sequences ?? []} />

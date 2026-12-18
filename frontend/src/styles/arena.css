@@ -92,7 +92,7 @@
   height: 18px;
   border: 1.5px solid currentColor;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
 }
 .decision-line {
   margin-top: 2px;
@@ -104,9 +104,7 @@
 }
 .decision-line b {
   margin-right: 6px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--cyan);
 }
 /* Graph canvas: its height follows the graph, so nothing is left empty */
@@ -578,9 +576,7 @@ button.gnode:focus-visible {
   color: var(--violet-text);
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.08em;
   line-height: 1;
-  text-transform: uppercase;
 }
 .glane-title {
   position: absolute;
@@ -789,10 +785,8 @@ marker path {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
   color: var(--text-2);
 }
 .invariant {
@@ -932,10 +926,8 @@ marker path {
   background: #10b98112;
 }
 .ba-label {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 650;
   color: var(--text-2);
 }
 .ba-arrow {

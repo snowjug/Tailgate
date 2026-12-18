@@ -3,6 +3,8 @@
 .vault .v-stage {
   position: relative;
   margin-inline: calc(var(--space-5) * -1);
+  /* The star layer reaches past the frame by design; it must not widen the page. */
+  overflow-x: clip;
 }
 .vault .v-scene {
   position: relative;

@@ -1,31 +1,31 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { offline, playRecorded } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-// Presenter mode: P hides the chrome and gives the story the whole screen; Escape brings it back.
+// Presenter mode: P hides the rail and the dock so the story has the whole screen; Escape brings
+// them back.
 test("P presents the story full-bleed, keys switch screens, Escape returns, and it stays accessible", async ({
   page,
 }) => {
-  await page.route("**/api/**", (route) => route.abort());
+  await offline(page);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(page.getByTestId("scene-result")).toBeVisible();
-  const stage = page.getByTestId("arena-stage");
-  const before = await stage.boundingBox();
+  const head = page.locator(".hero-head");
+  const before = await head.boundingBox();
 
   await page.keyboard.press("p");
-  await expect(page.locator(".sidebar")).toBeHidden();
-  await expect(page.locator(".topbar")).toBeHidden();
+  await expect(page.locator(".rail")).toBeHidden();
+  await expect(page.locator(".dock")).toBeHidden();
   await expect(
     page.getByRole("status").filter({ hasText: "Esc" }),
   ).toBeVisible();
-  const during = await stage.boundingBox();
-  expect(during!.height).toBeGreaterThan(before!.height + 60);
+  // The control line moves up into the space the rail left.
+  const during = await head.boundingBox();
+  expect(during!.y).toBeLessThan(before!.y - 20);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -42,11 +42,11 @@ test("P presents the story full-bleed, keys switch screens, Escape returns, and 
       .map((violation) => violation.id),
   ).toEqual([]);
 
-  // Nothing moves for a few seconds: the controls fade, and any key brings them back.
+  // Nothing moves for a few seconds: the control line fades, and any key brings it back.
   await page.waitForTimeout(3600);
-  await expect(page.locator(".controls")).toHaveCSS("opacity", "0");
+  await expect(head).toHaveCSS("opacity", "0");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".controls")).not.toHaveCSS("opacity", "0");
+  await expect(head).not.toHaveCSS("opacity", "0");
 
   await page.keyboard.press("3");
   await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
@@ -54,29 +54,27 @@ test("P presents the story full-bleed, keys switch screens, Escape returns, and 
   await expect(page.getByTestId("vault-constellation")).toBeVisible();
 
   await page.keyboard.press("Escape");
-  await expect(page.locator(".sidebar")).toBeVisible();
-  await expect(page.locator(".topbar")).toBeVisible();
+  await expect(page.locator(".rail")).toBeVisible();
+  await expect(page.locator(".dock")).toBeVisible();
 });
 
 test("P does nothing while typing in a field", async ({ page }) => {
-  await page.route("**/api/**", (route) => route.abort());
+  await offline(page);
   await page.goto("/");
+  await page.getByRole("button", { name: /Customize/ }).click();
   const box = page.getByRole("textbox", { name: "Decision" });
   await box.fill("");
   await box.pressSequentially("a plan with a p in it");
   await expect(box).toHaveValue("a plan with a p in it");
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".rail")).toBeVisible();
 });
 
 test("the Present button in the Arena does the same", async ({ page }) => {
-  await page.route("**/api/**", (route) => route.abort());
+  await offline(page);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await playRecorded(page);
   await page.getByRole("button", { name: "Present" }).click();
-  await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(page.locator(".rail")).toBeHidden();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".rail")).toBeVisible();
 });

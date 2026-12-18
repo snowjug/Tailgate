@@ -4,6 +4,7 @@
 
 .battle {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
 }
@@ -529,6 +530,7 @@
   font-style: normal;
 }
 .final {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -567,6 +569,11 @@
 }
 
 @media (max-width: 699px) {
+  .booth {
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    scroll-padding-inline: var(--space-4);
+  }
   .tile-card {
     padding: var(--space-3);
   }

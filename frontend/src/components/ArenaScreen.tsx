@@ -34,6 +34,7 @@ export function ArenaScreen({
       <div className="view-switch" role="group" aria-label="View">
         <button
           aria-pressed={mode === "scene"}
+          aria-label="Scene"
           onClick={() => onMode("scene")}
           title="Scene"
         >
@@ -42,6 +43,7 @@ export function ArenaScreen({
         </button>
         <button
           aria-pressed={mode === "inspect"}
+          aria-label="Inspect"
           onClick={() => onMode("inspect")}
           title="Inspect every node"
         >

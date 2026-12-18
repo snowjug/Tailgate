@@ -53,6 +53,27 @@ describe("verdictSegments", () => {
     );
     expect(segments[5].title).toBe("Rounds required: not measurable");
   });
+
+  it("pairs the two means as the server computed them, with bar shares of the larger one", () => {
+    const rows = analysis().metrics;
+    segments.forEach((segment, index) => {
+      expect(segment.off.text).toBe(
+        formatValue(rows[index].key, rows[index].off.mean),
+      );
+      expect(segment.on.text).toBe(
+        formatValue(rows[index].key, rows[index].on.mean),
+      );
+    });
+    // The larger arm is the whole bar; the other is its share of it.
+    expect(segments[0].off.share).toBe(1);
+    expect(segments[0].on.share).toBeCloseTo(
+      (rows[0].on.mean ?? 0) / (rows[0].off.mean ?? 1),
+    );
+    // Both arms at 0 draw empty bars, and a metric that could not be measured has none.
+    expect(segments[2].off).toEqual({ text: "0", share: 0 });
+    expect(segments[5].off).toEqual({ text: "TBD", share: null });
+    expect(segments[5].on).toEqual({ text: "TBD", share: null });
+  });
 });
 
 describe("formatting", () => {

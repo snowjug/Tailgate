@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { playRealRecording, playRecorded } from "../e2e/helpers";
 
 // What GitHub Pages serves must work with no backend at all: it replays the committed recordings
 // and reads the benchmark evidence that `python -m tailgate.evidence --export-static` put next to
@@ -111,17 +112,30 @@ test("every screen opens with no backend, and the published evidence verifies in
   const files = Object.keys(published.manifest?.files ?? {});
   expect(files.length, "the export lists the raw records").toBeGreaterThan(0);
 
-  // Studio: the page says what it is, and every live-only control says why it is off.
-  await expect(heading(page, "Decision Studio")).toBeVisible();
-  await expect(page.locator(".connection")).toHaveText(/Static demo/);
+  // The Home: the page says what it is, and every live-only control says why it is off.
+  await expect(
+    page.getByRole("heading", { name: /Fail in simulation/, level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^System status: Backend none/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Recording", exact: true }),
+  ).toBeChecked();
+  await page.getByRole("radio", { name: "Run", exact: true }).check();
+  await expect(page.getByText("Static demo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
+  await page.getByRole("button", { name: /Customize/ }).click();
   for (const control of [
     page.getByRole("radio", { name: /Real model/ }),
     page.getByRole("switch", { name: "Memory" }),
-    page.getByRole("button", { name: "Live story" }),
   ])
     await expect(control).toBeDisabled();
-  expect(await liveOnlyWording(page), "Studio").toEqual([]);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("radio", { name: "Story", exact: true }).check();
+  await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
+  expect(await liveOnlyWording(page), "Home").toEqual([]);
+  await page.getByRole("radio", { name: "Recording", exact: true }).check();
 
   // Before anything has run, each screen offers the recording and never mentions a backend.
   await open(page, "Memory Vault");
@@ -134,10 +148,8 @@ test("every screen opens with no backend, and the published evidence verifies in
   await expect(heading(page, "Simulation Arena")).toBeVisible();
 
   // The recording plays and finishes.
-  await page
-    .getByRole("button", { name: /^Recorded demo/ })
-    .first()
-    .click();
+  await open(page, "Decision Studio");
+  await playRecorded(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(
     page.locator("[data-testid=arena-hero] [role=status]"),
@@ -192,11 +204,11 @@ test("every screen opens with no backend, and the published evidence verifies in
   // Presenter mode reaches the same screens without a backend.
   await open(page, "Simulation Arena");
   await page.keyboard.press("p");
-  await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(page.locator(".rail")).toBeHidden();
   await page.keyboard.press("5");
   await expect(verdict).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".sidebar")).toBeVisible();
+  await expect(page.locator(".rail")).toBeVisible();
 
   expectNothingBut(seen, origin);
 });
@@ -207,10 +219,11 @@ test("the recorded real-model run plays with no backend, labelled as a recording
   const seen = watch(page);
   await page.goto("./");
   const origin = new URL(page.url()).origin;
-  const pill = page.getByRole("button", { name: "Real run" });
-  await expect(pill).toBeEnabled();
-  expect(await liveOnlyWording(page), "Studio").toEqual([]);
-  await pill.click();
+  await page.getByRole("radio", { name: "Recording", exact: true }).check();
+  const real = page.getByRole("radio", { name: /Real model/ });
+  await expect(real).toBeEnabled();
+  expect(await liveOnlyWording(page), "Home").toEqual([]);
+  await playRealRecording(page);
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(
     page.locator("[data-testid=arena-hero] [role=status]"),
@@ -253,11 +266,8 @@ test.describe("on a phone", () => {
       page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
       );
-    expect(await fits(), "Decision Studio").toBe(true);
-    await page
-      .getByRole("button", { name: /^Recorded demo/ })
-      .first()
-      .click();
+    expect(await fits(), "Home").toBe(true);
+    await playRecorded(page);
     await page.getByRole("button", { name: "Skip to result" }).click();
     for (const name of [
       "Simulation Arena",
@@ -267,7 +277,11 @@ test.describe("on a phone", () => {
       "Decision Studio",
     ]) {
       await open(page, name);
-      await expect(heading(page, name)).toBeVisible();
+      await expect(
+        name === "Decision Studio"
+          ? page.getByRole("heading", { name: /Fail in simulation/, level: 1 })
+          : heading(page, name),
+      ).toBeVisible();
       expect(await fits(), name).toBe(true);
       expect(await liveOnlyWording(page), name).toEqual([]);
     }
