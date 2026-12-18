@@ -244,6 +244,61 @@
 .sandbox-tag svg {
   color: var(--emerald-text);
 }
+.sandbox-short {
+  display: none;
+}
+
+/* LIVE or REPLAY, on every screen: which world this page is in. */
+.world-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--hud);
+  backdrop-filter: blur(14px);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.world-badge[data-world="live"] {
+  color: var(--emerald-text);
+}
+.world-badge[data-world="replay"] {
+  color: var(--violet-text);
+}
+.world-badge[data-world="offline"],
+.world-badge[data-world="checking"] {
+  border-style: dashed;
+}
+.world-badge[data-world="offline"] {
+  color: var(--rose-text);
+}
+.world-badge[data-world="checking"] {
+  color: var(--text-2);
+}
+a.world-badge:hover {
+  background: var(--hud-hover, var(--hud));
+}
+.world-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.world-badge[data-world="live"] .world-dot {
+  box-shadow: 0 0 8px currentColor;
+  animation: pulse-dot 1.6s var(--ease-in-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-badge[data-world="live"] .world-dot {
+    animation: none;
+  }
+}
 
 /* The lamps: four dots that say all of it on hover or focus. */
 .lamps {
@@ -685,6 +740,19 @@ main[data-status="true"] .arena-hero[data-view="inspect"] {
   }
   .sandbox-tag {
     white-space: nowrap;
+    padding: 0 var(--space-2);
+  }
+  .sandbox-full {
+    display: none;
+  }
+  .sandbox-short {
+    display: inline;
+  }
+  .rail-right {
+    gap: var(--space-2);
+  }
+  .world-badge {
+    padding: 0 var(--space-2);
   }
   .rail-key {
     display: none;
@@ -744,6 +812,13 @@ main[data-status="true"] .arena-hero[data-view="inspect"] {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* The smallest phones: the badge keeps its word and drops its dot and arrow to leave room. */
+@media (max-width: 420px) {
+  .world-dot,
+  .world-badge svg {
+    display: none;
   }
 }
 @media (max-height: 560px) and (orientation: landscape) {

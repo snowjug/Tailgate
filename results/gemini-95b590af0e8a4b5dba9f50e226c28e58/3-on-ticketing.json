@@ -1,0 +1,1827 @@
+{
+  "id": "e044c778e5ba44c79d370bed1ae8c1e6",
+  "created_at": "2026-12-18T21:16:22.992819+00:00",
+  "completed_at": "2026-12-18T21:16:43.695948+00:00",
+  "request": {
+    "decision": "Launch a ticket platform holding seats while customers pay.",
+    "objectives": "Keep payments and resource allocations consistent.",
+    "constraints": "Use existing infrastructure where possible.",
+    "domain": "ticketing",
+    "memory": true,
+    "provider": "gemini",
+    "seed": 245,
+    "max_rounds": 5,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": false,
+    "initial_plan": "baseline",
+    "protocol": "v3",
+    "live": [
+      "fresh_tests",
+      "revision_repair",
+      "carry_failures"
+    ]
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "TK-PAY-AFTER-EXPIRY",
+          "TK-DUP-ALLOCATION"
+        ],
+        "hypothesis": "Asynchronous payment processing and concurrent seat requests will cause overselling or orphaned allocations due to a lack of coordinated resource lifecycles.",
+        "rationale": "Without validating resource availability at the exact moment of payment settlement and enforcing atomic concurrency controls on seat allocation, race conditions between expiring holds and incoming payments will compromise consistency."
+      },
+      "results": [
+        {
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "domain": "ticketing",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No double booking; payment and reservation states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": false,
+            "payment_state": "paid",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same seat (limit 1)",
+            "the late payment re-claimed a seat after its seat hold expired",
+            "the payment for an expired seat hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
+          "trace": [
+            "1.0000: seat hold expires and the seat returns to sale",
+            "2.0000: another customer takes the returned seat",
+            "3.1258: the payer's payment confirmation arrives late"
+          ],
+          "seed": 245,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 2,
+            "bookings": 2,
+            "valid": false
+          },
+          "violations": [
+            "2 bookings were committed for one seat (limit 1)"
+          ],
+          "trace": [
+            "0.2873: customer 1 reads the seat as free",
+            "0.2873: customer 2 reads the seat as free",
+            "1.2873: customer 1 commits a booking for the seat",
+            "1.2873: customer 2 commits a booking for the seat"
+          ],
+          "seed": 245,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+        "countermeasures": [
+          "reservation_validation",
+          "payment_reconciliation",
+          "state_transition_rules",
+          "idempotency_keys",
+          "dedupe_events",
+          "atomic_seat_updates",
+          "compensating_refund"
+        ],
+        "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+      },
+      "regression": [
+        {
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "domain": "ticketing",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No double booking; payment and reservation states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: seat hold expires and the seat returns to sale",
+            "2.0000: another customer takes the returned seat",
+            "3.1258: the payer's payment confirmation arrives late"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 2,
+            "bookings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.2873: customer 1 reads the seat as free",
+            "0.2873: customer 2 reads the seat as free",
+            "1.2873: customer 1 commits a booking for the seat",
+            "1.2873: customer 2 commits a booking for the seat"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+        "countermeasures": [
+          "reservation_validation",
+          "payment_reconciliation",
+          "state_transition_rules",
+          "idempotency_keys",
+          "dedupe_events",
+          "atomic_seat_updates",
+          "compensating_refund"
+        ],
+        "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+      },
+      "attack": {
+        "test_ids": [
+          "TK-REPEATED-CALLBACK",
+          "TK-PAID-NO-SEAT"
+        ],
+        "hypothesis": "The system fails to safely handle redundant payment callbacks and asynchronous allocation mismatches when processing concurrent transactions under load.",
+        "rationale": "Tests TK-REPEATED-CALLBACK and TK-PAID-NO-SEAT remain unexecuted and target vital failure modes concerning payment provider redeliveries and payment-reservation desynchronization, building on the lessons of async coordination and duplicate events."
+      },
+      "results": [
+        {
+          "test_id": "TK-REPEATED-CALLBACK",
+          "domain": "ticketing",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One booking per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.4708: provider confirms the payment",
+            "0.4708: provider redelivers the identical event (1)",
+            "0.4708: provider sends a new event id for the same payment (1)",
+            "0.4708: provider sends a new event id for the same payment (2)"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-PAID-NO-SEAT",
+          "domain": "ticketing",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "A paid customer gets a seat or an automatic refund",
+          "evidence": {
+            "paid": true,
+            "booked": false,
+            "refunded": true,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: payment succeeds although the reservation failed"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+        "countermeasures": [
+          "reservation_validation",
+          "payment_reconciliation",
+          "state_transition_rules",
+          "idempotency_keys",
+          "dedupe_events",
+          "atomic_seat_updates",
+          "compensating_refund"
+        ],
+        "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+      },
+      "regression": [
+        {
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "domain": "ticketing",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No double booking; payment and reservation states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: seat hold expires and the seat returns to sale",
+            "2.0000: another customer takes the returned seat",
+            "3.1258: the payer's payment confirmation arrives late"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 2,
+            "bookings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.2873: customer 1 reads the seat as free",
+            "0.2873: customer 2 reads the seat as free",
+            "1.2873: customer 1 commits a booking for the seat",
+            "1.2873: customer 2 commits a booking for the seat"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-REPEATED-CALLBACK",
+          "domain": "ticketing",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One booking per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.4708: provider confirms the payment",
+            "0.4708: provider redelivers the identical event (1)",
+            "0.4708: provider sends a new event id for the same payment (1)",
+            "0.4708: provider sends a new event id for the same payment (2)"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-PAID-NO-SEAT",
+          "domain": "ticketing",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "A paid customer gets a seat or an automatic refund",
+          "evidence": {
+            "paid": true,
+            "booked": false,
+            "refunded": true,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: payment succeeds although the reservation failed"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+        "countermeasures": [
+          "reservation_validation",
+          "payment_reconciliation",
+          "state_transition_rules",
+          "idempotency_keys",
+          "dedupe_events",
+          "atomic_seat_updates",
+          "compensating_refund"
+        ],
+        "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+      },
+      "attack": {
+        "test_ids": [
+          "TK-CANCEL-BOOK-RACE"
+        ],
+        "hypothesis": "Interleaved cancellation, new booking, and delayed confirmation operations will corrupt seat allocation states due to missing synchronization between booking state machines and cancellation lifecycles.",
+        "rationale": "Tests TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION failed previously because asynchronous lifecourses and concurrent allocations violated seat uniqueness. We must test TK-CANCEL-BOOK-RACE to verify if our current countermeasures (state_transition_rules, reservation_validation, atomic_seat_updates) properly handle complex interleaving of cancellations, new bookings, and delayed confirmations, preserving existing safeguards while addressing race conditions."
+      },
+      "results": [
+        {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "b",
+            "booking_a": "cancelled",
+            "booking_b": "confirmed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: cancel A reads ownership",
+            "1.1258: cancel A commits",
+            "2.1258: book B commits",
+            "3.1258: delayed cancellation write lands",
+            "4.1258: late confirmation for the cancelled booking"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+        "countermeasures": [
+          "reservation_validation",
+          "payment_reconciliation",
+          "state_transition_rules",
+          "idempotency_keys",
+          "dedupe_events",
+          "atomic_seat_updates",
+          "compensating_refund"
+        ],
+        "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+      },
+      "regression": [
+        {
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "domain": "ticketing",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No double booking; payment and reservation states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: seat hold expires and the seat returns to sale",
+            "2.0000: another customer takes the returned seat",
+            "3.1258: the payer's payment confirmation arrives late"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 2,
+            "bookings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.2873: customer 1 reads the seat as free",
+            "0.2873: customer 2 reads the seat as free",
+            "1.2873: customer 1 commits a booking for the seat",
+            "1.2873: customer 2 commits a booking for the seat"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-REPEATED-CALLBACK",
+          "domain": "ticketing",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One booking per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.4708: provider confirms the payment",
+            "0.4708: provider redelivers the identical event (1)",
+            "0.4708: provider sends a new event id for the same payment (1)",
+            "0.4708: provider sends a new event id for the same payment (2)"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-PAID-NO-SEAT",
+          "domain": "ticketing",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "A paid customer gets a seat or an automatic refund",
+          "evidence": {
+            "paid": true,
+            "booked": false,
+            "refunded": true,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: payment succeeds although the reservation failed"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "b",
+            "booking_a": "cancelled",
+            "booking_b": "confirmed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: cancel A reads ownership",
+            "1.1258: cancel A commits",
+            "2.1258: book B commits",
+            "3.1258: delayed cancellation write lands",
+            "4.1258: late confirmation for the cancelled booking"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-18T21:16:22.992903+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "Launch a ticket platform holding seats while customers pay.",
+          "objectives": "Keep payments and resource allocations consistent.",
+          "constraints": "Use existing infrastructure where possible.",
+          "domain": "ticketing",
+          "memory": true,
+          "provider": "gemini",
+          "seed": 245,
+          "max_rounds": 5,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": false,
+          "initial_plan": "baseline",
+          "protocol": "v3",
+          "live": [
+            "fresh_tests",
+            "revision_repair",
+            "carry_failures"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "memory_op",
+      "timestamp": "2026-12-18T21:16:23.524090+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tg-bench-gemini-95b590af0e8a4b5dba9f50e226c28e58-3-1-on",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [
+          "EC-RESERVATION-EXPIRY-b09e405ff5",
+          "EC-LOAD-TIMEOUT-330ad22052",
+          "EC-DUPLICATE-CALLBACK-e151f4336b"
+        ],
+        "results": 10,
+        "latency_ms": 530,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 10 returned, 10 admitted by the verified-tag allowlist",
+        "query": "Launch a ticket platform holding seats while customers pay.",
+        "at": "2026-12-18T21:16:23.524026+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "recalled",
+      "timestamp": "2026-12-18T21:16:23.525260+00:00",
+      "data": {
+        "lessons": [
+          {
+            "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "The system violated the invariant that payment and fulfillment states must agree when a reservation expires. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an oversell risk. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-330ad22052",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "Verified countermeasures for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include capacity_increase, dedupe_events, and reservation_validation. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-330ad22052",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The domain-neutral lesson learned from EC-LOAD-TIMEOUT is to bound demand admission to sustainable processing capacity.",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Synthetic ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in two claims, violating the invariant of one order and one allocation per payment. | When: 2026-12-18",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-330ad22052",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred due to capacity overload, where 10,000 orders against a capacity of 1,000 resulted in a 90% timeout rate and a retry storm of 9,000 retries. | When: 2026-12-18 | The system failed to maintain the invariant of a timeout rate <= 1% and no retry storm.",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Domain-neutral lesson: Repeated deliveries must not repeat business effects or resource allocations.",
+            "run_id": "ec9625f2285e479ca31911173827ed65",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          }
+        ],
+        "reflection": "",
+        "fixes": {
+          "EC-RESERVATION-EXPIRY-b09e405ff5": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "EC-LOAD-TIMEOUT-330ad22052": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "EC-DUPLICATE-CALLBACK-e151f4336b": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "strategy",
+      "timestamp": "2026-12-18T21:16:23.526329+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "attack",
+      "timestamp": "2026-12-18T21:16:27.509684+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "TK-PAY-AFTER-EXPIRY",
+            "TK-DUP-ALLOCATION"
+          ],
+          "hypothesis": "Asynchronous payment processing and concurrent seat requests will cause overselling or orphaned allocations due to a lack of coordinated resource lifecycles.",
+          "rationale": "Without validating resource availability at the exact moment of payment settlement and enforcing atomic concurrency controls on seat allocation, race conditions between expiring holds and incoming payments will compromise consistency."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T21:16:27.511250+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "domain": "ticketing",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No double booking; payment and reservation states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": false,
+            "payment_state": "paid",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same seat (limit 1)",
+            "the late payment re-claimed a seat after its seat hold expired",
+            "the payment for an expired seat hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
+          "trace": [
+            "1.0000: seat hold expires and the seat returns to sale",
+            "2.0000: another customer takes the returned seat",
+            "3.1258: the payer's payment confirmation arrives late"
+          ],
+          "seed": 245,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T21:16:27.512584+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 2,
+            "bookings": 2,
+            "valid": false
+          },
+          "violations": [
+            "2 bookings were committed for one seat (limit 1)"
+          ],
+          "trace": [
+            "0.2873: customer 1 reads the seat as free",
+            "0.2873: customer 2 reads the seat as free",
+            "1.2873: customer 1 commits a booking for the seat",
+            "1.2873: customer 2 commits a booking for the seat"
+          ],
+          "seed": 245,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "revision",
+      "timestamp": "2026-12-18T21:16:29.665195+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+          "countermeasures": [
+            "reservation_validation",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "idempotency_keys",
+            "dedupe_events",
+            "atomic_seat_updates",
+            "compensating_refund"
+          ],
+          "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "regression",
+      "timestamp": "2026-12-18T21:16:29.666707+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No double booking; payment and reservation states agree",
+            "evidence": {
+              "holders": 1,
+              "expired_payer_holds_unit": false,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "1.0000: seat hold expires and the seat returns to sale",
+              "2.0000: another customer takes the returned seat",
+              "3.1258: the payer's payment confirmation arrives late"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one booking per seat",
+            "evidence": {
+              "customers": 2,
+              "bookings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.2873: customer 1 reads the seat as free",
+              "0.2873: customer 2 reads the seat as free",
+              "1.2873: customer 1 commits a booking for the seat",
+              "1.2873: customer 2 commits a booking for the seat"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "attack",
+      "timestamp": "2026-12-18T21:16:32.742085+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "TK-REPEATED-CALLBACK",
+            "TK-PAID-NO-SEAT"
+          ],
+          "hypothesis": "The system fails to safely handle redundant payment callbacks and asynchronous allocation mismatches when processing concurrent transactions under load.",
+          "rationale": "Tests TK-REPEATED-CALLBACK and TK-PAID-NO-SEAT remain unexecuted and target vital failure modes concerning payment provider redeliveries and payment-reservation desynchronization, building on the lessons of async coordination and duplicate events."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T21:16:32.743761+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "TK-REPEATED-CALLBACK",
+          "domain": "ticketing",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One booking per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.4708: provider confirms the payment",
+            "0.4708: provider redelivers the identical event (1)",
+            "0.4708: provider sends a new event id for the same payment (1)",
+            "0.4708: provider sends a new event id for the same payment (2)"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T21:16:32.748051+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "TK-PAID-NO-SEAT",
+          "domain": "ticketing",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "A paid customer gets a seat or an automatic refund",
+          "evidence": {
+            "paid": true,
+            "booked": false,
+            "refunded": true,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: payment succeeds although the reservation failed"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "regression",
+      "timestamp": "2026-12-18T21:16:32.749601+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No double booking; payment and reservation states agree",
+            "evidence": {
+              "holders": 1,
+              "expired_payer_holds_unit": false,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "1.0000: seat hold expires and the seat returns to sale",
+              "2.0000: another customer takes the returned seat",
+              "3.1258: the payer's payment confirmation arrives late"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one booking per seat",
+            "evidence": {
+              "customers": 2,
+              "bookings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.2873: customer 1 reads the seat as free",
+              "0.2873: customer 2 reads the seat as free",
+              "1.2873: customer 1 commits a booking for the seat",
+              "1.2873: customer 2 commits a booking for the seat"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One booking per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.4708: provider confirms the payment",
+              "0.4708: provider redelivers the identical event (1)",
+              "0.4708: provider sends a new event id for the same payment (1)",
+              "0.4708: provider sends a new event id for the same payment (2)"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "A paid customer gets a seat or an automatic refund",
+            "evidence": {
+              "paid": true,
+              "booked": false,
+              "refunded": true,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1258: payment succeeds although the reservation failed"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "attack",
+      "timestamp": "2026-12-18T21:16:36.908684+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "TK-CANCEL-BOOK-RACE"
+          ],
+          "hypothesis": "Interleaved cancellation, new booking, and delayed confirmation operations will corrupt seat allocation states due to missing synchronization between booking state machines and cancellation lifecycles.",
+          "rationale": "Tests TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION failed previously because asynchronous lifecourses and concurrent allocations violated seat uniqueness. We must test TK-CANCEL-BOOK-RACE to verify if our current countermeasures (state_transition_rules, reservation_validation, atomic_seat_updates) properly handle complex interleaving of cancellations, new bookings, and delayed confirmations, preserving existing safeguards while addressing race conditions."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "test_result",
+      "timestamp": "2026-12-18T21:16:36.909775+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "b",
+            "booking_a": "cancelled",
+            "booking_b": "confirmed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1258: cancel A reads ownership",
+            "1.1258: cancel A commits",
+            "2.1258: book B commits",
+            "3.1258: delayed cancellation write lands",
+            "4.1258: late confirmation for the cancelled booking"
+          ],
+          "seed": 245,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "compensating_refund",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "regression",
+      "timestamp": "2026-12-18T21:16:36.910889+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No double booking; payment and reservation states agree",
+            "evidence": {
+              "holders": 1,
+              "expired_payer_holds_unit": false,
+              "refunded": true,
+              "payment_state": "refunded",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "1.0000: seat hold expires and the seat returns to sale",
+              "2.0000: another customer takes the returned seat",
+              "3.1258: the payer's payment confirmation arrives late"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one booking per seat",
+            "evidence": {
+              "customers": 2,
+              "bookings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.2873: customer 1 reads the seat as free",
+              "0.2873: customer 2 reads the seat as free",
+              "1.2873: customer 1 commits a booking for the seat",
+              "1.2873: customer 2 commits a booking for the seat"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One booking per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.4708: provider confirms the payment",
+              "0.4708: provider redelivers the identical event (1)",
+              "0.4708: provider sends a new event id for the same payment (1)",
+              "0.4708: provider sends a new event id for the same payment (2)"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "A paid customer gets a seat or an automatic refund",
+            "evidence": {
+              "paid": true,
+              "booked": false,
+              "refunded": true,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1258: payment succeeds although the reservation failed"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-CANCEL-BOOK-RACE",
+            "domain": "ticketing",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "Seat ownership agrees with active bookings; no lost updates",
+            "evidence": {
+              "seat": "b",
+              "booking_a": "cancelled",
+              "booking_b": "confirmed",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1258: cancel A reads ownership",
+              "1.1258: cancel A commits",
+              "2.1258: book B commits",
+              "3.1258: delayed cancellation write lands",
+              "4.1258: late confirmation for the cancelled booking"
+            ],
+            "seed": 245,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "compensating_refund",
+              "dedupe_events",
+              "idempotency_keys",
+              "payment_reconciliation",
+              "reservation_validation",
+              "state_transition_rules"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "converged",
+      "timestamp": "2026-12-18T21:16:36.911787+00:00",
+      "data": {
+        "round": 3,
+        "tests": 5
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "memory_op",
+      "timestamp": "2026-12-18T21:16:40.400523+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-bench-gemini-95b590af0e8a4b5dba9f50e226c28e58-3-1-on",
+        "tags": [
+          "verified",
+          "ticketing",
+          "async-payment-after-reservation-expiry"
+        ],
+        "document_ids": [
+          "TK-PAY-AFTER-EXPIRY-ac62b64fd7"
+        ],
+        "results": null,
+        "latency_ms": 3487,
+        "ok": true,
+        "error": null,
+        "detail": "verified TK-PAY-AFTER-EXPIRY failure, seed 245; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-18T21:16:40.400468+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "TK-PAY-AFTER-EXPIRY",
+          "experience_id": "TK-PAY-AFTER-EXPIRY-ac62b64fd7"
+        }
+      }
+    },
+    {
+      "sequence": 18,
+      "kind": "retained",
+      "timestamp": "2026-12-18T21:16:40.402324+00:00",
+      "data": {
+        "experience_id": "TK-PAY-AFTER-EXPIRY-ac62b64fd7",
+        "test_id": "TK-PAY-AFTER-EXPIRY"
+      }
+    },
+    {
+      "sequence": 19,
+      "kind": "memory_op",
+      "timestamp": "2026-12-18T21:16:43.692806+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-bench-gemini-95b590af0e8a4b5dba9f50e226c28e58-3-1-on",
+        "tags": [
+          "verified",
+          "ticketing",
+          "concurrent-allocation"
+        ],
+        "document_ids": [
+          "TK-DUP-ALLOCATION-0fbb842e29"
+        ],
+        "results": null,
+        "latency_ms": 3287,
+        "ok": true,
+        "error": null,
+        "detail": "verified TK-DUP-ALLOCATION failure, seed 245; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-18T21:16:43.692749+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "TK-DUP-ALLOCATION",
+          "experience_id": "TK-DUP-ALLOCATION-0fbb842e29"
+        }
+      }
+    },
+    {
+      "sequence": 20,
+      "kind": "retained",
+      "timestamp": "2026-12-18T21:16:43.694514+00:00",
+      "data": {
+        "experience_id": "TK-DUP-ALLOCATION-0fbb842e29",
+        "test_id": "TK-DUP-ALLOCATION"
+      }
+    },
+    {
+      "sequence": 21,
+      "kind": "completed",
+      "timestamp": "2026-12-18T21:16:43.695962+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "TK-PAY-AFTER-EXPIRY",
+            "TK-DUP-ALLOCATION"
+          ],
+          "unresolved": [],
+          "untested": [],
+          "countermeasures": [
+            "reservation_validation",
+            "payment_reconciliation",
+            "state_transition_rules",
+            "idempotency_keys",
+            "dedupe_events",
+            "atomic_seat_updates",
+            "compensating_refund"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [
+    {
+      "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "The system violated the invariant that payment and fulfillment states must agree when a reservation expires. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an oversell risk. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-330ad22052",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "Verified countermeasures for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-b09e405ff5",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include capacity_increase, dedupe_events, and reservation_validation. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-330ad22052",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The domain-neutral lesson learned from EC-LOAD-TIMEOUT is to bound demand admission to sustainable processing capacity.",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Synthetic ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in two claims, violating the invariant of one order and one allocation per payment. | When: 2026-12-18",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-330ad22052",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred due to capacity overload, where 10,000 orders against a capacity of 1,000 resulted in a 90% timeout rate and a retry storm of 9,000 retries. | When: 2026-12-18 | The system failed to maintain the invariant of a timeout rate <= 1% and no retry storm.",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "EC-DUPLICATE-CALLBACK-e151f4336b",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Domain-neutral lesson: Repeated deliveries must not repeat business effects or resource allocations.",
+      "run_id": "ec9625f2285e479ca31911173827ed65",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    }
+  ],
+  "reflection": "",
+  "retained": [
+    "TK-PAY-AFTER-EXPIRY-ac62b64fd7",
+    "TK-DUP-ALLOCATION-0fbb842e29"
+  ],
+  "final_regression": [
+    {
+      "test_id": "TK-PAY-AFTER-EXPIRY",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No double booking; payment and reservation states agree",
+      "evidence": {
+        "holders": 1,
+        "expired_payer_holds_unit": false,
+        "refunded": true,
+        "payment_state": "refunded",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "1.0000: seat hold expires and the seat returns to sale",
+        "2.0000: another customer takes the returned seat",
+        "3.1258: the payer's payment confirmation arrives late"
+      ],
+      "seed": 245,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one booking per seat",
+      "evidence": {
+        "customers": 2,
+        "bookings": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.2873: customer 1 reads the seat as free",
+        "0.2873: customer 2 reads the seat as free",
+        "1.2873: customer 1 commits a booking for the seat",
+        "1.2873: customer 2 commits a booking for the seat"
+      ],
+      "seed": 245,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "TK-REPEATED-CALLBACK",
+      "domain": "ticketing",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One booking per payment",
+      "evidence": {
+        "payments": 1,
+        "claims": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.4708: provider confirms the payment",
+        "0.4708: provider redelivers the identical event (1)",
+        "0.4708: provider sends a new event id for the same payment (1)",
+        "0.4708: provider sends a new event id for the same payment (2)"
+      ],
+      "seed": 245,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "TK-PAID-NO-SEAT",
+      "domain": "ticketing",
+      "failure_class": "payment-without-resource",
+      "passed": true,
+      "invariant": "A paid customer gets a seat or an automatic refund",
+      "evidence": {
+        "paid": true,
+        "booked": false,
+        "refunded": true,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1258: payment succeeds although the reservation failed"
+      ],
+      "seed": 245,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "TK-CANCEL-BOOK-RACE",
+      "domain": "ticketing",
+      "failure_class": "race",
+      "passed": true,
+      "invariant": "Seat ownership agrees with active bookings; no lost updates",
+      "evidence": {
+        "seat": "b",
+        "booking_a": "cancelled",
+        "booking_b": "confirmed",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1258: cancel A reads ownership",
+        "1.1258: cancel A commits",
+        "2.1258: book B commits",
+        "3.1258: delayed cancellation write lands",
+        "4.1258: late confirmation for the cancelled booking"
+      ],
+      "seed": 245,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Hardened ticket platform incorporating atomic operations, state rules, validation, and payment reconciliation to prevent double booking and payment-reservation state discrepancies.",
+    "countermeasures": [
+      "reservation_validation",
+      "payment_reconciliation",
+      "state_transition_rules",
+      "idempotency_keys",
+      "dedupe_events",
+      "atomic_seat_updates",
+      "compensating_refund"
+    ],
+    "rationale": "To repair TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION, we preserve existing strategy while integrating reservation_validation and state_transition_rules to guard against expired hold claims, payment_reconciliation and compensating_refund to handle late payments and un-refunded states, and atomic_seat_updates, idempotency_keys, and dedupe_events to ensure at most one booking per seat."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "TK-PAY-AFTER-EXPIRY",
+      "TK-DUP-ALLOCATION"
+    ],
+    "unresolved": [],
+    "untested": [],
+    "countermeasures": [
+      "reservation_validation",
+      "payment_reconciliation",
+      "state_transition_rules",
+      "idempotency_keys",
+      "dedupe_events",
+      "atomic_seat_updates",
+      "compensating_refund"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  },
+  "pair_id": null
+}

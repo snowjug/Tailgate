@@ -19,6 +19,10 @@ if (!existsSync("public/evidence/index.json")) {
 const env = {
   ...process.env,
   VITE_STATIC: "1",
+  // The replay's way to the live product, which the Pages workflow also sets.
+  VITE_LIVE_URL:
+    process.env.VITE_LIVE_URL ??
+    "https://tailgate-live.centralindia.cloudapp.azure.com/",
   TAILGATE_BASE: base,
   STATIC_OUT: out,
 };

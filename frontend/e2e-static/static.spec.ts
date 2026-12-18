@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { playRealRecording, playRecorded } from "../e2e/helpers";
+import {
+  expectNoTbd,
+  openData,
+  playRealRecording,
+  playRecorded,
+} from "../e2e/helpers";
 
 // What GitHub Pages serves must work with no backend at all: it replays the committed recordings
 // and reads the benchmark evidence that `python -m tailgate.evidence --export-static` put next to
@@ -7,6 +12,10 @@ import { playRealRecording, playRecorded } from "../e2e/helpers";
 // (see playwright.static.config.ts), so a build that breaks fails here before it is deployed.
 
 const BASE = process.env.TAILGATE_BASE ?? "/Tailgate/";
+// Where the replay sends you: the same address the build was given (scripts/static-check.mjs).
+const LIVE_URL =
+  process.env.VITE_LIVE_URL ??
+  "https://tailgate-live.centralindia.cloudapp.azure.com/";
 
 interface Entry {
   id: string;
@@ -119,6 +128,17 @@ test("every screen opens with no backend, and the published evidence verifies in
   await expect(
     page.getByRole("button", { name: /^System status: Backend none/ }),
   ).toBeVisible();
+  // Every screen's rail says this is a replay, and is the way to the live site.
+  await expect(page.getByRole("link", { name: /^REPLAY\. / })).toHaveAttribute(
+    "href",
+    LIVE_URL,
+  );
+  await expect(
+    page
+      .getByTestId("studio")
+      .getByRole("link", { name: "Open the live site", exact: true }),
+  ).toHaveAttribute("href", LIVE_URL);
+  await expect(page.getByText("LIVE", { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("radio", { name: "Recording", exact: true }),
   ).toBeChecked();
@@ -126,7 +146,9 @@ test("every screen opens with no backend, and the published evidence verifies in
   await expect(page.getByText("Static demo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
   await page.getByRole("button", { name: /Customize/ }).click();
-  await expect(page.getByRole("radio", { name: /Real model/ })).toBeDisabled();
+  await expect(
+    page.getByRole("radio", { name: "Recorded real model" }),
+  ).toBeDisabled();
   await expect(page.getByRole("switch")).toHaveCount(0);
   await page.getByRole("button", { name: "Close" }).click();
   // Memory is on the launch bar, and with no backend there is nothing to choose.
@@ -229,6 +251,55 @@ test("every screen opens with no backend, and the published evidence verifies in
   expectNothingBut(seen, origin);
 });
 
+// Rounds required has no number for a repetition that did not finish. For the committed records
+// the Lab says it in the words tailgate/censoring.py says it (tests/test_censoring.py pins the
+// same strings): how many finished, and the median of those.
+const PUBLISHED_ROUNDS = {
+  v1: ["0 of 5 finished", "0 of 5 finished"],
+  v2: ["0 of 5 finished", "3 of 5 finished, median 3"],
+} as const;
+
+test("the committed v1 and v2 benchmarks say Rounds required in words, in the tile, the plot and the table", async ({
+  page,
+}) => {
+  const seen = watch(page);
+  await page.goto("./");
+  const origin = new URL(page.url()).origin;
+  await open(page, "Intelligence Lab");
+  await expect(page.locator('.lab[data-evidence="available"]')).toBeVisible();
+  const chips = page.getByRole("radiogroup", { name: "Benchmark" });
+
+  for (const [tag, [off, on]] of Object.entries(PUBLISHED_ROUNDS)) {
+    await chips.getByRole("radio", { name: new RegExp(`^${tag}`) }).click();
+    await expect(
+      page.getByRole("group", { name: "Rounds" }).locator(".mean-value"),
+    ).toHaveText([off, on]);
+    // The tile counts the repetitions that finished; the median is for the plot and the table.
+    const tile = page.getByRole("img", {
+      name: "Rounds required: not compared",
+    });
+    await expect(tile.locator(".seg-finished")).toHaveText([
+      off.replace(/, median.*/, ""),
+      on.replace(/, median.*/, ""),
+    ]);
+
+    const drawer = await openData(page);
+    const block = drawer.locator("tbody", { hasText: /^Rounds/ });
+    await expect(block.locator('tr[data-arm="off"] .mean-cell')).toHaveText(
+      off,
+    );
+    await expect(block.locator('tr[data-arm="on"] .mean-cell')).toHaveText(on);
+    await expect(
+      drawer.getByText(/^A dash means the repetition did not finish/),
+    ).toBeVisible();
+    await expectNoTbd(page, `${tag}, the Data drawer`);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    await expectNoTbd(page, tag);
+  }
+  expectNothingBut(seen, origin);
+});
+
 test("the recorded real-model run plays with no backend, labelled as a recording of a real model", async ({
   page,
 }) => {
@@ -236,7 +307,7 @@ test("the recorded real-model run plays with no backend, labelled as a recording
   await page.goto("./");
   const origin = new URL(page.url()).origin;
   await page.getByRole("radio", { name: "Recording", exact: true }).check();
-  const real = page.getByRole("radio", { name: /Real model/ });
+  const real = page.getByRole("radio", { name: "Recorded real model" });
   await expect(real).toBeEnabled();
   expect(await liveOnlyWording(page), "Home").toEqual([]);
   await playRealRecording(page);

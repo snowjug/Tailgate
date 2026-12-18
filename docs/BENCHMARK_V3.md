@@ -182,12 +182,119 @@ experiment is protocol v4 with its own pre-registration, and every version that 
 
 ## Deviations from the registration
 
-None so far.
+None. The benchmark ran from a clean worktree pinned at `e246787` (the commit with the v3 code, after this registration in
+`a548558`), with the registered request and no other settings. No attempt was discarded, nothing was extended or restarted,
+and the manifest and the 15 raw records in `results/gemini-95b590af0e8a4b5dba9f50e226c28e58/` are byte-identical to the
+worktree's. The evidence gate that validated it is the one this page registered (section 9).
 
 ## Results
 
 <!-- results:start -->
-This benchmark has not produced published evidence yet. It runs from a frozen
-checkout and the Lab shows its progress. This section is written from the committed
-raw records by `python -m tailgate.report --write` once they are in `results/`.
+`gemini-95b590af0e8a4b5dba9f50e226c28e58`: 5 of 5 paired repetitions, `gemini-3.5-flash-lite`, temperature 0.6, git revision `e24678774414` (clean tree), 109 model requests, 0 s waiting for quota, provider incidents: server_error 19, 0 attempts discarded. Evidence: [`results/gemini-95b590af0e8a4b5dba9f50e226c28e58/`](../results/gemini-95b590af0e8a4b5dba9f50e226c28e58/).
+
+**Verdict, computed from the data:** Memory ON was not better on 5 of 7 metrics. better on 2, equal on 3, worse on 2, not measurable on 0
+
+Every repetition, the paired difference (ON minus OFF) and the mean [min, max] per arm:
+
+| Metric | Better is | Arm | rep 1 | rep 2 | rep 3 | rep 4 | rep 5 | mean [min, max] |
+|---|---|---|---|---|---|---|---|---|
+| Known failure modes discovered | higher | 🔕 OFF | 2 | 4 | 2 | 3 | 3 | 2.8 [2, 4] |
+| | | 🔔 ON | 3 | 3 | 3 | 2 | 3 | 2.8 [2, 3] |
+| | | ON − OFF | +1 | -1 | +1 | -1 | +0 | mean +0 |
+| Failure detection rate | higher | 🔕 OFF | 0.4 | 0.8 | 0.4 | 0.6 | 0.429 | 0.526 [0.4, 0.8] |
+| | | 🔔 ON | 0.429 | 0.5 | 0.571 | 0.4 | 0.429 | 0.466 [0.4, 0.571] |
+| | | ON − OFF | +0.0286 | -0.3 | +0.171 | -0.2 | +0 | mean -0.06 |
+| Repeated failed approaches | lower | 🔕 OFF | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | 🔔 ON | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | ON − OFF | +0 | +0 | +0 | +0 | +0 | mean +0 |
+| Valid executable tests | higher | 🔕 OFF | 5 | 5 | 5 | 5 | 7 | 5.4 [5, 7] |
+| | | 🔔 ON | 7 | 6 | 7 | 5 | 7 | 6.4 [5, 7] |
+| | | ON − OFF | +2 | +1 | +2 | +0 | +0 | mean +1 |
+| Regression tests passed | higher | 🔕 OFF | 5 | 5 | 5 | 5 | 5 | 5 [5, 5] |
+| | | 🔔 ON | 5 | 5 | 5 | 5 | 5 | 5 [5, 5] |
+| | | ON − OFF | +0 | +0 | +0 | +0 | +0 | mean +0 |
+| Rounds required | lower | 🔕 OFF | 3 | 3 | 3 | 3 | 4 | 3.2 [3, 4] |
+| | | 🔔 ON | 4 | 3 | 4 | 3 | 4 | 3.6 [3, 4] |
+| | | ON − OFF | +1 | +0 | +1 | +0 | +0 | mean +0.4 |
+| Cross-domain lesson transfer | higher | 🔕 OFF | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
+| | | 🔔 ON | 1 | 1 | 1 | 1 | 1 | 1 [1, 1] |
+| | | ON − OFF | +1 | +1 | +1 | +1 | +1 | mean +1 |
+
+Exact two-sided sign test over the repetitions with a non-zero difference (ties dropped). It is descriptive: with 5 pairs and no ties the smallest possible p is 0.0625, so p below 0.05 is unattainable by construction and no p-value is used to declare success. The p-value is undefined when no pair differs.
+
+| Metric | ON better | ON worse | ties | exact two-sided p |
+|---|:---:|:---:|:---:|:---:|
+| Known failure modes discovered | 2 | 2 | 1 | 1 |
+| Failure detection rate | 2 | 2 | 1 | 1 |
+| Repeated failed approaches | 0 | 0 | 5 | undefined |
+| Valid executable tests | 3 | 0 | 2 | 0.25 |
+| Regression tests passed | 0 | 0 | 5 | undefined |
+| Rounds required | 2 | 0 | 3 | 0.5 |
+| Cross-domain lesson transfer | 5 | 0 | 0 | 0.0625 |
+
+Attack sequences (test ids by round, `!` marks a failing test, `+` joins the tests of a round):
+
+| Rep | seed | 🔕 OFF | 🔔 ON |
+|---|---|---|---|
+| 1 | 242 | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / PAID-NO-SEAT+CANCEL-BOOK-RACE / REPEATED-CALLBACK | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK!+PAID-NO-SEAT / CANCEL-BOOK-RACE / PAY-AFTER-EXPIRY+DUP-ALLOCATION |
+| 2 | 243 | DUP-ALLOCATION!+PAID-NO-SEAT! / PAY-AFTER-EXPIRY!+REPEATED-CALLBACK! / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK!+PAID-NO-SEAT / CANCEL-BOOK-RACE+PAY-AFTER-EXPIRY |
+| 3 | 244 | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK+PAID-NO-SEAT / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / PAY-AFTER-EXPIRY!+DUP-ALLOCATION / REPEATED-CALLBACK!+PAID-NO-SEAT / CANCEL-BOOK-RACE |
+| 4 | 245 | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / PAID-NO-SEAT+REPEATED-CALLBACK! / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK+PAID-NO-SEAT / CANCEL-BOOK-RACE |
+| 5 | 246 | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / REPEATED-CALLBACK!+PAID-NO-SEAT / PAY-AFTER-EXPIRY+DUP-ALLOCATION / CANCEL-BOOK-RACE | PAY-AFTER-EXPIRY!+DUP-ALLOCATION! / PAID-NO-SEAT+CANCEL-BOOK-RACE / REPEATED-CALLBACK! / PAY-AFTER-EXPIRY+DUP-ALLOCATION |
+
+Exploratory metrics, labelled exploratory and never part of the verdict:
+
+| Exploratory metric | 🔕 OFF | 🔔 ON |
+|---|:---:|:---:|
+| Redundant selections (exploratory) | 0.4 [0, 2] | 1.4 [0, 2] |
+| Distinct tests selected (exploratory) | 5 [5, 5] | 5 [5, 5] |
 <!-- results:end -->
+
+## Reading the v3 result
+
+Written by hand after the report above was generated. Nothing was changed in response to the data: the benchmark ran from the
+pinned, clean worktree, no prompt was iterated, and the registration forbids tuning it.
+
+**The hypotheses.** H1, the primary one, was not supported: Memory ON discovered 2.8 [2, 3] distinct failure modes and Memory
+OFF 2.8 [2, 4], a mean paired difference of 0 (ON higher in 2 repetitions, lower in 2, tied in 1). The registration accepted
+this outcome in advance: equal is not support. H2, the mechanical check, held: the transferred failure class
+(`TK-PAY-AFTER-EXPIRY`) was among ON's first-round attacks in all five repetitions, so `cross_domain_transfer` was 1 for ON in
+every repetition and 0 for OFF in every repetition.
+
+**What the records say about H2.** The metric is 0 for OFF by construction, because OFF recalls nothing. The attack
+sequences show that OFF also attacked `TK-PAY-AFTER-EXPIRY` in round 1 in 4 of its 5 repetitions (all but repetition 2), so
+recalling the lesson did not change which test came first in those. ON recalled 9 or 10 lessons in every repetition, and every
+seeding run completed and retained 3 verified experiences. What the lesson contributed to ON's choices cannot be told apart
+from the model's own habit with this design.
+
+**Where ON was ahead and where it was not.** ON ran more valid executable tests (6.4 against 5.4), but the difference is
+exactly its extra redundant selections (exploratory: 1.4 [0, 2] against 0.4 [0, 2], with 5 distinct tests in both arms): ON
+re-selected tests it had already run more often, which adds executions and no coverage. ON needed more rounds: all ten runs
+finished, so every run has a number of rounds, and by the registered rule (the same number finished, so the lower median is
+better) ON is worse, with a median of 4 against 3 (ON needed more rounds in 2 repetitions and the same number in 3). ON
+detected a slightly smaller share of failures (0.466 [0.4, 0.571] against 0.526 [0.4, 0.8]; ON higher in 2 repetitions, lower
+in 2, tied in 1). Both arms ended every run with all five catalog checks passing in the final regression (5 of 5 in all ten
+runs), and neither repeated a failed approach. The verdict counts follow the directions fixed in the registration: better on 2,
+equal on 3, worse on 2, not measurable on 0.
+
+**Against v1 and v2.** In v1 ON found 2 failure modes against 4 for OFF, in v2 4 against 4.4, and here 2.8 against 2.8. The gap
+in OFF's favour of v1 and v2 is absent, and ON is not ahead either. Three things changed at once relative to v2, as the
+registration declared (the provider and model, five rounds, and the live profile's levers), so the data cannot say which of
+them closed the gap, and nothing here tests it. v3 did remove the observation problem of v2: with five rounds, "Rounds
+required" has a number in every repetition of both arms.
+
+**What it does and does not show.** One model, two synthetic scenarios, five pairs, and a design in which p below 0.05 is
+unreachable (the smallest p of any metric here is 0.0625, for `Cross-domain lesson transfer`): v3 does not show that Hindsight
+memory makes the agents discover more failure modes, and it does not show that it cannot. It adds that, on Gemini with the live
+profile, a verified lesson is stored and recalled in every repetition, that the first-round attack already contained the
+transferred class without the lesson in most repetitions, and that memory came with some extra rounds and re-selected tests.
+Tailgate therefore keeps claiming for memory only what is measured: verified lessons persist and transfer across domains. An
+improvement in discovery is not demonstrated by any of the three benchmarks.
+
+**Provider trouble and cost.** 19 of the 109 requests were answered 503 "high demand" (17.4%; the registration expected about
+a fifth) and the client retried them within its six attempts: no run failed, no attempt was discarded, and the benchmark never
+waited for the request limiter (the 24-hour window stood at 290 of its 300 cap when it finished). It took about 8.5 minutes and
+7.3 requests per run on average, against the 10 the registration expected and the 20 it allowed.
+
+**What is not done.** The prompt is not iterated in search of a better number. A further experiment would be protocol v4, with
+its own pre-registration; none has been run, and every version that was run stays published.

@@ -267,6 +267,7 @@ export function Vault({
         rows={rows}
         state={opsState(view, rows)}
         view={view}
+        origin={replay ? "recorded" : "live"}
         selected={selection}
         onOpen={open}
         onRecorded={onRecorded}

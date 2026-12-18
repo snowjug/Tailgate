@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baselineRecord } from "../testing/records";
 import type { Experience, RunEvent, RunRecord } from "../types";
 import { deriveRun, type RunView } from "./runView";
-import { memoryBlockOf, memoryStateOf } from "./memoryState";
+import { groupLessons, memoryBlockOf, memoryStateOf } from "./memoryState";
 
 function viewOf(
   record: RunRecord,
@@ -177,5 +177,41 @@ describe("the memory block", () => {
     expect(block.recalled.every((entry) => entry.shared.length === 0)).toBe(
       true,
     );
+  });
+});
+
+describe("the same lesson recalled from several observations", () => {
+  const recalled = (id: string, text: string, shared: string[] = []) => ({
+    id,
+    text,
+    domain: "ticketing",
+    failureClass: "duplicate-event",
+    testId: "TK-REPEATED-CALLBACK",
+    shared,
+    ran: [],
+  });
+
+  it("is shown once with how many there were, and never merges what reads or matches differently", () => {
+    const groups = groupLessons([
+      recalled("a", "Seats are updated atomically.", ["atomic_seat_updates"]),
+      recalled("b", "Payment completion follows the reservation."),
+      recalled("c", "Seats are updated atomically.", ["atomic_seat_updates"]),
+      recalled("d", "Seats are updated atomically."),
+      recalled("e", "Seats are updated atomically.", ["atomic_seat_updates"]),
+    ]);
+    expect(groups.map((group) => group.ids)).toEqual([
+      ["a", "c", "e"],
+      ["b"],
+      ["d"],
+    ]);
+    expect(groups[0].lesson.id).toBe("a");
+  });
+
+  it("does not merge the same sentence from another world", () => {
+    const groups = groupLessons([
+      recalled("a", "Bound demand."),
+      { ...recalled("b", "Bound demand."), domain: "ecommerce" },
+    ]);
+    expect(groups).toHaveLength(2);
   });
 });

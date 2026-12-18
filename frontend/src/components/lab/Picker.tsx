@@ -86,7 +86,7 @@ function PickChip({
         </span>
         <span className="chip-tag">{chip.tag ?? "?"}</span>
         <span className="chip-model">
-          {chip.model ?? chip.id.replace(/^groq-/, "").slice(0, 8)}
+          {chip.model ?? chip.id.replace(/^[a-z]+-/, "").slice(0, 8)}
         </span>
         <StateBadge
           state={chip.state}

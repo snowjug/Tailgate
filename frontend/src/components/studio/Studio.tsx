@@ -45,6 +45,7 @@ import {
   privacyLine,
   type MemoryChoice,
 } from "../../lib/memoryModes";
+import { LIVE_URL } from "../../static";
 import { useModal } from "../../session/useModal";
 import { AccessCode } from "./AccessCode";
 import { MemoryControl } from "./MemoryControl";
@@ -65,6 +66,8 @@ interface Props {
   onRetryConnection: () => void;
   // The owner's access code was saved or cleared: ask the server what it makes of it.
   onAccessChanged?: () => void;
+  // Where the live product runs, which the replay points to; tests pass their own.
+  liveUrl?: string;
 }
 
 // The one reason every live-only control gives on the static page.
@@ -107,6 +110,7 @@ export function Studio({
   onLiveStory,
   onRetryConnection,
   onAccessChanged,
+  liveUrl = LIVE_URL,
 }: Props) {
   const ids = useId();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -323,7 +327,9 @@ export function Studio({
               onChange={() => setChosenAgents("real")}
             />
             <BrainCircuit size={18} aria-hidden="true" />
-            Real model
+            {staticPage || mode === "recording"
+              ? "Recorded real model"
+              : "Real model"}
             {online && real && mode !== "recording" && (
               <small className="mono">
                 {modelLabel(real, realModels.slice(0, 1))}
@@ -406,6 +412,15 @@ export function Studio({
           )}
         </p>
         {privacy && <p className="launch-note">{privacy}</p>}
+        {staticPage && liveUrl && (
+          <p className="launch-note replay-note">
+            An offline replay of recorded runs.{" "}
+            <a href={liveUrl} target="_blank" rel="noopener noreferrer">
+              Open the live site
+            </a>{" "}
+            to run a real model with memory.
+          </p>
+        )}
       </form>
 
       <dialog

@@ -1,5 +1,6 @@
 import {
   BrainCircuit,
+  CircleSlash,
   Equal,
   FlaskConical,
   LockKeyhole,
@@ -20,10 +21,11 @@ import type { BenchmarkEntry, Outcome } from "../../types";
 import { StateBadge } from "./StateBadge";
 import { Tip } from "./Tip";
 
-const MARK: Record<Exclude<Outcome, "unmeasurable">, LucideIcon> = {
+const MARK: Record<Outcome, LucideIcon> = {
   better: TrendingUp,
   equal: Equal,
   worse: TrendingDown,
+  unmeasurable: CircleSlash,
 };
 
 // A bar is only its length: the numbers it stands for are in the tooltip and in the plots below,
@@ -40,9 +42,18 @@ function Bar({ arm, share }: { arm: "off" | "on"; share: number | null }) {
   );
 }
 
+// A metric that was not compared has no means to draw: each arm says how many repetitions
+// finished, in its own colour.
+function Finished({ arm, text }: { arm: "off" | "on"; text: string }) {
+  return (
+    <span className="seg-finished" data-arm={arm}>
+      {text}
+    </span>
+  );
+}
+
 function Pill({ segment }: { segment: Segment }) {
-  const Mark =
-    segment.outcome === "unmeasurable" ? null : MARK[segment.outcome];
+  const Mark = MARK[segment.outcome];
   return (
     <Tip
       text={`${segment.title}. Memory OFF ${segment.off.text}, ON ${segment.on.text}.`}
@@ -52,14 +63,19 @@ function Pill({ segment }: { segment: Segment }) {
       <span className="seg" data-tone={segment.tone}>
         <span className="seg-top">
           <span className="seg-label">{segment.label}</span>
-          {Mark ? (
-            <Mark size={16} aria-hidden="true" />
-          ) : (
-            <b className="tbd">TBD</b>
-          )}
+          <Mark size={16} aria-hidden="true" />
         </span>
-        <Bar arm="off" share={segment.off.share} />
-        <Bar arm="on" share={segment.on.share} />
+        {segment.outcome === "unmeasurable" ? (
+          <>
+            <Finished arm="off" text={segment.off.finished} />
+            <Finished arm="on" text={segment.on.finished} />
+          </>
+        ) : (
+          <>
+            <Bar arm="off" share={segment.off.share} />
+            <Bar arm="on" share={segment.on.share} />
+          </>
+        )}
       </span>
     </Tip>
   );

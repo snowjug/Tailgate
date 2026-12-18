@@ -5,9 +5,11 @@ import {
   entry,
   racing,
   recordBody,
+  trio,
   verification,
 } from "../src/testing/manifests";
 import type { Evidence } from "../src/types";
+import { expectNoTbd } from "./helpers";
 
 // The Intelligence Lab against a mocked API: v1 finished, v2 still being measured. Nothing leaves
 // the machine and the data is the same on every run (the numbers are test values, see manifests.ts).
@@ -121,7 +123,13 @@ test("v1 is published as measured and v2 is labelled incomplete, picked from one
       .getByRole("list", { name: "Outcome of each metric" })
       .getByRole("img"),
   ).toHaveCount(7);
-  await expect(page.getByText("TBD", { exact: true }).first()).toBeVisible();
+  // Rounds required has no number for a repetition that did not finish: each arm says how many did.
+  const rounds = verdict.getByRole("img", {
+    name: "Rounds required: not compared",
+  });
+  await expect(rounds).toContainText("0 of 5 finished");
+  await expect(rounds).toContainText("3 of 5 finished");
+  await expectNoTbd(page, "Lab, v1");
 
   await chips.getByRole("radio", { name: /^v2/ }).click();
   await expect(verdict.getByText("Incomplete")).toBeVisible();
@@ -131,7 +139,54 @@ test("v1 is published as measured and v2 is labelled incomplete, picked from one
   ).toBeVisible();
   await expect(page.locator(".pager button")).toHaveCount(3);
   await expect(page.locator(".plot-row")).toHaveCount(9);
+  await expectNoTbd(page, "Lab, v2 still being measured");
 
+  expect(errors).toEqual([]);
+});
+
+test("a Gemini benchmark is the third chip, opens first, and is described in its own terms", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockApi(page, { evidence: trio });
+  await openLab(page);
+
+  const chips = page
+    .getByRole("radiogroup", { name: "Benchmark" })
+    .getByRole("radio");
+  await expect(chips).toHaveCount(3);
+  await expect(chips.nth(0)).toContainText("v3");
+  await expect(chips.nth(0)).toContainText("gemini-3.5-flash-lite");
+  await expect(chips.nth(0)).toHaveAttribute("aria-checked", "true");
+  await expect(chips.nth(1)).toContainText("v2");
+  await expect(chips.nth(2)).toContainText("v1");
+
+  // Both arms finished some repetitions: the tile counts them, the row gives the median of those.
+  const rounds = page.getByRole("img", {
+    name: "Rounds required: not compared",
+  });
+  await expect(rounds.getByText("4 of 5 finished")).toHaveCount(2);
+  await expect(
+    page
+      .getByRole("group", { name: "Rounds" })
+      .getByText("4 of 5 finished, median 4.5"),
+  ).toBeVisible();
+  expect(await fits(page), "Lab with three benchmarks fits").toBe(true);
+
+  await page.getByRole("button", { name: "Data", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Data" });
+  const fact = (label: string) =>
+    dialog.locator("dl > div", { has: page.getByText(label, { exact: true }) });
+  await expect(fact("Models")).toContainText("gemini-3.5-flash-lite");
+  await expect(fact("Rounds")).toContainText("up to 5 rounds, 2 tests each");
+  await expect(fact("Levers")).toContainText(
+    "fresh tests, revision repair, carry failures",
+  );
+  await expect(fact("Request limits")).toContainText(
+    "300 requests per day, 20 requests per minute",
+  );
+  await expect(dialog.getByText("make bench-v3")).toBeVisible();
+  await expectNoTbd(page, "Lab, v3 with the Data drawer");
   expect(errors).toEqual([]);
 });
 
@@ -145,7 +200,9 @@ test("the finished screen is a few dozen words, and it keeps moving by itself", 
   });
   const text = await page.locator(".lab").innerText();
   const words = text.split(/\s+/).filter(Boolean);
-  expect(words.length, text).toBeLessThanOrEqual(90);
+  // Rounds required says in words what it once hid behind a placeholder: how many repetitions
+  // finished, and the median of those, in the tile and in the plot. That is 18 of these words.
+  expect(words.length, text).toBeLessThanOrEqual(105);
 
   // Something purposeful is always moving: the light along each lane, the pulse on the measured
   // transfer, and the race itself, which runs again after it has been read.

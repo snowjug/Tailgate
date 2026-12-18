@@ -1,19 +1,22 @@
 # A three-minute demo for judges
 
 One path through the running app, with the exact clicks, what appears, and what to say. Everything below is behaviour
-the app really has; each step was walked in a real browser against the running demo. Nothing in the main path spends
+the app really has; each step was walked in a real browser against the running app. Nothing in the main path spends
 model quota: the live run uses the labelled scripted agents, and the memory screens replay a recorded story whose
 Hindsight calls were real.
 
 ## Before you start
 
-- `make demo`, then open <http://localhost:5173> in a window of at least 1280×720 at 100% zoom. Top right, four small dots
-  are the lamps: backend, memory, model and quota. Hover or focus them to read each one ("Backend connected", "Memory
-  Hindsight is ready", the model, what is left of the request cap); the main path works without the last three.
-- **With a model key the Home opens on Run and Real model.** Choose **Scripted** before you launch (the Home says what each
-  choice does in one line under the launch button), or the first click spends real requests.
-- No backend? The same path works on the public page, <https://snowjug.github.io/Tailgate/>, except step 2 (a live run):
-  choose **Recording** instead. The page says "Live runs need the backend." on the controls it disables.
+- Open the live site, <https://tailgate-live.centralindia.cloudapp.azure.com/>, in a window of at least 1280×720 at 100%
+  zoom (locally: `make demo`, then <http://localhost:5173>). Top right, the badge says **LIVE** and four small dots are the
+  lamps: backend, memory, model and quota. Hover or focus them to read each one ("Backend connected", "Memory Hindsight is
+  ready", the model, what is left of the request cap); the main path works without the last three.
+- **With a model key the Home opens on Run, Real model and Memory ON.** Choose **Scripted** before you launch (the Home
+  says what each choice does in one line under the launch button), or the first click spends real requests. A visitor of
+  the live site has 3 real runs an hour and 30 scripted ones; the page says so, in words, if a limit is reached.
+- No backend? The offline replay, <https://snowjug.github.io/Tailgate/>, has the same interface with the badge **REPLAY**:
+  the same path works there, except step 2 (a live run): choose **Recording** instead. The page says "Live runs need the
+  backend." on the controls it disables.
 - `Ctrl` or `Cmd` + `K` opens the command palette from anywhere: it jumps to any place and can play the recorded story, the
   recorded real-model run, start a real run, or start presenter mode. A command that cannot run stays listed, with its reason.
 
@@ -23,8 +26,8 @@ Hindsight calls were real.
 
 The app opens on **Decision Studio**: a headline, "Fail in simulation. Win in reality.", three worlds as gates (E-commerce,
 Ticket booking, DevOps), and one launch bar. **Mode** is Run, Story or Recording; **Agents** is Scripted or Real model;
-**Customize** opens the decision, the success and guardrail text, Memory and the provider. Along the bottom is the dock:
-Studio, Arena, Battle, Vault, Lab.
+**Memory** is Off, On or Both, with one line under it that changes with the choice; **Customize** opens the decision, the
+success and guardrail text and the provider. Along the bottom is the dock: Studio, Arena, Battle, Vault, Lab.
 
 > Say: "Tailgate attacks a decision before reality does. An adversary proposes failures, a deterministic Verifier executes
 > them, and Hindsight remembers only what was proven."
@@ -72,17 +75,18 @@ failure class again. Click a lesson: a sheet shows it verbatim with its provenan
 
 ### 2:20 Does memory help? (30 s)
 
-Click **Lab**. It opens on the second benchmark, v2 (the padlock means it was pre-registered), with the first, v1, as a chip
-beside it. The verdict is the headline: "Memory ON was not better on 4 of 7 metrics". Under it, seven metrics with paired
-bars (Memory OFF against Memory ON), one of them an amber `TBD`, and the race, round by round, for five repetitions (the
-numbers pick one). Click the **v1** chip for the first benchmark ("not better on 5 of 7"). Click **Data**, then **Verify in
-browser**: every raw record of the selected benchmark is hashed again and compared with its manifest ("All 15 records match
-the manifest").
+Click **Lab**. It opens on the newest benchmark, v3 (Gemini, five rounds; the padlock means it was pre-registered), with v2
+and v1 as chips beside it. The verdict is the headline: "Memory ON was not better on 5 of 7 metrics". Under it, seven
+metrics with paired bars (Memory OFF against Memory ON), and the race, round by round, for five repetitions (the numbers
+pick one). Click the **v2** chip: its Rounds tile (dashed, not coloured) says in words how many repetitions finished, "0 of 5
+finished" for Memory OFF and "3 of 5 finished" for Memory ON (the median, 3, is in its tooltip and in **Data**), and its
+verdict reads "not better on 4 of 7". Click **Data**, then **Verify in browser**: every raw record of the selected
+benchmark is hashed again and compared with its manifest ("All 15 records match the manifest").
 
-> Say: "These are the two real benchmarks, shown exactly as measured. The second was pre-registered before it ran, so we could
-> not tune it, and it did not support its hypothesis: in this sample memory did not make the agents find more failure modes.
-> We publish that. What memory demonstrably does is carry a verified lesson into a new domain, which the Vault shows.
-> `docs/BENCHMARK_V2.md` has the reading."
+> Say: "These are three real benchmarks, shown exactly as measured. The second and the third were pre-registered before
+> they ran, so we could not tune them, and neither supported its hypothesis: in these samples memory did not make the agents
+> find more failure modes. We publish that. What memory demonstrably does is carry a verified lesson into a new domain,
+> which the Vault shows. `docs/BENCHMARK_V3.md` has the reading."
 
 ### 2:50 Close (10 s)
 
@@ -90,7 +94,14 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 
 ## If there is more time
 
-- **Recording and Real model** (Home): a recorded run of the real model, labelled **Recorded** and **Real model**, with real
+- **Memory Both, with a real model** (Home): choose **Real model** and **Memory: Both**. The launch bar says what it costs
+  (about 10 to 20 Gemini requests) and the page starts the same decision twice, once with Memory OFF and once with Memory ON.
+  The Arena shows the two as chapters, and **What changed** opens one sentence per round, the Memory block (what was recalled,
+  which lessons match the plan, what was stored) and a comparison computed from numbers only, always labelled "One pair of
+  runs, not a benchmark". It can say that Memory ON did worse: the pair recorded on 2026-12-18 did, with 2 checks still
+  failing against 0 (`results/real-test/phase6/memory-both/`), and the page said so plainly. Say that it is one pair and
+  that the Lab holds the benchmarks.
+- **Recording and Recorded real model** (Home): a recorded run of the real model, labelled **Recorded** and **Real model**, with real
   Hindsight memory. It works offline, spends no quota, and is shown as it happened: in the e-commerce chapter the model never
   got one check to pass (the Battle Room says "1 unresolved"), and in ticket booking it recalled the lessons and passed both
   checks. It is one run, not a benchmark, so use it to show that the real path works, not to claim a result.
@@ -112,12 +123,12 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 
 ## What not to claim
 
-- Not that memory made the agents better: neither measured benchmark shows that. Claim the verified transfer.
+- Not that memory made the agents better: none of the three measured benchmarks shows that. Claim the verified transfer.
 - Not that the scripted agents are a model, or that a completed run is a production safety guarantee ("Not a guarantee" is
   on the Battle Room for a reason).
 - Not that a real-model run proves anything: it is one run of a small model on synthetic worlds, and some end with failures
   unresolved. Say what it shows (the real path works end to end), not a result.
-- Not a number the Lab shows as `TBD`.
+- Not a number for a metric the Lab says was not measured: it says so in words, so say it the same way.
 
 ## If something goes wrong
 
@@ -125,4 +136,4 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 |---|---|---|
 | The lamps say "Backend offline" | the API is not running | **Recording** works without it, or use the public page; the lamps' **Try again** asks again |
 | The memory or model lamp is dim | a key is missing | the main path still works; skip the extras |
-| The Lab says it has no validated evidence | no benchmark passed validation on this server | say so; it shows `TBD` instead of numbers |
+| The Lab says it has no validated evidence | no benchmark passed validation on this server | say so; it says no benchmark yet, with no numbers |

@@ -1,14 +1,17 @@
 import {
   ArrowDown,
   ArrowUp,
+  CircleSlash,
   Equal,
   FlaskConical,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { Fragment, useCallback, useId } from "react";
+import { CENSORING_KEY, hasCensored } from "../../lib/lab/censoring";
 import {
   REGISTERED,
+  formatArm,
   formatP,
   formatValue,
   shortLabel,
@@ -30,7 +33,12 @@ interface RowData {
   exploratory: boolean;
 }
 
-const OUTCOME_ICON = { better: TrendingUp, equal: Equal, worse: TrendingDown };
+const OUTCOME_ICON = {
+  better: TrendingUp,
+  equal: Equal,
+  worse: TrendingDown,
+  unmeasurable: CircleSlash,
+};
 
 function rowsOf(analysis: Analysis | null): RowData[] {
   if (!analysis)
@@ -75,13 +83,18 @@ function explain(row: RowData, axis: string | null): string[] {
     lines.push(`${row.direction === "higher" ? "Higher" : "Lower"} is better.`);
   if (axis) lines.push(axis);
   if (row.sign) {
-    const { pairs, positive, negative, ties } = row.sign;
+    const { pairs, positive, negative, ties, p_value, smallest_possible_p } =
+      row.sign;
     lines.push(
       `Sign test, ties dropped: ${pairs} ${pairs === 1 ? "pair" : "pairs"}.`,
       `Memory ON higher in ${positive}, lower in ${negative}, tied in ${ties}.`,
-      `p = ${formatP(row.sign.p_value)}, smallest possible p = ${formatP(row.sign.smallest_possible_p)}.`,
+      p_value === null
+        ? "p is undefined: no pair could be compared."
+        : `p = ${formatP(p_value)}, smallest possible p = ${formatP(smallest_possible_p)}.`,
     );
   }
+  if (hasCensored(row.off.values) || hasCensored(row.on.values))
+    lines.push(CENSORING_KEY);
   if (row.exploratory)
     lines.push("Exploratory: not one of the registered metrics.");
   lines.push("Descriptive, small sample.");
@@ -212,45 +225,46 @@ function Dumbbell({ model }: { model: PlotModel }) {
   );
 }
 
+// A mean exists only when every repetition has a value; an arm with one that did not finish says
+// how many did, in words, and nothing is averaged over the rest.
 function Mean({
   rowKey,
-  value,
   arm,
+  side,
 }: {
   rowKey: string;
-  value: number | null | undefined;
-  arm: "off" | "on";
+  arm: Arm | null;
+  side: "off" | "on";
 }) {
   const format = useCallback((n: number) => formatValue(rowKey, n), [rowKey]);
+  if (arm === null) return null;
   return (
-    <span className="mean-value" data-arm={arm}>
-      {value === null || value === undefined ? (
-        <b className="tbd">TBD</b>
+    <span
+      className="mean-value"
+      data-arm={side}
+      data-censored={arm.mean === null}
+    >
+      {arm.mean === null ? (
+        formatArm(rowKey, arm)
       ) : (
-        <Count value={value} format={format} />
+        <Count value={arm.mean} format={format} />
       )}
     </span>
   );
 }
 
 function OutcomeChip({ outcome }: { outcome: Outcome }) {
-  const Icon = outcome === "unmeasurable" ? null : OUTCOME_ICON[outcome];
+  const Icon = OUTCOME_ICON[outcome];
   return (
     <span
       className="lab-outcome"
       data-outcome={outcome}
       role="img"
       aria-label={
-        outcome === "unmeasurable"
-          ? "Not measurable"
-          : `Memory ON was ${outcome}`
+        outcome === "unmeasurable" ? "Not compared" : `Memory ON was ${outcome}`
       }
     >
-      {Icon ? (
-        <Icon size={16} aria-hidden="true" />
-      ) : (
-        <b className="tbd">TBD</b>
-      )}
+      <Icon size={16} aria-hidden="true" />
     </span>
   );
 }
@@ -305,7 +319,7 @@ function PlotRow({ row }: { row: RowData }) {
             >
               <line
                 className="axis"
-                data-empty="true"
+                data-unmeasured="true"
                 x1={PLOT.left}
                 x2={PLOT.width - PLOT.right}
                 y1={PLOT.height / 2}
@@ -315,8 +329,8 @@ function PlotRow({ row }: { row: RowData }) {
           )}
         </span>
         <span className="row-means">
-          <Mean rowKey={row.key} value={row.off?.mean} arm="off" />
-          <Mean rowKey={row.key} value={row.on?.mean} arm="on" />
+          <Mean rowKey={row.key} arm={row.off} side="off" />
+          <Mean rowKey={row.key} arm={row.on} side="on" />
         </span>
         <span className="row-outcome">
           {row.outcome && <OutcomeChip outcome={row.outcome} />}
@@ -332,11 +346,15 @@ function PlotRow({ row }: { row: RowData }) {
 // One row per metric: every repetition as a line from its Memory OFF dot to its Memory ON dot,
 // coloured by what the change meant for that metric, with each arm's mean as a longer tick.
 // Cyan and violet are the lanes' colours above; the line colours are the outcome chip's.
+// With nothing measured the rows keep their names and show no value at all.
 export function Plots({ analysis }: { analysis: Analysis | null }) {
   const rows = rowsOf(analysis);
   const exploratory = rows.findIndex((row) => row.exploratory);
   return (
     <section className="lab-plots glass" aria-label="Paired results">
+      {analysis === null && (
+        <p className="plots-empty">Nothing measured yet.</p>
+      )}
       <ol className="plot-rows">
         {rows.map((row, index) => (
           <Fragment key={row.key}>

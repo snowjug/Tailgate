@@ -90,20 +90,19 @@ async function settledLab(page) {
 }
 
 // The race plays itself and starts over; hold it on its last round so the picture is complete.
+// A benchmark can have three rounds or five, so "last" is the race's own total.
+const raceAtEnd = () => {
+  const race = document.querySelector(".race-scroll");
+  const total = race?.getAttribute("data-total");
+  return Boolean(total) && total !== "0" && race.dataset.shown === total;
+};
 async function holdRace(page) {
-  const race = page.locator(".race-scroll");
   for (let attempt = 0; attempt < 6; attempt++) {
-    await page.waitForFunction(
-      () =>
-        document.querySelector(".race-scroll")?.getAttribute("data-shown") ===
-        "3",
-      null,
-      { timeout: 20_000 },
-    );
+    await page.waitForFunction(raceAtEnd, null, { timeout: 20_000 });
     await page.getByRole("button", { name: "Pause" }).click();
     await page.mouse.move(640, 24);
     await page.waitForTimeout(400);
-    if ((await race.getAttribute("data-shown")) === "3") return;
+    if (await page.evaluate(raceAtEnd)) return;
     await page.getByRole("button", { name: "Play", exact: true }).click();
   }
   throw new Error("Could not hold the Lab race on its last round");
@@ -215,6 +214,13 @@ try {
   await shoot("presenter-mode", { settle: 1500 });
   await page.keyboard.press("Escape");
 
+  // What the recorded run's memory changed: the lessons it recalled, whether the Verifier ran the
+  // same failure class again, and what the run stored.
+  await page.getByRole("button", { name: /What changed/ }).click();
+  await page.getByRole("dialog", { name: "What changed" }).waitFor();
+  await shoot("what-changed", { settle: 1000 });
+  await page.keyboard.press("Escape");
+
   await nav(page, "Memory Vault");
   await page.getByTestId("vault-constellation").waitFor();
   await page.getByTestId("lesson-node").first().waitFor();
@@ -233,7 +239,7 @@ try {
   // the model never got to pass.
   await nav(page, "Decision Studio");
   await page.getByRole("radio", { name: "Recording", exact: true }).check();
-  const realAgents = page.getByRole("radio", { name: /Real model/ });
+  const realAgents = page.getByRole("radio", { name: "Recorded real model" });
   if (await realAgents.isEnabled()) {
     await realAgents.check();
     await page.getByRole("button", { name: /^Launch/ }).click();

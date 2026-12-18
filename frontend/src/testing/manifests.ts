@@ -24,6 +24,7 @@ import type {
 
 export const V1_ID = "groq-0123456789abcdef0123456789abcdef";
 export const V2_ID = "groq-fedcba9876543210fedcba9876543210";
+export const V3_ID = "gemini-89abcdef0123456789abcdef01234567";
 
 export const digestOf = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -152,8 +153,17 @@ function outcomeOf(direction: Direction, off: Arm, on: Arm): Outcome {
   return on.mean > off.mean === (direction === "higher") ? "better" : "worse";
 }
 
-function metricRows(pairs: number): MetricRow[] {
-  return METRICS.map(([key, label, direction, offAll, onAll]) => {
+// Rounds required, per repetition, when a benchmark says otherwise than the table above: a
+// repetition that did not finish has no number. Both arms finished some within five rounds.
+const GEMINI_ROUNDS: [Values, Values] = [
+  [4, 5, null, 5, 4],
+  [3, 3, 4, null, 3],
+];
+
+function metricRows(pairs: number, rounds?: [Values, Values]): MetricRow[] {
+  return METRICS.map(([key, label, direction, offTable, onTable]) => {
+    const [offAll, onAll] =
+      key === "rounds_required" && rounds ? rounds : [offTable, onTable];
     const off = arm(offAll.slice(0, pairs));
     const on = arm(onAll.slice(0, pairs));
     const differences = off.values.map((value, index) => {
@@ -265,12 +275,22 @@ const SEQUENCES: [SequenceRound[], SequenceRound[]][] = [
   ],
 ];
 
-export function analysis(pairs = 5, target = 5): Analysis {
-  const metrics = metricRows(pairs);
+interface AnalysisOptions {
+  // The first repetition's seed (the others follow it) and Rounds required, per arm.
+  seed?: number;
+  rounds?: [Values, Values];
+}
+
+export function analysis(
+  pairs = 5,
+  target = 5,
+  { seed = 42, rounds }: AnalysisOptions = {},
+): Analysis {
+  const metrics = metricRows(pairs, rounds);
   const sequences: RepetitionSequence[] = SEQUENCES.slice(0, pairs).map(
     ([off, on], index) => ({
       repetition: index + 1,
-      seed: 42 + index,
+      seed: seed + index,
       off,
       on,
     }),
@@ -401,11 +421,65 @@ export function partial(pairs = 3): BenchmarkEntry {
   });
 }
 
+// A finished, pre-registered v3 benchmark on Gemini. Its manifest has what v1 and v2 have not (the
+// levers, the app's own request caps in place of a token limit), and both arms finished some
+// repetitions within five rounds.
+export function gemini(): BenchmarkEntry {
+  const names = pairNames(5);
+  return entry({
+    id: V3_ID,
+    manifest: manifest({
+      id: V3_ID,
+      created_at: "2026-12-18T09:30:12.411902+00:00",
+      completed_at: "2026-12-18T11:48:55.204118+00:00",
+      protocol_version: "v3",
+      request: {
+        provider: "gemini",
+        repetitions: 5,
+        seed: 242,
+        attempts: 3,
+        protocol: "v3",
+      },
+      temperature: 0.6,
+      levers: ["fresh_tests", "revision_repair", "carry_failures"],
+      provenance: {
+        git_revision: "9f1c0b7e5a3d2c4b6a8e0f1d3c5b7a9e1d3f5b70",
+        git_clean: true,
+        dirty_paths: [],
+        preregistration_sha256:
+          "b1e2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      },
+      models: ["gemini-3.5-flash-lite"],
+      max_rounds: 5,
+      tests_per_round: 2,
+      pairs: names,
+      files: filesOf(names),
+      requests_used: 96,
+      progress: {
+        quota: {
+          provider: "gemini",
+          limit: 300,
+          used: 112,
+          remaining: 188,
+          per_minute: 20,
+          tokens_per_minute: null,
+          wait_seconds: 0,
+          as_of: 1797594535,
+        },
+        waited_seconds: 1520,
+        waiting: null,
+      },
+    }),
+    analysis: analysis(5, 5, { seed: 242, rounds: GEMINI_ROUNDS }),
+  });
+}
+
 export function invalid(
   reason = "SHA-256 mismatch for 1-on-ticketing.json",
+  id = "groq-00000000000000000000000000000bad",
 ): BenchmarkEntry {
   return {
-    id: "groq-00000000000000000000000000000bad",
+    id,
     state: "invalid",
     reason,
     manifest: null,
@@ -478,5 +552,26 @@ export function racing(waiting: string | null = null): Evidence {
     benchmark: manifest(),
     benchmarks: [entry(), partial()],
     running: running({ waiting }),
+  };
+}
+
+// v1, v2 and v3 all finished, as the server lists them (oldest first): the Lab puts v3 on top.
+export function trio(): Evidence {
+  const unfinished = partial(5);
+  const second: BenchmarkEntry = {
+    ...unfinished,
+    state: "complete",
+    manifest: unfinished.manifest && {
+      ...unfinished.manifest,
+      status: "completed",
+      completed_at: "2026-12-17T12:01:46.129861+00:00",
+    },
+  };
+  const third = gemini();
+  return {
+    available: true,
+    benchmark: third.manifest ?? undefined,
+    benchmarks: [entry(), second, third],
+    running: null,
   };
 }

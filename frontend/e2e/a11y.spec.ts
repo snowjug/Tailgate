@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { available } from "../src/testing/manifests";
-import { playRecorded } from "./helpers";
+import { available, racing, trio, unavailable } from "../src/testing/manifests";
+import { crawlLab, expectNoTbd, playRecorded } from "./helpers";
 
 // Every screen, at a desktop and a phone width: no serious or critical axe violation, no console
-// error or page error, no sideways scrolling. The API is mocked, so nothing leaves the machine
-// and the data is the same on every run.
+// error or page error, no sideways scrolling, and never the placeholder the owner retired. The API
+// is mocked, so nothing leaves the machine and the data is the same on every run.
 
 const GEMINI = [
   "gemini-3.5-flash-lite",
@@ -92,6 +92,7 @@ async function audit(page: Page, name: string, ignore: string[] = []) {
           .join(" | ")}`,
     );
   expect(serious, `${name}: axe`).toEqual([]);
+  await expectNoTbd(page, name);
 }
 
 const fits = (page: Page) =>
@@ -175,6 +176,25 @@ for (const { width, height } of SIZES) {
       await expect(page.getByRole("main")).toBeVisible();
       await audit(page, name);
       expect(await fits(page), `${name} fits`).toBe(true);
+    }
+
+    // The Lab again, once for each state it can be in. Every benchmark it lists is chosen in turn,
+    // then its Data drawer is opened: no placeholder, no sideways scrolling, and axe stays quiet.
+    await crawlLab(page, "Lab, one benchmark", audit);
+    for (const [state, evidence, phase] of [
+      ["Lab, three benchmarks", trio(), "available"],
+      ["Lab, one being measured", racing(), "available"],
+      ["Lab, no benchmark", unavailable(), "unavailable"],
+    ] as const) {
+      await page.route("**/api/evidence", (route) =>
+        route.fulfill({ json: evidence }),
+      );
+      await open("Battle Room");
+      await open("Intelligence Lab");
+      await expect(
+        page.locator(`.lab[data-evidence="${phase}"]`),
+      ).toBeVisible();
+      await crawlLab(page, state, audit);
     }
 
     expect(errors).toEqual([]);

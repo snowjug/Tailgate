@@ -236,6 +236,8 @@ export interface Manifest {
   models: string[];
   max_rounds?: number;
   tests_per_round?: number;
+  // The live-profile levers every run of a benchmark used; absent before v3.
+  levers?: string[];
   pairs: { seed: string; on: string; off: string }[];
   discarded: { repetition: number; attempt: number; reason: string }[];
   // File name to the SHA-256 the manifest recorded for it.

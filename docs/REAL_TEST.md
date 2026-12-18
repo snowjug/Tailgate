@@ -3,8 +3,9 @@
 Label: **real model, single run, not a benchmark.** Phase 4 tested the whole product with a real model (Gemini, through its
 OpenAI-compatible endpoint) and real Hindsight Cloud memory, through the API, through the UI in a real browser, and on the
 running demo. The simulators are synthetic and the Verifier is the same deterministic Verifier as always; only the agents
-and the memory are real. Nothing here is aggregated into a benchmark, nothing here is in the Lab's verdict, and a Gemini
-benchmark would be a new protocol with its own pre-registration (none has been run).
+and the memory are real. Nothing here is aggregated into a benchmark and nothing here is in the Lab's verdict: the Gemini
+benchmark is protocol v3, which has its own pre-registration ([BENCHMARK_V3.md](BENCHMARK_V3.md)) and its own evidence folder,
+and these single runs are not part of it.
 
 Phase 5 then asked why real runs left failures unresolved and measured three changes to how real runs are orchestrated,
 the **live profile**; it is the last section, [Phase 5](#phase-5-real-runs-that-resolve-what-they-find), and its records are
@@ -459,3 +460,22 @@ python -m tailgate.realtest live-report                                  # the t
 
 `--stop-at` stops a session before a run that would pass the budget; the limiter's counter (`runs/gemini-quota.json`) is the
 source of truth. Each whole run costs 4 to 9 requests.
+
+## Phase 6: the production stack, and Memory Off, On and Both
+
+Label: **real model, single runs, not benchmarks.** Phase 6 put the product behind nginx on a public-mode server and ran it
+there, from the Home in a real browser, with the real model and real memory. The records are under
+[`results/real-test/phase6/`](../results/real-test/phase6/), each with a `NOTE.md` that says exactly what was run:
+
+| Folder | What it shows |
+|---|---|
+| `visitor-bank-probe/` | The cost of a disposable per-visitor Hindsight bank (create, recall, retain, reflect, delete: 0.5 to 8.6 seconds a call, none failed in 24 calls) |
+| `smoke/` | `deploy/smoke.sh` through nginx: 45 of 45 checks |
+| `real-through-edge/` | One Gemini run from the Home through nginx to the unit (7 requests, Memory OFF) |
+| `restart-mid-run/` | The unit restarted four seconds after Launch: the page kept asking, showed the interrupted banner, Resume completed the run |
+| `memory-off/`, `memory-on/`, `memory-both/` | One run per Memory choice from the Home: 6 requests (OFF, "Memory OFF, nothing recalled"), 5 requests (ON, "Memory ON, recalled 18, stored 3") and a pair of 7 and 10 requests, whose page said "Memory ON did worse here: 2 checks still failing against 0 without memory" |
+
+A visitor's Memory ON run reads the curated bank without writing to it and stores only in a bank of its own: after those
+runs, which stored six lessons, the curated bank still reported 18 lessons and 28 observations. The pair is one pair of runs
+and the page says so; it is not evidence about memory. The benchmarks are in [BENCHMARK.md](BENCHMARK.md),
+[BENCHMARK_V2.md](BENCHMARK_V2.md) and [BENCHMARK_V3.md](BENCHMARK_V3.md).

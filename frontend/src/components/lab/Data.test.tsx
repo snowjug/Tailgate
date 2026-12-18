@@ -6,8 +6,17 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CENSORING_KEY } from "../../lib/lab/censoring";
 import { reducedMotion, stubApi } from "../../testing/labApi";
-import { V1_ID, entry, partial, verification } from "../../testing/manifests";
+import {
+  V1_ID,
+  analysis,
+  entry,
+  gemini,
+  manifest,
+  partial,
+  verification,
+} from "../../testing/manifests";
 import { Data } from "./Data";
 
 beforeEach(() => reducedMotion(true));
@@ -18,7 +27,9 @@ const open = () => {
   return screen.getByRole("dialog", { name: "Data" });
 };
 const fact = (dialog: HTMLElement, label: string) =>
-  within(dialog).getByText(label).closest("div") as HTMLElement;
+  within(dialog)
+    .getByText(label, { selector: "dt" })
+    .closest("div") as HTMLElement;
 const FILES = 15;
 
 describe("the data drawer", () => {
@@ -41,7 +52,73 @@ describe("the data drawer", () => {
     expect(fact(dialog, "Models")).toHaveTextContent(
       "openai/gpt-oss-120b (primary), openai/gpt-oss-20b (fallback)",
     );
-    expect(within(fact(dialog, "Finished")).getByText("TBD")).toBeVisible();
+    // A benchmark still being measured says so in words, quietly.
+    expect(
+      within(fact(dialog, "Finished")).getByText("Not finished yet"),
+    ).toBeVisible();
+    expect(fact(dialog, "Finished")).toHaveAttribute("data-tone", "muted");
+    expect(dialog).not.toHaveTextContent(/\bTBD\b/);
+  });
+
+  it("says what the manifest does not say as 'Not recorded', and never a placeholder", () => {
+    stubApi({ evidence: { available: true } });
+    render(
+      <Data
+        entry={entry({
+          manifest: manifest({
+            temperature: undefined,
+            max_rounds: undefined,
+            progress: undefined,
+          }),
+        })}
+      />,
+    );
+    const dialog = open();
+    for (const label of [
+      "Temperature",
+      "Rounds",
+      "Request limits",
+      "Waited for refills",
+    ]) {
+      expect(
+        within(fact(dialog, label)).getByText("Not recorded"),
+      ).toBeVisible();
+      expect(fact(dialog, label)).toHaveAttribute("data-tone", "muted");
+    }
+    expect(
+      within(fact(dialog, "Models")).queryByText("Not recorded"),
+    ).toBeNull();
+    expect(dialog).not.toHaveTextContent(/\bTBD\b/);
+  });
+
+  it("describes a Gemini benchmark: its model, its request caps with no token wording, and its levers", () => {
+    stubApi({ evidence: { available: true } });
+    render(<Data entry={gemini()} />);
+    const dialog = open();
+    expect(fact(dialog, "Models")).toHaveTextContent("gemini-3.5-flash-lite");
+    expect(fact(dialog, "Protocol")).toHaveTextContent("v3");
+    expect(fact(dialog, "Seeds")).toHaveTextContent("242, 243, 244, 245, 246");
+    expect(fact(dialog, "Rounds")).toHaveTextContent(
+      "up to 5 rounds, 2 tests each",
+    );
+    expect(fact(dialog, "Levers")).toHaveTextContent(
+      "fresh tests, revision repair, carry failures",
+    );
+    expect(fact(dialog, "Request limits")).toHaveTextContent(
+      "300 requests per day, 20 requests per minute",
+    );
+    expect(fact(dialog, "Request limits")).not.toHaveTextContent(/token|null/i);
+    expect(within(dialog).queryByText("Free tier")).toBeNull();
+    // Every repetition of the Rounds block, with the words for both arms.
+    const table = within(dialog).getByRole("table");
+    const rounds = Array.from(table.querySelectorAll("tbody")).find((tbody) =>
+      tbody.textContent?.startsWith("Rounds"),
+    ) as HTMLElement;
+    expect(
+      within(rounds).getByText("4 of 5 finished, median 4.5"),
+    ).toBeVisible();
+    expect(within(rounds).getByText("4 of 5 finished, median 3")).toBeVisible();
+    expect(dialog).not.toHaveTextContent(/\bTBD\b/);
   });
 
   it("links every raw record to the file the server serves", () => {
@@ -58,7 +135,7 @@ describe("the data drawer", () => {
     );
   });
 
-  it("lists every repetition: Memory OFF, Memory ON and the difference, with TBD where nothing was measured", () => {
+  it("lists every repetition: Memory OFF, Memory ON and the difference, with a dash where a repetition did not finish", () => {
     stubApi({ evidence: { available: true } });
     render(<Data entry={entry()} />);
     const table = within(open()).getByRole("table");
@@ -73,9 +150,59 @@ describe("the data drawer", () => {
       "ON23223" + "2.4",
       "Δ−2−1−1−2−1" + "−1.4",
     ]);
+    // Memory OFF never finished: five dashes, and the mean column says it in words.
     const rounds = within(body("Rounds")).getAllByRole("row");
-    expect(within(rounds[1]).getAllByText("TBD")).toHaveLength(6);
-    expect(within(rounds[2]).getAllByText("TBD")).toHaveLength(3);
+    expect(within(rounds[1]).getAllByText("—")).toHaveLength(5);
+    expect(within(rounds[1]).getAllByText("did not finish")).toHaveLength(5);
+    expect(within(rounds[1]).getByText("0 of 5 finished")).toBeVisible();
+    // Memory ON finished 3 of 5, and its mean column has the median of those alone.
+    expect(within(rounds[2]).getAllByText("—")).toHaveLength(2);
+    expect(
+      within(rounds[2]).getByText("3 of 5 finished, median 3"),
+    ).toBeVisible();
+    // No difference exists for a repetition that did not finish in both arms, nor a mean of them.
+    expect(within(rounds[3]).getAllByText("—")).toHaveLength(6);
+    expect(within(table).queryByText("TBD")).toBeNull();
+  });
+
+  it("says 'no value' to a screen reader for a gap in a metric that is not Rounds required", () => {
+    stubApi({ evidence: { available: true } });
+    const gap = analysis();
+    const [failures] = gap.metrics;
+    failures.off.values[2] = null;
+    failures.off.mean = null;
+    failures.differences[2] = null;
+    failures.mean_difference = null;
+    render(<Data entry={entry({ analysis: gap })} />);
+    const table = within(open()).getByRole("table");
+    const block = Array.from(table.querySelectorAll("tbody")).find((tbody) =>
+      tbody.textContent?.startsWith("Failures"),
+    ) as HTMLElement;
+    // The Memory OFF value, the difference that needs it, and the mean of the differences.
+    expect(within(block).getAllByText("no value")).toHaveLength(3);
+    expect(within(block).queryByText("did not finish")).toBeNull();
+    expect(within(block).getByText("4 of 5 finished, median 4")).toBeVisible();
+  });
+
+  it("explains the dash once, under the heading of the repetitions, when any repetition did not finish", () => {
+    stubApi({ evidence: { available: true } });
+    render(<Data entry={entry()} />);
+    const heading = within(open()).getByRole("heading", {
+      name: "Every repetition",
+    });
+    expect(heading.nextElementSibling).toHaveTextContent(CENSORING_KEY);
+    expect(screen.getAllByText(CENSORING_KEY)).toHaveLength(1);
+  });
+
+  it("leaves the key out when every repetition has a number", () => {
+    stubApi({ evidence: { available: true } });
+    const whole = analysis();
+    whole.metrics = whole.metrics.filter(
+      (row) => row.key !== "rounds_required",
+    );
+    render(<Data entry={entry({ analysis: whole })} />);
+    open();
+    expect(screen.queryByText(CENSORING_KEY)).toBeNull();
   });
 
   it("closes with Escape and gives focus back to the button that opened it", () => {
@@ -131,6 +258,7 @@ describe("the data drawer", () => {
     const dialog = open();
     expect(within(dialog).getByText("make bench")).toBeVisible();
     expect(within(dialog).getByText("make bench-v2")).toBeVisible();
+    expect(within(dialog).getByText("make bench-v3")).toBeVisible();
   });
 
   it("still offers the commands when no benchmark has been published", () => {

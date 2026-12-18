@@ -11,9 +11,11 @@ real (see [results/story/NOTE.md](../results/story/NOTE.md)), and the Lab shows 
 is scripted is labelled on screen: the agents of the live run and of the recorded story carry a `SCRIPTED` badge, and
 the recording carries `RECORDED`.
 
-The interface is one world with five places: a scene behind everything, a rail at the top (the name, the badges of what
-is on screen, the four lamps) and a dock at the bottom. [ARCHITECTURE.md](ARCHITECTURE.md#the-interface) describes how it
-is built; the pictures below are what it looks like.
+The interface is one world with five places: a scene behind everything, a rail at the top (the name, which world you are in,
+the badges of what is on screen, the four lamps) and a dock at the bottom. **LIVE** in the rail means a running server with
+its real model and memory; the same slot on the GitHub Pages build reads **REPLAY** and links to the live site, because
+there it is an offline replay of recorded runs. [ARCHITECTURE.md](ARCHITECTURE.md#the-interface) describes how it is built;
+the pictures below are what it looks like.
 
 ## Decision Studio
 
@@ -22,14 +24,16 @@ is built; the pictures below are what it looks like.
 The Home: a headline, three worlds as gates (E-commerce, Ticket booking, DevOps) and one launch bar. **Mode** is Run,
 Story (two runs: what e-commerce learns, ticket booking recalls) or Recording (a saved run replayed, nothing computed).
 **Agents** is Scripted or Real model; **Real model** names the provider and its model (here Gemini,
-`gemini-3.5-flash-lite`), and it is the default whenever the server has a key. A line under **Launch** says what the
-chosen combination does. The four dots top right are the lamps (backend, memory, model, quota) and say all of it on hover
-or focus.
+`gemini-3.5-flash-lite`), and it is the default whenever the server has a key. **Memory** is Off, On or Both: On recalls
+the lessons the Verifier proved earlier before round 1 and stores new ones, Off runs without memory, and Both plays the
+same decision twice, once each way, and says what the difference was (the option shows what that costs, about 10 to 20
+requests of the real model). A line under **Launch** says what the chosen combination does. The four dots top right are
+the lamps (backend, memory, model, quota) and say all of it on hover or focus.
 
 ![The Customize sheet](screenshots/studio-customize.png)
 
-**Customize** opens the sheet: the decision, what success means and the guardrails, the Memory switch, and, with both
-keys configured, the Gemini | Groq choice and what is left of the app's own request cap.
+**Customize** opens the sheet: the decision, what success means and the guardrails, and, with both keys configured, the
+Gemini | Groq choice and what is left of the app's own request cap. (Memory is not here; it is the control on the Home.)
 
 ## Simulation Arena
 
@@ -49,7 +53,9 @@ A moment later the camera follows the Strategist, who is revising the plan. Neme
 ![The finished run](screenshots/simulation-arena.png)
 
 The same run finished: plan v4 passes 3 of 3 executed checks, the countermeasures the Strategist added are drawn as icons
-on rings around the plan, and the numerals say 3 passing, 3 failures proved, 0 lessons stored.
+on rings around the plan, and the numerals say 3 passing, 3 failures proved, 0 lessons stored. The control line says in
+words what memory did in this run, "Memory OFF, nothing recalled" (a Memory ON run reads, for example, "Memory ON,
+recalled 3, stored 4"), and **What changed** opens the account shown further down.
 
 ![Inspect mode with the failing test opened](screenshots/arena-inspect.png)
 
@@ -69,10 +75,24 @@ Presenter mode (`P`): the rail, the dock and the lamps disappear, the control li
 the story gets the whole screen (the capture is taken a moment after it starts, so the line is still showing). `Esc`
 exits, `1` to `5` switch places and the arrow keys step through the story.
 
+![What changed in the recorded ticket-booking run](screenshots/what-changed.png)
+
+**What changed** (the button in the Arena's control line) is the account of what memory did, every line of it derived from the
+run's own events and memory log, never written by hand. It lists the lessons recalled before round 1 (where each was learned,
+how many runs reused it, and whether the Verifier ran a test of the same failure class in this run; "No test of this failure
+class ran in this run" is said when none did), the lessons the run stored, each with the test whose verified fix it keeps, and
+then what changed round by round. A Memory OFF run says that nothing was recalled. When the Home's Memory is **Both**, the
+same decision runs twice, and the top of the sheet (and the Battle Room) compares the two: a table of final checks passed,
+rounds, model requests and lessons recalled and stored, and one sentence that says what was measured, including "Memory ON
+did worse here: 2 checks still failing against 0 without memory." when that is what happened.
+
 ![The recorded run of a real model](screenshots/real-run.png)
 
-**Recording** with **Real model** chosen in the Studio replays one recorded run of a real model (`openai/gpt-oss-120b` through Groq, 11 requests) with
-real Hindsight memory, labelled both **Recorded** and **Real model**. It is shown as it happened: in the e-commerce chapter
+**Recording** with **Recorded real model** chosen in the Studio (the same option reads **Real model** when the page is live
+and the run is new) replays one recorded run of a real model (`openai/gpt-oss-120b` through Groq, 11 requests) with
+real Hindsight memory, labelled both **Recorded** and **Real model**. The control line says what memory did: "Recorded with
+Memory ON, nothing recalled, stored 2", because the e-commerce chapter started from an empty bank. It is shown as it
+happened: in the e-commerce chapter
 the model selected tests it had already run again and never found the countermeasure for `EC-RESERVATION-EXPIRY`, so plan v4
 passes 1 of 2 executed checks and the Battle Room counts 1 unresolved. Ticket booking then recalled the lessons, attacked the
 matching test in round 1 and passed 2 of 2. The recording also keeps a real 42-second wait for the free tier, which the status
@@ -85,8 +105,10 @@ shows as "Waiting 42 s for the Groq free tier". It is one run, not a benchmark.
 A replay booth: one card per round, each with a still of the round (the plan's shield cracked where a test failed), the
 number that changed (here 90% to 0% of payments timed out, then 2 to 1 customers holding the same stock unit) and the
 tests that ran, failed first and fixed after the arrow. The line above the cards is the whole run: 3 of 3 checks passing,
-3 failures proved, and the provenance badges ("Not a guarantee", "Scripted"). With more rounds than fit, the cards snap
-along a strip.
+3 failures proved, and the badges ("Memory OFF, nothing recalled", "Not a guarantee", "Scripted"). With more rounds than
+fit, the cards snap along a strip. For a run that used memory, the line above the cards says what it recalled and stored, and a
+Memory block under the cards lists the recalled lessons ("Recalled before round 1") and what the run stored. With **Both**,
+tabs switch between the Off run and the On run and their comparison sits above the cards.
 
 ![The sheet behind Details](screenshots/battle-details.png)
 
@@ -101,7 +123,8 @@ hypothetical.
 The lessons of the recorded story as a map you are inside: each lesson was stored only after the Verifier executed the
 failure, and sits with the e-commerce test it came from. A ticket-booking test that verified the same failure class again
 links back to it, and a lesson that was reused more is drawn larger. The numerals in the header are the lessons, the
-observations and the reuses; **Memory activity** below it lists every Hindsight call of the run with its measured
+observations and the reuses; **Memory activity** below it says in words what the run did with memory ("Recorded with
+Memory ON, recalled 3, stored 4") and lists every Hindsight call of the run with its measured
 latency, and a Memory OFF run has none. Live, the Vault reads the real Hindsight bank and shows designed loading, empty,
 unconfigured and unreachable states instead of invented content. How memory is used: [HINDSIGHT.md](HINDSIGHT.md).
 
@@ -117,12 +140,15 @@ that stored it) and where it was reused. The map rises so the selected lesson st
 The verdict is the headline. Under it, seven metrics sit in a row, each a short label with its two bars (Memory OFF in cyan,
 Memory ON in violet; the values are in each tile's tooltip and in the table behind **Data**), and under those, the race:
 the same model and budget with Memory OFF against Memory ON, round by round, drawn from the raw records of the newest
-benchmark that passed server-side validation (here the second, pre-registered one, `gpt-oss-120b` at temperature 0.6 and five
-paired repetitions; the v1 chip switches to the first benchmark and the numbers switch repetition). The verdict states the
-result as measured, and a metric the benchmark could not measure stays `TBD` (amber), never an estimate. While no validated
-run exists the Lab says so, and a benchmark that is still running or incomplete is listed beside the validated one and
-labelled incomplete wherever its numbers appear. Scripted and mock runs never fill it. Analyses:
-[BENCHMARK.md](BENCHMARK.md) for v1 and [BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result) for v2.
+benchmark that passed server-side validation (here the third, pre-registered one: `gemini-3.5-flash-lite` at temperature
+0.6, five paired repetitions and a budget of five rounds; the v2 and v1 chips switch to the two earlier benchmarks, which
+used `gpt-oss-120b`, and the numbers switch repetition). The verdict states the result as measured, here "Memory ON was not
+better on 5 of 7 metrics". A repetition that did not reach all the tests has no number of rounds, so the Rounds tile and the
+data table say how many finished, never an estimate (the v2 chip reads "0 of 5 finished" for Memory OFF and "3 of 5
+finished, median 3" for Memory ON). While no validated run exists the Lab says so, and a benchmark that is still running or
+incomplete is listed beside the validated one and labelled incomplete wherever its numbers appear. Scripted and mock runs
+never fill it. Analyses: [BENCHMARK.md](BENCHMARK.md) for v1, [BENCHMARK_V2.md](BENCHMARK_V2.md#reading-the-v2-result) for
+v2 and [BENCHMARK_V3.md](BENCHMARK_V3.md#reading-the-v3-result) for v3.
 
 ## A live run with a real model
 
@@ -147,10 +173,14 @@ The same Battle Room for a real run that never fixed one check: "1 unresolved" a
 The Vault live, on the demo's persistent bank `tailgate` (**LIVE**, not a recording): 18 verified lessons, 28 observations and
 the Memory activity of the run that was just played, with each Hindsight call timed.
 
+The Phase 6 gate runs (one real Gemini run each with Memory Off, On and Both, through the production stack) kept their
+records, not pictures: they are under `results/real-test/phase6/` and described in [REAL_TEST.md](REAL_TEST.md).
+
 ## Mobile
 
-On phones the dock becomes a bottom tab bar, the lamps stay in the rail, and the Arena's control line wraps to three rows
-above the scene. Nothing scrolls sideways down to 360 px (a test checks it on every screen).
+On phones the dock becomes a bottom tab bar, the wordmark shrinks to its mark and the sandbox tag to "Sandbox" so that
+**LIVE** and the four lamps still fit the rail, and the Arena's control line wraps to rows above the scene (the Memory state
+and **What changed** included). Nothing scrolls sideways down to 360 px (a test checks it on every screen).
 
 ![Mobile Decision Studio](screenshots/mobile-studio.png)
 ![Mobile Simulation Arena, mid-run](screenshots/mobile-arena.png)

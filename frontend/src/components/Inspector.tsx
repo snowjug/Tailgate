@@ -227,8 +227,8 @@ function MemoryDetails({
           <p>
             Scripted agents follow a fixed script and do not read recalled
             lessons. The overlap above is real, but only a measured model
-            benchmark can show memory changing the attacker’s choices (see the
-            Intelligence Lab, which stays TBD until it exists).
+            benchmark can show memory changing the attacker’s choices (the
+            Intelligence Lab shows the benchmarks that were measured).
           </p>
         </Details>
       )}

@@ -21,12 +21,15 @@ import {
 import type { RunView } from "../../lib/runView";
 import { growBars } from "../../motion/vault";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
+import { MemoryState } from "../memory/MemoryState";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 
 interface Props {
   rows: OpRow[];
   state: OpsState;
   view: RunView | null;
+  // Where the run on stage came from: a replay says its memory state was recorded.
+  origin: "recorded" | "live";
   selected: string | null;
   onOpen: (key: string, opener: Element) => void;
   onRecorded: () => void;
@@ -58,6 +61,7 @@ export function OpsStrip({
   rows,
   state,
   view,
+  origin,
   selected,
   onOpen,
   onRecorded,
@@ -89,6 +93,7 @@ export function OpsStrip({
         </span>
         {summary.scripted > 0 && <ProvenanceBadge kind="scripted" />}
         {view && <RunChip view={view} />}
+        {view && <MemoryState view={view} origin={origin} />}
         {empty && (
           <div className="v-mini" role="status">
             <empty.icon

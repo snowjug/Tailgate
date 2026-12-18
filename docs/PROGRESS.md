@@ -10,7 +10,7 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 | M1 Simulators and Verifier | complete |
 | M2 LLM, agents, orchestrator | complete |
 | M3 Hindsight memory | complete, including live Hindsight round-trip |
-| M4 Benchmark | complete: harness, pacing, resume and two real runs (v1, and the pre-registered v2; 5 paired repetitions each, see "Benchmark status") |
+| M4 Benchmark | complete: harness, pacing, resume and three real runs (v1, and the pre-registered v2 and v3; 5 paired repetitions each, see "Benchmark status") |
 | M5 API | complete |
 | M6 Frontend | complete |
 | M7 Polish | complete |
@@ -20,14 +20,14 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
 - **Groq free-tier quota** (measured by the owner from `x-ratelimit-*` headers): about 100 requests per day
   (refilling roughly one every 14.4 minutes) and 8,000 tokens per minute. `qwen/qwen3-32b` does not exist for this
   key (`model_not_found`); the fallback model is `openai/gpt-oss-20b`. The real benchmark therefore needs pacing,
-  resumable progress and economical prompts; see "Benchmark status" below. Two validated real-model runs are now
-  published (v1 and v2); a metric that cannot be measured is described in words, never shown as a number (Phase 6).
+  resumable progress and economical prompts; see "Benchmark status" below. Three validated real-model runs are now
+  published (v1 and v2 on Groq, v3 on Gemini); a metric that cannot be measured is described in words, never shown as a number (Phase 6).
 - **Phase 4: live real-model runs no longer wait for that quota.** Gemini is a second real provider with this app's own
   request caps (`GEMINI_RPM` 20 and `GEMINI_DAILY_CAP` 400); the key's real Google quota is unknown (the API sends no rate-limit
   headers). Phase 5 saw the first real 429s: three on `gemini-3.5-flash-lite` at the 17th to 19th request of a minute (waited
   out by the client as designed, so a `GEMINI_RPM` below 20 may suit this key; the answers' bodies are not kept, so which quota was
   hit is unknown) and three on `gemini-3.1-pro-preview`, which has no free-tier quota on this key (`results/real-test/phase5/probes/`).
-  The first two benchmarks used Groq; the third, on Gemini, is protocol v3, pre-registered in `docs/BENCHMARK_V3.md` (its state is in Phase 6).
+  The first two benchmarks used Groq; the third, on Gemini, is protocol v3, pre-registered in `docs/BENCHMARK_V3.md` (it ran on 2026-12-18; its result is in Phase 6).
 - **Phase 5, for the owner to decide: a per-model quota walls the whole key.** Google's quotas are per model, but a daily-quota 429 blocks
   the shared limiter for every model and process until midnight Pacific (the documented "a daily wall is a pause, never a silent
   fallback"). A model without quota in `GEMINI_MODELS` would therefore pause every run; scoping the block to the model, with or without
@@ -1247,3 +1247,81 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   and 1 the detail report's words for a repetition that did not finish. *Process slips, recorded*: I stopped
   a hung test run of mine with `pkill -f` (a name-based kill; the pattern could match only my own pytest process, but the rule is to kill by PID);
   the hang was my test using the limiter's default 20 requests per minute with a real sleep, fixed by giving it the fake clock.
+- 2026-12-18 21:08 to 21:40 UTC, **Part 5, benchmark v3 ran, and its result is published.** *Run*: before the first registered request I made one
+  real call (1 request) through the benchmark's own Gemini factory in the pinned worktree to check the key, the pinned model, temperature 0.6,
+  JSON mode, 6 attempts and the cap of 300 against the live endpoint, so that a wiring slip could not burn a registered attempt. Then `make
+  bench-v3` in `~/Tailgate-bench-v3`, a git worktree pinned at **`e246787`** (clean tree, its own venv, a mode-600 copy of `.env`, the limiter's
+  state file shared with the live API), started at 21:10:14 UTC and finished at 21:18:48: benchmark `gemini-95b590af0e8a4b5dba9f50e226c28e58`,
+  **5 of 5 pairs, 109 requests (7.3 per run; the registration expected 10 and allowed 20), no attempt discarded, no wait for the limiter** (the
+  24-hour window stood at 290 of its 300 cap), 19 of the 109 requests answered 503 "high demand" (17.4%) and retried by the client within its six
+  attempts. The registered gate validated it (`python -m tailgate.benchmark --evidence <id> --validate`: clean revision, registration hash
+  `badaa6a9…`, the registered request, model, levers and budget, every checksum), and the folder was copied unchanged into `results/` (`diff -r`
+  says byte-identical). *Result, as the generator computed it*: **Memory ON was not better on 5 of 7 metrics** (better 2, equal 3, worse 2, not
+  measurable 0). H1 was **not supported**: ON discovered 2.8 [2, 3] distinct failure modes against 2.8 [2, 4] for OFF (equal, which the
+  registration accepted in advance as not support). H2 held (the transferred class was among ON's first-round attacks in all 5 repetitions) but
+  OFF attacked the same test in round 1 in 4 of 5 repetitions too. ON ran more executions (6.4 against 5.4) exactly because it re-selected
+  tests it had already run (1.4 against 0.4), needed more rounds (every run finished, median 4 against 3: worse by the registered rule) and
+  detected a slightly smaller share (0.466 against 0.526). Both arms ended every run with 5 of 5 checks passing. The reading is in
+  `docs/BENCHMARK_V3.md`; no prompt was iterated, and none will be. README, `docs/BENCHMARK.md` and `docs/BENCHMARK_V3.md` carry the numbers
+  (generated), and the README status sentence now says three benchmarks and that in none of them did Memory ON discover more failure modes.
+  *Found by the static page*: the committed v3 evidence would have been ignored by the Lab (the frontend accepted only `provider: "groq"` as
+  real-model evidence, so it showed v2 as the newest); the Lab change that fixes it (a sub-agent's work in an isolated worktree) merges with the
+  `TBD` removal, and the evidence is committed together with it so that Pages never shows a Lab that disagrees with the data.
+- 2026-12-18 21:40 to 22:50 UTC, **Parts 3 and 4: no placeholder anywhere, and the live product as the front door; the v3 result is committed with
+  them.** *Part 3, the Lab* (a sub-agent worked in an isolated git worktree at `727e5a7` while I did Part 4 in the main tree; its diff was applied
+  with `git apply`, and the two spec files we had both edited were merged with `git merge-file`, with no conflict): the Lab, its Data drawer, its
+  plots and its tooltips no longer have a placeholder. `lib/lab/censoring.ts` says what the report says, in the same words: v1 reads "0 of 5
+  finished" for both arms; v2 reads "0 of 5 finished" against "3 of 5 finished, median 3" (the tile shows the counts, its tooltip and the Data
+  table add the median, and a single repetition that did not finish is a dash with "did not finish" for a screen reader); a p-value that cannot be
+  computed reads "p is undefined: no pair could be compared."; a missing fact reads "Not recorded" or "Not finished yet", muted, not amber (amber
+  stays for "not measured yet"); the tile of a metric that was not compared is dashed and carries an icon rather than a colour. The Lab also had a
+  bug that the v3 evidence would have hit: `isRealEvidence` accepted only `provider: "groq"`, so a Gemini record would have read "Invalid" and v2
+  would have stayed the newest benchmark. It accepts Groq and Gemini now, the picker's fallback id handles any provider prefix, a tooltip that
+  would be clipped at the top flips below its trigger, and at 390 px and narrower the Data drawer stays inside the viewport. The Lab's whole-text
+  cap in `e2e/lab.spec.ts` went from 90 to 105 words because the censored words add 14; what the first 1280 × 720 view shows is measured below.
+  *The gate*: `tests/test_no_tbd.py` (7 tests) scans README, AGENTS.md, `docs/*.md`, `frontend/src`, the two browser-spec folders, `frontend/scripts`,
+  `tailgate`, `tests`, `deploy` and the workflows for the word, and allows it in exactly three kinds of place: the frozen, hash-pinned registered
+  text of the v2 pre-registration (3 occurrences, all above its marker; everything below it, the results, the deviations and the presentation
+  note, has none), the dated `PROGRESS.md` log, and four test files that assert its absence (their occurrence counts are pinned, so an allowance
+  cannot outlive its file). It was shown to fail: with the word planted in the README the test went red naming `README.md:834`, and green again
+  once it was removed. The browser side: `expectNoTbd` runs inside the shared audit of every screen at 1280, 768, 390 and 360 px (live) and at
+  1280, 768 and 390 px (static), and `crawlLab` repeats it for each benchmark the Lab lists with the Data drawer open, and for the state with no
+  benchmark. *Part 4, the front door*: `lib/world.ts` decides LIVE, REPLAY, OFFLINE or CONNECTING from the connection, the health answer and
+  `VITE_LIVE_URL`; `WorldBadge` is the first thing in the rail, a link to the live address (`target="_blank"`, `rel="noopener noreferrer"`) on the
+  replay and a labelled image elsewhere, and its accessible name says what it means ("LIVE. This server runs the agents now. Real model: Gemini ·
+  gemini-3.5-flash-lite. Memory: Hindsight is ready."); the Pages workflow sets `VITE_LIVE_URL` for the build and for its gate steps, and so does
+  `static-check.mjs`. On the replay the Home says "An offline replay of recorded runs. Open the live site to run a real model with memory." and
+  the Agents option reads "Recorded real model" in Recording mode and on the static page (it reads "Real model" only where a live run would be
+  started). On a phone the rail hides the wordmark and shortens "Synthetic sandbox" to "Sandbox" so that LIVE and the four lamps fit (measured at
+  1280, 390 and 360 px; the lamps' names still start "System status: Backend ..."). The Vault says in words what its run did with memory, and the
+  Memory block groups identical lessons ("× N", "· 18 · 6 different"). *Budgets*: the bundle's total went from 950 to 960 kB with the reason in
+  `bundle-budget.mjs` (951.8 kB measured, 4.7 kB more than at the end of Phase 5; the entry is 417.7 kB raw and 131.9 kB gzipped against its own
+  limits of 470 and 135); the word budgets were measured with `scripts/word-count.mjs` against the dev server and its backend and none needed
+  raising: Studio 67 of 100, Arena 38 of 50, Battle Room 144 of 220, Vault 61 of 90, Lab 67 of 80. *Screenshots*: `npm run capture` regenerated
+  all 20 against the dev demo (scripted agents, Memory OFF, the recorded story for the memory screens), including the new `what-changed.png`
+  (the sheet for the recorded ticket-booking run: 3 lessons recalled, 4 stored); `holdRace` now waits for the race's own last round instead of
+  round 3, because v3 has five; `results/demo/` was refreshed by the same run (page errors: none, sideways scroll: none). *Docs*: README, ARCHITECTURE
+  (the provider paragraph no longer says benchmarks are Groq-only, and the levers are per protocol), BUILD_PLAN, SCREENSHOTS, DEMO_SCRIPT (the Lab
+  step reads the v3 verdict, the v2 chip's Rounds tile and "All 15 records match the manifest"), and the `BENCHMARK_V2.md` presentation note names the
+  Lab again. *Two scripts for the final check*: `frontend/scripts/pages-check.mjs` drives the published Pages site in a real browser (the REPLAY
+  badge and its link, the recorded run, the sheet, the Battle Room, the Vault, every Lab chip, "Verify in browser", and that no `/api` request
+  was made) and `live-check.mjs` now also records the LIVE badge, the Lab's verdicts and a no-placeholder audit of every screen it visits; both
+  were tried on this machine first (the replay build on a local preview, the live check on the dev demo with scripted agents and Memory OFF).
+  *Checks*: `make verify`: ruff clean; 583 offline Python tests (9 live deselected); 624 vitest tests in 62 files; build and bundle budget;
+  43 live browser tests (the four a11y widths, the keyboard and focus sweeps, the Lab, the Vault, the presenter, resume and the Home); 7
+  static-page browser tests (three widths of the accessibility audit, every screen with no backend and the evidence verified in the browser,
+  the v1 and v2 Rounds words, the recorded real-model run, and a phone). *What the first full run found*: two Python tests written before the
+  v3 evidence was in `results/` failed (the comparison table has a third column now, and the command-line test copied only the v1 and v2
+  folders); they pin v3's published cells (taken from the generator's output on the committed raw records: 2.8 and 2.8 failure modes, 0.526 and
+  0.466 detection, 5.4 and 6.4 valid tests, 5 and 5 regression tests, 3.2 and 3.6 rounds, 0 and 1 transferred) and copy all three folders.
+  *A flaky test of mine, found in CI*: the CI run of `55e16d5` had failed in `test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay`
+  (`assert 0 == 1`; the job log needs a token, but the public annotation names the test; the Pages run of the same commit failed at its
+  `actions/checkout` step, before any of our code ran; the CI run of the next commit, `727e5a7`, was cancelled by the push after it, and CI and Pages
+  at `a548558` and `e246787` were green). Cause: in public mode the janitor sweeps once, on its own
+  thread, the moment the app starts, so on a slow runner that sweep can land between the test's `save` of the old run and its own `sweep_once()`
+  and prune it first. The test stops the janitor before it saves anything now. Proof that this was the cause (a scratch script, not committed): with
+  the janitor's own pass made to reach its prune 0.2 s after it starts and the test waiting 0.4 s between its save and its sweep, the test's own
+  sweep pruned 0 before the change and 1 after it. The last green `make verify` ran on the tree before this one-test change (every phase green);
+  after it I ran `make lint test` again: 583 passed. The other janitor tests run a whole scripted run first, so the start-up sweep is long over
+  when they set the clock; they were left alone. *Process notes*: `gh` has no token on this VM, so CI and Pages are read from the public Actions
+  API; `git apply --3way` refuses a file that has uncommitted edits in the main tree, which is why `git merge-file` merged those two.

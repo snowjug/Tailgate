@@ -5,9 +5,12 @@ import type {
   Manifest,
   Running,
 } from "../types";
+import { PROVIDER_NAMES } from "./providers";
 
 const NOT_REAL =
   "This record is not validated real-model evidence, so none of its numbers are shown.";
+
+const REAL_PROVIDERS: readonly string[] = Object.keys(PROVIDER_NAMES);
 
 // The server publishes only validated records. Checking again here means a scripted or mock
 // record can never put a number on screen, whatever the server sends.
@@ -18,7 +21,7 @@ export function isRealEvidence(
     manifest !== null &&
     manifest !== undefined &&
     manifest.evidence === "real-model" &&
-    manifest.request?.provider === "groq"
+    REAL_PROVIDERS.includes(manifest.request?.provider)
   );
 }
 
@@ -29,8 +32,9 @@ export const protocolTag = (manifest: Manifest) =>
 export const shortModel = (models: string[]): string | null =>
   models[0]?.split("/").pop() ?? null;
 
-export function modelsText(models: string[]): string {
+export function modelsText(models: string[]): string | null {
   const [primary, ...fallbacks] = models;
+  if (primary === undefined) return null;
   return fallbacks.length
     ? `${primary} (primary), ${fallbacks.join(", ")} (fallback)`
     : primary;

@@ -2,6 +2,7 @@ import { BookOpen, Library } from "lucide-react";
 import { formatDate } from "../../lib/format";
 import { domainLabel } from "../../lib/labels";
 import {
+  groupLessons,
   memoryBlockOf,
   type RecalledLesson,
   type StoredLesson,
@@ -89,6 +90,7 @@ export function MemoryBlock({
   lessonFacts?: (id: string) => LessonFacts | null;
 }) {
   const { state, recalled, stored } = memoryBlockOf(view);
+  const groups = groupLessons(recalled);
   return (
     <section
       className="memory-block glass"
@@ -113,6 +115,12 @@ export function MemoryBlock({
             <h3>
               Recalled before round 1
               {state.recalled !== null && <b> · {state.recalled}</b>}
+              {state.recalled !== null && groups.length < state.recalled && (
+                <span className="memory-different">
+                  {" "}
+                  · {groups.length} different
+                </span>
+              )}
             </h3>
             {state.recalled === null && (
               <p className="memory-none">Not recalled yet.</p>
@@ -124,14 +132,25 @@ export function MemoryBlock({
               </p>
             )}
             <ul className="lessons-list">
-              {recalled.map((lesson) => (
+              {groups.map(({ lesson, ids }) => (
                 <li key={lesson.id}>
                   <p className="lesson-title">
                     <BookOpen size={14} aria-hidden="true" />
                     {lesson.text}
+                    {ids.length > 1 && (
+                      <b
+                        className="lesson-count"
+                        title={`${ids.length} stored observations of this lesson`}
+                      >
+                        {" "}
+                        ×{ids.length}
+                      </b>
+                    )}
                   </p>
                   <p className="lesson-meta">
-                    {facts(lesson, lessonFacts?.(lesson.id) ?? null)}
+                    {ids.length > 1
+                      ? domainLabel(lesson.domain)
+                      : facts(lesson, lessonFacts?.(lesson.id) ?? null)}
                   </p>
                   <Match lesson={lesson} />
                 </li>

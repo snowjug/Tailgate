@@ -519,6 +519,10 @@ describe("this run's memory activity", () => {
     expect(glyphs[slowest].getAttribute("data-op")).toBe("reflect");
     expect(Math.max(...heights)).toBe(TALLEST_BAR);
     expect(screen.getByTestId("ops-strip")).toBeInTheDocument();
+    // The run's memory state is said in words beside it, as on every screen that shows a run.
+    expect(screen.getByTestId("memory-state")).toHaveTextContent(
+      /^Memory ON, recalled \d+, stored \d+$/,
+    );
   });
 
   it("labels a scripted fixture and never draws it as a Hindsight call", async () => {
@@ -559,6 +563,9 @@ describe("this run's memory activity", () => {
     });
     expect(screen.getByText("Memory is off")).toBeInTheDocument();
     expect(screen.queryByTestId("ops-strip")).toBeNull();
+    expect(screen.getByTestId("memory-state")).toHaveTextContent(
+      "Memory OFF, nothing recalled",
+    );
   });
 
   it("says an old record has no log instead of inventing one", async () => {

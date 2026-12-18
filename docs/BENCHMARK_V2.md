@@ -257,8 +257,8 @@ number; that text is unchanged, and so is every raw record under `results/groq-6
 
 The metric concerned is **Rounds required**. A repetition that did not get all five ticketing tests selected and passing
 within the three-round budget has no number of rounds. That is a measured outcome, not a missing value: the run ended and
-what happened is known. The README table, the generated results block above and `BENCHMARK.md` therefore say it in
-words and counts, and take no mean over the repetitions that did not finish:
+what happened is known. The README table, the generated results block above, `BENCHMARK.md` and the Lab (its Rounds tile, its data
+table and its metric key) therefore say it in words and counts, and take no mean over the repetitions that did not finish:
 
 | Arm | The pages say | What it means |
 |---|---|---|

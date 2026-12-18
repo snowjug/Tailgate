@@ -1,11 +1,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CENSORING_KEY } from "../../lib/lab/censoring";
 import { reducedMotion } from "../../testing/labApi";
-import { analysis } from "../../testing/manifests";
+import { analysis, gemini } from "../../testing/manifests";
 import { Plots } from "./Plots";
 
 beforeEach(() => reducedMotion(true));
 afterEach(() => vi.unstubAllGlobals());
+
+const noTbd = () => expect(document.body).not.toHaveTextContent(/\bTBD\b/);
 
 const rows = (container: HTMLElement) =>
   Array.from(container.querySelectorAll<HTMLElement>(".plot-row"));
@@ -83,7 +86,7 @@ describe("paired dot plots", () => {
     expect(signs(row(container, "Repeats"))).toEqual(Array(5).fill("equal"));
   });
 
-  it("puts a missing value in the gutter as a hollow amber dot and never invents a mean or a line", () => {
+  it("puts a missing value in the gutter as a hollow dot and says each arm in words: no mean, no line, no placeholder", () => {
     const { container } = render(<Plots analysis={analysis()} />);
     const rounds = row(container, "Rounds");
     expect(rounds.querySelectorAll(".pt-missing")).toHaveLength(7);
@@ -94,12 +97,44 @@ describe("paired dot plots", () => {
       Array.from(rounds.querySelectorAll(".mean-value")).map(
         (m) => m.textContent,
       ),
-    ).toEqual(["TBD", "TBD"]);
-    expect(within(rounds).getAllByText("TBD")).toHaveLength(3);
+    ).toEqual(["0 of 5 finished", "3 of 5 finished, median 3"]);
     expect(
-      within(rounds).getByRole("img", { name: "Not measurable" }),
-    ).toBeVisible();
+      rounds.querySelectorAll('.mean-value[data-censored="true"]'),
+    ).toHaveLength(2);
+    // The outcome is a neutral icon, named in words.
+    const chip = within(rounds).getByRole("img", { name: "Not compared" });
+    expect(chip).toBeVisible();
+    expect(chip).toHaveAttribute("data-outcome", "unmeasurable");
+    expect(chip.textContent).toBe("");
+    expect(chip.querySelector("svg")).not.toBeNull();
     expect(rounds.querySelector(".axis")).not.toBeNull();
+    noTbd();
+  });
+
+  it("keeps a mean, drawn and counted up to, for an arm in which every repetition finished", () => {
+    const { container } = render(<Plots analysis={analysis()} />);
+    const failures = row(container, "Failures");
+    expect(
+      failures.querySelectorAll('.mean-value[data-censored="true"]'),
+    ).toHaveLength(0);
+    expect(failures.querySelectorAll(".mean")).toHaveLength(2);
+  });
+
+  it("says a Gemini benchmark's arms as how many finished and the median of those, with the dots that have no value drawn apart", () => {
+    const { container } = render(<Plots analysis={gemini().analysis} />);
+    const rounds = row(container, "Rounds");
+    expect(
+      Array.from(rounds.querySelectorAll(".mean-value")).map(
+        (m) => m.textContent,
+      ),
+    ).toEqual(["4 of 5 finished, median 4.5", "4 of 5 finished, median 3"]);
+    expect(rounds.querySelectorAll(".pt-missing")).toHaveLength(2);
+    // Repetitions in which both arms finished are joined; the others cannot be.
+    expect(rounds.querySelectorAll(".pair")).toHaveLength(3);
+    expect(
+      within(rounds).getByRole("img", { name: "Not compared" }),
+    ).toBeVisible();
+    noTbd();
   });
 
   it("explains the sign test in a tooltip and to screen readers, and says it is descriptive", () => {
@@ -118,16 +153,35 @@ describe("paired dot plots", () => {
       expect(bubble).toHaveTextContent(line);
       expect(group).toHaveAccessibleDescription(expect.stringContaining(line));
     }
+    expect(bubble).not.toHaveTextContent("A dash means");
     fireEvent.mouseLeave(group);
     expect(document.querySelector(".tip")).toBeNull();
 
+    // No pair could be compared, so there is no p-value, and that is said in words.
     const flat = screen.getByRole("group", { name: "Repeats" });
     expect(flat).toHaveAccessibleDescription(
       expect.stringContaining("Lower is better."),
     );
     expect(flat).toHaveAccessibleDescription(
-      expect.stringContaining("p = TBD, smallest possible p = TBD."),
+      expect.stringContaining("p is undefined: no pair could be compared."),
     );
+    expect(flat).not.toHaveAccessibleDescription(
+      expect.stringContaining("p ="),
+    );
+  });
+
+  it("puts the metric key in the tooltip of the metric that has repetitions with no number, and only there", () => {
+    render(<Plots analysis={analysis()} />);
+    const rounds = screen.getByRole("group", { name: "Rounds" });
+    expect(rounds).toHaveAccessibleDescription(
+      expect.stringContaining(CENSORING_KEY),
+    );
+    fireEvent.mouseEnter(rounds);
+    expect(document.querySelector(".tip")).toHaveTextContent(CENSORING_KEY);
+    fireEvent.mouseLeave(rounds);
+    expect(
+      screen.getByRole("group", { name: "Failures" }),
+    ).not.toHaveAccessibleDescription(expect.stringContaining("A dash means"));
   });
 
   it("keeps the explanation out of the visible text", () => {
@@ -147,12 +201,24 @@ describe("paired dot plots", () => {
     expect(document.querySelector(".tip")).toBeNull();
   });
 
-  it("shows only TBD, no outcome and no dots, for a benchmark with nothing measured", () => {
+  it("shows no value, no outcome and no dots for a benchmark with nothing measured, and says so once", () => {
     const { container } = render(<Plots analysis={null} />);
     expect(rows(container)).toHaveLength(7);
-    expect(screen.getAllByText("TBD", { exact: true })).toHaveLength(14);
+    expect(screen.getAllByText("Nothing measured yet.")).toHaveLength(1);
+    expect(screen.getByText("Nothing measured yet.")).toBeVisible();
+    expect(container.querySelectorAll(".mean-value")).toHaveLength(0);
     expect(container.querySelectorAll(".lab-outcome")).toHaveLength(0);
     expect(container.querySelectorAll(".pt, .pair, .mean")).toHaveLength(0);
     expect(screen.queryByText("Exploratory")).toBeNull();
+    noTbd();
+    // The rows keep their names for screen readers, and each says it has not been measured.
+    expect(
+      screen.getByRole("group", { name: "Rounds" }),
+    ).toHaveAccessibleDescription("Not measured yet.");
+  });
+
+  it("does not say nothing was measured when something was", () => {
+    render(<Plots analysis={analysis()} />);
+    expect(screen.queryByText("Nothing measured yet.")).toBeNull();
   });
 });

@@ -1,6 +1,13 @@
 import { memo } from "react";
 import type { Analysis, Arm, ExploratoryRow, MetricRow } from "../../types";
-import { formatSigned, formatValue, shortLabel } from "../../lib/lab/metrics";
+import {
+  NO_VALUE,
+  formatArm,
+  formatSigned,
+  formatValue,
+  noValueWord,
+  shortLabel,
+} from "../../lib/lab/metrics";
 import { metricIcon } from "./icons";
 
 interface Block {
@@ -53,8 +60,15 @@ function blocksOf(analysis: Analysis): Block[] {
   ];
 }
 
-function Cell({ text }: { text: string }) {
-  return text === "TBD" ? <b className="tbd">TBD</b> : <>{text}</>;
+// A dash for a repetition that has no number, with the words a screen reader says instead.
+function Cell({ metric, text }: { metric: string; text: string }) {
+  if (text !== NO_VALUE) return <>{text}</>;
+  return (
+    <>
+      <span aria-hidden="true">{NO_VALUE}</span>
+      <span className="sr-only">{noValueWord(metric)}</span>
+    </>
+  );
 }
 
 // Every repetition, side by side: what Memory OFF got, what Memory ON got, and the difference.
@@ -89,11 +103,16 @@ function Table({ analysis }: { analysis: Analysis }) {
             string,
             "off" | "on" | "diff",
             (number | null)[],
-            number | null,
+            string,
           ][] = [
-            ["OFF", "off", block.off.values, block.off.mean],
-            ["ON", "on", block.on.values, block.on.mean],
-            ["Δ", "diff", block.differences, block.mean],
+            ["OFF", "off", block.off.values, formatArm(block.key, block.off)],
+            ["ON", "on", block.on.values, formatArm(block.key, block.on)],
+            [
+              "Δ",
+              "diff",
+              block.differences,
+              formatSigned(block.key, block.mean),
+            ],
           ];
           return (
             <tbody key={block.key}>
@@ -114,11 +133,14 @@ function Table({ analysis }: { analysis: Analysis }) {
                     <th scope="row">{name}</th>
                     {columns.map((index) => (
                       <td key={index}>
-                        <Cell text={show(values[index] ?? null)} />
+                        <Cell
+                          metric={block.key}
+                          text={show(values[index] ?? null)}
+                        />
                       </td>
                     ))}
                     <td className="mean-cell">
-                      <Cell text={show(mean)} />
+                      <Cell metric={block.key} text={mean} />
                     </td>
                   </tr>
                 );

@@ -3,10 +3,12 @@ import { execSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-// Drives a running Tailgate in a real browser from the Home to the end of a run, and writes what it
-// saw: every console error or warning, every CSP violation, every /api response, the document's
-// security headers, the run's id and its final status. Used against the nginx edge in front of the
-// API unit (Part 1 of Phase 6) and against the public site (the final check).
+// Drives a running Tailgate in a real browser from the Home to the end of a run, then through the
+// memory sheet and the Lab, and writes what it saw: which world the rail says (LIVE), every console
+// error or warning, every CSP violation, every /api response, the document's security headers,
+// the run's id and its final status, each benchmark's verdict, and whether the retired placeholder
+// text was on any screen. Used against the nginx edge in front of the API unit (Part 1 of Phase 6)
+// and against the public site (the final check).
 //
 //   node scripts/live-check.mjs --base https://localhost:8443 --insecure --out ../results/...
 //   --agents scripted|real   which Agents option to launch (default scripted)
@@ -139,6 +141,22 @@ const step = async (name, action) => {
 };
 const shot = async (name) =>
   page.screenshot({ path: resolve(out, `${name}.png`), type: "png" });
+// What a person reads on a screen: its text, and the names and titles that are announced. The
+// placeholder the owner retired may be on none of them.
+const placeholder = [];
+const audit = async (screen) => {
+  const text = await page.evaluate(() => {
+    const found = [document.body.innerText];
+    document.querySelectorAll("[title],[aria-label]").forEach((node) => {
+      for (const name of ["title", "aria-label"]) {
+        const value = node.getAttribute(name);
+        if (value) found.push(value);
+      }
+    });
+    return found.join("\n");
+  });
+  if (/\bTBD\b/i.test(text)) placeholder.push(screen);
+};
 
 const response = await page.goto(base);
 const headers = response.headers();
@@ -158,6 +176,14 @@ let failed = "";
 try {
   await step("home", async () => {
     await page.getByTestId("studio").waitFor({ timeout: 30_000 });
+    // Which world this is: the rail says LIVE once the page has met its server.
+    const badge = page.getByRole("img", { name: /^LIVE/ }).first();
+    await badge.waitFor({ timeout: 30_000 });
+    seen.world = {
+      name: await badge.getAttribute("aria-label"),
+      text: (await badge.innerText()).replace(/\s+/g, " ").trim(),
+    };
+    await audit("home");
     await shot("1-home");
   });
   seen.home = {
@@ -261,6 +287,7 @@ try {
       .innerText()
   ).replace(/\s+/g, " ");
   await shot("2-arena-finished");
+  await audit("arena");
   // What the page says changed: the memory state, and the sheet's sentences and numbers.
   await step("what-changed", async () => {
     seen.memoryState = await page
@@ -273,6 +300,7 @@ try {
     await sheet.getByTestId("memory-block").waitFor({ timeout: 30_000 });
     seen.changes = (await sheet.innerText()).replace(/[ \t]+/g, " ");
     await shot("5-what-changed");
+    await audit("what changed");
     if (memory === "both") {
       seen.pair = await sheet.getByTestId("pair-compare").evaluate((node) => ({
         headline: node.querySelector('[role="status"]')?.textContent ?? "",
@@ -283,6 +311,41 @@ try {
     }
     await page.keyboard.press("Escape");
   });
+  // The Lab on this server: the benchmarks it lists and each one's verdict, in words.
+  await step("lab", async () => {
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("button", { name: "Intelligence Lab", exact: true })
+      .click();
+    await page
+      .locator('.lab:not([data-evidence="loading"])')
+      .waitFor({ timeout: 30_000 });
+    seen.lab = {
+      state: await page.locator(".lab").getAttribute("data-evidence"),
+      chips: [],
+      verdicts: {},
+    };
+    const chips = page
+      .getByRole("radiogroup", { name: "Benchmark" })
+      .getByRole("radio");
+    const count = await chips.count();
+    for (let index = 0; index < count; index += 1) {
+      await chips.nth(index).click();
+      await page.waitForTimeout(700);
+      const name = (await chips.nth(index).innerText())
+        .replace(/\s+/g, " ")
+        .trim();
+      seen.lab.chips.push(name);
+      const lab = (await page.locator(".lab").innerText()).replace(/\s+/g, " ");
+      seen.lab.verdicts[name] =
+        lab.match(/Memory ON [^.]*?metrics?/)?.[0] ?? null;
+      await audit(`lab ${name}`);
+    }
+    // Back on the newest benchmark, which is the one the Lab opens on.
+    if (count) await chips.nth(0).click();
+    await page.waitForTimeout(700);
+    await shot("6-lab");
+  });
   if (!/Run complete/.test(seen.final))
     failed = `the run ended as: ${seen.final}`;
 } catch (error) {
@@ -291,8 +354,11 @@ try {
 }
 seen.eventStream = seen.api.some((r) => r.type.includes("text/event-stream"));
 seen.failed = failed;
+seen.placeholder = placeholder;
 seen.clean =
   !failed &&
+  Boolean(seen.world) &&
+  placeholder.length === 0 &&
   seen.console.length === 0 &&
   seen.pageErrors.length === 0 &&
   seen.cspViolations.length === 0 &&
@@ -303,7 +369,7 @@ await writeFile(
 );
 await browser.close();
 console.log(
-  `${seen.clean ? "OK" : "NOT CLEAN"}: ${seen.final ?? failed} | console ${seen.console.length}, page errors ${seen.pageErrors.length}, failed requests ${seen.failedRequests.length}, event stream ${seen.eventStream}`,
+  `${seen.clean ? "OK" : "NOT CLEAN"}: ${seen.final ?? failed} | ${seen.world?.text ?? "no world badge"} | console ${seen.console.length}, page errors ${seen.pageErrors.length}, failed requests ${seen.failedRequests.length}, placeholder on ${placeholder.length} screens, event stream ${seen.eventStream}`,
 );
 for (const line of seen.console)
   console.log(`  console ${line.type}: ${line.text}`);

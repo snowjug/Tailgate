@@ -812,10 +812,14 @@ def test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay(tmp_p
     now = datetime.now(UTC)
     old, recent = old_run((now - timedelta(days=15)).isoformat()), old_run(now.isoformat())
     with app_for(tmp_path, monkeypatch) as client:
+        janitor = client.app.state.janitor
+        # The janitor sweeps once on its own thread as the app starts. Stopped first, that sweep
+        # cannot land between the saves and the sweep below and prune the old run before it.
+        janitor.stop()
         store = client.app.state.store
         store.save(old)
         store.save(recent)
-        pruned = client.app.state.janitor.sweep_once()[1]
+        pruned = janitor.sweep_once()[1]
         assert pruned == 1
         assert client.get(f"/api/runs/{old.id}").status_code == 404
         assert client.get(f"/api/runs/{recent.id}").status_code == 200

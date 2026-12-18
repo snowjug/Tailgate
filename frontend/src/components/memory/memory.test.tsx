@@ -5,6 +5,7 @@ import type { RunSession } from "../../session/useRunSession";
 import { baselineRecord } from "../../testing/records";
 import type { RunRecord } from "../../types";
 import { ChangesSheet } from "./ChangesSheet";
+import { MemoryBlock } from "./MemoryBlock";
 import { MemoryState } from "./MemoryState";
 import { PairCompare } from "./PairCompare";
 import { PairTabs } from "./PairTabs";
@@ -148,6 +149,53 @@ describe("PairTabs", () => {
     expect(second).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(first);
     expect(select).toHaveBeenCalledWith(0);
+  });
+});
+
+describe("MemoryBlock", () => {
+  it("shows a lesson that came back from several observations once, with how many", () => {
+    const base = record();
+    const lesson = (id: string, text: string) => ({
+      id,
+      domain: "ecommerce",
+      failure_class: "capacity-overload",
+      lesson: text,
+      text: "",
+      run_id: "r",
+      test_id: "EC-LOAD-TIMEOUT",
+    });
+    const events = base.events.map((event) =>
+      event.kind === "recalled"
+        ? {
+            ...event,
+            data: {
+              ...event.data,
+              lessons: [
+                lesson("a", "Bound demand before it reaches the database."),
+                lesson("b", "Bound demand before it reaches the database."),
+                lesson("c", "Bound demand before it reaches the database."),
+                lesson("d", "Queue the overflow."),
+              ],
+            },
+          }
+        : event,
+    );
+    render(
+      <MemoryBlock view={viewOf({ ...base, events }, true)} origin="live" />,
+    );
+    expect(
+      screen.getByRole("heading", { name: /Recalled before round 1/ }),
+    ).toHaveTextContent("Recalled before round 1 · 4 · 2 different");
+    expect(
+      screen.getAllByText("Bound demand before it reaches the database."),
+    ).toHaveLength(1);
+    expect(
+      screen.getByTitle("3 stored observations of this lesson"),
+    ).toHaveTextContent("×3");
+    expect(
+      screen.queryByTitle("1 stored observations of this lesson"),
+    ).toBeNull();
+    expect(screen.getByText("Queue the overflow.")).toBeInTheDocument();
   });
 });
 

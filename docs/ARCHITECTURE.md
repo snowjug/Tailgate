@@ -74,7 +74,10 @@ flowchart LR
 | `memory/` | Real Hindsight, no-memory arm, explicitly scripted test fixture |
 | `store.py` | SQLite snapshots; bound-parameter queries; restart interruption |
 | `benchmark.py` | Paired experiments, raw records, metrics, README evidence gate |
-| `api.py` | Local API with bounded workers and persisted resumable SSE |
+| `protocol.py` | The benchmark protocols (v1, v2, v3): every difference between two protocols is declared here, once, with the pinned registration text |
+| `evidence.py`, `report.py`, `censoring.py` | What is published from validated evidence: the analysis and verdict, the README and docs blocks, and the words for a repetition that did not finish |
+| `api.py` | The API with bounded workers and persisted resumable SSE; public mode (`TAILGATE_PUBLIC=1`) makes it safe to expose |
+| `public.py`, `edge.py`, `janitor.py`, `memory/visitors.py` | Public mode: per-visitor limits and refusals with a stable shape, the owner's access code, the one error shape and the hashed request log, the sweep of idle banks and old runs, and the per-visitor disposable memory banks (the curated bank is read-only for a visitor) |
 | `demo.py` | Owns demo child processes; readiness and graceful shutdown |
 | `realtest.py` | The real end-to-end test and its summary tables; spends real requests, so it is not part of `make verify` |
 | `frontend/` | The interface ([below](#the-interface)): one world with five places, typed views, React Flow graphs, bundled recorded replay |
@@ -84,7 +87,8 @@ application, run or provider instance. This MVP runs one API worker. Startup mar
 queued/running work interrupted rather than pretending it can resume an in-flight
 model call; `POST /api/runs/{id}/resume` continues such a run from its saved record: finished rounds are
 kept and the interrupted round is played again. SSE can reconnect or replay independently of the original worker.
-The demo API is not authenticated: use it locally, not as a public service.
+The local demo API is not authenticated: use it locally. A public server runs the same API in public mode behind nginx
+([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Providers
 
@@ -95,20 +99,22 @@ keeps this app's own caps (`GEMINI_RPM`, `GEMINI_DAILY_CAP`) in one JSON state f
 request (model, status, duration; never a body or a key), so the API, a story recording and a second backend spend from one
 budget. The Gemini client merges the two system messages into one (the endpoint passes only one to the model), never sends
 `seed`, times out after 30 s, hands over to the next model after two failed attempts, and ends a run at once with one message
-when the key is rejected. A run never falls back to another provider, and benchmarks stay Groq-only. How it behaved against
-the real endpoint is in [REAL_TEST.md](REAL_TEST.md).
+when the key is rejected. A run never falls back to another provider. The frozen benchmarks v1 and v2 are Groq; the third, v3,
+is Gemini, pinned to `gemini-3.5-flash-lite` and started from `make bench-v3` (the API's own `POST /api/benchmark` refuses a
+Gemini benchmark). How it behaved against the real endpoint is in [REAL_TEST.md](REAL_TEST.md).
 
 ## Live profile
 
 A real model on the API often tested the same two tests again and again, answered a failure with an unchanged plan, or lost
 sight of a failure the Nemesis had stopped attacking ([REAL_TEST.md](REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find)
 has the records). `Decision.live` lists the levers a run uses and is stored in its `request`; the empty list is the standard
-orchestration that every benchmark runs, and the Groq wire digests, the protocol pin and both evidence folders still pass for it.
+orchestration that benchmarks v1 and v2 run (protocol v3 declares all three levers and gives them to both arms), and the Groq wire
+digests, the protocol pin and the v1 and v2 evidence folders still pass for it.
 `fresh_tests` appends the v2 Nemesis sentence to the Nemesis instructions, `revision_repair` makes `strategist.revise` ask a second
 time when a revision adds no countermeasure (the failing evidence and the countermeasures not yet in the plan, never which one
 fixes which), and `carry_failures` adds the failures the previous round's regression still fails to what the Strategist sees.
-`POST /api/runs` gives a Gemini run all three when it does not say, and `validate_pair` refuses any run with a lever as benchmark
-evidence. `python -m tailgate.realtest live | adopt | probe | quota-probe | live-report` measure it from committed records.
+`POST /api/runs` gives a Gemini run all three when it does not say, and `validate_pair` accepts a benchmark run only with the
+levers its protocol declares (none for v1 and v2, all three for v3). `python -m tailgate.realtest live | adopt | probe | quota-probe | live-report` measure it from committed records.
 
 ## DevOps domain
 
@@ -190,7 +196,9 @@ the Hindsight calls of the viewed run from its persisted `memory_op` events.
 The same frontend builds as a static page (`VITE_STATIC=1`), which GitHub Pages serves
 under `/Tailgate/`: it replays the recording and reads the benchmark evidence that
 `python -m tailgate.evidence --export-static` wrote next to it, and it makes no `/api`
-request. Live-only controls are disabled with one short reason. `make static-check`
+request. Live-only controls are disabled with one short reason. Its rail says **REPLAY** (the live build says **LIVE**,
+`lib/world.ts`) and links to the live product at `VITE_LIVE_URL`, which the Pages workflow sets, and its Agents option reads
+"Recorded real model". `make static-check`
 builds that page and drives it in a real browser (`frontend/e2e-static/`: zero `/api`
 requests, zero console errors, every screen, the Lab verdict, and Verify in browser
 re-hashing every raw record). CI runs it, and the Pages workflow runs it on the folder
@@ -205,23 +213,32 @@ and `results/demo/`. Screenshots are actual browser captures under
 One world with five places, not five pages. `Backdrop` is a single scene behind everything (a sky, a perspective floor and one
 faint landmark per place); changing place pans it, and the place itself changes through the browser's View Transition where it
 exists (`lib/transition.ts`) and by an instant swap elsewhere or under `prefers-reduced-motion`. The chrome is small and
-persistent: a rail (name, the provenance badges of what is on screen, the lamps) and a dock of five places, which becomes the
+persistent: a rail (name, **LIVE** or **REPLAY** for the world the page is in, the provenance badges of what is on screen, the
+lamps) and a dock of five places, which becomes the
 bottom tab bar on a phone. The lamps are one group of four dots (backend, memory, model, quota) whose popover says all of it
 and carries the retry. `Ctrl` or `Cmd` + `K` opens a command palette (native `<dialog>`: focus trap, `Esc`, focus returns): go
 to a place, play the recorded story, play the recorded real-model run, start a real run, presenter mode. A command that cannot
 run stays listed with its reason.
 
-- **Decision Studio** is the Home: a headline, three world portals and one launch bar. *Mode* (Run, Story, Recording) and
-  *Agents* (Scripted, Real model) are two radio groups; the recording and every live-only control say why when they are
-  unavailable. With a backend and a real-model key the default is a real run; the recording is the other choice and is always
-  labelled. The decision, success and guardrail text, the provider and Memory live in a **Customize** sheet.
+- **Decision Studio** is the Home: a headline, three world portals and one launch bar. *Mode* (Run, Story, Recording),
+  *Agents* (Scripted, Real model) and **Memory** (Off, On, Both) are three radio groups with one line under the last that
+  changes with the choice; the recording and every live-only control say why when they are
+  unavailable. With a backend and a real-model key the default is a real run with Memory ON (the product's point); the
+  recording is the other choice and is always labelled. **Both** starts the same decision twice, Memory OFF and Memory ON
+  (`POST /api/pairs`, one `pair_id` on both records), and shows its cost before it starts. The decision, success and guardrail
+  text and the provider live in a **Customize** sheet.
 - **Simulation Arena** is full bleed. The scene is drawn from the run's events; a glass control line carries a film strip with
   one frame for the opening, one for each round (rose where a test failed, emerald where every test passed, with the re-run after
   the fix) and one for the memory writes (`lib/frames.ts`), and the strip is also the scrubber. The camera follows the actor of
   the event just revealed (`lib/camera.ts`: pure functions of the beat, so scrubbing moves it exactly, and clamped so the scaled
   stage always covers its frame), and when the Verifier proves a failure it holds and moves in on the broken shield while the
   measured number counts up (`KillCam`; the number is the executed test's evidence, and without one there is no number).
-  **Inspect** is the detailed graph and inspector.
+  **Inspect** is the detailed graph and inspector. The control line says the memory state in words ("Memory ON, recalled 3,
+  stored 4") and opens **What changed**: one sentence per round (what was attacked, what the Verifier proved, the
+  countermeasures added or removed, the numbers before and after), the Memory block (what was recalled, which lessons match the
+  plan, what was stored and why nothing was) and, for a pair, a comparison computed from numbers only. All of it is built from
+  the run's structured events and the Verifier's results (`lib/changes.ts`, `lib/memoryState.ts`, `lib/pair.ts`), never from
+  model prose, and a lesson "matches" a plan, it is never said to have caused it.
 - **Battle Room** is a replay booth: one snapping card per round with a still of the round, its before and after numerals
   (`lib/headline.ts`) and its tests; **Details** opens the full transcript of that round in a sheet.
 - **Memory Vault** is the constellation as a map you are inside: three depths of parallax, node size by how often a lesson was
@@ -247,5 +264,5 @@ review tools: `ui-audit` (every state at four viewports), `motion-review` (a vid
 Only the supported domain catalog is executable. There is no arbitrary code
 execution from model output, production load generation, claimed business ROI,
 or unbounded agent workflow. More domains require new state models and invariant
-tests, not just prompt text. A deployment beyond a local demo needs authentication,
-multi-user isolation, operational job queues and deployment-specific hardening.
+tests, not just prompt text. Public mode gives a deployment per-visitor limits, memory isolation and an optional
+owner code, but a single worker, no accounts and no operational job queue: a service for many users would need those.

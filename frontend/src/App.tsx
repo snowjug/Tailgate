@@ -16,6 +16,7 @@ import { Dock } from "./components/shell/Dock";
 import { Lamps } from "./components/shell/Lamps";
 import { Palette, type Command } from "./components/shell/Palette";
 import { Rail } from "./components/shell/Rail";
+import { WorldBadge } from "./components/shell/WorldBadge";
 import { Backdrop } from "./components/shell/Backdrop";
 import { StatusBar } from "./components/StatusBar";
 import { Studio } from "./components/studio/Studio";
@@ -238,6 +239,7 @@ export default function App() {
         onHome={() => navigate("studio")}
         onPalette={() => setPalette(true)}
       >
+        <WorldBadge connection={connection} health={health} />
         {view ? (
           screen !== "arena" &&
           provenancesOf(session.origin ?? "live", view.source).map((kind) => (
@@ -250,7 +252,13 @@ export default function App() {
         ) : (
           <span className="sandbox-tag">
             <ShieldCheck size={14} aria-hidden="true" />
-            Synthetic sandbox
+            <span className="sr-only">Synthetic sandbox</span>
+            <span className="sandbox-full" aria-hidden="true">
+              Synthetic sandbox
+            </span>
+            <span className="sandbox-short" aria-hidden="true">
+              Sandbox
+            </span>
           </span>
         )}
         <Lamps connection={connection} health={health} onRetry={checkHealth} />

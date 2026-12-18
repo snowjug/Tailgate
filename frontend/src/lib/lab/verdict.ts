@@ -1,7 +1,8 @@
-import type { MetricRow, Outcome } from "../../types";
-import { formatValue, OUTCOME_WORD, shortLabel } from "./metrics";
+import type { Arm, MetricRow, Outcome } from "../../types";
+import { finishedCount } from "./censoring";
+import { formatArm, OUTCOME_WORD, shortLabel } from "./metrics";
 
-export type Tone = "emerald" | "slate" | "rose" | "amber";
+export type Tone = "emerald" | "slate" | "rose" | "muted";
 
 export interface Segment {
   key: string;
@@ -11,7 +12,8 @@ export interface Segment {
   word: string;
   title: string;
   // Each arm's mean as the server computed it, and its share of the larger mean for the paired
-  // bars; a mean that was not measured is the literal TBD and has no bar.
+  // bars. An arm with a repetition that did not finish has no mean and so no bar: it is said as
+  // how many repetitions finished.
   off: ArmBar;
   on: ArmBar;
 }
@@ -19,22 +21,25 @@ export interface Segment {
 export interface ArmBar {
   text: string;
   share: number | null;
+  // "3 of 5 finished": what a tile without bars shows.
+  finished: string;
 }
 
 const TONE: Record<Outcome, Tone> = {
   better: "emerald",
   equal: "slate",
   worse: "rose",
-  unmeasurable: "amber",
+  unmeasurable: "muted",
 };
 
 function barsOf(row: MetricRow): { off: ArmBar; on: ArmBar } {
   const top = Math.max(row.off.mean ?? 0, row.on.mean ?? 0);
-  const bar = (mean: number | null): ArmBar => ({
-    text: formatValue(row.key, mean),
-    share: mean === null ? null : top > 0 ? mean / top : 0,
+  const bar = (arm: Arm): ArmBar => ({
+    text: formatArm(row.key, arm),
+    share: arm.mean === null ? null : top > 0 ? arm.mean / top : 0,
+    finished: finishedCount(arm.values),
   });
-  return { off: bar(row.off.mean), on: bar(row.on.mean) };
+  return { off: bar(row.off), on: bar(row.on) };
 }
 
 // One pill per registered metric, coloured by the outcome the server computed.
@@ -47,7 +52,7 @@ export function verdictSegments(metrics: MetricRow[]): Segment[] {
     word: OUTCOME_WORD[row.outcome],
     title: `${row.label}: ${
       row.outcome === "unmeasurable"
-        ? "not measurable"
+        ? "not compared"
         : `Memory ON was ${row.outcome}`
     }`,
     ...barsOf(row),

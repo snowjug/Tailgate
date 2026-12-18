@@ -8,6 +8,7 @@ import {
   invalid,
   partial,
   racing,
+  trio,
   unavailable,
   verification,
 } from "../../testing/manifests";
@@ -23,7 +24,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const tbd = () => screen.queryAllByText("TBD", { exact: true });
+// The placeholder the owner retired: it must not be in the page, hidden text and tooltips included.
+const noTbd = () => expect(document.body).not.toHaveTextContent(/\bTBD\b/);
 const chip = (name: RegExp) => screen.getByRole("radio", { name });
 const headline = analysis().verdict.headline;
 
@@ -41,12 +43,36 @@ describe("the benchmark picker and the verdict", () => {
     expect(pills[3]).toHaveAccessibleName(
       "Valid executable tests: Memory ON was better",
     );
-    expect(pills[5]).toHaveAccessibleName("Rounds required: not measurable");
-    expect(pills[5]).toHaveTextContent("TBD");
+    // A metric that was not compared says how many repetitions finished in each arm, no bars.
+    expect(pills[5]).toHaveAccessibleName("Rounds required: not compared");
+    expect(
+      pills.map((pill) =>
+        pill.querySelector(".seg")?.getAttribute("data-tone"),
+      ),
+    ).toEqual([
+      "rose",
+      "rose",
+      "slate",
+      "emerald",
+      "slate",
+      "muted",
+      "emerald",
+    ]);
+    expect(within(pills[5]).getByText("0 of 5 finished")).toBeVisible();
+    expect(within(pills[5]).getByText("3 of 5 finished")).toBeVisible();
+    expect(pills[5].querySelectorAll(".seg-bar")).toHaveLength(0);
+    expect(pills[0].querySelectorAll(".seg-bar")).toHaveLength(2);
+    // Hovering the tile says both arms in full, the median included.
+    fireEvent.mouseEnter(pills[5]);
+    expect(document.querySelector(".tip")).toHaveTextContent(
+      "Rounds required: not compared. Memory OFF 0 of 5 finished, ON 3 of 5 finished, median 3.",
+    );
+    fireEvent.mouseLeave(pills[5]);
     expect(screen.queryByText(/Incomplete/i)).toBeNull();
     expect(screen.getByRole("img", { name: /^5 pairs/ })).toHaveTextContent(
       "5",
     );
+    noTbd();
   });
 
   it("opens on the newest finished benchmark and lists the newest one first", async () => {
@@ -59,6 +85,93 @@ describe("the benchmark picker and the verdict", () => {
     expect(chips[1]).toHaveTextContent("v1");
     expect(chip(/^v1/)).toHaveAttribute("aria-checked", "true");
     expect(chip(/^v2/)).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("lists a Gemini benchmark with the other two, newest first, and opens on it", async () => {
+    stubApi({ evidence: trio() });
+    render(<LabScreen />);
+    await screen.findByText(headline);
+    const group = screen.getByRole("radiogroup", { name: "Benchmark" });
+    const chips = within(group).getAllByRole("radio");
+    expect(chips.map((node) => node.textContent)).toEqual([
+      "v3gemini-3.5-flash-lite",
+      "v2gpt-oss-120b",
+      "v1gpt-oss-120b",
+    ]);
+    expect(chips.map((node) => node.getAttribute("aria-checked"))).toEqual([
+      "true",
+      "false",
+      "false",
+    ]);
+    // The newest is the one on screen: both of its arms finished some repetitions.
+    const verdict = screen.getByRole("region", { name: "Verdict" });
+    expect(
+      within(verdict).getByRole("img", { name: "v3, pre-registered" }),
+    ).toBeVisible();
+    const rounds = within(verdict).getByRole("img", {
+      name: "Rounds required: not compared",
+    });
+    expect(within(rounds).getAllByText("4 of 5 finished")).toHaveLength(2);
+
+    fireEvent.click(chip(/^v1/));
+    expect(
+      within(
+        screen.getByRole("img", { name: "Rounds required: not compared" }),
+      ).getByText("0 of 5 finished"),
+    ).toBeVisible();
+  });
+
+  it("keeps a finished benchmark on screen while a newer Gemini one is still being measured", async () => {
+    const [first, second, third] = trio().benchmarks!;
+    stubApi({
+      evidence: {
+        ...trio(),
+        benchmarks: [first, second, { ...third, state: "partial" }],
+      },
+    });
+    render(<LabScreen />);
+    await screen.findByText(headline);
+    expect(chip(/^v3/)).toHaveAttribute("aria-checked", "false");
+    expect(chip(/^v3/)).toHaveAccessibleName(/Incomplete, 5 of 5 pairs/);
+    expect(chip(/^v2/)).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("says what a Gemini benchmark's repetitions did in words, where both arms finished some and neither has a mean", async () => {
+    stubApi({ evidence: trio() });
+    render(<LabScreen />);
+    await screen.findByText(headline);
+    const rounds = screen.getByRole("group", { name: "Rounds" });
+    const means = Array.from(rounds.querySelectorAll(".mean-value")).map(
+      (node) => node.textContent,
+    );
+    expect(means).toEqual([
+      "4 of 5 finished, median 4.5",
+      "4 of 5 finished, median 3",
+    ]);
+    expect(
+      within(rounds).getByRole("img", { name: "Not compared" }),
+    ).toBeVisible();
+    // The dots of the repetitions that did not finish are drawn; no mean tick and no line.
+    expect(rounds.querySelectorAll(".pt-missing")).toHaveLength(2);
+    expect(rounds.querySelectorAll(".mean")).toHaveLength(0);
+    noTbd();
+  });
+
+  it("names the repetitions of an invalid Gemini record by their id, not by the provider", async () => {
+    stubApi({
+      evidence: {
+        ...trio(),
+        benchmarks: [
+          ...trio().benchmarks!,
+          invalid(undefined, "gemini-00000000000000000000000000000bad"),
+        ],
+      },
+    });
+    render(<LabScreen />);
+    await screen.findByText(headline);
+    const bad = chip(/Invalid/);
+    expect(bad).toHaveTextContent("00000000");
+    expect(bad).not.toHaveTextContent("gemini");
   });
 
   it("labels a benchmark that is still being measured as incomplete next to its verdict and its chip", async () => {
@@ -108,7 +221,8 @@ describe("the benchmark picker and the verdict", () => {
       "SHA-256 mismatch for 1-on-ticketing.json",
     );
     expect(screen.queryByText(headline)).toBeNull();
-    expect(tbd()).toHaveLength(14);
+    expect(screen.getByText("Nothing measured yet.")).toBeVisible();
+    noTbd();
     expect(screen.queryByRole("group", { name: "Repetition" })).toBeNull();
   });
 
@@ -131,7 +245,8 @@ describe("the benchmark picker and the verdict", () => {
     render(<LabScreen />);
     expect(await screen.findByRole("radio", { name: /Invalid/ })).toBeVisible();
     expect(screen.queryByText(headline)).toBeNull();
-    expect(tbd()).toHaveLength(14);
+    expect(screen.getByText("Nothing measured yet.")).toBeVisible();
+    noTbd();
   });
 });
 
@@ -152,12 +267,13 @@ describe("states", () => {
     expect(
       container.querySelector('.lab[data-evidence="loading"]'),
     ).toHaveAttribute("aria-busy", "true");
-    expect(tbd()).toHaveLength(0);
+    expect(screen.queryByText("Nothing measured yet.")).toBeNull();
+    noTbd();
     await act(async () => release());
     expect(await screen.findByText(headline)).toBeVisible();
   });
 
-  it("explains an unreachable backend, keeps every number TBD, and retries when asked", async () => {
+  it("explains an unreachable backend, shows no number at all, and retries when asked", async () => {
     const api = { evidence: available(), offline: true };
     const { fetchMock } = stubApi(api);
     const { container } = render(<LabScreen />);
@@ -166,7 +282,11 @@ describe("states", () => {
       "data-evidence",
       "error",
     );
-    expect(tbd()).toHaveLength(14);
+    expect(screen.getByText("Nothing measured yet.")).toBeVisible();
+    expect(
+      container.querySelectorAll(".mean-value, .lab-outcome"),
+    ).toHaveLength(0);
+    noTbd();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     const calls = fetchMock.mock.calls.length;
 
@@ -175,9 +295,10 @@ describe("states", () => {
     expect(await screen.findByText(headline)).toBeVisible();
     expect(fetchMock.mock.calls.length).toBeGreaterThan(calls);
     expect(screen.queryByText("Can’t reach the backend")).toBeNull();
+    expect(screen.queryByText("Nothing measured yet.")).toBeNull();
   });
 
-  it("says nothing was measured, with the server's reason and TBD everywhere, when there are no benchmarks", async () => {
+  it("says nothing was measured, with the server's reason, when there are no benchmarks", async () => {
     stubApi({ evidence: unavailable() });
     const { container } = render(<LabScreen />);
     expect(await screen.findByText(/No benchmark yet/)).toHaveTextContent(
@@ -187,7 +308,11 @@ describe("states", () => {
       "data-evidence",
       "unavailable",
     );
-    expect(tbd()).toHaveLength(14);
+    expect(screen.getAllByText("Nothing measured yet.")).toHaveLength(1);
+    expect(
+      container.querySelectorAll(".mean-value, .lab-outcome"),
+    ).toHaveLength(0);
+    noTbd();
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 

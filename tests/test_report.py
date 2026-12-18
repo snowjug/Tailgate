@@ -1,4 +1,4 @@
-"""The benchmark report: v1 and v2 side by side, written only from validated evidence."""
+"""The benchmark report: v1, v2 and v3 side by side, written only from validated evidence."""
 
 import shutil
 from pathlib import Path
@@ -26,6 +26,7 @@ from tailgate.report import (
 ROOT = Path(__file__).resolve().parents[1]
 V1_ID = "groq-ffcfecf0cc12480eb84dc225eb0179c9"
 V2_ID = "groq-675a440fb8114180843473ca8ffc316b"
+V3_ID = "gemini-95b590af0e8a4b5dba9f50e226c28e58"
 V2 = PROTOCOLS["v2"]
 CLEAN = {"git_revision": "a" * 40, "git_clean": True, "dirty_paths": []}
 
@@ -41,6 +42,17 @@ V1_CELLS = {
     "Cross-domain lesson transfer": ("0 [0, 0]", "1 [1, 1]"),
 }
 V2_ROUNDS = ["0 of 5 finished", "3 of 5 finished, median 3"]
+# What the third benchmark (Gemini, five rounds) published, from its committed raw records. Every
+# repetition finished within five rounds, so Rounds required is a mean like the other metrics.
+V3_CELLS = {
+    "Known failure modes discovered": ("2.8 [2, 4]", "2.8 [2, 3]"),
+    "Failure detection rate": ("0.526 [0.4, 0.8]", "0.466 [0.4, 0.571]"),
+    "Repeated failed approaches": ("0 [0, 0]", "0 [0, 0]"),
+    "Valid executable tests": ("5.4 [5, 7]", "6.4 [5, 7]"),
+    "Regression tests passed": ("5 [5, 5]", "5 [5, 5]"),
+    "Rounds required": ("3.2 [3, 4]", "3.6 [3, 4]"),
+    "Cross-domain lesson transfer": ("0 [0, 0]", "1 [1, 1]"),
+}
 
 
 def flat(block: str) -> str:
@@ -87,10 +99,13 @@ def test_the_committed_benchmarks_are_measured_and_a_censored_cell_says_how_many
     assert list(rows) == list(METRIC_LABELS.values())
     for label, (off, on) in V1_CELLS.items():
         assert rows[label][:2] == [off, on], label
-    assert "| State | complete, validated | complete, validated |" in block
-    assert "| Temperature | 0 | 0.6 |" in block
+    assert "| State | complete, validated | complete, validated | complete, validated |" in block
+    assert "| Temperature | 0 | 0.6 | 0.6 |" in block
     assert f"[`results/{V2_ID}/`](results/{V2_ID}/)" in block
-    assert rows["Rounds required"][2:] == V2_ROUNDS
+    assert f"[`results/{V3_ID}/`](results/{V3_ID}/)" in block
+    assert rows["Rounds required"][2:4] == V2_ROUNDS
+    for label, (off, on) in V3_CELLS.items():
+        assert rows[label][4:6] == [off, on], label
     for label, cells in rows.items():
         if label != "Rounds required":
             assert not any("finished" in c or DASH in c for c in cells), label
@@ -188,6 +203,7 @@ def test_the_command_line_rewrites_only_the_markers_and_a_second_run_changes_not
         shutil.copy(ROOT / name, tmp_path / name)
     shutil.copytree(ROOT / "results" / V1_ID, tmp_path / "results" / V1_ID)
     shutil.copytree(ROOT / "results" / V2_ID, tmp_path / "results" / V2_ID)
+    shutil.copytree(ROOT / "results" / V3_ID, tmp_path / "results" / V3_ID)
     readme = tmp_path / "README.md"
     original = readme.read_text(encoding="utf-8")
     readme.write_text(

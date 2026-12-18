@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -39,6 +40,7 @@ export function Tip({
   className?: string;
 }) {
   const host = useRef<HTMLSpanElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const hide = useCallback(() => setPlace(null), []);
 
@@ -57,6 +59,18 @@ export function Tip({
       below,
     });
   }, []);
+
+  // A long bubble may not fit above its trigger: once it is measured, it goes below when there is
+  // more room there.
+  useLayoutEffect(() => {
+    const rect = host.current?.getBoundingClientRect();
+    const height = bubble.current?.offsetHeight;
+    if (!place || place.below || !rect || !height) return;
+    const above = rect.top - 8 - MARGIN;
+    const under = window.innerHeight - rect.bottom - 8 - MARGIN;
+    if (height > above && under > above)
+      setPlace({ ...place, y: rect.bottom + 8, below: true });
+  }, [place]);
 
   useEffect(() => {
     if (!place) return;
@@ -92,6 +106,7 @@ export function Tip({
       {place &&
         createPortal(
           <span
+            ref={bubble}
             className="tip"
             data-below={place.below}
             style={{ left: place.x, top: place.y }}

@@ -13,7 +13,8 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 <br>
 
-<a href="https://snowjug.github.io/Tailgate/"><img alt="Open the live demo" src="https://img.shields.io/badge/LIVE_DEMO-OPEN_THE_APP-10B981?style=for-the-badge&labelColor=0A1019"></a>
+<a href="https://tailgate-live.centralindia.cloudapp.azure.com/"><img alt="Open the live site" src="https://img.shields.io/badge/LIVE_SITE-OPEN_THE_APP-10B981?style=for-the-badge&labelColor=0A1019"></a>
+<a href="https://snowjug.github.io/Tailgate/"><img alt="Open the offline replay" src="https://img.shields.io/badge/OFFLINE_REPLAY-NO_BACKEND-8B5CF6?style=for-the-badge&labelColor=0A1019"></a>
 <img alt="Status: hackathon MVP" src="https://img.shields.io/badge/STATUS-HACKATHON_MVP-F59E0B?style=for-the-badge&labelColor=0A1019">
 <img alt="Memory: Hindsight" src="https://img.shields.io/badge/MEMORY-HINDSIGHT-8B5CF6?style=for-the-badge&labelColor=0A1019">
 <img alt="Adversary: Nemesis" src="https://img.shields.io/badge/ADVERSARY-NEMESIS-F43F5E?style=for-the-badge&labelColor=0A1019">
@@ -70,7 +71,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | **Lessons** | Stay inside one conversation | Transfer across sessions and business domains |
 
 > [!NOTE]
-> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Two real Memory ON vs OFF benchmarks (5 paired repetitions each, one model) are published exactly as measured, the second pre-registered before it ran: **in neither did Memory ON discover more failure modes than Memory OFF.** It carried the verified lesson into the new domain in all five repetitions of the first and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`; where a run produced no number the page says so in words (for example "0 of 5 finished" for the rounds a repetition needed when none got through all the tests).
+> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Three real Memory ON vs OFF benchmarks (5 paired repetitions each) are published exactly as measured, the second and third pre-registered before they ran: **in none of them did Memory ON discover more failure modes than Memory OFF** (the third, on Gemini, found 2.8 against 2.8). It carried the verified lesson into the new domain in all five repetitions of the first and of the third and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`; where a run produced no number the page says so in words (for example "0 of 5 finished" for the rounds a repetition needed when none got through all the tests).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -295,6 +296,17 @@ flowchart TD
 | 🪄 | **One LLM, many roles** | A single hosted LLM plays the AI roles through role-specific instructions. No model training, no custom AI infrastructure. |
 | 📏 | **Measure, don't claim** | Memory ON and OFF run under identical conditions, and every number comes from actual execution. |
 
+### Where it runs
+
+| | 🟢 Live site | 🟣 Offline replay | 💻 Your machine |
+|---|---|---|---|
+| **Badge** | LIVE | REPLAY | LIVE |
+| **Served by** | nginx in front of a systemd unit in public mode ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), `deploy/`) | GitHub Pages, built by CI from the same source | `make demo` |
+| **Agents** | a real Gemini model, or labelled scripted agents | recorded runs only, nothing is computed | whichever keys you configure |
+| **Memory** | Hindsight: the curated bank read-only plus a bank of your own | the recorded story | your own bank |
+| **Limits** | per visitor, with a sentence for every refusal | none needed | none |
+| **Benchmarks** | published, read-only | published, verified in the browser | run by `make bench-v3` and the others |
+
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="evolution-loop"></a>
@@ -477,15 +489,15 @@ flowchart LR
 Both configurations get **the same LLM, the same input scenario, the same agent instructions, the same initial evidence, the same test budget and the same maximum number of rounds**. The only experimental difference is access to persistent historical experience.
 
 <!-- benchmark-compare:start -->
-| Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
-|---|:---:|:---:|:---:|:---:|
-| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] |
-| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] |
-| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
-| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
-| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
-| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 |
-| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
+| Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON | v3 · 🔕 OFF | v3 · 🔔 ON |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] | 2.8 [2, 4] | 2.8 [2, 3] |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] | 0.526 [0.4, 0.8] | 0.466 [0.4, 0.571] |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] | 5.4 [5, 7] | 6.4 [5, 7] |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] | 5 [5, 5] | 5 [5, 5] |
+| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 | 3.2 [3, 4] | 3.6 [3, 4] |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] | 0 [0, 0] | 1 [1, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
@@ -503,23 +515,23 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 | | `v1` | `v2` | `v3` |
 |---|---|---|---|
 | Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](docs/BENCHMARK_V2.md) | [`v3`, pre-registered](docs/BENCHMARK_V3.md) |
-| State | complete, validated | complete, validated | pre-registered, not run yet |
-| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | not run yet |
-| Temperature | 0 | 0.6 | 0.6 (registered) |
-| Paired repetitions | 5 of 5 | 5 of 5 | none of 5 yet |
-| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | not run yet |
-| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | not run yet |
-| Model requests | 112 | 94 | not run yet |
-| Waited for quota | 5 min | 405 min | not run yet |
-| Run on | 2026-12-16 | 2026-12-17 | not run yet |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](results/groq-675a440fb8114180843473ca8ffc316b/) | not run yet |
+| State | complete, validated | complete, validated | complete, validated |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | `gemini-3.5-flash-lite` |
+| Temperature | 0 | 0.6 | 0.6 |
+| Paired repetitions | 5 of 5 | 5 of 5 | 5 of 5 |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | up to 5 rounds, 2 tests each |
+| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | 300 requests per day |
+| Model requests | 112 | 94 | 109 |
+| Waited for quota | 5 min | 405 min | 0 s |
+| Run on | 2026-12-16 | 2026-12-17 | 2026-12-18 |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](results/groq-675a440fb8114180843473ca8ffc316b/) | [`results/gemini-95b590af0e8a4b5dba9f50e226c28e58/`](results/gemini-95b590af0e8a4b5dba9f50e226c28e58/) |
 <!-- benchmark-compare:end -->
 
 **Reading the v1 result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 **Reading the v2 result.** The second benchmark was pre-registered before it ran (temperature 0.6, one added Nemesis sentence, new seeds), and it did not support its hypothesis either: Memory ON discovered 4 [3, 5] distinct failure modes against 4.4 [4, 5] for OFF. The verified lesson was recalled in all five repetitions, but the matching test was attacked in round 1 in only two of them; ON passed more regression tests (4.6 against 2.8) and OFF detected a larger share of failures (0.88 against 0.773). Five pairs cannot reach p below 0.05, so this is descriptive, and two settings changed at once, so it cannot say which mattered. What Tailgate shows for memory is verified transfer across domains, not a demonstrated improvement in discovery. The report with every repetition is [docs/BENCHMARK_V2.md](docs/BENCHMARK_V2.md#results), and its reading is [there too](docs/BENCHMARK_V2.md#reading-the-v2-result).
 
-**The third benchmark, on Gemini.** The product runs Gemini, so v3 measures Gemini the way the product runs it: one pinned model (`gemini-3.5-flash-lite`), five rounds so that "Rounds required" can be observed, the live profile's three levers in both arms, and 100 requests of the key always left alone. Its hypotheses, its rule for a repetition that does not finish and its quota arithmetic were committed in [docs/BENCHMARK_V3.md](docs/BENCHMARK_V3.md) before any code or request existed for it (the commit order is the proof). Its numbers appear in the table above only when its evidence is complete and has passed validation; until then the table says it was not run, or how far it got.
+**Reading the v3 result.** The third benchmark measures what the product runs: Gemini (`gemini-3.5-flash-lite`), five rounds so that "Rounds required" can be observed, the live profile's three levers in both arms, and 100 requests of the key always left alone. Its hypotheses, its rule for a repetition that does not finish and its quota arithmetic were committed in [docs/BENCHMARK_V3.md](docs/BENCHMARK_V3.md) before any code or request existed for it (the commit order is the proof), and it ran from a clean checkout pinned at the commit with its code: 5 pairs, 109 requests, nothing discarded. The primary hypothesis was not supported: Memory ON discovered 2.8 [2, 3] distinct failure modes against 2.8 [2, 4] for OFF. The lesson transferred in the way the mechanical check asks for (the transferred failure class was among ON's first-round attacks in all five repetitions), but OFF attacked it in round 1 in four of its five repetitions too. ON ran more executions (6.4 against 5.4) only because it re-selected tests it had already run (1.4 against 0.4 redundant selections), needed more rounds (median 4 against 3, every run finished) and detected a slightly smaller share of failures (0.466 against 0.526); both arms ended every run with all five catalog checks passing. Five pairs cannot reach p below 0.05, and three settings changed at once relative to v2, so this is descriptive. What Tailgate shows for memory is verified transfer across domains; an improvement in discovery is not demonstrated by any of the three benchmarks. The report with every repetition is [docs/BENCHMARK_V3.md](docs/BENCHMARK_V3.md#results), and its reading is [there too](docs/BENCHMARK_V3.md#reading-the-v3-result).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -610,9 +622,9 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 | Enter a business decision, objectives and constraints, and pick a world to attack it in | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
 <div align="center">
 
-<a href="https://snowjug.github.io/Tailgate/"><img src="docs/screenshots/arena-attack.png" alt="Simulation Arena: the plan cracks under Nemesis' attack while the Strategist prepares a revision" width="100%"></a>
+<a href="https://tailgate-live.centralindia.cloudapp.azure.com/"><img src="docs/screenshots/arena-attack.png" alt="Simulation Arena: the plan cracks under Nemesis' attack while the Strategist prepares a revision" width="100%"></a>
 
-<sub><b>Simulation Arena.</b> The plan cracks under Nemesis' attack while the Strategist prepares a revision. Click the picture to open the live demo.</sub>
+<sub><b>Simulation Arena.</b> The plan cracks under Nemesis' attack while the Strategist prepares a revision. Click the picture to open the live site.</sub>
 
 <br><br>
 
@@ -708,7 +720,8 @@ The three domains built so far are **e-commerce**, **ticket booking** and **DevO
 - [x] **Memory Benchmark:** measured Memory ON vs OFF comparison
 - [x] E-commerce, ticket-booking and DevOps scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
-- [x] A public static demo on GitHub Pages, checked in a real browser before every deploy
+- [x] A public static demo on GitHub Pages, checked in a real browser before every deploy: the offline replay
+- [x] A production deployment (nginx, a systemd unit in public mode, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
 - [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
 - [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
 
@@ -732,7 +745,7 @@ Problem statement: **AI Agents That Learn Using Hindsight** ([PDF](Problem%20Sta
 
 ## Getting started
 
-**Just want to look?** Open the live demo: <https://snowjug.github.io/Tailgate/>. It runs entirely in your browser, with nothing to install and no backend: it replays the committed recorded runs and the published benchmark evidence (the Lab can recompute every checksum in the page). It redeploys on every push to `main`. Live runs, real models and Hindsight memory need the steps below.
+**Just want to look?** Open the live site: <https://tailgate-live.centralindia.cloudapp.azure.com/>. It is the real product on a server: a real Gemini model plays the agents, the deterministic Verifier judges, and Hindsight remembers (a visitor reads the curated memory read-only and gets a bank of their own; runs are limited per visitor, and the page says so when a limit is reached). Its badge says **LIVE**. No server at hand? The **offline replay** is the same interface with no backend: <https://snowjug.github.io/Tailgate/>. It runs entirely in your browser, with nothing to install: it replays the committed recorded runs and the published benchmark evidence (the Lab can recompute every checksum in the page), its badge says **REPLAY** and links to the live site, and it redeploys on every push to `main`. Running a server of your own (real models, Hindsight memory) takes the steps below; a public one is [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and `deploy/`.
 
 Requires Python 3.12+, Node 22.12+ and npm. From the repository root:
 

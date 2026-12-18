@@ -58,6 +58,15 @@
 .memory-block h3 b {
   color: var(--violet-text);
 }
+.memory-different {
+  color: var(--muted);
+  font-weight: 500;
+}
+.lesson-count {
+  flex: none;
+  color: var(--violet-text);
+  font-weight: 700;
+}
 
 .memory-block,
 .pair-compare {

@@ -110,6 +110,31 @@ export interface MemoryBlock {
   stored: StoredLesson[];
 }
 
+export interface LessonGroup {
+  // The first of the group: its sentence, world and matches are those of every member.
+  lesson: RecalledLesson;
+  ids: string[];
+}
+
+// The curated bank keeps one observation of a lesson for every run that proved it, so one
+// sentence can come back many times. Lessons that read the same, come from the same world and
+// match the run the same way are shown once, with how many there were.
+export function groupLessons(lessons: RecalledLesson[]): LessonGroup[] {
+  const groups = new Map<string, LessonGroup>();
+  for (const lesson of lessons) {
+    const key = JSON.stringify([
+      lesson.text,
+      lesson.domain,
+      lesson.shared,
+      lesson.ran.map((match) => match.testId),
+    ]);
+    const group = groups.get(key);
+    if (group) group.ids.push(lesson.id);
+    else groups.set(key, { lesson, ids: [lesson.id] });
+  }
+  return [...groups.values()];
+}
+
 // The lessons a run recalled and stored. A lesson "matches" the plan when the Verifier's fix for
 // its test shares a countermeasure with the plan; that is an overlap, never a cause.
 export function memoryBlockOf(view: RunView): MemoryBlock {

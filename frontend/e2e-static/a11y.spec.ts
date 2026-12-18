@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { playRecorded } from "../e2e/helpers";
+import { crawlLab, expectNoTbd, playRecorded } from "../e2e/helpers";
 
 // The Pages build, every screen, at the three widths the redesign is judged at: no serious or
-// critical axe violation, nothing logged to the console, no sideways scrolling. There is no
-// backend, so everything shown is a recording or committed evidence.
+// critical axe violation, nothing logged to the console, no sideways scrolling, and never the
+// placeholder the owner retired. There is no backend, so everything shown is a recording or
+// committed evidence.
 
 const SIZES = [
   { width: 1280, height: 720 },
@@ -34,6 +35,7 @@ async function audit(page: Page, name: string) {
           .join(" | ")}`,
     );
   expect(serious, `${name}: axe`).toEqual([]);
+  await expectNoTbd(page, name);
 }
 
 const fits = (page: Page) =>
@@ -93,5 +95,20 @@ for (const size of SIZES)
       await audit(page, name);
       expect(await fits(page), `${name} fits`).toBe(true);
     }
+
+    // The Lab again: every benchmark the export lists, each with its Data drawer open, and then
+    // with no evidence at all.
+    await crawlLab(page, "Lab", audit);
+    await page.route("**/evidence/index.json", (route) =>
+      route.fulfill({
+        json: { generated_at: "2026-01-01T00:00:00+00:00", benchmarks: [] },
+      }),
+    );
+    await open(page, "Battle Room");
+    await open(page, "Intelligence Lab");
+    await expect(
+      page.locator('.lab[data-evidence="unavailable"]'),
+    ).toBeVisible();
+    await crawlLab(page, "Lab, no benchmark", audit);
     expect(problems).toEqual([]);
   });

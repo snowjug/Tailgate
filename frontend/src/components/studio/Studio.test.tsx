@@ -27,6 +27,7 @@ function renderStudio(
     onRealRecording?: () => void;
     onRetryConnection?: () => void;
     onAccessChanged?: () => void;
+    liveUrl?: string;
   } = {},
 ) {
   const handlers = {
@@ -43,13 +44,14 @@ function renderStudio(
       onRealRecording={options.onRealRecording}
       onRetryConnection={options.onRetryConnection ?? (() => undefined)}
       onAccessChanged={options.onAccessChanged}
+      liveUrl={options.liveUrl ?? ""}
       {...handlers}
     />,
   );
   return { ...handlers, unmount: view.unmount };
 }
 
-const realModel = () => screen.getByRole("radio", { name: /Real model/ });
+const realModel = () => screen.getByRole("radio", { name: /real model/i });
 const scripted = () => screen.getByRole("radio", { name: "Scripted" });
 const mode = (name: "Run" | "Story" | "Recording") =>
   screen.getByRole("radio", { name });
@@ -433,6 +435,43 @@ const publicHealth = (overrides: Partial<Health> = {}): Health => ({
     visitor_bank_idle_hours: 24,
   } as Health["limits"],
   ...overrides,
+});
+
+describe("Studio says which world it is in", () => {
+  it("calls a live run's agents Real model and a recording's Recorded real model", () => {
+    renderStudio(health(78), { onRealRecording: () => undefined });
+    expect(mode("Run")).toBeChecked();
+    expect(realModel()).toHaveAccessibleName(/^Real model/);
+    fireEvent.click(mode("Recording"));
+    expect(realModel()).toHaveAccessibleName("Recorded real model");
+    fireEvent.click(mode("Run"));
+    expect(realModel()).toHaveAccessibleName(/^Real model/);
+  });
+
+  it("calls them Recorded real model on the replay, which points to the live site", () => {
+    renderStudio(null, {
+      connection: "static",
+      onRealRecording: () => undefined,
+      liveUrl: "https://live.example/",
+    });
+    expect(realModel()).toHaveAccessibleName("Recorded real model");
+    const link = screen.getByRole("link", { name: "Open the live site" });
+    expect(link).toHaveAttribute("href", "https://live.example/");
+    expect(link.closest("p")).toHaveTextContent(
+      "An offline replay of recorded runs. Open the live site to run a real model with memory.",
+    );
+  });
+
+  it("says nothing about a live site when it is the live site, or has none to point to", () => {
+    renderStudio(health(78), { liveUrl: "https://live.example/" });
+    expect(
+      screen.queryByRole("link", { name: "Open the live site" }),
+    ).toBeNull();
+    renderStudio(null, { connection: "static", liveUrl: "" });
+    expect(
+      screen.queryByRole("link", { name: "Open the live site" }),
+    ).toBeNull();
+  });
 });
 
 describe("Studio on a public server", () => {

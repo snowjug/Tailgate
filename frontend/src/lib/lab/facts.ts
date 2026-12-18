@@ -8,6 +8,7 @@ export type FactId =
   | "protocol"
   | "seeds"
   | "rounds"
+  | "levers"
   | "requests"
   | "discarded"
   | "created"
@@ -18,16 +19,39 @@ export type FactId =
   | "prereg"
   | "guidance";
 
-// A null value is shown as an amber TBD: the manifest does not say.
+// Every value is words. What the manifest does not say is "muted": plain and quiet, not a gap.
 export interface Fact {
   id: FactId;
   label: string;
-  value: string | null;
-  tone?: "ok" | "warn";
+  value: string;
+  tone?: "ok" | "warn" | "muted";
 }
+
+const NOT_RECORDED = "Not recorded";
+const NOT_FINISHED = "Not finished yet";
 
 const count = (value: number, word: string) =>
   `${value.toLocaleString("en-US")} ${word}${value === 1 ? "" : "s"}`;
+
+function said(
+  id: FactId,
+  label: string,
+  value: string | null,
+  otherwise = NOT_RECORDED,
+): Fact {
+  return value === null
+    ? { id, label, value: otherwise, tone: "muted" }
+    : { id, label, value };
+}
+
+// "fresh_tests" is read as "fresh tests".
+const leversFact = (levers: string[]): Fact => ({
+  id: "levers",
+  label: "Levers",
+  value: levers.length
+    ? levers.map((lever) => lever.replace(/_/g, " ")).join(", ")
+    : "none",
+});
 
 export function factsOf(manifest: Manifest, analysis: Analysis | null): Fact[] {
   const { provenance, progress } = manifest;
@@ -35,25 +59,22 @@ export function factsOf(manifest: Manifest, analysis: Analysis | null): Fact[] {
     ? analysis.sequences.map((sequence) => sequence.seed)
     : [manifest.request.seed];
   const facts: Fact[] = [
-    { id: "models", label: "Models", value: modelsText(manifest.models) },
-    {
-      id: "temperature",
-      label: "Temperature",
-      value:
-        manifest.temperature === undefined
-          ? null
-          : String(manifest.temperature),
-    },
+    said("models", "Models", modelsText(manifest.models)),
+    said(
+      "temperature",
+      "Temperature",
+      manifest.temperature === undefined ? null : String(manifest.temperature),
+    ),
     { id: "protocol", label: "Protocol", value: protocolTag(manifest) },
     { id: "seeds", label: "Seeds", value: seeds.join(", ") },
-    {
-      id: "rounds",
-      label: "Rounds",
-      value:
-        manifest.max_rounds && manifest.tests_per_round
-          ? `up to ${count(manifest.max_rounds, "round")}, ${count(manifest.tests_per_round, "test")} each`
-          : null,
-    },
+    said(
+      "rounds",
+      "Rounds",
+      manifest.max_rounds && manifest.tests_per_round
+        ? `up to ${count(manifest.max_rounds, "round")}, ${count(manifest.tests_per_round, "test")} each`
+        : null,
+    ),
+    ...(manifest.levers ? [leversFact(manifest.levers)] : []),
     {
       id: "requests",
       label: "Requests used",
@@ -69,24 +90,20 @@ export function factsOf(manifest: Manifest, analysis: Analysis | null): Fact[] {
       label: "Started",
       value: formatWhen(manifest.created_at),
     },
-    {
-      id: "completed",
-      label: "Finished",
-      value: manifest.completed_at ? formatWhen(manifest.completed_at) : null,
-    },
-    {
-      id: "quota",
-      label: "Free tier",
-      value: limitsText(progress?.quota),
-    },
-    {
-      id: "waited",
-      label: "Waited for refills",
-      value:
-        progress?.waited_seconds === undefined
-          ? null
-          : formatDuration(progress.waited_seconds),
-    },
+    said(
+      "completed",
+      "Finished",
+      manifest.completed_at ? formatWhen(manifest.completed_at) : null,
+      manifest.status === "completed" ? NOT_RECORDED : NOT_FINISHED,
+    ),
+    said("quota", "Request limits", limitsText(progress?.quota)),
+    said(
+      "waited",
+      "Waited for refills",
+      progress?.waited_seconds === undefined
+        ? null
+        : formatDuration(progress.waited_seconds),
+    ),
   ];
   if (provenance) {
     facts.push(

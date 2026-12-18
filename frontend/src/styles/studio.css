@@ -264,6 +264,14 @@
   font-size: var(--fs-3);
   color: var(--muted);
 }
+.replay-note a {
+  color: var(--violet-text);
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+.replay-note a:hover {
+  color: var(--text);
+}
 .access-row input {
   flex: 1 1 12rem;
   min-width: 0;

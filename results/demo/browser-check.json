@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-18T10:34:55.595Z",
+  "timestamp": "2026-12-18T21:49:22.593Z",
   "source": "live-browser-against-local-api",
   "provider": "scripted",
-  "run_id": "7b9b7a8f8a3e48c8893176b675364357",
+  "run_id": "1cad5a1f14814000beb60a7e4ed44b50",
   "run_status": "completed",
   "executed_final_checks": 3,
   "final_checks_passed": 3,
@@ -30,6 +30,7 @@
     "studio-customize",
     "story-reuse",
     "presenter-mode",
+    "what-changed",
     "memory-vault",
     "memory-vault-details",
     "intelligence-lab",

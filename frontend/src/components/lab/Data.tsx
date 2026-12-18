@@ -17,6 +17,7 @@ import {
   ScrollText,
   Server,
   ShieldCheck,
+  SlidersHorizontal,
   Swords,
   Terminal,
   Thermometer,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { api } from "../../api";
+import { anyCensored, CENSORING_KEY } from "../../lib/lab/censoring";
 import { factsOf, type FactId } from "../../lib/lab/facts";
 import type { FileResult } from "../../lib/lab/verify";
 import { STATIC } from "../../static";
@@ -45,6 +47,7 @@ const FACT_ICON: Record<FactId, LucideIcon> = {
   protocol: ScrollText,
   seeds: Dices,
   rounds: Repeat,
+  levers: SlidersHorizontal,
   requests: Gauge,
   discarded: Ban,
   created: Clock,
@@ -241,16 +244,14 @@ function Content({
               <div
                 key={fact.id}
                 data-tone={fact.tone}
-                data-wide={(fact.value?.length ?? 0) > 32}
+                data-wide={fact.value.length > 32}
               >
                 <dt>
                   <Icon size={15} aria-hidden="true" />
                   {fact.label}
                 </dt>
                 <dd>
-                  {fact.value === null ? (
-                    <b className="tbd">TBD</b>
-                  ) : fact.id === "revision" || fact.id === "prereg" ? (
+                  {fact.id === "revision" || fact.id === "prereg" ? (
                     <code>{fact.value}</code>
                   ) : (
                     fact.value
@@ -296,12 +297,22 @@ function Content({
       {analysis && (
         <section className="data-section" aria-labelledby="data-values">
           <h3 id="data-values">Every repetition</h3>
+          {anyCensored(analysis) && (
+            <p className="data-note">{CENSORING_KEY}</p>
+          )}
           <DataTable analysis={analysis} />
         </section>
       )}
     </>
   );
 }
+
+// The make target that re-runs each protocol's benchmark.
+const COMMANDS = [
+  ["v1", "make bench"],
+  ["v2", "make bench-v2"],
+  ["v3", "make bench-v3"],
+] as const;
 
 function Reproduce() {
   return (
@@ -311,14 +322,12 @@ function Reproduce() {
         Reproduce
       </h3>
       <ul className="commands">
-        <li>
-          <span>v1</span>
-          <code>make bench</code>
-        </li>
-        <li>
-          <span>v2</span>
-          <code>make bench-v2</code>
-        </li>
+        {COMMANDS.map(([protocol, command]) => (
+          <li key={protocol}>
+            <span>{protocol}</span>
+            <code>{command}</code>
+          </li>
+        ))}
       </ul>
     </section>
   );

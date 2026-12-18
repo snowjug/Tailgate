@@ -5,24 +5,24 @@ Everything on this page is derived from the raw records in
 (16 JSON files with SHA-256 checksums in `manifest.json`). `make bench` produced them and
 `python -m tailgate.benchmark --evidence <id> --validate` re-checks them. Nothing was tuned after seeing results.
 
-## v1 and v2 side by side
+## v1, v2 and v3 side by side
 
 Every benchmark that was run is published, each labelled with its protocol, model, temperature, number of pairs,
 request count and evidence folder. This block is written by `python -m tailgate.report --write` from the validated
 evidence only, so a benchmark that is not finished has no numbers and the table says where it is. The sections below
-describe **v1** in detail; the full **v2** report (every repetition, paired differences, sign test, attack sequences) is
-in [BENCHMARK_V2.md](BENCHMARK_V2.md#results).
+describe **v1** in detail; the full **v2** and **v3** reports (every repetition, paired differences, sign test, attack
+sequences) are in [BENCHMARK_V2.md](BENCHMARK_V2.md#results) and [BENCHMARK_V3.md](BENCHMARK_V3.md#results).
 
 <!-- benchmark-compare:start -->
-| Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
-|---|:---:|:---:|:---:|:---:|
-| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] |
-| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] |
-| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
-| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
-| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
-| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 |
-| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
+| Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON | v3 · 🔕 OFF | v3 · 🔔 ON |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Known failure modes discovered | 4 [4, 4] | 2 [2, 2] | 4.4 [4, 5] | 4 [3, 5] | 2.8 [2, 4] | 2.8 [2, 3] |
+| Failure detection rate | 0.853 [0.667, 1] | 0.58 [0.5, 0.6] | 0.88 [0.8, 1] | 0.773 [0.6, 1] | 0.526 [0.4, 0.8] | 0.466 [0.4, 0.571] |
+| Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
+| Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] | 5.4 [5, 7] | 6.4 [5, 7] |
+| Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] | 5 [5, 5] | 5 [5, 5] |
+| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 | 3.2 [3, 4] | 3.6 [3, 4] |
+| Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] | 0 [0, 0] | 1 [1, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
@@ -40,16 +40,16 @@ in [BENCHMARK_V2.md](BENCHMARK_V2.md#results).
 | | `v1` | `v2` | `v3` |
 |---|---|---|---|
 | Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](BENCHMARK_V2.md) | [`v3`, pre-registered](BENCHMARK_V3.md) |
-| State | complete, validated | complete, validated | pre-registered, not run yet |
-| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | not run yet |
-| Temperature | 0 | 0.6 | 0.6 (registered) |
-| Paired repetitions | 5 of 5 | 5 of 5 | none of 5 yet |
-| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | not run yet |
-| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | not run yet |
-| Model requests | 112 | 94 | not run yet |
-| Waited for quota | 5 min | 405 min | not run yet |
-| Run on | 2026-12-16 | 2026-12-17 | not run yet |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/) | not run yet |
+| State | complete, validated | complete, validated | complete, validated |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | `gemini-3.5-flash-lite` |
+| Temperature | 0 | 0.6 | 0.6 |
+| Paired repetitions | 5 of 5 | 5 of 5 | 5 of 5 |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | up to 5 rounds, 2 tests each |
+| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | 300 requests per day |
+| Model requests | 112 | 94 | 109 |
+| Waited for quota | 5 min | 405 min | 0 s |
+| Run on | 2026-12-16 | 2026-12-17 | 2026-12-18 |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/) | [`results/gemini-95b590af0e8a4b5dba9f50e226c28e58/`](../results/gemini-95b590af0e8a4b5dba9f50e226c28e58/) |
 <!-- benchmark-compare:end -->
 
 ## Setup (v1)

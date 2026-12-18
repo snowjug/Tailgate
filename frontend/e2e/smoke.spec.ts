@@ -10,11 +10,14 @@ import {
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-// The lamps in the rail say the backend answered: their button's name starts with it.
-const connected = (page: Page) =>
-  expect(
+// The lamps in the rail say the backend answered: their button's name starts with it. The badge
+// beside them says which world this is.
+const connected = async (page: Page) => {
+  await expect(
     page.getByRole("button", { name: /^System status: Backend connected/ }),
   ).toBeVisible();
+  await expect(page.getByRole("img", { name: /^LIVE\. / })).toBeVisible();
+};
 
 // Records every distinct status text, so a short-lived step can never be missed by polling.
 async function recordStatuses(page: Page) {
@@ -73,6 +76,9 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   ).toBeChecked();
   await expect(
     page.getByRole("button", { name: /^System status: Backend offline/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /^OFFLINE\. The backend cannot be reached/ }),
   ).toBeVisible();
   await page.getByRole("radio", { name: "Story", exact: true }).check();
   await expect(page.getByText("Offline", { exact: true })).toBeVisible();
