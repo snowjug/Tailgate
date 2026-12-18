@@ -613,12 +613,12 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from and a Launch button" width="100%"></a>
-<br><sub><b>Decision Studio.</b> Pick a world, keep or write the decision, launch.</sub>
+<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from, who plays, and a Launch button" width="100%"></a>
+<br><sub><b>Decision Studio.</b> Pick a world, choose who plays, launch.</sub>
 </td>
 <td width="50%" align="center" valign="top">
-<a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: round one with the Verifier's before and after numbers" width="100%"></a>
-<br><sub><b>Battle Room.</b> Every round: the attack, the Verifier's before and after, the fix.</sub>
+<a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: one card per round, each with the Verifier's before and after numbers" width="100%"></a>
+<br><sub><b>Battle Room.</b> One card per round: the Verifier's before and after, the tests; Details opens the whole round.</sub>
 </td>
 </tr>
 <tr>
@@ -737,14 +737,15 @@ make verify      # Python lint/tests, frontend lint/tests/typecheck/build, brows
 make demo        # Starts the API and frontend; Ctrl+C stops both owned services
 ```
 
-Open <http://localhost:5173>. **Recorded demo** works without a model, memory
+Open <http://localhost:5173>. **Recording** works without a model, memory
 credentials, or a backend: it replays a saved run whose agents are scripted and
-whose Hindsight calls were real when it was recorded. **Real run** replays one recorded run of a
+whose Hindsight calls were real when it was recorded. **Recording** with **Real model** replays one recorded run of a
 real model (`openai/gpt-oss-120b` through Groq) with real Hindsight memory, as it happened,
 including a check the model never passed: one run, not a benchmark (`results/story-real/`).
 **Launch** runs the real
-deterministic Verifier through the local API, with clearly labelled scripted agents by default;
-choose **Real model** and a real provider plays the agents (one run is about 5 to 10 Gemini requests). A Gemini run uses
+deterministic Verifier through the local API. When the server has a model key the Home opens on **Real model**, and a
+real provider plays the agents (one run is about 5 to 10 Gemini requests); choose **Scripted** for clearly labelled
+scripted agents that cost nothing. A Gemini run uses
 the *live profile*, three orchestration levers that, in a small measurement of single runs
 ([docs/REAL_TEST.md](docs/REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find); not a benchmark), made real runs test
 more of the catalog and fix more of the failures they found.

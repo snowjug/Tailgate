@@ -136,24 +136,12 @@ try {
     .locator('.killcam[data-on="true"] .killcam-reading')
     .waitFor({ timeout: 60_000 });
   await shoot("arena-killcam", { settle: 1000 });
-  await waitForStatus(
-    page,
-    /Strategist is revising the plan after a verified failure/,
-  );
-  await shoot("arena-attack", { settle: 120 });
 
   await page.getByRole("button", { name: "Skip to result" }).click();
   await waitForStatus(page, /Run complete/);
   await shoot("simulation-arena", { settle: 1500 });
 
-  await page.getByRole("button", { name: "Inspect", exact: true }).click();
-  await page.getByRole("button", { name: "List", exact: true }).click();
-  await page
-    .getByRole("complementary", { name: "Inspector" })
-    .getByText("Why it failed")
-    .waitFor();
-  await shoot("arena-inspect", { settle: 800 });
-
+  // The run as it was saved: this one record is what the evidence file below keeps.
   const recordResponse = await page.request.get(
     `${base}/api/runs/${queued.id}`,
   );
@@ -169,6 +157,27 @@ try {
     new URL("live-run.json", evidence),
     JSON.stringify(record, null, 2) + "\n",
   );
+
+  // The Strategist revising plan v1 after the first proved failure: scrub to that event rather
+  // than race the paced playback, give the camera its second to settle on the Strategist, then
+  // return to the end of the run.
+  const scrubber = page.getByRole("slider", { name: "Scrub through the run" });
+  const revising = record.events.findIndex(
+    (event) => event.kind === "revision",
+  );
+  if (revising < 0) throw new Error("The run has no revision event");
+  await scrubber.fill(String(revising + 1));
+  await shoot("arena-attack", { settle: 1300 });
+  await scrubber.fill(String(record.events.length));
+  await waitForStatus(page, /Run complete/);
+
+  await page.getByRole("button", { name: "Inspect", exact: true }).click();
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await page
+    .getByRole("complementary", { name: "Inspector" })
+    .getByText("Why it failed")
+    .waitFor();
+  await shoot("arena-inspect", { settle: 800 });
 
   await nav(page, "Battle Room");
   await page.getByRole("heading", { name: "Round 1", exact: true }).waitFor();
@@ -246,7 +255,7 @@ try {
     mobile.page,
     /Strategist is revising the plan after a verified failure/,
   );
-  await shootPhone("mobile-arena", { settle: 120 });
+  await shootPhone("mobile-arena", { settle: 1300 });
   mobileFits &&= await fits(mobile.page);
   await mobile.page.getByRole("button", { name: "Skip to result" }).click();
   await mobile.page.getByRole("button", { name: "Replay" }).waitFor();

@@ -12,7 +12,7 @@ import { Count } from "../Count";
 import { domainLabel } from "../../lib/labels";
 import type { Scene, SceneTest, TestState } from "../../lib/scene";
 import { GLYPH_ICON, worldIcons } from "./glyphs";
-import { ringRadius, type Layout, type Point } from "./geometry";
+import { CHIPS_INSET, ringRadius, type Layout, type Point } from "./geometry";
 
 const STATE_ICON: Record<TestState, typeof Check> = {
   running: ScanLine,
@@ -202,7 +202,7 @@ export function Hud({
           layout.name === "wide"
             ? {
                 top: `${(layout.chips.y / layout.height) * 100}%`,
-                right: "2.5%",
+                right: `${CHIPS_INSET}%`,
               }
             : place(layout, layout.chips)
         }

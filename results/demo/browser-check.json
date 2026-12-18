@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-12-17T11:16:51.485Z",
+  "timestamp": "2026-12-18T09:29:19.385Z",
   "source": "live-browser-against-local-api",
   "provider": "scripted",
-  "run_id": "004dcd48cba14279a29258ce5391b33d",
+  "run_id": "e5101ac9780f4e328d8817bb0688d616",
   "run_status": "completed",
   "executed_final_checks": 3,
   "final_checks_passed": 3,
@@ -14,10 +14,6 @@
       "width": 1280,
       "height": 720
     },
-    "tall": {
-      "width": 1280,
-      "height": 1000
-    },
     "phone": {
       "width": 390,
       "height": 844
@@ -25,14 +21,19 @@
   },
   "screenshots": [
     "decision-studio",
-    "arena-attack",
+    "arena-killcam",
     "simulation-arena",
+    "arena-attack",
     "arena-inspect",
     "battle-room",
+    "battle-details",
+    "studio-customize",
     "story-reuse",
     "presenter-mode",
     "memory-vault",
+    "memory-vault-details",
     "intelligence-lab",
+    "real-run",
     "mobile-studio",
     "mobile-arena",
     "mobile-battle-room",

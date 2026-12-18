@@ -136,10 +136,15 @@ export default function App() {
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
   // The Arena scene and the Vault's constellation fill the screen, so the status capsule steps
-  // aside there; the Arena's film strip has the playback controls.
+  // aside there; the Arena's film strip has the playback controls. The Lab is about the
+  // benchmark, so a finished run's status stays out of it, while a run in progress still shows.
   const immersive =
     (screen === "arena" && arenaMode === "scene") || screen === "vault";
-  const showStatus = !idle && !immersive && screen !== "studio";
+  const showStatus =
+    !idle &&
+    !immersive &&
+    screen !== "studio" &&
+    (screen !== "lab" || busy || pacing);
   const presenter = usePresenter(
     useCallback((index: number) => navigate(PLACES[index].id), [navigate]),
   );

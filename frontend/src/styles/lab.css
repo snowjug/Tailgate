@@ -1303,6 +1303,24 @@
   }
 }
 
+/* On a short screen the race tightens, so both lanes stay clear of the dock. */
+@media (min-width: 700px) and (max-height: 780px) {
+  .race-grid,
+  .lane-cells {
+    gap: 6px;
+  }
+  .lane {
+    gap: 6px;
+    padding: 6px var(--space-4) 8px;
+  }
+  .cell {
+    padding: 6px;
+  }
+  .cell-attacks {
+    gap: 3px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lab-badge[data-live="true"] .lab-ring-value {
     animation: none;

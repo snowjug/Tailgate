@@ -26,14 +26,15 @@
 
 .presenter-hint {
   position: fixed;
-  top: var(--space-4);
-  right: var(--space-4);
+  bottom: var(--space-5);
+  left: 50%;
   z-index: 60;
   padding: var(--space-2) var(--space-4);
   border-radius: 999px;
   color: var(--text-2);
   font-size: var(--fs-2);
   pointer-events: none;
+  translate: -50% 0;
   animation: hint-away 4.5s var(--ease-out) forwards;
 }
 .presenter-hint kbd {

@@ -31,7 +31,8 @@
 .tile-card {
   container-type: inline-size;
   display: grid;
-  flex: 0 0 min(400px, 86vw);
+  /* Three rounds fit side by side from 1280 px up; more snap into a strip. */
+  flex: 0 0 min(380px, 86vw);
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-4);
@@ -207,6 +208,13 @@
 .tile-more {
   margin-left: auto;
   padding-inline: 10px;
+}
+/* Three rounds side by side leave a card just enough room for its title, chips and button on one
+   row (so every card's numerals line up): the button drops its chevron. */
+@container (max-width: 360px) {
+  .tile-more svg {
+    display: none;
+  }
 }
 .round-sheet {
   width: min(720px, 100vw);

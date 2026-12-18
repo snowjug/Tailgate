@@ -70,6 +70,11 @@ export const TALL: Layout = {
 
 export const MAX_LAYERS = 4;
 
+// How far in from the stage's right edge the attacker's test chips end, as a percentage of the
+// stage. The camera slides the stage while it follows an actor (see FOLLOW_PAN), so a chip nearer
+// the edge than this would be cropped.
+export const CHIPS_INSET = 7.5;
+
 export const layerRadius = (layout: Layout, index: number): number =>
   layout.baseRadius + layout.layerGap * (index + 1);
 

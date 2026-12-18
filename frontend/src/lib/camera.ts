@@ -16,6 +16,11 @@ export interface Camera {
 
 export const FOLLOW_SCALE = 1.1;
 export const KILL_SCALE = 1.5;
+// How far (percent of the stage) the camera slides the stage while it follows an actor. The zoom
+// alone would allow 5, but the figures and the test chips sit within 9% of the edges and have to
+// stay on screen, so the follow is the gentler of the two. The kill cam is a close-up and is not
+// held to it.
+export const FOLLOW_PAN = 3;
 
 // The failure the Verifier just proved, when that is what the last revealed event was.
 export interface Kill {
@@ -101,11 +106,15 @@ export function cameraFor(
       scale: 1,
     };
   const scale = options.killing ? KILL_SCALE : FOLLOW_SCALE;
+  const reach = options.killing ? Infinity : FOLLOW_PAN;
   const point = POINT[focus](layout);
   return {
     focus,
     scale,
-    tx: aim((point.x / layout.width) * 100, ORIGIN.x, scale),
+    tx: Math.max(
+      -reach,
+      Math.min(reach, aim((point.x / layout.width) * 100, ORIGIN.x, scale)),
+    ),
     ty: aim((point.y / layout.height) * 100, ORIGIN.y, scale),
   };
 }

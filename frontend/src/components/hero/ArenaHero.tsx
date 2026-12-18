@@ -167,6 +167,7 @@ export function ArenaHero({
         <div
           className="camera"
           data-focus={camera.focus}
+          data-closeup={kill !== null}
           style={{
             transform: `translate(${camera.tx}%, ${camera.ty}%) scale(${camera.scale})`,
             transformOrigin: `${ORIGIN.x}% ${ORIGIN.y}%`,

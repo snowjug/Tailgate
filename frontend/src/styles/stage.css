@@ -54,6 +54,14 @@
   transition: transform calc(var(--dur-scene) * var(--k, 1)) var(--ease-in-out);
   will-change: transform;
 }
+/* In the close-up the screen belongs to the broken shield and its number: the chips that the zoom
+   would crop at the edges step aside (the film strip and the Battle Room keep the list). */
+.camera .test-chips {
+  transition: opacity calc(var(--dur-base) * var(--k, 1)) var(--ease-out);
+}
+.camera[data-closeup="true"] .test-chips {
+  opacity: 0;
+}
 .scene {
   display: block;
   width: 100%;

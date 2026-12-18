@@ -77,7 +77,7 @@ flowchart LR
 | `api.py` | Local API with bounded workers and persisted resumable SSE |
 | `demo.py` | Owns demo child processes; readiness and graceful shutdown |
 | `realtest.py` | The real end-to-end test and its summary tables; spends real requests, so it is not part of `make verify` |
-| `frontend/` | Typed views; React Flow graphs; motion; bundled recorded replay |
+| `frontend/` | The interface ([below](#the-interface)): one world with five places, typed views, React Flow graphs, bundled recorded replay |
 
 SQLite connections are per operation and use WAL; mutable state is scoped to an
 application, run or provider instance. This MVP runs one API worker. Startup marks
@@ -172,8 +172,9 @@ really took. The frontend loads it as its own chunk, only when the demo starts.
 The same two chapters were also recorded once with a real model
 (`python -m tailgate.story --provider groq --out results/story-real`, a single run that
 spends free-tier requests and writes nothing unless both runs complete); the app finds
-that folder with a glob, so it builds and offers no **Real run** button until it is
-committed, and labels it both recorded and a real model. A real run with Gemini is not a recording: its records, request
+that folder with a glob, so it builds either way: the Home's **Real model** choice for **Recording** stays disabled until
+the folder is committed, and the recording is labelled both recorded and a real model. A real run with Gemini is not a
+recording: its records, request
 counts and screenshots are under `results/real-test/` and described in [REAL_TEST.md](REAL_TEST.md).
 Replay advances the persisted events, revealing each completed round and the
 final report only at the corresponding event. It makes no network requests to
@@ -198,6 +199,48 @@ it is about to publish, so a broken page never reaches the deploy job.
 Validation evidence lives under `results/verification/`, `results/integration/`,
 and `results/demo/`. Screenshots are actual browser captures under
 `docs/screenshots/`, outside the protected design assets/video directories.
+
+## The interface
+
+One world with five places, not five pages. `Backdrop` is a single scene behind everything (a sky, a perspective floor and one
+faint landmark per place); changing place pans it, and the place itself changes through the browser's View Transition where it
+exists (`lib/transition.ts`) and by an instant swap elsewhere or under `prefers-reduced-motion`. The chrome is small and
+persistent: a rail (name, the provenance badges of what is on screen, the lamps) and a dock of five places, which becomes the
+bottom tab bar on a phone. The lamps are one group of four dots (backend, memory, model, quota) whose popover says all of it
+and carries the retry. `Ctrl` or `Cmd` + `K` opens a command palette (native `<dialog>`: focus trap, `Esc`, focus returns): go
+to a place, play the recorded story, play the recorded real-model run, start a real run, presenter mode. A command that cannot
+run stays listed with its reason.
+
+- **Decision Studio** is the Home: a headline, three world portals and one launch bar. *Mode* (Run, Story, Recording) and
+  *Agents* (Scripted, Real model) are two radio groups; the recording and every live-only control say why when they are
+  unavailable. With a backend and a real-model key the default is a real run; the recording is the other choice and is always
+  labelled. The decision, success and guardrail text, the provider and Memory live in a **Customize** sheet.
+- **Simulation Arena** is full bleed. The scene is drawn from the run's events; a glass control line carries a film strip with
+  one frame for the opening, one for each round (rose where a test failed, emerald where every test passed, with the re-run after
+  the fix) and one for the memory writes (`lib/frames.ts`), and the strip is also the scrubber. The camera follows the actor of
+  the event just revealed (`lib/camera.ts`: pure functions of the beat, so scrubbing moves it exactly, and clamped so the scaled
+  stage always covers its frame), and when the Verifier proves a failure it holds and moves in on the broken shield while the
+  measured number counts up (`KillCam`; the number is the executed test's evidence, and without one there is no number).
+  **Inspect** is the detailed graph and inspector.
+- **Battle Room** is a replay booth: one snapping card per round with a still of the round, its before and after numerals
+  (`lib/headline.ts`) and its tests; **Details** opens the full transcript of that round in a sheet.
+- **Memory Vault** is the constellation as a map you are inside: three depths of parallax, node size by how often a lesson was
+  reused, a pulse only along a link the data has (a stored run that recalled the lesson and, where one matched, the test that
+  verified the same failure class again), details in a bottom sheet, the Hindsight activity strip kept to a slim line.
+- **Intelligence Lab** is the scoreboard: the verdict as the headline, seven metrics in a row with short word labels and paired
+  bars (the values are in each tooltip and in the table of the data drawer), and the race above the fold.
+
+Honesty is part of the layout. SYNTHETIC SANDBOX, SCRIPTED, RECORDED and REAL MODEL are compact badges, every animation is
+driven by a real event or is ambience that carries no data, and nothing animates a result that did not happen. The numbers on
+screen come from the run or from the committed evidence the Lab validates.
+
+The behaviour is held by tests rather than looks: unit tests for the pure modules and components, and browser specs in
+`frontend/e2e/` (the live build, every screen at 1280, 768, 390 and 360 px) and `frontend/e2e-static/` (the Pages build at 1280,
+768 and 390 px): no serious or critical axe violation, a quiet console (errors and warnings), no sideways scroll, a visible
+focus on every keyboard stop, and `prefers-reduced-motion` showing the finished state at once. `frontend/scripts/` holds the
+review tools: `ui-audit` (every state at four viewports), `motion-review` (a video per screen and a contact sheet),
+`word-count` (visible words per screen, a budget for each), `long-tasks` (main-thread tasks during a full playback) and
+`capture` (the committed screenshots).
 
 ## Deliberate limits
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { TALL, WIDE } from "../components/hero/geometry";
+import { CHIPS_INSET, TALL, WIDE } from "../components/hero/geometry";
 import { recordedRun } from "../replay";
 import {
   cameraFor,
   focusOf,
+  FOLLOW_PAN,
   FOLLOW_SCALE,
   KILL_SCALE,
   killOf,
@@ -60,6 +61,25 @@ describe("the camera", () => {
     expect(Math.abs(nemesis.tx)).toBeLessThanOrEqual(
       50 * (FOLLOW_SCALE - 1) + 1e-9,
     );
+  });
+
+  it("keeps both figures and the attacker's test chips on screen at the farthest it follows", () => {
+    const options = { killing: false, still: false };
+    const strategist = cameraFor(beat("revision"), WIDE, options);
+    const nemesis = cameraFor(beat("attack"), WIDE, options);
+    expect(Math.abs(strategist.tx)).toBeLessThanOrEqual(FOLLOW_PAN);
+    expect(Math.abs(nemesis.tx)).toBeLessThanOrEqual(FOLLOW_PAN);
+    // Where a point of the stage (percent across) lands on screen once the camera has moved.
+    const seen = (x: number, tx: number) =>
+      ORIGIN.x + FOLLOW_SCALE * (x - ORIGIN.x) + tx;
+    // A figure with its label reaches this far from its centre, as a percentage of the stage.
+    const reach = 4.5;
+    const left = (WIDE.strategist.x / WIDE.width) * 100 - reach;
+    const right = (WIDE.nemesis.x / WIDE.width) * 100 + reach;
+    // The stage slides right to follow the Strategist, so the right side is what leaves first.
+    expect(seen(right, strategist.tx)).toBeLessThanOrEqual(100);
+    expect(seen(100 - CHIPS_INSET, strategist.tx)).toBeLessThanOrEqual(100);
+    expect(seen(left, nemesis.tx)).toBeGreaterThanOrEqual(0);
   });
 
   it("zooms to the broken shield on a proved failure, whatever the last beat was", () => {

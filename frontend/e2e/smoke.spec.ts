@@ -111,6 +111,27 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   expect(await status(page).innerText()).toBe(frozen);
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
 
+  // The close-up on a proved failure: go back to the start, then step forward until the
+  // Verifier's verdict is the last event. The number is the executed test's own measurement (90%
+  // of the payments timed out), and the chips the zoom would crop step aside.
+  await page.getByRole("slider", { name: "Scrub through the run" }).fill("0");
+  const closeup = page.locator('.killcam[data-on="true"] .killcam-reading');
+  for (let step = 0; step < 12 && (await closeup.count()) === 0; step++)
+    await page.getByRole("button", { name: "Step forward" }).click();
+  await expect(closeup.locator(".killcam-number")).toHaveAttribute(
+    "data-value",
+    "90",
+  );
+  await expect(closeup).toContainText("EC-LOAD-TIMEOUT");
+  await expect(closeup).toContainText("timeouts");
+  await expect(page.locator('.camera[data-closeup="true"]')).toHaveCSS(
+    "transform",
+    /matrix\(1\.5, 0,/,
+  );
+  await expect(
+    page.locator('.camera[data-closeup="true"] .test-chips'),
+  ).toHaveCSS("opacity", "0");
+
   await page.getByRole("button", { name: "Skip to result" }).click();
   await expect(status(page)).toContainText(
     "Run complete · plan v3 passes 5 of 5 executed checks",
@@ -168,6 +189,10 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await expect(
     page.getByRole("heading", { name: "Round 1", exact: true }),
   ).toBeVisible();
+  // The finished run's status stays with the places that read the run.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Run complete" }),
+  ).toBeVisible();
   await expect(page.getByText("EC-LOAD-TIMEOUT").first()).toBeVisible();
   await expect(page.getByLabel("Final regression")).toBeVisible();
   await page.getByRole("button", { name: "Details of round 1" }).click();
@@ -198,6 +223,10 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
   await expect(
     page.locator(".lab").getByRole("button", { name: "Try again" }),
   ).toBeVisible();
+  // The benchmark view carries no status of the finished run.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Run complete" }),
+  ).toHaveCount(0);
 
   expect(errors).toEqual([]);
 });

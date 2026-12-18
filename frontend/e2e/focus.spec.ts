@@ -52,9 +52,28 @@ async function stopAt(page: Page): Promise<Stop | null> {
   );
 }
 
+// A place change pans the backdrop and cross-fades through a view transition for about a second.
+// A picture taken meanwhile shows the transition's still snapshot, which never reacts to focus,
+// so the walk starts once every finite animation has ended (the ambient ones loop for good).
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const running = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getTiming().iterations !== Infinity,
+        );
+      if (running.length === 0) return;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  });
+
 // Walks the Tab order from the top of the page; returns how many stops it found and which of
 // them look the same with and without the focus.
 async function walk(page: Page) {
+  await settled(page);
   await page.evaluate(() => {
     (window as unknown as { seenStops?: WeakSet<Element> }).seenStops =
       new WeakSet();

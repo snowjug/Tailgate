@@ -109,8 +109,9 @@ other); `HindsightMemory.delete_bank` refuses every other name.
 - Fact extraction and observation consolidation are done by Hindsight with a language model, so the number of facts per
   document varies; the tests assert properties (a document is replaced, a result is tagged `verified`), not counts.
 - With a real model and real Hindsight together ([REAL_TEST.md](REAL_TEST.md)): eight Memory ON runs played by Gemini, on
-  disposable banks and, for the Live story, on the persistent one, made 8 `create_bank`, 8 `recall`, 8 `reflect` and 18
-  `retain` calls and none failed (p50 1.9 s, 0.7 s, 8.1 s and 3.9 s). In the Live story the ticket-booking chapter recalled
+  disposable banks and, for the story (Mode Story in the Studio, called Live story when it was run), on the persistent one,
+  made 8 `create_bank`, 8 `recall`, 8 `reflect` and 18
+  `retain` calls and none failed (p50 1.9 s, 0.7 s, 8.1 s and 3.9 s). In that story the ticket-booking chapter recalled
   lessons, among them one the e-commerce chapter had just stored (`reuse` in `bank-after.json` of the story folder), and the
   persistent bank went from 14 to 18 verified lessons. One run each, not a benchmark.
 
