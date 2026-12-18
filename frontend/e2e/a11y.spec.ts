@@ -104,12 +104,19 @@ const connected = (page: Page) =>
     page.getByRole("button", { name: /^System status: Backend connected/ }),
   ).toBeVisible();
 
-for (const width of [1280, 360]) {
+const SIZES = [
+  { width: 1280, height: 720 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 844 },
+  { width: 360, height: 740 },
+] as const;
+
+for (const { width, height } of SIZES) {
   test(`every screen is accessible, quiet and fits at ${width}px`, async ({
     page,
   }) => {
     test.setTimeout(180_000);
-    await page.setViewportSize({ width, height: width === 360 ? 740 : 720 });
+    await page.setViewportSize({ width, height });
     await mockApi(page);
     const errors = watchErrors(page);
     await page.goto("/");

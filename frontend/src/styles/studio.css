@@ -205,10 +205,11 @@
   font-weight: 800;
   letter-spacing: -0.01em;
   box-shadow: 0 10px 40px rgba(34, 211, 238, 0.32);
+  /* The colours change together or not at all: a fade would show the label over the wrong
+     background for a moment. */
   transition:
     transform var(--dur-spring) var(--ease-spring),
-    box-shadow var(--dur-base) var(--ease-out),
-    background var(--dur-fast) var(--ease-out);
+    box-shadow var(--dur-base) var(--ease-out);
 }
 .launch:hover:not(:disabled) {
   background: #67e8f9;
