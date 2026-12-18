@@ -1,99 +1,54 @@
 import {
-  BookOpen,
-  FileClock,
-  FlaskConical,
-  GitBranch,
-  Layers,
-  Loader,
-  Play,
+  BrainCircuit,
+  Clapperboard,
+  Presentation,
   ShieldCheck,
-  Swords,
-  Wifi,
-  WifiOff,
-  type LucideIcon,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  lazy,
-  Suspense,
-} from "react";
+import { useCallback, useEffect, useState, lazy, Suspense } from "react";
 import { api } from "./api";
 import { ArenaScreen, type ArenaMode } from "./components/ArenaScreen";
-import { Ambient } from "./components/Ambient";
 import { Badge } from "./components/Badge";
-import { provenancesOf, realDetail } from "./lib/provenance";
-import { hasRealRecording } from "./recordings";
 import { Battle } from "./components/Battle";
 import { Lab } from "./components/Lab";
 import { RunProblems } from "./components/RunProblems";
 import { ScreenLoading } from "./components/ScreenLoading";
+import { Dock } from "./components/shell/Dock";
+import { Lamps } from "./components/shell/Lamps";
+import { Palette, type Command } from "./components/shell/Palette";
+import { Rail } from "./components/shell/Rail";
+import { Backdrop } from "./components/shell/Backdrop";
 import { StatusBar } from "./components/StatusBar";
 import { Studio } from "./components/studio/Studio";
 import { focusStep } from "./lib/focusStep";
 import type { StepTarget } from "./lib/memoryOps";
+import { PLACES, placeOf } from "./lib/places";
+import { configuredProviders } from "./lib/providers";
+import { provenancesOf, realDetail } from "./lib/provenance";
+import { decisionFor } from "./lib/scenarios";
+import { viewTransition } from "./lib/transition";
+import { hasRealRecording } from "./recordings";
 import { STATIC } from "./static";
-import { useRunSession } from "./session/useRunSession";
 import { usePresenter } from "./session/usePresenter";
+import { usePrefersReducedMotion } from "./session/usePrefersReducedMotion";
+import { useRunSession } from "./session/useRunSession";
 import type { Connection, Decision, Health, Provider, Screen } from "./types";
 
-// The Vault and its constellation load when the screen is opened.
+// The Vault and its constellation load when the place is opened.
 const Vault = lazy(() =>
   import("./components/Vault").then((module) => ({ default: module.Vault })),
 );
 
-interface ScreenInfo {
-  id: Screen;
-  label: string;
-  short: string;
-  icon: LucideIcon;
-}
-
-const screens: ScreenInfo[] = [
-  {
-    id: "studio",
-    label: "Decision Studio",
-    short: "Studio",
-    icon: Layers,
-  },
-  {
-    id: "arena",
-    label: "Simulation Arena",
-    short: "Arena",
-    icon: GitBranch,
-  },
-  {
-    id: "battle",
-    label: "Battle Room",
-    short: "Battle",
-    icon: Swords,
-  },
-  {
-    id: "vault",
-    label: "Memory Vault",
-    short: "Vault",
-    icon: BookOpen,
-  },
-  {
-    id: "lab",
-    label: "Intelligence Lab",
-    short: "Lab",
-    icon: FlaskConical,
-  },
-];
-
 export default function App() {
   const [screen, setScreen] = useState<Screen>("studio");
   const [arenaMode, setArenaMode] = useState<ArenaMode>("scene");
+  const [palette, setPalette] = useState(false);
   const [health, setHealth] = useState<Health | null>(null);
   const [connection, setConnection] = useState<Connection>(
     STATIC ? "static" : "checking",
   );
   const run = useRunSession();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const current = screens.find((entry) => entry.id === screen) ?? screens[0];
+  const reduced = usePrefersReducedMotion();
+  const current = placeOf(screen);
   const { session, view, chapter } = run;
 
   const checkHealth = useCallback(() => {
@@ -119,8 +74,8 @@ export default function App() {
   }, [checkHealth]);
 
   useEffect(() => {
-    document.title = `${current.label} · Tailgate`;
-  }, [current.label]);
+    document.title = `${current.name} · Tailgate`;
+  }, [current.name]);
 
   // A provider's quota estimate refills over time, so the Studio asks again when it opens.
   const refreshHealth = useCallback(() => {
@@ -137,13 +92,17 @@ export default function App() {
   const navigate = useCallback(
     (id: Screen) => {
       if (id === "studio") refreshHealth();
-      setScreen(id);
-      window.scrollTo({ top: 0 });
+      viewTransition(() => {
+        setScreen(id);
+        window.scrollTo({ top: 0 });
+      }, !reduced);
       requestAnimationFrame(() =>
-        heading.current?.focus({ preventScroll: true }),
+        document
+          .querySelector<HTMLElement>("[data-page-title]")
+          ?.focus({ preventScroll: true }),
       );
     },
-    [refreshHealth],
+    [refreshHealth, reduced],
   );
 
   function launch(decision: Decision) {
@@ -177,217 +136,203 @@ export default function App() {
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
   const immersive = screen === "arena" && arenaMode === "scene";
+  const showStatus = !idle && !immersive && screen !== "studio";
   const presenter = usePresenter(
-    useCallback((index: number) => navigate(screens[index].id), [navigate]),
+    useCallback((index: number) => navigate(PLACES[index].id), [navigate]),
   );
+
+  const realProvider = configuredProviders(health)[0] ?? null;
+  const realBlocked = STATIC
+    ? "Live runs need the backend."
+    : connection !== "ready"
+      ? "The backend is not reached."
+      : realProvider === null
+        ? "This server has no model key."
+        : busy
+          ? "A run is in progress."
+          : undefined;
+  const commands: Command[] = [
+    ...PLACES.map((place) => ({
+      id: `go-${place.id}`,
+      label: `Go to ${place.name}`,
+      icon: place.icon,
+      run: () => navigate(place.id),
+    })),
+    {
+      id: "recorded",
+      label: "Play the recorded story",
+      icon: Clapperboard,
+      run: recorded,
+    },
+    ...(hasRealRecording
+      ? [
+          {
+            id: "recorded-real",
+            label: "Play the recorded real-model run",
+            icon: BrainCircuit,
+            run: realRecorded,
+          },
+        ]
+      : []),
+    {
+      id: "real",
+      label: "Start a real run",
+      icon: BrainCircuit,
+      disabled: realBlocked,
+      run: () =>
+        realProvider &&
+        launch(
+          decisionFor("ecommerce", { provider: realProvider, swarm: false }),
+        ),
+    },
+    {
+      id: "present",
+      label: "Presenter mode",
+      hint: "P",
+      icon: Presentation,
+      run: presenter.toggle,
+    },
+  ];
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPalette((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div
       className="app"
+      data-place={screen}
       data-presenting={presenter.presenting}
       data-idle={presenter.presenting && presenter.idle}
     >
-      <Ambient />
+      <Backdrop place={screen} />
       {presenter.presenting && (
         <p className="presenter-hint glass" role="status">
-          <kbd>Esc</kbd> to exit · <kbd>1</kbd>–<kbd>5</kbd> screens
+          <kbd>Esc</kbd> to exit · <kbd>1</kbd>–<kbd>5</kbd> places
         </p>
       )}
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <aside className="sidebar" aria-label="Tailgate navigation and status">
-        <button
-          className="brand"
-          onClick={() => navigate("studio")}
-          aria-label="Tailgate. Go to the Decision Studio"
-        >
-          <span className="brand-mark" aria-hidden="true">
-            <GitBranch size={22} strokeWidth={2.6} />
+      <Rail
+        onHome={() => navigate("studio")}
+        onPalette={() => setPalette(true)}
+      >
+        {view ? (
+          screen !== "arena" &&
+          provenancesOf(session.origin ?? "live", view.source).map((kind) => (
+            <Badge
+              key={kind}
+              kind={kind}
+              detail={kind === "real" ? realDetail(view) : undefined}
+            />
+          ))
+        ) : (
+          <span className="sandbox-tag">
+            <ShieldCheck size={14} aria-hidden="true" />
+            Synthetic sandbox
           </span>
-          <span className="brand-name" aria-hidden="true">
-            tailgate<span className="brand-dot">.</span>
-          </span>
-        </button>
-        <nav className="nav" aria-label="Main navigation">
-          {screens.map(({ id, label, short, icon: Icon }) => (
-            <button
-              key={id}
-              className={screen === id ? "nav-item active" : "nav-item"}
-              aria-current={screen === id ? "page" : undefined}
-              aria-label={label}
-              onClick={() => navigate(id)}
-            >
-              <Icon size={20} aria-hidden="true" />
-              <span className="nav-text" aria-hidden="true">
-                {label}
-              </span>
-              <span className="nav-short" aria-hidden="true">
-                {short}
-              </span>
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-foot">
-          <div className={`connection ${connection}`} role="status">
-            {connection === "ready" ? (
-              <Wifi size={16} aria-hidden="true" />
-            ) : connection === "offline" ? (
-              <WifiOff size={16} aria-hidden="true" />
-            ) : connection === "static" ? (
-              <FileClock size={16} aria-hidden="true" />
-            ) : (
-              <Loader size={16} aria-hidden="true" className="spin" />
-            )}
-            <span>
-              {connection === "ready"
-                ? "Backend connected"
-                : connection === "offline"
-                  ? "Backend offline"
-                  : connection === "static"
-                    ? "Static demo"
-                    : "Checking backend…"}
-            </span>
-            {connection === "offline" && (
-              <button className="link-button" onClick={checkHealth}>
-                Retry
-              </button>
-            )}
-          </div>
-          <p className="sidebar-note">
-            {connection === "offline"
-              ? "The recorded demo still works."
-              : connection === "static"
-                ? "Replays committed records."
-                : "Fail in simulation. Win in reality."}
-          </p>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="page-title">
-            <h1 ref={heading} tabIndex={-1}>
-              {current.label}
-            </h1>
-          </div>
-          <div className="topbar-right">
-            {view ? (
-              screen !== "arena" &&
-              provenancesOf(session.origin ?? "live", view.source).map(
-                (kind) => (
-                  <Badge
-                    key={kind}
-                    kind={kind}
-                    detail={kind === "real" ? realDetail(view) : undefined}
-                  />
-                ),
-              )
-            ) : (
-              <span className="sandbox-tag">
-                <ShieldCheck size={14} aria-hidden="true" />
-                Synthetic sandbox
-              </span>
-            )}
-            <button
-              className="secondary compact demo-button"
-              onClick={recorded}
-            >
-              <Play size={14} aria-hidden="true" />
-              Recorded demo
-            </button>
-          </div>
-        </header>
-        {!(idle && (screen === "studio" || screen === "lab")) && !immersive && (
-          <StatusBar
-            status={run.status}
-            chapter={
-              session.story && chapter
-                ? {
-                    index: session.active,
-                    total: session.chapters.length,
-                    label: chapter.label,
-                  }
-                : null
-            }
-            idle={idle}
-            modelWait={run.modelWait}
-            paused={session.paused && pacing}
-            pacing={pacing}
-            finished={run.revealedEverything && session.origin === "recorded"}
-            onPause={run.pause}
-            onSkip={run.skip}
-            onReplay={
-              session.origin === "recorded" ? () => run.startRecorded() : null
-            }
-            onStart={recorded}
-          />
         )}
-        <main
-          id="main"
-          tabIndex={-1}
-          className={immersive ? "immersive" : undefined}
-        >
-          <RunProblems
-            view={view}
-            lost={Boolean(chapter?.notice)}
-            canResume={!STATIC && session.origin === "live"}
-            onReconnect={() => run.reconnect(session.active)}
-            onResume={() => run.resume(session.active)}
-            onRecorded={() => run.startRecorded()}
-          />
-          <div className="screen">
-            {screen === "studio" && (
-              <Studio
-                health={health}
-                connection={connection}
-                busy={busy}
-                onLaunch={launch}
-                onRecorded={recorded}
-                onRealRecording={hasRealRecording ? realRecorded : undefined}
-                onLiveStory={liveStory}
-                onRetryConnection={checkHealth}
-              />
-            )}
-            {screen === "arena" && (
-              <ArenaScreen
-                run={run}
-                mode={arenaMode}
-                onMode={setArenaMode}
-                onStudio={() => navigate("studio")}
-                onBattle={() => navigate("battle")}
-                onPresent={presenter.toggle}
-              />
-            )}
-            {screen === "battle" && (
-              <Battle run={run} onStudio={() => navigate("studio")} />
-            )}
-            {screen === "vault" && (
-              <Suspense fallback={<ScreenLoading />}>
-                <Vault
-                  replay={session.origin === "recorded"}
-                  online={connection === "ready"}
-                  staticPage={connection === "static"}
-                  view={view}
-                  views={run.views}
-                  onRecorded={recorded}
-                  onStudio={() => navigate("studio")}
-                  onOpenStep={openStep}
-                />
-              </Suspense>
-            )}
-            {screen === "lab" && <Lab />}
-          </div>
-          {!immersive && (
-            <footer className="page-footer">
-              <span>
-                <ShieldCheck size={14} aria-hidden="true" />
-                Verified is not hypothetical.
-              </span>
-              <span>Powered by Hindsight · Tailgate</span>
-            </footer>
+        <Lamps connection={connection} health={health} onRetry={checkHealth} />
+      </Rail>
+      {showStatus && (
+        <StatusBar
+          status={run.status}
+          chapter={
+            session.story && chapter
+              ? {
+                  index: session.active,
+                  total: session.chapters.length,
+                  label: chapter.label,
+                }
+              : null
+          }
+          modelWait={run.modelWait}
+          paused={session.paused && pacing}
+          pacing={pacing}
+          finished={run.revealedEverything && session.origin === "recorded"}
+          onPause={run.pause}
+          onSkip={run.skip}
+          onReplay={
+            session.origin === "recorded" ? () => run.startRecorded() : null
+          }
+        />
+      )}
+      <main
+        id="main"
+        tabIndex={-1}
+        data-bleed={screen === "arena"}
+        data-status={showStatus}
+      >
+        {screen !== "studio" && (
+          <h1 className="sr-only" tabIndex={-1} data-page-title>
+            {current.name}
+          </h1>
+        )}
+        <RunProblems
+          view={view}
+          lost={Boolean(chapter?.notice)}
+          canResume={!STATIC && session.origin === "live"}
+          onReconnect={() => run.reconnect(session.active)}
+          onResume={() => run.resume(session.active)}
+          onRecorded={() => run.startRecorded()}
+        />
+        <div className="screen">
+          {screen === "studio" && (
+            <Studio
+              health={health}
+              connection={connection}
+              busy={busy}
+              onLaunch={launch}
+              onRecorded={recorded}
+              onRealRecording={hasRealRecording ? realRecorded : undefined}
+              onLiveStory={liveStory}
+              onRetryConnection={checkHealth}
+            />
           )}
-        </main>
-      </div>
+          {screen === "arena" && (
+            <ArenaScreen
+              run={run}
+              mode={arenaMode}
+              onMode={setArenaMode}
+              onStudio={() => navigate("studio")}
+              onBattle={() => navigate("battle")}
+              onPresent={presenter.toggle}
+            />
+          )}
+          {screen === "battle" && (
+            <Battle run={run} onStudio={() => navigate("studio")} />
+          )}
+          {screen === "vault" && (
+            <Suspense fallback={<ScreenLoading />}>
+              <Vault
+                replay={session.origin === "recorded"}
+                online={connection === "ready"}
+                staticPage={connection === "static"}
+                view={view}
+                views={run.views}
+                onRecorded={recorded}
+                onStudio={() => navigate("studio")}
+                onOpenStep={openStep}
+              />
+            </Suspense>
+          )}
+          {screen === "lab" && <Lab />}
+        </div>
+      </main>
+      <Dock place={screen} onGo={navigate} />
+      <Palette
+        open={palette}
+        onClose={() => setPalette(false)}
+        commands={commands}
+      />
     </div>
   );
 }

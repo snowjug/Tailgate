@@ -872,3 +872,20 @@ are unchanged. `main` was `1c5822c`, with the rollback tag `pre-redesign-2026-12
   `python -m tailgate.benchmark --evidence <id> --validate` passes for both frozen folders.
 - Process note: the first draft of the strategist change was written from the shell to `/tmp` by mistake, deleted at once and redone with the
   editor tools; no tracked file was written from the shell.
+- 2026-12-18 06:40 UTC, **Part 2: the redesign starts on `dev`** ("One world, five places"; the design notes are in the session folder,
+  not committed). *Blocker, recorded as the brief asks*: `git push origin dev` is refused by the pre-push hook. `origin/dev` is an old
+  branch, 93 commits behind `main`, so the range the hook checks (`origin/dev..dev`) contains the owner's change to
+  `docs/assets/divider.svg`, a protected path. The hook is not bypassed and `dev` is not force-pushed; `dev` therefore lives on the
+  VM only, and the work reaches `origin` by fast-forwarding `main` once the gates pass (`main` on `origin` stays at `f6b095b`; the demo in
+  tmux window `app` serves the working tree, so it already shows the redesign as it is built). *Done so far, on `dev`*: the shell (a rail with the run's honest label and four lamps, a floating dock
+  that is a tab bar on phones, a Ctrl or Cmd + K command palette, one parallax world behind every place, View Transitions between places
+  with an instant fallback), the Home (a six-word headline, three world portals, one launch bar with the Mode and Agents choices, the
+  fields behind a Customize sheet; the default is a real run when the server has a key, as the brief says), and the Arena (the scene fills
+  the screen, a glass control line holds the chapters, the film strip and the view switch, the camera follows whoever acted in the event
+  just revealed, and a failure the Verifier proves slows the story and zooms to the broken shield while its measured number counts up; the
+  number is read from the executed test's evidence and there is none when the test has no count). The film strip colours each round from
+  the recorded events (rose where a test failed, emerald where the re-run after the revision passed). `Studio.test.tsx` was rewritten for
+  the new Home (26 tests; each old behaviour kept, the quota lines now live in the Customize sheet and "Recorded demo", "Real run" and
+  "Live story" are the Mode and Agents choices); one old test (`StatusBar` idle call to action) was replaced because the idle bar was dead
+  code once the Home has the launch bar, and the pacing test now states the kill-cam hold (1.9 s on a proved failure) as the one exception
+  to "never longer than a beat". Browser specs and the other places (Battle Room, Vault, Lab) are next.

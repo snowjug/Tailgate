@@ -109,10 +109,8 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .cyan-text {
@@ -142,10 +140,9 @@ label,
 .field-label {
   display: block;
   margin-bottom: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--text-2);
 }
 input,
@@ -300,10 +297,8 @@ button:not(:disabled):active {
   padding: 4px 10px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .badge.scripted {
@@ -331,10 +326,8 @@ button:not(:disabled):active {
   gap: 6px;
   padding: 3px 10px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .verdict.fail {

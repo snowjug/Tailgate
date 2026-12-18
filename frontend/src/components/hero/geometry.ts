@@ -20,26 +20,31 @@ export interface Layout {
   chips: Point;
   // Where the lessons drift when they are recalled for the attacker.
   recallPath: Point[];
+  // The band of the scene that is free of the controls floating over it. The wide scene fills
+  // the screen and the rail, the control line and the dock sit on top of it; the tall one sits
+  // between them, so all of it is free.
+  safe: { top: number; bottom: number };
 }
 
 export const WIDE: Layout = {
   name: "wide",
   width: 1280,
   height: 720,
-  strategist: { x: 170, y: 330 },
-  nemesis: { x: 1110, y: 330 },
-  shield: { x: 640, y: 330 },
-  hindsight: { x: 640, y: 618 },
-  baseRadius: 64,
-  layerGap: 44,
-  coreRadius: 62,
-  chips: { x: 1110, y: 470 },
+  strategist: { x: 170, y: 366 },
+  nemesis: { x: 1110, y: 366 },
+  shield: { x: 640, y: 366 },
+  hindsight: { x: 640, y: 600 },
+  baseRadius: 56,
+  layerGap: 36,
+  coreRadius: 58,
+  chips: { x: 1110, y: 500 },
   recallPath: [
-    { x: 640, y: 618 },
-    { x: 860, y: 580 },
-    { x: 1010, y: 470 },
-    { x: 1110, y: 330 },
+    { x: 640, y: 600 },
+    { x: 860, y: 570 },
+    { x: 1010, y: 480 },
+    { x: 1110, y: 366 },
   ],
+  safe: { top: 128, bottom: 648 },
 };
 
 export const TALL: Layout = {
@@ -60,6 +65,7 @@ export const TALL: Layout = {
     { x: 560, y: 340 },
     { x: 360, y: 176 },
   ],
+  safe: { top: 0, bottom: 980 },
 };
 
 export const MAX_LAYERS = 4;

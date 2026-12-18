@@ -323,7 +323,7 @@ export function Portal({ layout, k }: { layout: Layout; k: number }) {
   return (
     <circle
       ref={ring}
-      className="portal"
+      className="lesson-portal"
       cx={layout.shield.x}
       cy={layout.shield.y}
       r={Math.max(layout.width, layout.height) * 0.6}

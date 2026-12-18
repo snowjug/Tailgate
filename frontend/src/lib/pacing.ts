@@ -1,4 +1,5 @@
 import type { Provider, RunEvent } from "../types";
+import { resultOf } from "./events";
 import { isReal } from "./providers";
 
 // Scripted runs finish in about two seconds, so their events arrive as one burst.
@@ -21,7 +22,14 @@ const DWELL_MS: Record<string, number> = {
 
 export const CHAPTER_HOLD_MS = 1800;
 
+// A failure the Verifier proved is the moment of the story: the camera moves in on the broken
+// shield and the number that broke counts up, so it is held longer than any other event.
+export const KILL_HOLD_MS = 1900;
+const KILL_HOLD_MORE_MS = 1300;
+
 export function dwell(event: RunEvent, next: RunEvent | undefined): number {
+  if (event.kind === "test_result" && resultOf(event)?.passed === false)
+    return next?.kind === "test_result" ? KILL_HOLD_MORE_MS : KILL_HOLD_MS;
   if (event.kind === "test_result" && next?.kind === "test_result") return 550;
   if (event.kind === "swarm" && next?.kind === "swarm") return 250;
   // The status after a re-run predicts another round; do not hold that guess on screen.

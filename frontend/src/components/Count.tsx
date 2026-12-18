@@ -12,10 +12,12 @@ export function Count({
   value,
   format = whole,
   className,
+  duration = DURATION.slow,
 }: {
   value: number;
   format?: (n: number) => string;
   className?: string;
+  duration?: number;
 }) {
   const reduced = usePrefersReducedMotion();
   const element = useRef<HTMLSpanElement>(null);
@@ -33,7 +35,7 @@ export function Count({
     const state = { n: shown.current };
     const run = animate(state, {
       n: value,
-      duration: DURATION.slow,
+      duration,
       ease: easing.out,
       onUpdate: () => {
         shown.current = state.n;
@@ -49,7 +51,7 @@ export function Count({
       shown.current = value;
       node.textContent = format(value);
     };
-  }, [value, reduced, format]);
+  }, [value, reduced, format, duration]);
 
   return (
     <span ref={element} className={className} data-value={value}>

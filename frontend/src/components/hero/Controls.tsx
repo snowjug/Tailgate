@@ -6,6 +6,7 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import { filled, type Frame } from "../../lib/frames";
 import { SPEEDS } from "../../lib/session";
 
 export interface ControlsProps {
@@ -14,8 +15,8 @@ export interface ControlsProps {
   paused: boolean;
   finished: boolean;
   speed: number;
-  // Event positions where a round starts, drawn as ticks on the scrubber.
-  marks: number[];
+  // The rounds of the run, drawn as a film strip under the scrubber.
+  frames: Frame[];
   valueText: string;
   onSeek: (position: number) => void;
   onPause: (paused: boolean) => void;
@@ -28,13 +29,15 @@ const speedLabel = (speed: number) => (speed === 0.5 ? "½×" : `${speed}×`);
 
 // Play, pause, step, scrub and speed. Space plays or pauses, the arrow keys step one event,
 // Home and End jump to the ends; the scrubber is a real range input, so it is keyboard native.
+// The film strip under it has a frame per round, rose where the Verifier found a failure and
+// emerald where the re-run after the revision passed, so the loop can be seen before it is played.
 export function Controls({
   total,
   revealed,
   paused,
   finished,
   speed,
-  marks,
+  frames,
   valueText,
   onSeek,
   onPause,
@@ -42,62 +45,95 @@ export function Controls({
   onSkip,
   onReplay,
 }: ControlsProps) {
+  const strip: Frame[] = frames.length
+    ? frames
+    : [
+        {
+          part: "opening",
+          round: null,
+          start: 0,
+          end: Math.max(total, 1),
+          found: "pending",
+          after: null,
+          split: 1,
+        },
+      ];
   return (
-    <div className="controls glass" role="group" aria-label="Playback">
-      <button
-        className="icon-button"
-        onClick={() => onSeek(revealed - 1)}
-        disabled={revealed <= 0}
-        aria-label="Step back"
-        title="Step back (←)"
-      >
-        <SkipBack size={18} aria-hidden="true" />
-      </button>
-      {finished ? (
-        <button
-          className="icon-button primary"
-          onClick={onReplay}
-          aria-label="Replay"
-          title="Replay"
-        >
-          <RotateCcw size={20} aria-hidden="true" />
-        </button>
-      ) : (
-        <button
-          className="icon-button primary"
-          onClick={() => onPause(!paused)}
-          aria-label={paused ? "Play" : "Pause"}
-          title={paused ? "Play (Space)" : "Pause (Space)"}
-          aria-pressed={!paused}
-        >
-          {paused ? (
-            <Play size={20} aria-hidden="true" />
-          ) : (
-            <Pause size={20} aria-hidden="true" />
-          )}
-        </button>
-      )}
-      <button
-        className="icon-button"
-        onClick={() => onSeek(revealed + 1)}
-        disabled={revealed >= total}
-        aria-label="Step forward"
-        title="Step forward (→)"
-      >
-        <SkipForward size={18} aria-hidden="true" />
-      </button>
-      {!finished && (
+    <div className="controls" role="group" aria-label="Playback">
+      <div className="transport">
         <button
           className="icon-button"
-          onClick={onSkip}
-          aria-label="Skip to result"
-          title="Skip to result"
+          onClick={() => onSeek(revealed - 1)}
+          disabled={revealed <= 0}
+          aria-label="Step back"
+          title="Step back (←)"
         >
-          <ChevronsRight size={18} aria-hidden="true" />
+          <SkipBack size={18} aria-hidden="true" />
         </button>
-      )}
+        {finished ? (
+          <button
+            className="icon-button primary"
+            onClick={onReplay}
+            aria-label="Replay"
+            title="Replay"
+          >
+            <RotateCcw size={20} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            className="icon-button primary"
+            onClick={() => onPause(!paused)}
+            aria-label={paused ? "Play" : "Pause"}
+            title={paused ? "Play (Space)" : "Pause (Space)"}
+            aria-pressed={!paused}
+          >
+            {paused ? (
+              <Play size={20} aria-hidden="true" />
+            ) : (
+              <Pause size={20} aria-hidden="true" />
+            )}
+          </button>
+        )}
+        <button
+          className="icon-button"
+          onClick={() => onSeek(revealed + 1)}
+          disabled={revealed >= total}
+          aria-label="Step forward"
+          title="Step forward (→)"
+        >
+          <SkipForward size={18} aria-hidden="true" />
+        </button>
+        {!finished && (
+          <button
+            className="icon-button"
+            onClick={onSkip}
+            aria-label="Skip to result"
+            title="Skip to result"
+          >
+            <ChevronsRight size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
       <div className="scrub">
+        <div className="frames" aria-hidden="true">
+          {strip.map((frame) => (
+            <i
+              key={`${frame.part}-${frame.start}`}
+              className="frame"
+              data-part={frame.part}
+              data-found={frame.found}
+              data-after={frame.after ?? "none"}
+              style={
+                {
+                  flexGrow: Math.max(frame.end - frame.start, 1),
+                  "--split": `${frame.split * 100}%`,
+                  "--fill": `${filled(frame, revealed) * 100}%`,
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </div>
         <input
           type="range"
           min={0}
@@ -107,20 +143,7 @@ export function Controls({
           onChange={(event) => onSeek(Number(event.target.value))}
           aria-label="Scrub through the run"
           aria-valuetext={valueText}
-          style={
-            {
-              "--progress": `${total ? (revealed / total) * 100 : 0}%`,
-            } as React.CSSProperties
-          }
         />
-        <span className="marks" aria-hidden="true">
-          {marks.map((position) => (
-            <i
-              key={position}
-              style={{ left: `${total ? (position / total) * 100 : 0}%` }}
-            />
-          ))}
-        </span>
       </div>
 
       <div className="speeds" role="group" aria-label="Speed">

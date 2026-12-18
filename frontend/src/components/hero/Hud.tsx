@@ -12,7 +12,7 @@ import { Count } from "../Count";
 import { domainLabel } from "../../lib/labels";
 import type { Scene, SceneTest, TestState } from "../../lib/scene";
 import { GLYPH_ICON, worldIcons } from "./glyphs";
-import type { Layout, Point } from "./geometry";
+import { ringRadius, type Layout, type Point } from "./geometry";
 
 const STATE_ICON: Record<TestState, typeof Check> = {
   running: ScanLine,
@@ -118,10 +118,18 @@ export function Hud({
       <span
         className="agent-label"
         data-tone="violet"
-        style={place(
-          layout,
-          offset(layout.hindsight, layout.coreRadius * 0.62 + 28),
-        )}
+        data-side={layout.name === "wide" ? "left" : undefined}
+        style={
+          layout.name === "wide"
+            ? place(layout, {
+                x: layout.hindsight.x - layout.coreRadius * 0.62 - 18,
+                y: layout.hindsight.y,
+              })
+            : place(
+                layout,
+                offset(layout.hindsight, layout.coreRadius * 0.62 + 28),
+              )
+        }
       >
         Hindsight
       </span>
@@ -164,6 +172,17 @@ export function Hud({
         role="img"
         aria-label={`Round ${scene.round} of ${scene.rounds}`}
         hidden={scene.phase === "completed"}
+        style={
+          layout.name === "wide"
+            ? place(layout, {
+                x: layout.shield.x,
+                y:
+                  layout.shield.y -
+                  ringRadius(layout, scene.layers.length) -
+                  26,
+              })
+            : undefined
+        }
       >
         {Array.from({ length: scene.rounds }, (_, index) => (
           <Hexagon

@@ -1,13 +1,17 @@
 import { Loader, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { cameraFor, killOf, ORIGIN } from "../../lib/camera";
 import { resultsOf } from "../../lib/events";
+import { framesOf } from "../../lib/frames";
 import { sceneOf } from "../../lib/scene";
 import { useMediaQuery } from "../../session/useMediaQuery";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
 import type { RunSession } from "../../session/useRunSession";
+import { ArenaHead } from "./ArenaHead";
 import { Controls } from "./Controls";
 import { TALL, WIDE } from "./geometry";
 import { Hud } from "./Hud";
+import { KillCam } from "./KillCam";
 import { Scene } from "./Scene";
 
 const isEditable = (target: EventTarget | null) =>
@@ -19,7 +23,15 @@ const isEditable = (target: EventTarget | null) =>
 // The shield gains a layer per revision, a beam is an attack that was chosen, a crack a failure
 // that was proved, a shard a lesson that was stored or reused. Nothing here is decoration of a
 // result that did not happen; the ambient background is the only decoration.
-export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
+// The camera follows whoever acted in the event just revealed, and moves in on the shield, with
+// the number that broke, when the Verifier proves a failure.
+export function ArenaHero({
+  run,
+  actions,
+}: {
+  run: RunSession;
+  actions: ReactNode;
+}) {
   const { view, session, chapter, status } = run;
   const reduced = usePrefersReducedMotion();
   const narrow = useMediaQuery("(max-width: 920px)");
@@ -48,11 +60,8 @@ export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
   const finished = chapter
     ? total > 0 && revealed >= total && view?.phase !== "running"
     : false;
-  const marks = useMemo(
-    () =>
-      (chapter?.record?.events ?? []).flatMap((event, index) =>
-        event.kind === "attack" ? [index + 1] : [],
-      ),
+  const frames = useMemo(
+    () => framesOf(chapter?.record?.events ?? []),
     [chapter?.record?.events],
   );
   const regression = useMemo(() => {
@@ -79,6 +88,11 @@ export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
   const fxKey = `${id}:${scene?.beat?.sequence ?? "none"}`;
   const freshTest =
     advanced && scene?.beat?.kind === "test_result" ? scene.beat.testId : null;
+  const kill = useMemo(() => killOf(scene, id), [scene, id]);
+  const camera = cameraFor(scene?.beat ?? null, layout, {
+    killing: kill !== null,
+    still: reduced,
+  });
 
   const replay = () => {
     if (session.origin === "recorded") run.startRecorded();
@@ -115,27 +129,61 @@ export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
   return (
     <section
       className="arena-hero"
+      data-view="scene"
+      data-layout={layout.name}
       aria-label="Simulation scene"
       data-testid="arena-hero"
+      style={{ "--k": k } as React.CSSProperties}
     >
-      {head}
+      <ArenaHead
+        run={run}
+        extra={actions}
+        rail={false}
+        middle={
+          chapter?.record ? (
+            <Controls
+              total={total}
+              revealed={revealed}
+              paused={session.paused}
+              finished={finished}
+              speed={session.speed}
+              frames={frames}
+              valueText={status.headline}
+              onSeek={run.seek}
+              onPause={run.pause}
+              onSpeed={run.setSpeed}
+              onSkip={run.skip}
+              onReplay={replay}
+            />
+          ) : undefined
+        }
+      />
 
       <div
         className="stage"
         data-layout={layout.name}
         data-testid="arena-stage"
       >
-        <Scene
-          scene={empty}
-          layout={layout}
-          live={advanced}
-          fxKey={fxKey}
-          world={newWorld}
-          k={k}
-          idle={!view}
-          regression={regression}
-        />
-        <Hud scene={empty} layout={layout} freshTest={freshTest} />
+        <div
+          className="camera"
+          data-focus={camera.focus}
+          style={{
+            transform: `translate(${camera.tx}%, ${camera.ty}%) scale(${camera.scale})`,
+            transformOrigin: `${ORIGIN.x}% ${ORIGIN.y}%`,
+          }}
+        >
+          <Scene
+            scene={empty}
+            layout={layout}
+            live={advanced}
+            fxKey={fxKey}
+            world={newWorld}
+            k={k}
+            idle={!view}
+            regression={regression}
+          />
+          <Hud scene={empty} layout={layout} freshTest={freshTest} />
+        </div>
         {!view && !chapter?.starting && (
           <button className="cta" onClick={() => run.startRecorded()}>
             <Play size={26} aria-hidden="true" />
@@ -150,22 +198,7 @@ export function ArenaHero({ run, head }: { run: RunSession; head: ReactNode }) {
         )}
       </div>
 
-      {chapter?.record && (
-        <Controls
-          total={total}
-          revealed={revealed}
-          paused={session.paused}
-          finished={finished}
-          speed={session.speed}
-          marks={marks}
-          valueText={status.headline}
-          onSeek={run.seek}
-          onPause={run.pause}
-          onSpeed={run.setSpeed}
-          onSkip={run.skip}
-          onReplay={replay}
-        />
-      )}
+      <KillCam kill={kill} />
       <p className="sr-only" role="status">
         {status.headline}
       </p>

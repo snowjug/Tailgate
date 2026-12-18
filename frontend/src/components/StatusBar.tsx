@@ -28,7 +28,6 @@ const ACTORS: Record<Actor, { label: string; icon: LucideIcon }> = {
 interface Props {
   status: NowStatus;
   chapter: { index: number; total: number; label: string } | null;
-  idle: boolean;
   modelWait: boolean;
   paused: boolean;
   pacing: boolean;
@@ -36,7 +35,6 @@ interface Props {
   onPause: (paused: boolean) => void;
   onSkip: () => void;
   onReplay: (() => void) | null;
-  onStart: () => void;
 }
 
 // One slim line: who is acting, what they are doing, and the controls. The story itself is seen
@@ -44,7 +42,6 @@ interface Props {
 export function StatusBar({
   status,
   chapter,
-  idle,
   modelWait,
   paused,
   pacing,
@@ -52,13 +49,12 @@ export function StatusBar({
   onPause,
   onSkip,
   onReplay,
-  onStart,
 }: Props) {
   const { label, icon: Icon } = ACTORS[status.actor];
 
   return (
     <section
-      className={`status${idle ? " idle" : ""}`}
+      className="status"
       aria-label="Simulation status"
       data-actor={status.actor}
     >
@@ -91,17 +87,12 @@ export function StatusBar({
           </span>
         </div>
         <div className="status-controls">
-          {idle && (
-            <button className="primary compact" onClick={onStart}>
-              <Play size={15} aria-hidden="true" />
-              Recorded demo
-            </button>
-          )}
           {pacing && (
             <>
               <button
                 className="secondary compact"
                 onClick={() => onPause(!paused)}
+                title={paused ? "Resume" : "Pause"}
               >
                 {paused ? (
                   <Play size={15} aria-hidden="true" />
@@ -110,14 +101,22 @@ export function StatusBar({
                 )}
                 <span className="btn-text">{paused ? "Resume" : "Pause"}</span>
               </button>
-              <button className="secondary compact" onClick={onSkip}>
+              <button
+                className="secondary compact"
+                onClick={onSkip}
+                title="Skip to result"
+              >
                 <SkipForward size={15} aria-hidden="true" />
                 <span className="btn-text">Skip to result</span>
               </button>
             </>
           )}
           {finished && onReplay && (
-            <button className="secondary compact" onClick={onReplay}>
+            <button
+              className="secondary compact"
+              onClick={onReplay}
+              title="Replay"
+            >
               <RotateCcw size={15} aria-hidden="true" />
               <span className="btn-text">Replay</span>
             </button>

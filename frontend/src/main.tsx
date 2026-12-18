@@ -15,6 +15,7 @@ import "./styles/battle.css";
 import "./styles/vault.css";
 import "./styles/lab.css";
 import "./styles/hero.css";
+import "./styles/stage.css";
 import "./styles/presenter.css";
 import App from "./App";
 

@@ -4,20 +4,26 @@ import {
   failureClassLabel,
   operationName,
 } from "../../lib/labels";
-import { glyphIconOf, testsOfDomain } from "../../lib/scene";
+import { testsOfDomain } from "../../lib/scene";
 import type { Domain } from "../../types";
-import { GLYPH_ICON } from "../hero/glyphs";
 import { Vignette } from "./Vignettes";
 
 const WORLD_ORDER: Domain[] = ["ecommerce", "ticketing", "devops"];
 
-// The worlds as one radio group: arrow keys move the choice, one tab stop for the whole row.
-export function Worlds({
+// The worlds as three gates on one radio group: arrow keys move the choice, one tab stop for
+// the whole row. A gate that cannot be chosen (the story and the recording fix their own
+// worlds) stays visible and says so.
+export function Portals({
   value,
   onChange,
+  lit,
+  disabled,
 }: {
   value: Domain;
   onChange: (domain: Domain) => void;
+  // The worlds the chosen mode plays; the rest are dimmed.
+  lit: Domain[];
+  disabled: boolean;
 }) {
   const nodes = useRef<Partial<Record<Domain, HTMLButtonElement | null>>>({});
 
@@ -33,7 +39,7 @@ export function Worlds({
   }
 
   return (
-    <div className="worlds" role="radiogroup" aria-label="Choose a world">
+    <div className="portals" role="radiogroup" aria-label="Choose a world">
       {WORLD_ORDER.map((id, index) => {
         const tests = testsOfDomain(id);
         const classes = [...new Set(tests.map((test) => test.failure_class))];
@@ -47,28 +53,22 @@ export function Worlds({
             type="button"
             role="radio"
             aria-checked={selected}
+            aria-disabled={disabled || undefined}
             tabIndex={selected ? 0 : -1}
-            className="world-tile"
+            className="portal"
             data-world={id}
             data-selected={selected}
+            data-lit={lit.includes(id)}
             aria-label={`${domainLabel(id)}, ${operationName(id)}, ${tests.length} tests`}
-            onClick={() => onChange(id)}
-            onKeyDown={(event) => onKeyDown(event, index)}
+            title={classes.map(failureClassLabel).join(", ")}
+            onClick={() => !disabled && onChange(id)}
+            onKeyDown={(event) => !disabled && onKeyDown(event, index)}
           >
-            <Vignette domain={id} />
-            <span className="tile-title">{domainLabel(id)}</span>
-            <span className="tile-sub">{operationName(id)}</span>
-            <span className="tile-classes" aria-hidden="true">
-              {classes.map((failureClass) => {
-                const Icon = GLYPH_ICON[glyphIconOf(failureClass)];
-                return (
-                  <i key={failureClass} title={failureClassLabel(failureClass)}>
-                    <Icon size={14} />
-                  </i>
-                );
-              })}
-              <b>{tests.length}</b>
+            <span className="portal-art" aria-hidden="true">
+              <Vignette domain={id} />
             </span>
+            <span className="portal-name">{domainLabel(id)}</span>
+            <span className="portal-sub">{operationName(id)}</span>
           </button>
         );
       })}

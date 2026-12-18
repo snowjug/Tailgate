@@ -63,9 +63,9 @@ export function ArenaScreen({
   return (
     <div className="arena-screen">
       {mode === "scene" && !blocked ? (
-        <ArenaHero run={run} head={head} />
+        <ArenaHero run={run} actions={actions} />
       ) : (
-        <div className="arena-hero">
+        <div className="arena-hero" data-view="inspect">
           {!blocked && head}
           <Suspense fallback={<ScreenLoading />}>
             <Arena

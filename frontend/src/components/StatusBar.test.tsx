@@ -14,13 +14,11 @@ function renderBar(props: Partial<Parameters<typeof StatusBar>[0]> = {}) {
     onPause: vi.fn(),
     onSkip: vi.fn(),
     onReplay: vi.fn(),
-    onStart: vi.fn(),
   };
   render(
     <StatusBar
       status={nowStatus(view)}
       chapter={{ index: 1, total: 2, label: "Ticket booking" }}
-      idle={false}
       modelWait={false}
       paused={false}
       pacing
@@ -95,17 +93,15 @@ describe("StatusBar", () => {
     expect(onReplay).toHaveBeenCalledOnce();
   });
 
-  it("shows a calm call to action when nothing is running", () => {
-    const { onStart } = renderBar({
+  it("says nothing is running, and offers no controls, when there is no run", () => {
+    renderBar({
       status: nowStatus(null),
       chapter: null,
-      idle: true,
       pacing: false,
     });
     expect(screen.getByRole("status")).toHaveTextContent(
       "No simulation running",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Recorded demo" }));
-    expect(onStart).toHaveBeenCalledOnce();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

@@ -28,15 +28,24 @@ const STEP_ICON: Record<StepId, LucideIcon> = {
 export function ArenaHead({
   run,
   extra,
+  middle,
+  rail = true,
 }: {
   run: RunSession;
   extra?: ReactNode;
+  // The playback strip, when the scene is showing: it shares the line with the chapters.
+  middle?: ReactNode;
+  // The six story steps; the scene says the same thing with the camera, so it leaves them out.
+  rail?: boolean;
 }) {
   const { view, session, steps } = run;
   return (
-    <header className="hero-head">
+    <header
+      className="hero-head"
+      data-bare={!middle && session.chapters.length === 0}
+    >
       <div className="head-left">
-        <div className="chapters" role="group" aria-label="Story chapters">
+        <div className="chapter-row" role="group" aria-label="Story chapters">
           {session.chapters.map((entry, index) => {
             const domain =
               entry.record?.request.domain ??
@@ -68,22 +77,25 @@ export function ArenaHead({
             />
           ))}
       </div>
-      <ol className="rail" aria-label="Story progress">
-        {steps.map((step) => {
-          const Icon = STEP_ICON[step.id];
-          return (
-            <li
-              key={step.id}
-              data-state={step.state}
-              data-current={step.current}
-              title={`${step.label}${step.caption ? `: ${step.caption}` : ""}`}
-            >
-              <Icon size={16} aria-hidden="true" />
-              <span className="sr-only">{step.label}</span>
-            </li>
-          );
-        })}
-      </ol>
+      {middle}
+      {rail && (
+        <ol className="story-rail" aria-label="Story progress">
+          {steps.map((step) => {
+            const Icon = STEP_ICON[step.id];
+            return (
+              <li
+                key={step.id}
+                data-state={step.state}
+                data-current={step.current}
+                title={`${step.label}${step.caption ? `: ${step.caption}` : ""}`}
+              >
+                <Icon size={16} aria-hidden="true" />
+                <span className="sr-only">{step.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       {extra}
     </header>
   );

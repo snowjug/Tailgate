@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { recordedStory } from "../replay";
-import { CHAPTER_HOLD_MS, dwell, revealDelay } from "./pacing";
+import { CHAPTER_HOLD_MS, dwell, KILL_HOLD_MS, revealDelay } from "./pacing";
 import {
   emptySession,
   isFinished,
@@ -27,10 +27,16 @@ function started(): Session {
 describe("pacing", () => {
   const events = ecommerce.events;
 
-  it("holds each step for roughly 600-900 ms and never longer than a beat", () => {
+  it("holds each step for roughly 600-900 ms and never longer than a beat, except a proved failure", () => {
     for (const event of events.slice(0, -1)) {
-      expect(dwell(event, undefined)).toBeLessThanOrEqual(900);
-      expect(dwell(event, undefined)).toBeGreaterThanOrEqual(0);
+      const failure =
+        event.kind === "test_result" &&
+        (event.data.result as { passed: boolean }).passed === false;
+      const held = dwell(event, undefined);
+      // The kill cam moves in on a proved failure, so that one beat is held longer on purpose.
+      expect(held).toBeLessThanOrEqual(failure ? KILL_HOLD_MS : 900);
+      if (failure) expect(held).toBe(KILL_HOLD_MS);
+      expect(held).toBeGreaterThanOrEqual(0);
     }
     expect(CHAPTER_HOLD_MS).toBeGreaterThan(900);
   });

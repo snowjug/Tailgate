@@ -57,6 +57,23 @@ describe("layouts", () => {
     }
   });
 
+  it("keep the figures clear of the controls that float over the wide scene", () => {
+    for (const layout of [WIDE, TALL]) {
+      // Three rounds is the most a run has: its ring and every core stay inside the free band.
+      const ring = ringRadius(layout, 3);
+      expect(layout.shield.y - ring).toBeGreaterThanOrEqual(layout.safe.top);
+      expect(layout.shield.y + ring).toBeLessThanOrEqual(layout.safe.bottom);
+      for (const [core, radius] of [
+        [layout.strategist, layout.coreRadius],
+        [layout.nemesis, layout.coreRadius],
+        [layout.hindsight, layout.coreRadius * 0.62],
+      ] as const) {
+        expect(core.y - radius).toBeGreaterThanOrEqual(layout.safe.top);
+        expect(core.y + radius).toBeLessThanOrEqual(layout.safe.bottom);
+      }
+    }
+  });
+
   it("grow outwards one gap per layer and put the ring just outside the last one", () => {
     expect(layerRadius(WIDE, 1) - layerRadius(WIDE, 0)).toBe(WIDE.layerGap);
     expect(ringRadius(WIDE, 3)).toBe(layerRadius(WIDE, 2) + 34);

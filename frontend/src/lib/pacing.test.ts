@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dwell, isWaitingForModel, MODEL_WAIT_MS } from "./pacing";
+import {
+  dwell,
+  isWaitingForModel,
+  KILL_HOLD_MS,
+  MODEL_WAIT_MS,
+} from "./pacing";
 import { recordedRun } from "../replay";
 import { withConvergence } from "../testing/records";
 
@@ -40,5 +45,24 @@ describe("dwell", () => {
     const index = record.events.findIndex((item) => item.kind === "converged");
     expect(dwell(record.events[index - 1], record.events[index])).toBe(300);
     expect(dwell(record.events[index], undefined)).toBe(900);
+  });
+
+  it("holds a proved failure longest, because that is when the camera moves in", () => {
+    const { events } = recordedRun("ticketing");
+    const failed = events.findIndex(
+      (item, at) =>
+        item.kind === "test_result" && events[at + 1]?.kind === "test_result",
+    );
+    // Two failures in a row: the first is held less than the one that closes the round.
+    expect(dwell(events[failed], events[failed + 1])).toBe(1300);
+    expect(dwell(events[failed + 1], events[failed + 2])).toBe(KILL_HOLD_MS);
+    const passed = events.findIndex(
+      (item) =>
+        item.kind === "test_result" &&
+        (item.data.result as { passed: boolean }).passed,
+    );
+    const held = dwell(events[passed], events[passed + 1]);
+    expect(held).toBe(900);
+    expect(KILL_HOLD_MS).toBeGreaterThan(held);
   });
 });
