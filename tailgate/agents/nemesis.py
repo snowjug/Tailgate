@@ -2,9 +2,17 @@ from tailgate.agents.compact import history_view, lessons_view
 from tailgate.agents.strategist import slug
 from tailgate.llm.base import LLM, ask
 from tailgate.models import Attack, Decision, Strategy
-from tailgate.protocol import PROTOCOLS
+from tailgate.protocol import NEMESIS_V2, PROTOCOLS
 from tailgate.verifier.catalog import catalog
 from tailgate.verifier.engine import TestResult
+
+
+def guidance_for(decision: Decision) -> str:
+    """The protocol's Nemesis sentence, plus the live profile's lever when the run asks for it."""
+    guidance = PROTOCOLS[decision.protocol].nemesis_guidance
+    if "fresh_tests" in decision.live and NEMESIS_V2 not in guidance:
+        return f"{guidance} {NEMESIS_V2}".strip()
+    return guidance
 
 
 def normalizer(allowed: list[str], budget: int):
@@ -71,5 +79,5 @@ def attack(
         validate,
         normalizer(allowed, decision.tests_per_round),
         notes,
-        PROTOCOLS[decision.protocol].nemesis_guidance,
+        guidance_for(decision),
     )

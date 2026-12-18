@@ -18,6 +18,17 @@ bank is gone. `report` prints the Markdown tables of every saved session (docs/R
 quotes them), computed from the committed records:
 
     python -m tailgate.realtest report
+
+The live profile (tailgate/live.py) is measured in arms of Memory OFF runs of named cases: `live`
+runs one arm on a throwaway backend, `adopt` saves runs the demo backend already ran (the baseline,
+made before any lever existed) from its run store and ledger, and `live-report` prints the tables
+docs/REAL_TEST.md quotes for them:
+
+    python -m tailgate.realtest live --arm lever1 --levers fresh_tests --cases devops-a \\
+        --out results/real-test/phase5/<session>
+    python -m tailgate.realtest adopt --arm baseline --pid <demo pid> --revision <sha> \\
+        --out results/real-test/phase5/<session> ecommerce-a=<run id> ...
+    python -m tailgate.realtest live-report
 """
 
 import argparse
@@ -28,6 +39,7 @@ import secrets
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -48,6 +60,7 @@ from tailgate.models import Decision
 from tailgate.protocol import ROOT
 from tailgate.provenance import code_provenance
 from tailgate.story import DEVOPS, STORY
+from tailgate.verifier.catalog import Domain
 
 LABEL = "real model, single run, not a benchmark"
 # The Studio's three worlds in order, Memory ON on one throwaway bank, then one run with Memory OFF.
@@ -58,6 +71,42 @@ SEQUENCE: list[tuple[str, str, bool]] = [
     ("ecommerce-off", "ecommerce", False),
 ]
 DECISIONS = {decision.domain: decision for decision in (*STORY, DEVOPS)}
+# The live-profile measurement (Phase 5): the decisions of Memory OFF runs, by name. The `-a` cases
+# are the four requests the owner's assistant sent to POST /api/runs before any lever existed
+# (their records are the baseline); the rest are further decisions in the same worlds.
+LIVE_CASES: dict[str, tuple[Domain, str]] = {
+    "ecommerce-a": (
+        "ecommerce",
+        "Launch a 50% festival flash sale on our existing payment and inventory infrastructure",
+    ),
+    "ticketing-a": (
+        "ticketing",
+        "Sell 5,000 concert tickets while seats are held for 10 minutes during payment",
+    ),
+    "devops-a": (
+        "devops",
+        "Roll out a new release pipeline with canary deploys and automatic rollback on our "
+        "production cluster",
+    ),
+    "ecommerce-b": (
+        "ecommerce",
+        "Run a midnight limited-stock sneaker drop on our current checkout and stock service",
+    ),
+    "ticketing-b": (
+        "ticketing",
+        "Open general sale for a 20,000-seat stadium final, holding seats for eight minutes "
+        "while customers pay",
+    ),
+    "devops-b": (
+        "devops",
+        "Ship a monthly infrastructure upgrade through blue-green deploys with scheduled "
+        "rollbacks across our shared environments",
+    ),
+}
+for _case in ("ecommerce-a", "ticketing-a", "devops-a"):
+    LIVE_CASES[f"{_case}-r2"] = LIVE_CASES[_case]
+# The baseline's four runs, which every arm repeats so that arms compare like with like.
+SAME_FOUR = ("ecommerce-a", "ecommerce-a-r2", "ticketing-a", "devops-a")
 TERMINAL = {"completed", "failed", "interrupted"}
 # A run needs at least this many requests; with fewer left in the budget the session stops.
 SMALLEST_RUN = 5
@@ -365,8 +414,13 @@ def run_session(
     stop_at: int = 250,
     timeout: float = 600,
     say: Callable[[str], None] = print,
+    make_decision: Callable[[str, str, bool], Decision] | None = None,
+    facts: dict[str, Any] | None = None,
 ) -> list[RunReport]:
-    """Run the sequence on a throwaway stack and write the records and meta.json into `out`."""
+    """Run the sequence on a throwaway stack and write the records and meta.json into `out`.
+
+    `make_decision(name, domain, memory)` replaces the Studio's decisions, and `facts` are added to
+    meta.json (the live-profile arms name themselves and their levers there)."""
     plan = SEQUENCE if sequence is None else sequence
     if provider != "scripted" and not settings.configured(provider):
         raise SystemExit(f"{KEY_VARIABLES[provider]} is not set; a real-model test needs it.")
@@ -381,8 +435,12 @@ def run_session(
                 stopped = f"budget: {counted(state)} of {stop_at} requests counted"
                 say(f"stopping before {name}: {stopped}")
                 break
-            decision = DECISIONS[domain].model_copy(
-                update={"provider": provider, "memory": memory, "swarm": False}
+            decision = (
+                make_decision(name, domain, memory)
+                if make_decision
+                else DECISIONS[domain].model_copy(
+                    update={"provider": provider, "memory": memory, "swarm": False}
+                )
             )
             run_before, begun = counted(state), time.time()
             record = follow(client, post_run(client, decision), name, timeout, say)
@@ -408,9 +466,10 @@ def run_session(
             counter_before=before,
             counter_after=counted(state),
             stopped=stopped or None,
+            **(facts or {}),
         ),
     )
-    (out / "NOTE.md").write_text(note(provider, reports))
+    (out / "NOTE.md").write_text(note(provider, reports) + arm_note(facts))
     return reports
 
 
@@ -435,6 +494,125 @@ def session_meta(
         ).model_dump(),
         "runs": [report.model_dump() for report in reports],
     }
+
+
+def live_decision(provider: str, levers: list[str]) -> Callable[[str, str, bool], Decision]:
+    """The decision of a named live case: Memory OFF, no Swarm, no reflection, these levers."""
+
+    def make(name: str, domain: str, memory: bool) -> Decision:
+        case_domain, text = LIVE_CASES[name]
+        return Decision.model_validate(
+            {
+                "decision": text,
+                "domain": case_domain,
+                "provider": provider,
+                "memory": False,
+                "swarm": False,
+                "reflect": False,
+                "live": levers,
+            }
+        )
+
+    return make
+
+
+def arm_note(facts: dict[str, Any] | None) -> str:
+    if not facts or "arm" not in facts:
+        return ""
+    levers = ", ".join(f"`{lever}`" for lever in facts["levers"]) or "none (standard orchestration)"
+    return (
+        f"\n## Live-profile arm `{facts['arm']}`\n\n"
+        f"Levers: {levers}. Memory OFF, Swarm and reflection off, up to 3 rounds of at most 2 "
+        "tests. A measurement of the live profile (docs/REAL_TEST.md), not a benchmark: the Lab "
+        "does not show it and no benchmark counts it.\n"
+    )
+
+
+def live_metrics(record: dict[str, Any]) -> dict[str, Any]:
+    """What one run did, read from its record: tests executed, fixed, left failing, revisions."""
+    chosen = [test for round_ in record["rounds"] for test in round_["attack"]["test_ids"]]
+    revisions = {e["data"]["round"]: e["data"] for e in record["events"] if e["kind"] == "revision"}
+    empty = repairs = added = 0
+    for round_ in record["rounds"]:
+        revision = revisions.get(round_["number"])
+        if revision is None:
+            continue
+        repair = revision.get("repair")
+        before = set(round_["strategy"]["countermeasures"])
+        if repair is not None:
+            repairs, added, empty = repairs + 1, added + len(repair["added"]), empty + 1
+        elif set(revision["plan"]["countermeasures"]) <= before:
+            empty += 1
+    report = record["report"]
+    found, unresolved = report.get("discovered_failures", []), report.get("unresolved", [])
+    return {
+        "status": record["status"],
+        "rounds": len(record["rounds"]),
+        "executed": len({result["test_id"] for result in record["final_regression"]}),
+        "found": len(found),
+        "fixed": len(found) - len(unresolved),
+        "unresolved": unresolved,
+        "untested": report.get("untested", []),
+        "redundant": len(chosen) - len(set(chosen)),
+        "empty_revisions": empty,
+        "repairs": repairs,
+        "repair_added": added,
+        "converged": any(e["kind"] == "converged" for e in record["events"]),
+    }
+
+
+def adopt(
+    settings: Settings,
+    database: Path,
+    runs: dict[str, str],
+    pid: int,
+    out: Path,
+    *,
+    arm: str,
+    revision: str,
+) -> list[RunReport]:
+    """Save runs another backend (the demo, process `pid`) already ran as one session.
+
+    The records come from that backend's run store exactly as stored, and each run's requests from
+    the backend's ledger, so a run made before the measurement tooling existed is still evidence."""
+    connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    ledger, reports, created = settings.gemini_state_path.with_suffix(".jsonl"), [], []
+    try:
+        for name, run_id in runs.items():
+            row = connection.execute("select record from runs where id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise SystemExit(f"run {run_id} is not in {database}")
+            record = json.loads(row[0])
+            begun = datetime.fromisoformat(record["created_at"]).timestamp()
+            ended = datetime.fromisoformat(record["completed_at"]).timestamp()
+            rows = ledger_rows(ledger, pid, begun, ended)
+            reports.append(summarize(name, record, ended - begun, rows, len(rows)))
+            created.append(record["created_at"])
+            write_json(out / f"{name}.json", record)
+    finally:
+        connection.close()
+    write_json(
+        out / "meta.json",
+        session_meta(
+            settings,
+            "gemini",
+            reports,
+            date=min(created)[:19],
+            arm=arm,
+            levers=[],
+            adopted=True,
+            code={"git_revision": revision, "git_clean": True, "dirty_paths": []},
+        ),
+    )
+    (out / "NOTE.md").write_text(
+        "# Baseline runs made before the live profile\n\n"
+        f"Label: **{LABEL}**. These runs were sent to `POST /api/runs` of the demo backend "
+        f"(process {pid}) at revision `{revision[:7]}`, before any live lever existed, and are "
+        "kept here exactly as that backend's run store held them. `meta.json` lists each run's "
+        "requests from the backend's ledger. They are the baseline of the live-profile "
+        "measurement in docs/REAL_TEST.md, not a benchmark.\n"
+    )
+    return reports
 
 
 def bank_gone(settings: Settings, bank: str) -> bool | None:
@@ -806,6 +984,121 @@ def report(root: Path) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def live_rows(root: Path) -> list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]:
+    """(session, run summary, live metrics) of every run in every session that names an arm."""
+    found = []
+    for path in sorted(root.glob("*/meta.json")):
+        meta = {**json.loads(path.read_text()), "folder": path.parent.name}
+        if "arm" not in meta:
+            continue
+        for run in meta["runs"]:
+            record = json.loads((path.parent / f"{run['name']}.json").read_text())
+            found.append((meta, run, live_metrics(record)))
+    return found
+
+
+def mean(values: list[float]) -> str:
+    return f"{sum(values) / len(values):.1f}" if values else "n/a"
+
+
+def arm_row(
+    arm: str, rows: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]
+) -> list[Any]:
+    metrics = [m for _, _, m in rows]
+    return [
+        arm,
+        len(rows),
+        sum(1 for m in metrics if m["status"] == "completed"),
+        sum(1 for m in metrics if not m["unresolved"]),
+        sum(len(m["unresolved"]) for m in metrics),
+        f"{sum(m['fixed'] for m in metrics)} of {sum(m['found'] for m in metrics)}",
+        mean([m["executed"] for m in metrics]),
+        sum(len(m["untested"]) for m in metrics),
+        sum(m["redundant"] for m in metrics),
+        sum(m["empty_revisions"] for m in metrics),
+        f"{sum(m['repairs'] for m in metrics)} ({sum(m['repair_added'] for m in metrics)})",
+        mean([run["requests"] for _, run, _ in rows]),
+        mean([run["seconds"] for _, run, _ in rows]),
+    ]
+
+
+ARM_HEADER = [
+    "Arm",
+    "Runs",
+    "Completed",
+    "Runs with nothing unresolved",
+    "Failures left unresolved",
+    "Failures fixed of found",
+    "Tests executed (mean)",
+    "Untested (total)",
+    "Re-selected (total)",
+    "Empty revisions",
+    "Repairs (countermeasures added)",
+    "Requests (mean)",
+    "Seconds (mean)",
+]
+
+
+def live_report(root: Path) -> str:
+    """Markdown tables over the live-profile arms under `root`: what docs/REAL_TEST.md quotes."""
+    rows = live_rows(root)
+    arms = list(dict.fromkeys(meta["arm"] for meta, _, _ in rows))
+    sessions = {meta["folder"]: meta for meta, _, _ in rows}
+    same_four = [row for row in rows if row[1]["name"] in SAME_FOUR]
+    return (
+        "### Arms\n\n"
+        + table(
+            ["Arm", "Levers", "Session", "Started (UTC)", "Code", "Runs", "Requests counted"],
+            [
+                [
+                    meta["arm"],
+                    ", ".join(f"`{lever}`" for lever in meta["levers"]) or "none",
+                    f"`{folder}`",
+                    meta["date"][:16].replace("T", " "),
+                    f"`{str(meta['code']['git_revision'])[:7]}`"
+                    + ("" if meta["code"]["git_clean"] else " (dirty)"),
+                    len(meta["runs"]),
+                    meta["requests"],
+                ]
+                for folder, meta in sessions.items()
+            ],
+        )
+        + "\n\n### Every run\n\n"
+        + table(
+            ["Arm", "Run", "Status", "Rounds", "Requests", "Seconds", "Executed", "Found"]
+            + ["Fixed", "Unresolved", "Untested", "Re-selected", "Empty revisions", "Repairs"],
+            [
+                [
+                    meta["arm"],
+                    run["name"],
+                    metrics["status"] + ("" if run["clean"] else " (not clean)"),
+                    metrics["rounds"],
+                    run["requests"],
+                    run["seconds"],
+                    metrics["executed"],
+                    metrics["found"],
+                    metrics["fixed"],
+                    ", ".join(metrics["unresolved"]) or "none",
+                    ", ".join(metrics["untested"]) or "none",
+                    metrics["redundant"],
+                    metrics["empty_revisions"],
+                    f"{metrics['repairs']} (+{metrics['repair_added']})",
+                ]
+                for meta, run, metrics in rows
+            ],
+        )
+        + "\n\n### Per arm, every run\n\n"
+        + table(ARM_HEADER, [arm_row(a, [r for r in rows if r[0]["arm"] == a]) for a in arms])
+        + "\n\n### Per arm, the same cases as the baseline's four (`ecommerce-a` twice, "
+        "`ticketing-a`, `devops-a`)\n\n"
+        + table(
+            ARM_HEADER,
+            [arm_row(a, [r for r in same_four if r[0]["arm"] == a]) for a in arms],
+        )
+        + "\n"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -826,6 +1119,23 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("serve")
     summary = commands.add_parser("report")
     summary.add_argument("--root", type=Path, default=ROOT / "results" / "real-test")
+    live = commands.add_parser("live", help="one arm of the live-profile measurement")
+    live.add_argument("--out", type=Path, required=True)
+    live.add_argument("--arm", required=True, help="what the arm is called in the tables")
+    live.add_argument("--levers", default="", help="comma-separated; none is the standard run")
+    live.add_argument("--cases", required=True, help=f"comma-separated, from {list(LIVE_CASES)}")
+    live.add_argument("--provider", choices=["gemini", "scripted"], default="gemini")
+    live.add_argument("--stop-at", type=int, default=250, help="stop when this many are counted")
+    adopted = commands.add_parser("adopt", help="save runs the demo backend already ran")
+    adopted.add_argument("--out", type=Path, required=True)
+    adopted.add_argument("--arm", required=True)
+    adopted.add_argument("--db", type=Path, default=ROOT / "runs" / "tailgate.sqlite3")
+    adopted.add_argument("--pid", type=int, required=True, help="the demo backend's process id")
+    adopted.add_argument("--revision", required=True, help="the full git revision it was running")
+    adopted.add_argument("run", nargs="+", help="name=run id")
+    commands.add_parser("live-report").add_argument(
+        "--root", type=Path, default=ROOT / "results" / "real-test" / "phase5"
+    )
     browser = commands.add_parser("ui")
     browser.add_argument("--records", type=Path, required=True, help="the script's OUT folder")
     browser.add_argument("--pid", type=int, required=True, help="the backend pid `serve` printed")
@@ -835,10 +1145,44 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "report":
         print(report(args.root), end="")
         return 0
+    if args.command == "live-report":
+        print(live_report(args.root), end="")
+        return 0
     settings = Settings()
     if args.command == "serve":
         serve(settings)
         return 0
+    if args.command == "adopt":
+        runs = dict(entry.split("=", 1) for entry in args.run)
+        saved = adopt(
+            settings, args.db, runs, args.pid, args.out, arm=args.arm, revision=args.revision
+        )
+        print("\n".join(describe(report) for report in saved))
+        return 0
+    if args.command == "live":
+        names = [name for name in args.cases.split(",") if name]
+        unknown = [name for name in names if name not in LIVE_CASES]
+        if unknown:
+            print(f"no such case {unknown} in {list(LIVE_CASES)}", file=sys.stderr)
+            return 2
+        levers = [lever for lever in args.levers.split(",") if lever]
+        make = live_decision(args.provider, levers)
+        try:
+            make(names[0], "", False)
+        except ValueError as exc:
+            print(f"cannot build the decisions: {exc}", file=sys.stderr)
+            return 2
+        sequence = [(name, LIVE_CASES[name][0], False) for name in names]
+        reports = run_session(
+            settings,
+            args.provider,
+            args.out,
+            sequence=sequence,
+            stop_at=args.stop_at,
+            make_decision=make,
+            facts={"arm": args.arm, "levers": levers},
+        )
+        return 0 if reports and all(report.clean for report in reports) else 1
     if args.command == "ui":
         reports = summarize_browser_session(settings, args.records, args.pid, args.bank, args.out)
         return 0 if reports and all(report.clean for report in reports) else 1

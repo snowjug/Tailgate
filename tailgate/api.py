@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
+from tailgate.live import LIVE_DEFAULT
 from tailgate.llm.base import LLM, Pacing
 from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.groq import GroqLLM
@@ -142,11 +143,15 @@ def create_app(
             "providers": providers,
             "memory_configured": bool(config.hindsight_api_key.get_secret_value()),
             "default_provider": "scripted",
+            # What a real-model run uses when it does not name its own levers (tailgate/live.py).
+            "live_levers": list(LIVE_DEFAULT),
         }
 
     @app.post("/api/runs", status_code=202, response_model=Run)
     def create_run(decision: Decision, request: Request) -> Run:
         validate_provider(decision.provider, decision.memory)
+        if decision.provider in REAL_PROVIDERS and "live" not in decision.model_fields_set:
+            decision = decision.model_copy(update={"live": list(LIVE_DEFAULT)})
         record = Run(
             request=decision,
             source=decision.provider,

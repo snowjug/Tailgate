@@ -345,3 +345,115 @@ def test_a_real_provider_without_a_key_is_refused_before_anything_starts(tmp_pat
 def test_the_command_rejects_a_run_name_it_does_not_know(capsys):
     assert realtest.main(["run", "--out", "unused", "--only", "nonsense"]) == 2
     assert "no such run" in capsys.readouterr().err
+
+
+def plan(*names):
+    return {"plan_summary": "p", "countermeasures": list(names), "rationale": "r"}
+
+
+def handmade_live_record():
+    """Round 1: two tests, an empty first revision that a repair fills. Round 2: a re-selected
+    test and a revision that adds nothing. B is still failing at the end and C was never run."""
+    rounds = [
+        {"number": 1, "strategy": plan(), "attack": {"test_ids": ["A", "B"]}},
+        {"number": 2, "strategy": plan("x"), "attack": {"test_ids": ["A"]}},
+    ]
+    repair = {"not_yet_chosen": ["x", "y"], "added": ["x"]}
+    return {
+        "status": "completed",
+        "rounds": rounds,
+        "events": [
+            event("revision", round=1, plan=plan("x"), repair=repair),
+            event("revision", round=2, plan=plan("x")),
+            event("converged", round=2),
+        ],
+        "final_regression": [{"test_id": "A", "passed": True}, {"test_id": "B", "passed": False}],
+        "report": {"discovered_failures": ["A", "B"], "unresolved": ["B"], "untested": ["C"]},
+    }
+
+
+def test_a_live_run_is_read_from_its_record_never_from_a_claim():
+    assert realtest.live_metrics(handmade_live_record()) == {
+        "status": "completed",
+        "rounds": 2,
+        "executed": 2,
+        "found": 2,
+        "fixed": 1,
+        "unresolved": ["B"],
+        "untested": ["C"],
+        "redundant": 1,
+        "empty_revisions": 2,
+        "repairs": 1,
+        "repair_added": 1,
+        "converged": True,
+    }
+
+
+def test_a_live_arm_names_its_levers_and_each_run_carries_them(tmp_path):
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    out = tmp_path / "phase5" / "arm"
+    levers = ["fresh_tests", "revision_repair"]
+    reports = realtest.run_session(
+        settings,
+        "scripted",
+        out,
+        sequence=[("ticketing-a", "ticketing", False)],
+        make_decision=realtest.live_decision("scripted", levers),
+        facts={"arm": "lever12", "levers": levers},
+        say=lambda line: None,
+    )
+    stored = json.loads((out / "ticketing-a.json").read_text())
+    assert stored["request"]["live"] == levers and stored["request"]["memory"] is False
+    assert stored["request"]["decision"] == realtest.LIVE_CASES["ticketing-a"][1]
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["arm"] == "lever12" and meta["levers"] == levers and reports[0].clean
+    assert "Live-profile arm `lever12`" in (out / "NOTE.md").read_text()
+    text = realtest.live_report(tmp_path / "phase5")
+    assert "| lever12 | `fresh_tests`, `revision_repair` | `arm` |" in text
+    assert "| lever12 | ticketing-a | completed | 3 | 0 |" in text
+    assert "| lever12 | 1 | 1 | 1 | 0 | 4 of 4 | 5.0 |" in text
+
+
+def test_a_run_the_demo_already_made_is_adopted_with_only_its_own_requests(tmp_path):
+    import sqlite3
+
+    record = {**handmade_live_record(), "id": "r1", "errors": [], "source": "gemini"}
+    record |= {"request": {"domain": "ticketing", "memory": False}, "retained": []}
+    record |= {
+        "created_at": "2026-12-18T04:00:10+00:00",
+        "completed_at": "2026-12-18T04:00:30+00:00",
+    }
+    database = tmp_path / "tailgate.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("create table runs (id text primary key, record text)")
+    connection.execute("insert into runs values (?, ?)", ("r1", json.dumps(record)))
+    connection.commit()
+    connection.close()
+    state = tmp_path / "runs" / "gemini-quota.json"
+    state.parent.mkdir()
+    lines = [
+        {"at": "2026-12-18T04:00:12+00:00", "model": "m", "outcome": 200, "seconds": 2.0, "pid": 7},
+        {"at": "2026-12-18T04:00:20+00:00", "model": "m", "outcome": 503, "seconds": 1.0, "pid": 7},
+        {"at": "2026-12-18T04:00:21+00:00", "model": "m", "outcome": 200, "seconds": 1.0, "pid": 8},
+        {"at": "2026-12-18T04:05:00+00:00", "model": "m", "outcome": 200, "seconds": 1.0, "pid": 7},
+    ]
+    state.with_suffix(".jsonl").write_text("\n".join(json.dumps(line) for line in lines) + "\n")
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    out = tmp_path / "phase5" / "baseline"
+    reports = realtest.adopt(
+        settings, database, {"ticketing-a": "r1"}, 7, out, arm="baseline", revision="a" * 40
+    )
+    assert reports[0].requests == 2 and reports[0].attempts == {"200": 1, "503": 1}
+    meta = json.loads((out / "meta.json").read_text())
+    assert meta["arm"] == "baseline" and meta["levers"] == [] and meta["adopted"] is True
+    assert meta["code"]["git_revision"] == "a" * 40 and meta["date"] == "2026-12-18T04:00:10"
+    assert json.loads((out / "ticketing-a.json").read_text()) == record
+    assert "before any live lever existed" in (out / "NOTE.md").read_text()
+
+
+def test_the_live_command_refuses_an_unknown_case_or_lever_before_spending_anything(capsys):
+    assert realtest.main(["live", "--out", "unused", "--arm", "a", "--cases", "nonsense"]) == 2
+    assert "no such case" in capsys.readouterr().err
+    bad = ["live", "--out", "unused", "--arm", "a", "--cases", "devops-a", "--levers", "nonsense"]
+    assert realtest.main(bad) == 2
+    assert "cannot build the decisions" in capsys.readouterr().err

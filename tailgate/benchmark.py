@@ -183,6 +183,8 @@ def validate_pair(off: Run, on: Run, real: bool = False) -> None:
         raise ValueError("Unfair benchmark: paired settings must differ only in memory")
     if off.model != on.model or off.source != on.source:
         raise ValueError("Unfair benchmark: models/providers differ")
+    if off.request.live or on.request.live:
+        raise ValueError("Benchmark protocol: a live-profile run is never benchmark evidence")
     if real:
         for run in (off, on):
             if (

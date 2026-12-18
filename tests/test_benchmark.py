@@ -99,6 +99,16 @@ def test_fairness_rejects_mismatched_budget_and_scripted_real_claims():
         validate_pair(off, on, real=True)
 
 
+def test_a_live_profile_run_is_never_benchmark_evidence():
+    off, on = handmade_run(), handmade_run()
+    on.request.memory = True
+    validate_pair(off, on)
+    for run in (off, on):
+        run.request.live = ["fresh_tests"]
+    with pytest.raises(ValueError, match="live-profile"):
+        validate_pair(off, on)
+
+
 def test_real_benchmark_refuses_insufficient_repetitions_and_missing_keys(tmp_path):
     settings = Settings(results_dir=tmp_path, groq_api_key="", hindsight_api_key="")
     with pytest.raises(ValueError, match="five"):

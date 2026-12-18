@@ -32,6 +32,19 @@ def discoveries(results: list[TestResult]) -> dict[str, TestResult]:
     return found
 
 
+def with_carried(decision: Decision, record: Run, failures: list[TestResult]) -> list[TestResult]:
+    """What the Strategist is shown: this round's failures and, with `carry_failures`, the ones
+    the latest regression still fails, so a failure the Nemesis stopped re-attacking is not lost."""
+    if "carry_failures" not in decision.live or not record.rounds:
+        return failures
+    shown = {failure.test_id for failure in failures}
+    return failures + [
+        result
+        for result in record.rounds[-1].regression
+        if not result.passed and result.test_id not in shown
+    ]
+
+
 def watch_waits(llm: LLM, hook: Callable[[float], None] | None) -> None:
     """Tell every model in the chain to report its free-tier waits (or stop reporting them)."""
     node: LLM | None = llm
@@ -179,11 +192,12 @@ class Orchestrator:
                     except StepError as exc:
                         error("Swarm", exc)
                 revised = current
-                if failures:
+                evidence = with_carried(decision, record, failures)
+                if evidence:
                     notes = []
                     try:
-                        revised, model = strategist.plan(
-                            self.llm, decision, current, failures, notes
+                        revised, model, repair = strategist.revise(
+                            self.llm, decision, current, evidence, notes
                         )
                         emit(
                             "revision",
@@ -191,6 +205,7 @@ class Orchestrator:
                             plan=revised.model_dump(),
                             model=model,
                             adjustments=notes,
+                            **({"repair": repair} if repair else {}),
                         )
                     except QuotaPaused:
                         raise

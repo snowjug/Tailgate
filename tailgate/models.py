@@ -2,8 +2,9 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from tailgate.live import LiveLever
 from tailgate.llm.providers import Provider
 from tailgate.protocol import ProtocolVersion
 from tailgate.verifier.catalog import Domain
@@ -32,6 +33,13 @@ class Decision(BaseModel):
     reflect: bool = True
     initial_plan: Literal["baseline", "strategist"] = "baseline"
     protocol: ProtocolVersion = "v1"
+    # The live-profile levers this run used (tailgate/live.py); empty is the standard orchestration.
+    live: list[LiveLever] = Field(default_factory=list)
+
+    @field_validator("live")
+    @classmethod
+    def live_levers_once_each(cls, value: list[LiveLever]) -> list[LiveLever]:
+        return list(dict.fromkeys(value))
 
     @model_validator(mode="after")
     def devops_default_objectives(self) -> "Decision":
