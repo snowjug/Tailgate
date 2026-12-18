@@ -279,6 +279,8 @@ def test_health_tells_a_visitor_what_they_may_do_and_never_prints_a_secret(tmp_p
     assert body["memory_mode"] == "per-visitor"
     assert body["limits"]["real_per_hour"] == 3 and body["limits"]["real_per_day"] == 8
     assert body["limits"]["scripted_per_hour"] == 30 and body["limits"]["retention_days"] == 14
+    assert body["limits"]["real_run_requests"] == 10
+    assert body["limits"]["real_reserve_requests"] == 100
     assert body["real_provider"] == "gemini" and body["providers"]["groq"]["configured"] is False
     assert body["access"] == {"enabled": True, "valid": False}
     assert body["can"] == {

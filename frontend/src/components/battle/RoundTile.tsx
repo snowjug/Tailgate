@@ -13,6 +13,7 @@ import { headlineOf } from "../../lib/headline";
 import type { RoundView, RunView } from "../../lib/runView";
 import { TEST_STATE_WORD, testStateOf } from "../../lib/testState";
 import { useModal } from "../../session/useModal";
+import { RoundChanges } from "../memory/ChangeLines";
 import { RoundCard } from "./RoundCard";
 import { RoundThumb } from "./RoundThumb";
 
@@ -113,6 +114,11 @@ export function RoundTile({
           Judging
         </p>
       )}
+
+      <RoundChanges
+        round={round}
+        settled={view.phase !== "running" && view.phase !== "queued"}
+      />
 
       <ul className="tile-tests" aria-label={`Tests in round ${round.number}`}>
         {round.tests.map((row) => {

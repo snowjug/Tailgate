@@ -14,6 +14,8 @@ export interface Chapter {
 export interface Session {
   origin: "recorded" | "live" | null;
   story: boolean;
+  // Two runs of one decision started together: chapter 0 is Memory OFF, chapter 1 is Memory ON.
+  pair: boolean;
   chapters: Chapter[];
   active: number;
   // The chapter the story is auto-playing; manual navigation never moves it.
@@ -29,6 +31,7 @@ export type SessionAction =
       type: "begin";
       origin: "recorded" | "live";
       story: boolean;
+      pair?: boolean;
       chapters: Chapter[];
       active?: number;
     }
@@ -52,6 +55,7 @@ export const SPEEDS = [0.5, 1, 2] as const;
 export const emptySession: Session = {
   origin: null,
   story: false,
+  pair: false,
   chapters: [],
   active: 0,
   frontier: 0,
@@ -125,6 +129,7 @@ export function sessionReducer(state: Session, action: SessionAction): Session {
       return {
         origin: action.origin,
         story: action.story,
+        pair: action.pair ?? false,
         chapters: action.chapters,
         active: action.active ?? 0,
         frontier: action.active ?? 0,

@@ -1,5 +1,5 @@
-import { evidenceStats } from "./explain";
-import type { RoundView } from "./runView";
+import { evidenceStats, type EvidenceStat } from "./explain";
+import type { RoundView, TestRow } from "./runView";
 
 // The one number a round is remembered by, before and after the fix. It is read from the evidence
 // of a test the Verifier executed; a round with nothing proved is remembered by how many tests held.
@@ -16,21 +16,25 @@ export interface Headline {
 
 const NUMERIC = /^[\d,.]+%?$/;
 
+// The most telling number of a failed test: the first numeric one in the Verifier's evidence.
+export function keyStatOf(row: TestRow): EvidenceStat | null {
+  if (!row.result || row.result.passed) return null;
+  const stats = evidenceStats(row.result, row.rerun, 8);
+  return stats.find((item) => NUMERIC.test(item.before)) ?? stats[0] ?? null;
+}
+
 export function headlineOf(round: RoundView): Headline | null {
   const failed = round.tests.find((row) => row.result && !row.result.passed);
-  if (failed?.result) {
-    const stats = evidenceStats(failed.result, failed.rerun, 8);
-    const stat = stats.find((item) => NUMERIC.test(item.before)) ?? stats[0];
-    if (stat)
-      return {
-        tone: "rose",
-        before: stat.before,
-        after: stat.after !== null && stat.changed ? stat.after : null,
-        held: failed.rerun ? failed.rerun.passed : null,
-        label: stat.label,
-        testId: failed.testId,
-      };
-  }
+  const stat = failed ? keyStatOf(failed) : null;
+  if (failed && stat)
+    return {
+      tone: "rose",
+      before: stat.before,
+      after: stat.after !== null && stat.changed ? stat.after : null,
+      held: failed.rerun ? failed.rerun.passed : null,
+      label: stat.label,
+      testId: failed.testId,
+    };
   const ran = round.tests.filter((row) => row.result);
   if (ran.length === 0) return null;
   const held = ran.filter((row) => row.result?.passed).length;

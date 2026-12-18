@@ -20,27 +20,12 @@ import {
   newChapter,
   sessionReducer,
 } from "../lib/session";
-import type { Decision, Provider, RunEvent } from "../types";
+import type { Decision, Provider } from "../types";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
+import { followRun } from "./followRun";
 
 const STORY_LABELS = ["E-commerce", "Ticket booking"];
-// How long the page keeps asking for a stream that was cut (a restart, a deploy): 30 tries, 2 s apart.
-const STREAM_RETRY_MS = 2000;
-const STREAM_RETRIES = 30;
-
-function parseEvent(raw: string): RunEvent | null {
-  try {
-    const value: unknown = JSON.parse(raw);
-    return typeof value === "object" &&
-      value !== null &&
-      "sequence" in value &&
-      "kind" in value
-      ? (value as RunEvent)
-      : null;
-  } catch {
-    return null;
-  }
-}
+const PAIR_LABELS = ["Memory OFF", "Memory ON"];
 
 export type RunSession = ReturnType<typeof useRunSession>;
 
@@ -127,6 +112,22 @@ export function useRunSession() {
     }
   }, []);
 
+  // A pair is admitted whole or refused whole, so a refusal is the notice of both chapters.
+  const launchPair = useCallback(async (decision: Decision) => {
+    dispatch({ type: "starting", index: 0 });
+    dispatch({ type: "starting", index: 1 });
+    try {
+      const pair = await api.createPair(decision);
+      dispatch({ type: "attach", index: 0, record: pair.off });
+      dispatch({ type: "attach", index: 1, record: pair.on });
+    } catch (error) {
+      const friendly = describeError(error, "run");
+      const message = `${friendly.title}. ${friendly.message} ${friendly.hint}`;
+      dispatch({ type: "notice", index: 0, message });
+      dispatch({ type: "notice", index: 1, message });
+    }
+  }, []);
+
   // The recording is a separate chunk that only loads when someone asks for it. A run started
   // meanwhile bumps `began`, so a late recording never lands in a newer session.
   const began = useRef(0);
@@ -179,6 +180,31 @@ export function useRunSession() {
     [launch],
   );
 
+  // "Both": the same decision twice, Memory OFF and then ON, side by side. The Memory ON run is
+  // the one shown first, because it is the one with something to recall.
+  const startPair = useCallback(
+    (decision: Decision) => {
+      began.current += 1;
+      dispatch({
+        type: "begin",
+        origin: "live",
+        story: false,
+        pair: true,
+        active: 1,
+        chapters: [
+          newChapter("off", PAIR_LABELS[0], {
+            decision: { ...decision, memory: false },
+          }),
+          newChapter("on", PAIR_LABELS[1], {
+            decision: { ...decision, memory: true },
+          }),
+        ],
+      });
+      void launchPair(decision);
+    },
+    [launchPair],
+  );
+
   const startLiveStory = useCallback(
     (provider: Provider = "scripted") => {
       began.current += 1;
@@ -199,9 +225,11 @@ export function useRunSession() {
   const retry = useCallback(
     (index: number) => {
       const decision = session.chapters[index]?.decision;
-      if (decision) void launch(index, decision);
+      if (!decision) return;
+      if (session.pair) void launchPair(decision);
+      else void launch(index, decision);
     },
-    [launch, session.chapters],
+    [launch, launchPair, session.chapters, session.pair],
   );
 
   // An interrupted live run continues from its saved record and its events are followed
@@ -287,83 +315,59 @@ export function useRunSession() {
     launch,
   ]);
 
-  // Live stream: replays persisted events, then follows the run until it settles. A restart or a
-  // deploy cuts the stream for a few seconds (the proxy answers 503, which an EventSource does not
-  // retry by itself), so the page asks again every couple of seconds for about a minute before it
-  // says the connection is lost, and picks the events up where they stopped.
-  const streaming = session.chapters.findIndex((entry) => entry.liveId);
-  const liveId = streaming >= 0 ? session.chapters[streaming].liveId : null;
+  // Live streams: one per chapter that is still being followed (two for a pair, running at once).
+  // A stream that is already open is left alone when another one settles or starts, so only the
+  // chapters that appeared or went away are opened or closed.
+  const streams = useRef(new Map<string, () => void>());
+  const followed = session.chapters
+    .flatMap((entry, index) =>
+      entry.liveId ? [`${index}:${entry.liveId}`] : [],
+    )
+    .join("|");
   useEffect(() => {
-    if (!liveId) return;
-    let disposed = false;
-    let source: EventSource | null = null;
-    let timer: number | undefined;
-    let lastSequence = -1;
-    let failures = 0;
-    const settle = () => {
-      source?.close();
-      if (!disposed) dispatch({ type: "settled", index: streaming });
-    };
-    const lose = () => {
-      source?.close();
-      dispatch({
-        type: "notice",
-        index: streaming,
-        message:
-          "Lost the connection to the backend while the run was in progress.",
-      });
-      dispatch({ type: "settled", index: streaming });
-    };
-    const connect = () => {
-      const after = lastSequence >= 0 ? `?after=${lastSequence}` : "";
-      const current = new EventSource(
-        `/api/runs/${encodeURIComponent(liveId)}/events${after}`,
+    const wanted = new Set(followed ? followed.split("|") : []);
+    for (const [key, stop] of streams.current)
+      if (!wanted.has(key)) {
+        stop();
+        streams.current.delete(key);
+      }
+    for (const key of wanted) {
+      if (streams.current.has(key)) continue;
+      const at = key.indexOf(":");
+      streams.current.set(
+        key,
+        followRun(key.slice(at + 1), Number(key.slice(0, at)), dispatch),
       );
-      source = current;
-      current.onmessage = (message: MessageEvent<string>) => {
-        const event = parseEvent(message.data);
-        if (!event || disposed) return;
-        failures = 0;
-        lastSequence = Math.max(lastSequence, event.sequence);
-        dispatch({ type: "events", index: streaming, events: [event] });
-        if (event.kind === "completed")
-          void api
-            .run(liveId)
-            .then((record) => {
-              if (!disposed)
-                dispatch({ type: "merge", index: streaming, record });
-            })
-            .catch(() => undefined)
-            .finally(settle);
-      };
-      current.onerror = () => {
-        void api
-          .run(liveId)
-          .then((record) => {
-            if (disposed) return;
-            failures = 0;
-            dispatch({ type: "merge", index: streaming, record });
-            if (["completed", "failed", "interrupted"].includes(record.status))
-              settle();
-            else if (current.readyState === EventSource.CLOSED)
-              timer = window.setTimeout(connect, STREAM_RETRY_MS);
-          })
-          .catch(() => {
-            if (disposed) return;
-            current.close();
-            failures += 1;
-            if (failures >= STREAM_RETRIES) lose();
-            else timer = window.setTimeout(connect, STREAM_RETRY_MS);
-          });
-      };
-    };
-    connect();
+    }
+  }, [followed]);
+  useEffect(() => {
+    const open = streams.current;
     return () => {
-      disposed = true;
-      window.clearTimeout(timer);
-      source?.close();
+      for (const stop of open.values()) stop();
+      open.clear();
     };
-  }, [liveId, streaming]);
+  }, []);
+
+  // A pair is read side by side, so the run that is not on stage is shown as it arrives instead
+  // of being held back for the theatre.
+  const { pair, active } = session;
+  const unseen = session.chapters
+    .map((entry, index) =>
+      pair &&
+      index !== active &&
+      entry.record &&
+      entry.revealed < entry.record.events.length
+        ? `${index}:${entry.record.events.length}`
+        : "",
+    )
+    .filter(Boolean)
+    .join("|");
+  useEffect(() => {
+    for (const part of unseen ? unseen.split("|") : []) {
+      const [index, upTo] = part.split(":").map(Number);
+      dispatch({ type: "reveal", index, upTo });
+    }
+  }, [unseen]);
 
   const revealedEverything =
     session.chapters.length > 0 &&
@@ -384,6 +388,7 @@ export function useRunSession() {
     revealedEverything,
     startRecorded,
     startRun,
+    startPair,
     startLiveStory,
     retry,
     resume,

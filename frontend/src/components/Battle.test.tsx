@@ -29,11 +29,14 @@ function renderBattle(record: RunRecord, shown = record.events.length) {
   const view = deriveRun(record, shown);
   const run = {
     view,
+    views: [view],
     chapter: null,
     session: { origin: "recorded" },
     startRecorded: vi.fn(),
   } as unknown as RunSession;
-  return render(<Battle run={run} onStudio={() => undefined} />);
+  return render(
+    <Battle run={run} onStudio={() => undefined} onLab={() => undefined} />,
+  );
 }
 
 const round = (number: number) =>
@@ -263,5 +266,92 @@ describe("Battle scoreboard", () => {
     );
     renderBattle(record, firstVerdict + 1);
     expect(screen.getByTitle("Nothing re-executed yet")).toBeInTheDocument();
+  });
+});
+
+const sentencesOf = (container: Element) =>
+  Array.from(container.querySelectorAll(".change-lines li")).map(
+    (item) => item.textContent,
+  );
+
+describe("Battle: what changed in each round", () => {
+  it("says on every round's card what was attacked, what failed at which number, and what the plan added", () => {
+    renderBattle(baselineRecord("ticketing"));
+    expect(sentencesOf(round(1))).toEqual([
+      "Attack: Attacked TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION.",
+      "Verdict: TK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 2) and now passes (1).",
+      "Verdict: TK-DUP-ALLOCATION failed (bookings committed for one seat: 4) and now passes (1).",
+      "Plan: Added atomic_seat_updates, payment_reconciliation, reservation_validation and state_transition_rules.",
+    ]);
+    expect(sentencesOf(round(3))).toContain(
+      "Verdict: Nothing broke: every attacked test held.",
+    );
+  });
+
+  it("says that a failure is not re-run yet while the verdict is still arriving", () => {
+    const record = baselineRecord("ticketing");
+    const firstVerdict = record.events.findIndex(
+      (item) => item.kind === "test_result",
+    );
+    renderBattle(record, firstVerdict + 1);
+    expect(sentencesOf(round(1)).join(" ")).toMatch(
+      /the Verifier has not re-run it yet/,
+    );
+  });
+});
+
+describe("Battle: what memory did", () => {
+  it("says it in words on the scoreboard, and lists what was recalled and what was stored", async () => {
+    renderBattle(baselineRecord("ticketing"));
+    expect(screen.getAllByTestId("memory-state")[0]).toHaveTextContent(
+      "Recorded with Memory ON, recalled 3, stored 4",
+    );
+    const block = await screen.findByTestId("memory-block");
+    expect(
+      within(block).getByText(/Recalled before round 1/),
+    ).toHaveTextContent("· 3");
+    expect(
+      within(block).getByText(
+        "Bound demand admission to sustainable processing capacity.",
+      ),
+    ).toBeInTheDocument();
+    const matches = Array.from(block.querySelectorAll(".lesson-match")).map(
+      (item) => [item.getAttribute("data-match"), item.textContent],
+    );
+    expect(matches).toEqual([
+      ["none", "No test of this failure class ran in this run."],
+      [
+        "class",
+        "The Verifier ran TK-PAY-AFTER-EXPIRY, a test of the same failure class.",
+      ],
+      [
+        "class",
+        "The Verifier ran TK-REPEATED-CALLBACK, a test of the same failure class.",
+      ],
+    ]);
+    expect(within(block).getByText(/Stored by this run/)).toHaveTextContent(
+      "· 4",
+    );
+    expect(
+      within(block).getByText("Concurrent allocation"),
+    ).toBeInTheDocument();
+  });
+
+  it("says Memory OFF recalled nothing and stored nothing", async () => {
+    const record = baselineRecord("ticketing");
+    const events = record.events.filter(
+      (item) => !["recalled", "retained", "memory_op"].includes(item.kind),
+    );
+    renderBattle({
+      ...record,
+      request: { ...record.request, memory: false },
+      events,
+    });
+    expect(screen.getAllByTestId("memory-state")[0]).toHaveTextContent(
+      "Recorded with Memory OFF, nothing recalled",
+    );
+    expect(await screen.findByTestId("memory-block")).toHaveTextContent(
+      "Memory was off for this run: nothing recalled, nothing stored.",
+    );
   });
 });

@@ -11,6 +11,7 @@ import { provenancesOf, realDetail } from "../../lib/provenance";
 import type { RunView } from "../../lib/runView";
 import { Badge } from "../Badge";
 import { Count } from "../Count";
+import { MemoryState } from "../memory/MemoryState";
 
 // The run at a glance: three numerals, the final regression as a row of verdict marks, and the
 // honest limits as one badge whose tooltip carries the sentence.
@@ -98,6 +99,7 @@ export function Scoreboard({
       </ul>
 
       <div className="score-badges">
+        <MemoryState view={view} origin={origin} />
         {origins.length > 0 && (
           <span
             className="chip violet"

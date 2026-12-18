@@ -126,12 +126,13 @@ test("every screen opens with no backend, and the published evidence verifies in
   await expect(page.getByText("Static demo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
   await page.getByRole("button", { name: /Customize/ }).click();
-  for (const control of [
-    page.getByRole("radio", { name: /Real model/ }),
-    page.getByRole("switch", { name: "Memory" }),
-  ])
-    await expect(control).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Real model/ })).toBeDisabled();
+  await expect(page.getByRole("switch")).toHaveCount(0);
   await page.getByRole("button", { name: "Close" }).click();
+  // Memory is on the launch bar, and with no backend there is nothing to choose.
+  const memory = page.getByRole("radiogroup", { name: "Memory" });
+  for (const radio of await memory.getByRole("radio").all())
+    await expect(radio).toBeDisabled();
   await page.getByRole("radio", { name: "Story", exact: true }).check();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
   expect(await liveOnlyWording(page), "Home").toEqual([]);
@@ -155,10 +156,25 @@ test("every screen opens with no backend, and the published evidence verifies in
     page.locator("[data-testid=arena-hero] [role=status]"),
   ).toContainText("Run complete");
   expect(await liveOnlyWording(page), "Arena").toEqual([]);
+  // What memory did is said in words, and a replay says it was recorded that way.
+  await expect(page.getByTestId("memory-state").first()).toHaveText(
+    /^Recorded with Memory ON, recalled \d+, stored \d+$/,
+  );
+  await page.getByRole("button", { name: "What changed" }).click();
+  const changes = page.getByRole("dialog", { name: "What changed" });
+  await expect(changes.getByTestId("memory-block")).toBeVisible();
+  await expect(
+    changes.getByRole("heading", { name: "Round 1", exact: true }),
+  ).toBeVisible();
+  expect(await liveOnlyWording(page), "What changed").toEqual([]);
+  await page.keyboard.press("Escape");
 
   await open(page, "Battle Room");
   await expect(heading(page, "Battle Room")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Round 1", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByTestId("memory-block")).toBeVisible();
   expect(await liveOnlyWording(page), "Battle Room").toEqual([]);
 
   // The Vault shows the lessons and the Hindsight calls that were recorded with them.

@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api";
 import { baselineRecord } from "../testing/records";
+import { FakeSource } from "../testing/eventSource";
 import { decisionFor } from "../lib/scenarios";
 import type { RunRecord } from "../types";
 import { useRunSession } from "./useRunSession";
@@ -11,23 +12,6 @@ vi.mock("../api", async (original) => ({
   ...(await original<typeof import("../api")>()),
   api: mocks,
 }));
-
-// An EventSource that does nothing by itself: the test decides when the stream breaks.
-class FakeSource {
-  static CLOSED = 2;
-  static instances: FakeSource[] = [];
-  readyState = 1;
-  closed = false;
-  onmessage: ((message: MessageEvent<string>) => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor(readonly url: string) {
-    FakeSource.instances.push(this);
-  }
-  close() {
-    this.closed = true;
-    this.readyState = FakeSource.CLOSED;
-  }
-}
 
 const running = (): RunRecord => ({
   ...baselineRecord("ecommerce"),

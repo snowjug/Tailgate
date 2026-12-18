@@ -368,6 +368,7 @@ def create_app(
             "run_seconds": config.tailgate_run_seconds,
             "body_bytes": config.tailgate_body_bytes,
             "real_run_requests": REAL_RUN_REQUESTS,
+            "real_reserve_requests": config.tailgate_public_reserve,
             "retention_days": config.tailgate_prune_days,
             "visitor_bank_idle_hours": config.tailgate_visitor_bank_hours,
         }

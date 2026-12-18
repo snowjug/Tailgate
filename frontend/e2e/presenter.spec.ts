@@ -49,7 +49,9 @@ test("P presents the story full-bleed, keys switch screens, Escape returns, and 
   await expect(head).not.toHaveCSS("opacity", "0");
 
   await page.keyboard.press("3");
-  await expect(page.getByRole("heading", { name: "Round 1" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Round 1", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("4");
   await expect(page.getByTestId("vault-constellation")).toBeVisible();
 

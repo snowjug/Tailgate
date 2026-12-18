@@ -2,8 +2,41 @@
 
 Run `make dev`; interactive schemas are at <http://localhost:8000/docs>.
 The server loads `.env` and environment variables and never returns credentials.
-This is a local demo API, not an authenticated public multi-tenant deployment.
-Do not expose it directly to the internet.
+By default this is the trusted local API for one person's machine: no per-client limits, and every
+provider and the benchmark are open. **Public mode** (`TAILGATE_PUBLIC=1`, below) is what the live site
+runs: limits, refusals with a stable shape, an owner's access code, per-visitor memory, and no `/docs`.
+Its files, ports, limits and runbook are in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Public mode
+
+With `TAILGATE_PUBLIC=1`:
+
+* **A client** is the opaque `tg_visitor` cookie the server sets (HttpOnly, Secure, SameSite=Lax; only a salted
+  hash of it is kept) together with the address nginx saw, taken from `X-Forwarded-For` only when the request
+  comes from 127.0.0.1. Defaults, all overridable by environment: 3 real-model runs per visitor per hour and 8
+  per day, 30 scripted runs per hour, three times those per address; at most 2 real runs executing and 4
+  waiting; a wall-clock cap of 900 s per run; a 64 KB body.
+* **Every error** is `{"detail": <a sentence>, "code": <stable>, "retry_after": <seconds or null>}` with the
+  matching status and, when there is a wait, a `Retry-After` header. The generic codes follow the status
+  (`bad_request` 400, `forbidden` 403, `not_found` 404, `conflict` 409, `body_too_large` 413, `invalid_request`
+  422, `rate_limited` 429, `unavailable` 503). The specific ones, each with its status:
+  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `too_many_attempts` and `provider_paused`
+  (429), `real_budget_used`, `busy`, `provider_unconfigured` and `memory_unconfigured` (503),
+  `benchmark_disabled`, `provider_disabled` and `not_your_run` (403). The page words each of them
+  (`frontend/src/lib/errors.ts`), and a test fails for a code it has no words for. The waits are rolling windows,
+  so `retry_after` is "about N hours", not a clock time.
+* **Refused without the owner's code:** `POST /api/benchmark` and `GET /api/benchmark/{id}`, the Groq provider, and
+  any write to the curated bank. `/docs`, `/openapi.json` and CORS are off. A real run is admitted only while the
+  shared Gemini daily cap has 10 requests free (`limits.real_run_requests`) beyond a reserve of 100
+  (`limits.real_reserve_requests`) that only the owner's code may spend.
+* **The owner's code** is the secret `TAILGATE_ACCESS_CODE`, sent as the header `X-Tailgate-Access` (the Customize
+  sheet keeps it in `localStorage`). It lifts the per-client limits (never the shared Gemini cap), allows Groq, the
+  benchmark and writes to the curated bank, and may spend the reserve. Ten wrong codes an hour from one address are
+  answered 429 `too_many_attempts`. It is compared in constant time and never echoed.
+* **Memory** is isolated: a visitor's Memory ON run recalls from the curated bank **read-only** and from a disposable
+  bank of their own (`tg-visit-<random>`, deleted after 24 idle hours, at most 200 exist) and stores only there. With
+  no bank of their own (the cap, or `TAILGATE_VISITOR_BANKS_MAX=0`) it recalls and stores nothing, and the run
+  emits `memory_readonly` instead of `retained`.
 
 ## Runs
 
@@ -45,6 +78,15 @@ traces, plans, hypothetical stakeholder consequences, regressions, recalled
 lessons, retained IDs, errors, and the final report. Unknown IDs return HTTP 404.
 Completion is not a production safety guarantee: inspect `report.unresolved` and
 `report.untested`. Restarted jobs are marked `interrupted`, never left running, and can be resumed too.
+A run that is one half of a pair carries `pair_id`.
+
+`POST /api/pairs` ("Both" on the Home) takes the same body as `POST /api/runs` and starts that decision
+**twice**, once with `memory: false` and once with `memory: true`, whatever the body says about memory. It
+returns HTTP 202 `{"pair_id": ..., "off": <run>, "on": <run>}`; both runs carry the `pair_id`, and each is
+streamed and resumed like any other run. In public mode the pair is admitted whole or refused whole (one
+admission for two runs: it counts as two against the visitor's limits and needs two places in the queue). The
+pair is a convenience, not a new kind of evidence: `pair_id` is not part of the `Decision`, so no protocol and no
+golden request sees it, and the page labels what it shows "one pair of runs, not a benchmark".
 
 `POST /api/runs/{id}/resume` continues an `interrupted` run from its saved record: the rounds already
 executed are kept and the run emits `resumed`. It returns HTTP 202 and the queued run. Unknown IDs return
@@ -60,9 +102,15 @@ Event kinds: `started`, `resumed`, `waiting` (`seconds`, `reason`: the run is sl
 limits, "Groq free-tier limits" or "Gemini request limits"),
 `paused` (`reason`, `wait_seconds` or null, `message`, `rounds_done`: the run stopped, resumably),
 `recalled`, `strategy` (with `model`, or `source: "baseline"`), `attack`, `test_result`,
-`swarm`, `revision`, `regression`, `converged`, `retained`, `memory_op`, `error`, `completed`; `strategy`,
+`swarm`, `revision`, `regression`, `converged`, `retained`, `memory_readonly`, `memory_op`, `error`, `completed`; `strategy`,
 `attack` and `revision` may carry `adjustments` (deterministic clean-ups of the model output), and a `revision` carries
 `repair` (`not_yet_chosen` and `added`) when the live profile's `revision_repair` asked the Strategist a second time.
+`recalled` carries the `lessons`, the `reflection` and `fixes`: for each recalled lesson id, the countermeasures the
+Verifier's catalog says fix that lesson's test, so the page can say a lesson "matches" a plan (an overlap, never a
+cause). `fixes` is for the page only: no model is ever sent it. `memory_readonly` (`discovered`) replaces `retained`
+for a Memory ON run that was allowed to recall but not to store (public mode, no bank of its own). `completed`
+carries `requests`, the model requests the run spent (null for a run with no model; a resumed run counts only
+its last segment).
 Existing runs
 can be fully replayed. Keepalive comments do not represent simulation results.
 
@@ -128,7 +176,10 @@ document (records written before operation logging fall back to their `lessons` 
 `tests` are the tests of the lesson's failure class that the run executed afterwards, and `fixed` means
 the test failed and passed again in the same round's regression. A lesson no stored run recalled has an
 empty list. `truncated` is true when the bank holds more documents or memory units than one response
-reads (500 documents, 1000 units).
+reads (500 documents, 1000 units). In public mode the answer is cached for about a minute and gains
+`scope` (`curated`, or `owner` for the owner's code) and `visitor`
+(`{"mode": "per-visitor", "has_bank": true, "lessons": 3, "idle_hours": 24}`): the bank shown is always the
+curated one, and `visitor` says whether the caller has a bank of their own as well, which is not drawn.
 
 ## Benchmark
 
@@ -172,13 +223,36 @@ key) and a `quota`:
 `real_provider` is what "Real model" means by default: the first configured provider, Gemini before Groq
 (`null` with no key), and `real_model_configured`, `models` and `quota` describe that provider (they are
 Groq's when only Groq has a key, exactly as before). `live_levers` is the list a Gemini run gets when it does not
-name its own `live` levers. Groq's `quota` is the provider's own free-tier estimate
+name its own `live` levers. In public mode the answer also tells a visitor what they may do, and never prints a
+secret:
+
+```json
+{
+  "public_mode": true, "version": "<the commit>", "memory_mode": "per-visitor",
+  "limits": {"real_per_hour": 3, "real_per_day": 8, "scripted_per_hour": 30, "real_running": 2,
+             "real_waiting": 4, "run_seconds": 900, "body_bytes": 65536, "real_run_requests": 10,
+             "real_reserve_requests": 100, "retention_days": 14, "visitor_bank_idle_hours": 24},
+  "access": {"enabled": true, "valid": false},
+  "can": {"real_runs": true, "scripted_runs": true, "benchmarks": false, "groq": false,
+          "write_curated_bank": false},
+  "visitor": {"real": {"hour_left": 3, "hour_next": null, "day_left": 8, "day_next": null},
+              "scripted": {"hour_left": 30, "hour_next": null}}
+}
+```
+
+`memory_mode` is what Memory ON does for this caller: `off` (no memory service), `curated-readonly` (recalls the
+curated bank and stores nothing), `per-visitor` (recalls the curated bank read-only and the caller's own bank, and
+stores only in the latter) or `curated-write` (the owner's, or a local server: recalls and stores in the one bank).
+`access.valid` says whether the `X-Tailgate-Access` header the caller sent is the owner's code. `visitor` is what the
+caller has left per window, with the seconds until a slot opens (`*_next`) when none does; on a local server `limits`
+and `visitor` are null. Groq's `quota` is the provider's own free-tier estimate
 from its last response (`null` until one was seen). Gemini sends no limit headers, so its `quota` is what
 this app has spent against its own caps: `limit` is `GEMINI_DAILY_CAP` (default 400) over a rolling 24
 hours, `used` the requests sent in that window, `per_minute` is `GEMINI_RPM` (default 20) and `wait_seconds`
-how long the next request would wait right now. The count is kept in `runs/gemini-quota.json`, shared by every
+how long the next request would wait right now. The count is kept in `gemini-quota.json` in `GEMINI_STATE_DIR`
+(`runs/` unless set; `/var/lib/tailgate/state` on the live site), shared by every
 process on the machine behind a file lock, and every request is appended with its model, status and latency to
-`runs/gemini-quota.jsonl` (never a body or a key). It is a cap this app sets, not Google's quota, which is
+`gemini-quota.jsonl` beside it (never a body or a key). It is a cap this app sets, not Google's quota, which is
 unknown from here.
 
 ## Model quota

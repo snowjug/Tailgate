@@ -107,6 +107,11 @@
   font-size: 13px;
   color: var(--text-2);
 }
+.vault .v-scope {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
 
 /* Provenance badges: honesty as a glance, the sentence is the tooltip */
 .vault .v-badge {

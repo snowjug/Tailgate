@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  BookX,
   Repeat2,
   ScanLine,
   ShieldCheck,
@@ -12,6 +13,7 @@ import type { StepId } from "../../lib/narrative";
 import { provenancesOf, realDetail } from "../../lib/provenance";
 import type { RunSession } from "../../session/useRunSession";
 import { Badge } from "../Badge";
+import { MemoryState } from "../memory/MemoryState";
 import { worldIcons } from "./glyphs";
 
 const STEP_ICON: Record<StepId, LucideIcon> = {
@@ -45,13 +47,20 @@ export function ArenaHead({
       data-bare={!middle && session.chapters.length === 0}
     >
       <div className="head-left">
-        <div className="chapter-row" role="group" aria-label="Story chapters">
+        <div
+          className="chapter-row"
+          role="group"
+          aria-label={session.pair ? "The two runs" : "Story chapters"}
+        >
           {session.chapters.map((entry, index) => {
             const domain =
               entry.record?.request.domain ??
               entry.decision?.domain ??
               "ecommerce";
-            const [Icon] = worldIcons(domain);
+            // A pair is one world twice: its chapters are told apart by memory, not by world.
+            const [Icon] = session.pair
+              ? [index === 0 ? BookX : BookOpen]
+              : worldIcons(domain);
             return (
               <button
                 key={entry.key}
@@ -76,6 +85,7 @@ export function ArenaHead({
               detail={kind === "real" ? realDetail(view) : undefined}
             />
           ))}
+        {view && <MemoryState view={view} origin={session.origin ?? "live"} />}
       </div>
       {middle}
       {rail && (

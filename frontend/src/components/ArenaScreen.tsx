@@ -1,8 +1,9 @@
-import { GitBranch, Presentation, ScanSearch } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { GitBranch, ListChecks, Presentation, ScanSearch } from "lucide-react";
+import { lazy, Suspense, useState } from "react";
 import type { RunSession } from "../session/useRunSession";
 import { ArenaHead } from "./hero/ArenaHead";
 import { ArenaHero } from "./hero/ArenaHero";
+import { ChangesSheetLazy } from "./memory/lazy";
 import { ScreenLoading } from "./ScreenLoading";
 
 // The graph and its layout code load only when someone inspects a run.
@@ -19,6 +20,7 @@ export function ArenaScreen({
   onMode,
   onStudio,
   onBattle,
+  onLab,
   onPresent,
 }: {
   run: RunSession;
@@ -26,11 +28,31 @@ export function ArenaScreen({
   onMode: (mode: ArenaMode) => void;
   onStudio: () => void;
   onBattle: () => void;
+  onLab: () => void;
   onPresent: () => void;
 }) {
   const blocked = !run.view && Boolean(run.chapter?.notice);
+  const [changes, setChanges] = useState(false);
+  // The sheet is fetched the first time it is asked for, and then stays.
+  const [opened, setOpened] = useState(false);
   const actions = (
     <div className="head-actions">
+      {run.view && (
+        <button
+          type="button"
+          className="secondary compact changes-button"
+          aria-haspopup="dialog"
+          aria-label="What changed"
+          title="What changed"
+          onClick={() => {
+            setOpened(true);
+            setChanges(true);
+          }}
+        >
+          <ListChecks size={16} aria-hidden="true" />
+          <span>What changed</span>
+        </button>
+      )}
       <div className="view-switch" role="group" aria-label="View">
         <button
           aria-pressed={mode === "scene"}
@@ -78,6 +100,14 @@ export function ArenaScreen({
             />
           </Suspense>
         </div>
+      )}
+      {opened && (
+        <ChangesSheetLazy
+          run={run}
+          open={changes}
+          onClose={() => setChanges(false)}
+          onLab={onLab}
+        />
       )}
     </div>
   );

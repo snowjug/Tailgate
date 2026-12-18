@@ -12,6 +12,7 @@ import "./styles/shell.css";
 import "./styles/studio.css";
 import "./styles/arena.css";
 import "./styles/battle.css";
+import "./styles/changes.css";
 import "./styles/vault.css";
 import "./styles/lab.css";
 import "./styles/hero.css";

@@ -6,6 +6,7 @@ import {
   quotaOf,
 } from "../../lib/providers";
 import { lowQuota, quotaLine } from "../../lib/quota";
+import { memoryLamp } from "../../lib/memoryModes";
 import type { Connection, Health } from "../../types";
 
 type Tone = "emerald" | "rose" | "violet" | "cyan" | "slate";
@@ -42,11 +43,7 @@ function lampsOf(connection: Connection, health: Health | null): Lamp[] {
       name: "Memory",
       tone: "violet",
       lit: online && Boolean(health?.memory_configured),
-      text: online
-        ? health?.memory_configured
-          ? "Hindsight is ready"
-          : "no Hindsight key"
-        : "unavailable",
+      text: online ? memoryLamp(health) : "unavailable",
     },
     {
       key: "model",

@@ -64,7 +64,11 @@ export interface RunView {
   opening: Strategy | null;
   openingSource: PlanSource | null;
   openingNotes: string[];
-  recalled: { lessons: Experience[]; reflection: string } | null;
+  recalled: {
+    lessons: Experience[];
+    reflection: string;
+    fixes: Record<string, string[]>;
+  } | null;
   rounds: RoundView[];
   converged: { round: number; tests: number } | null;
   resumes: number[];
@@ -74,6 +78,8 @@ export interface RunView {
   // Seconds the run is sleeping for the provider's limits right now (the latest wait event).
   waiting: number | null;
   retained: { experienceId: string; testId: string }[];
+  // Memory ON, but this server stored nothing for the run: the visitor has no bank of their own.
+  readOnly: boolean;
   errors: string[];
   report: RunRecord["report"] | null;
   finalRegression: TestResult[];
@@ -118,6 +124,7 @@ export function deriveRun(
   let paused: Pause | null = null;
   let waiting: number | null = null;
   let recalled: RunView["recalled"] = null;
+  let readOnly = false;
   let report: RunView["report"] = null;
   let latestRegression: TestResult[] = [];
   let completion: RunEvent | undefined;
@@ -223,6 +230,9 @@ export function deriveRun(
             results.find((entry) => entry.test_id === row.testId) ?? null;
         break;
       }
+      case "memory_readonly":
+        readOnly = true;
+        break;
       case "retained": {
         const stored = retainedOf(event);
         if (
@@ -282,6 +292,7 @@ export function deriveRun(
     paused,
     waiting,
     retained,
+    readOnly,
     errors: unique(errors),
     report,
     finalRegression:

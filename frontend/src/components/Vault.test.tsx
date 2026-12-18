@@ -262,12 +262,47 @@ describe("live Vault states", () => {
 });
 
 describe("the live bank", () => {
-  async function open() {
-    answer(200, liveBank());
+  async function open(over: Partial<BankSnapshot> = {}) {
+    answer(200, { ...liveBank(), ...over });
     const view = renderVault();
     await screen.findAllByTestId("lesson-node");
     return view;
   }
+
+  it("says which bank it shows, and whether the visitor has one of their own", async () => {
+    await open({
+      scope: "curated",
+      visitor: {
+        mode: "per-visitor",
+        has_bank: true,
+        lessons: 1,
+        idle_hours: 24,
+      },
+    });
+    expect(screen.getByTestId("vault-scope")).toHaveTextContent(
+      "Showing the curated bank, read-only. Your own bank holds 1 lesson and is not drawn here.",
+    );
+  });
+
+  it("says a visitor has no bank of their own yet, and that a local server shows its own bank", async () => {
+    const { unmount } = await open({
+      scope: "curated",
+      visitor: {
+        mode: "per-visitor",
+        has_bank: false,
+        lessons: 0,
+        idle_hours: 24,
+      },
+    });
+    expect(screen.getByTestId("vault-scope")).toHaveTextContent(
+      "Showing the curated bank, read-only. You have no bank of your own yet.",
+    );
+    unmount();
+    await open();
+    expect(screen.getByTestId("vault-scope")).toHaveTextContent(
+      "Showing this server's bank.",
+    );
+  });
 
   it("shows every verified lesson, with totals from the bank", async () => {
     await open();

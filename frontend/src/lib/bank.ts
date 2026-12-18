@@ -48,6 +48,10 @@ export interface VaultCounts {
 export interface VaultData {
   origin: "live" | "recorded";
   bank: string;
+  // Public mode only: whether this is the curated bank (read-only for a visitor) or the owner's,
+  // and what the visitor has of their own. Null on a local server and in a recording.
+  scope: "curated" | "owner" | null;
+  visitor: NonNullable<BankSnapshot["visitor"]> | null;
   lessons: VaultLesson[];
   observations: BankObservation[];
   directives: BankDirective[];
@@ -94,6 +98,8 @@ export function fromSnapshot(snapshot: BankSnapshot): VaultData {
   return {
     origin: "live",
     bank: snapshot.bank,
+    scope: snapshot.scope ?? null,
+    visitor: snapshot.visitor ?? null,
     lessons,
     observations: snapshot.observations,
     directives: snapshot.directives,
@@ -152,6 +158,8 @@ export function fromRecording(views: (RunView | null)[]): VaultData {
   return {
     origin: "recorded",
     bank: RECORDED_BANK,
+    scope: null,
+    visitor: null,
     lessons,
     observations: [],
     directives: [],

@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   Bot,
   BrainCircuit,
   Clapperboard,
@@ -38,9 +37,17 @@ import type {
   Provider,
   RealProvider,
 } from "../../types";
-import { memoryLine, privacyLine } from "../../lib/memoryModes";
+import {
+  PAIR_COST,
+  bankKeptLine,
+  memoryCaption,
+  pairBlock,
+  privacyLine,
+  type MemoryChoice,
+} from "../../lib/memoryModes";
 import { useModal } from "../../session/useModal";
 import { AccessCode } from "./AccessCode";
+import { MemoryControl } from "./MemoryControl";
 import { Portals } from "./Portals";
 
 interface Props {
@@ -48,6 +55,8 @@ interface Props {
   connection: Connection;
   busy: boolean;
   onLaunch: (decision: Decision) => void;
+  // "Both": the same decision twice, Memory OFF and Memory ON, side by side.
+  onLaunchPair: (decision: Decision) => void;
   onRecorded: () => void;
   // Offered only when a run of the real model has been recorded and committed.
   onRealRecording?: () => void;
@@ -92,6 +101,7 @@ export function Studio({
   connection,
   busy,
   onLaunch,
+  onLaunchPair,
   onRecorded,
   onRealRecording,
   onLiveStory,
@@ -107,7 +117,7 @@ export function Studio({
   const [chosenMode, setChosenMode] = useState<Mode | null>(null);
   const [chosenAgents, setChosenAgents] = useState<Agents | null>(null);
   const [choice, setChoice] = useState<RealProvider | null>(null);
-  const [memory, setMemory] = useState(false);
+  const [chosenMemory, setChosenMemory] = useState<MemoryChoice | null>(null);
   const online = connection === "ready" && health !== null;
   const staticPage = connection === "static";
   const available = configuredProviders(health);
@@ -162,6 +172,40 @@ export function Studio({
     lowQuota(realQuota);
   const inert = mode !== "run";
 
+  // Memory is a choice only for a single live run. The story and a recording decide it themselves
+  // (both are Memory ON), and without a backend there is nothing to choose.
+  const memoryWhy = !online
+    ? connection === "checking"
+      ? "Checking the backend…"
+      : staticPage
+        ? LIVE_ONLY
+        : "Unavailable while the backend is not reached."
+    : !health.memory_configured
+      ? "No Hindsight key on this server."
+      : "";
+  const pairWhy = pairBlock(health, {
+    real: provider !== "scripted",
+    remaining:
+      provider !== "scripted" && realQuota ? realQuota.remaining : null,
+  });
+  const wanted = chosenMemory ?? (memoryReady ? "on" : "off");
+  const memoryChoice: MemoryChoice = !memoryReady
+    ? "off"
+    : wanted === "both" && pairWhy
+      ? "on"
+      : wanted;
+  const memoryLocked = mode !== "run" || !online;
+  const memoryShown: MemoryChoice = mode === "run" ? memoryChoice : "on";
+  const memoryCopy = !memoryLocked
+    ? memoryWhy
+      ? `Memory is off here: ${memoryWhy}`
+      : memoryCaption(memoryChoice, health)
+    : mode === "story"
+      ? "The story always uses memory: what e-commerce stores, ticket booking recalls."
+      : mode === "recording"
+        ? "Recorded with Memory ON: the second chapter recalls what the first stored."
+        : memoryWhy;
+
   // The sheet is a native modal dialog: focus trap, Escape and the return of focus come with it.
   const [customizing, setCustomizing] = useState(false);
   useModal(sheet, customizing);
@@ -183,17 +227,17 @@ export function Studio({
     } else if (mode === "story") {
       onLiveStory(provider);
     } else {
-      onLaunch(
-        decisionFor(domain, {
-          decision,
-          objectives,
-          constraints,
-          provider,
-          memory: memory && memoryReady,
-          // Narrating stakeholder consequences costs a model request per failure.
-          ...(provider !== "scripted" ? { swarm: false } : {}),
-        }),
-      );
+      const request = decisionFor(domain, {
+        decision,
+        objectives,
+        constraints,
+        provider,
+        memory: memoryChoice === "on",
+        // Narrating stakeholder consequences costs a model request per failure.
+        ...(provider !== "scripted" ? { swarm: false } : {}),
+      });
+      if (memoryChoice === "both") onLaunchPair(request);
+      else onLaunch(request);
     }
   }
 
@@ -215,7 +259,7 @@ export function Studio({
       ? ""
       : privacyLine(health, {
           real: provider !== "scripted",
-          memory: memory && memoryReady,
+          memory: mode === "story" || memoryChoice !== "off",
         });
 
   return (
@@ -287,6 +331,19 @@ export function Studio({
             )}
           </label>
         </div>
+
+        <MemoryControl
+          name={`${ids}-memory`}
+          value={memoryShown}
+          reasons={{
+            on: memoryWhy,
+            both: memoryWhy || pairWhy || undefined,
+          }}
+          locked={memoryLocked}
+          caption={memoryCopy}
+          bothCost={provider === "gemini" ? PAIR_COST : undefined}
+          onChange={setChosenMemory}
+        />
 
         <button
           className="launch"
@@ -403,27 +460,6 @@ export function Studio({
           onChange={(event) => setConstraints(event.target.value)}
         />
         <div className="sheet-row">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={memory && memoryReady}
-            disabled={!memoryReady}
-            className="toggle-chip"
-            data-on={memory && memoryReady}
-            onClick={() => setMemory(!memory)}
-            title={
-              memoryReady
-                ? "Recall and store verified lessons in Hindsight."
-                : online
-                  ? "No Hindsight key on this server."
-                  : staticPage
-                    ? LIVE_ONLY
-                    : "Unavailable while the backend is not reached."
-            }
-          >
-            <BookOpen size={16} aria-hidden="true" />
-            Memory
-          </button>
           {online && available.length > 1 && (
             <div
               className="segmented mini"
@@ -452,19 +488,14 @@ export function Studio({
             </div>
           )}
         </div>
-        {memoryReady && (
-          <p className="sheet-note">
-            {memory
-              ? memoryLine(
-                  health.memory_mode,
-                  health.limits?.visitor_bank_idle_hours,
-                )
-              : "Off: starts blank, nothing is recalled and nothing is stored."}
-          </p>
-        )}
         {online && real && realQuota && (
           <p className="sheet-note" title={quotaDetail(realQuota) ?? undefined}>
             {quotaLine(realQuota)}
+          </p>
+        )}
+        {online && health.memory_mode === "per-visitor" && (
+          <p className="sheet-note">
+            {bankKeptLine(health.limits?.visitor_bank_idle_hours ?? 24)}
           </p>
         )}
         {online && health.access?.enabled && (

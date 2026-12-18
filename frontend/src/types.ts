@@ -87,6 +87,8 @@ export interface RunRecord {
   model: string;
   created_at: string;
   status: "queued" | "running" | "completed" | "failed" | "interrupted";
+  // Set when this run is one half of a pair (Memory OFF and ON of one decision).
+  pair_id?: string | null;
   rounds: Round[];
   events: RunEvent[];
   errors: string[];
@@ -100,6 +102,13 @@ export interface RunRecord {
     untested?: string[];
     scope?: string;
   };
+}
+
+// POST /api/pairs: the same decision twice, one run with Memory OFF and one with Memory ON.
+export interface Pair {
+  pair_id: string;
+  off: RunRecord;
+  on: RunRecord;
 }
 
 export interface MetricRange {
@@ -141,6 +150,8 @@ export interface Limits {
   body_bytes: number;
   // The most Gemini requests any recorded real run spent: what a launch needs free.
   real_run_requests: number;
+  // Requests of the shared budget that only the owner's access code may spend (absent on an older server).
+  real_reserve_requests?: number;
   retention_days: number;
   visitor_bank_idle_hours: number;
 }
@@ -444,6 +455,14 @@ export interface BankSnapshot {
   source: "hindsight";
   bank: string;
   bank_exists: boolean;
+  // Public mode only: whose bank this is, and whether the visitor has a bank of their own as well.
+  scope?: "curated" | "owner";
+  visitor?: {
+    mode: MemoryMode;
+    has_bank: boolean;
+    lessons: number;
+    idle_hours: number;
+  };
   missions: BankMissions;
   settings: BankSettings;
   directives: BankDirective[];

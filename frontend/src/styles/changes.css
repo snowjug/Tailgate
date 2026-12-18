@@ -1,0 +1,202 @@
+/* What changed: a sentence per fact, the memory block, and the pair of runs side by side.
+   Memory is violet (the Historian), the Verifier's verdict rose, the plan cyan. */
+
+.change-lines {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-3);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.change-lines li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+.change-lines svg {
+  margin-top: 0.3em;
+}
+.change-lines li[data-kind="attacked"] svg {
+  color: var(--rose-text);
+}
+.change-lines li[data-kind="proved"] svg {
+  color: var(--emerald-text);
+}
+.change-lines li[data-kind="plan"] svg {
+  color: var(--cyan);
+}
+.change-lines code {
+  color: var(--text);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+.changes-button {
+  white-space: nowrap;
+}
+.changes-sheet {
+  width: min(640px, 100vw);
+}
+.changes-sheet > section {
+  margin-top: var(--space-4);
+}
+.changes-rounds {
+  display: grid;
+  gap: var(--space-4);
+}
+.changes-rounds h3,
+.memory-block h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-3);
+  font-weight: 700;
+  color: var(--text);
+}
+.memory-block h3 b {
+  color: var(--violet-text);
+}
+
+.memory-block,
+.pair-compare {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--hud-line);
+  border-radius: 28px;
+  background: var(--hud);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: var(--glass-shadow);
+}
+.memory-block-head,
+.pair-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.memory-block-head h2,
+.pair-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-4);
+}
+.memory-block-head h2 svg {
+  color: var(--violet-text);
+}
+.memory-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-5);
+}
+.memory-none {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--muted);
+}
+.lessons-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lessons-list li {
+  display: grid;
+  gap: 2px;
+  padding-left: var(--space-3);
+  border-left: 2px solid rgba(139, 92, 246, 0.5);
+}
+.lesson-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--text);
+}
+.lesson-title svg {
+  flex: none;
+  align-self: center;
+  color: var(--violet-text);
+}
+.lesson-meta,
+.lesson-match {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+.lesson-match[data-match="plan"] {
+  color: var(--emerald-text);
+}
+.lesson-match[data-match="none"] {
+  color: var(--muted);
+}
+.lesson-match code,
+.lesson-meta code {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.pair-headline {
+  margin: 0;
+  font-size: var(--fs-4);
+  font-weight: 650;
+  color: var(--text);
+}
+.pair-detail {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.pair-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-3);
+}
+.pair-table th,
+.pair-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.pair-table thead th {
+  color: var(--text);
+  font-weight: 700;
+}
+.pair-table tbody th {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.pair-table tr[data-same="false"] td {
+  color: var(--text);
+  font-weight: 650;
+}
+.pair-table tr[data-same="true"] td {
+  color: var(--text-2);
+}
+.pair-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.pair-tabs {
+  justify-self: start;
+}
+
+@media (max-width: 699px) {
+  .memory-block,
+  .pair-compare {
+    padding: var(--space-3);
+    border-radius: 22px;
+  }
+  .changes-button span {
+    display: none;
+  }
+}

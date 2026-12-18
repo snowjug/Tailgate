@@ -102,6 +102,17 @@ page.on("response", async (response) => {
     const record = await response.json().catch(() => null);
     if (record?.id) seen.runIds.push(record.id);
   }
+  if (
+    response.request().method() === "POST" &&
+    url.pathname === "/api/pairs" &&
+    response.status() === 202
+  ) {
+    const pair = await response.json().catch(() => null);
+    if (pair?.pair_id) {
+      seen.pairId = pair.pair_id;
+      seen.runIds.push(pair.off.id, pair.on.id);
+    }
+  }
 });
 await page.addInitScript(() => {
   window.addEventListener("securitypolicyviolation", (event) => {
@@ -166,10 +177,14 @@ try {
       .check();
     if (memory) {
       const label = { off: "Off", on: "On", both: "Both" }[memory];
+      // "Both" carries its cost under the label, so the name is matched by its start.
       await page
         .getByRole("radiogroup", { name: "Memory" })
-        .getByRole("radio", { name: label, exact: true })
+        .getByRole("radio", { name: new RegExp(`^${label}\\b`) })
         .check();
+      seen.memoryLine = (
+        await page.locator(".memory-line").first().innerText()
+      ).replace(/\s+/g, " ");
     }
   });
   await step("launch", async () => {
@@ -208,6 +223,25 @@ try {
       .filter({ hasText: /Run complete|Run failed|paused/i })
       .first()
       .waitFor({ timeout });
+    if (memory === "both") {
+      // The other run of the pair finishes on its own: "What changed" has the pair's numbers once
+      // both are over, or says which one failed or was interrupted.
+      await page.getByRole("button", { name: "What changed" }).click();
+      await page.waitForFunction(
+        () => {
+          const line = document.querySelector(
+            '[data-testid="pair-compare"] [role="status"]',
+          );
+          return (
+            Boolean(line) && !/have to finish/.test(line.textContent ?? "")
+          );
+        },
+        null,
+        { timeout },
+      );
+      // Closed again: the page behind a modal sheet is out of reach of the status lookup below.
+      await page.keyboard.press("Escape");
+    }
   });
   seen.final = (
     await page
@@ -217,6 +251,28 @@ try {
       .innerText()
   ).replace(/\s+/g, " ");
   await shot("2-arena-finished");
+  // What the page says changed: the memory state, and the sheet's sentences and numbers.
+  await step("what-changed", async () => {
+    seen.memoryState = await page
+      .getByTestId("memory-state")
+      .first()
+      .innerText()
+      .catch(() => null);
+    await page.getByRole("button", { name: "What changed" }).click();
+    const sheet = page.getByRole("dialog", { name: "What changed" });
+    await sheet.getByTestId("memory-block").waitFor({ timeout: 30_000 });
+    seen.changes = (await sheet.innerText()).replace(/[ \t]+/g, " ");
+    await shot("5-what-changed");
+    if (memory === "both") {
+      seen.pair = await sheet.getByTestId("pair-compare").evaluate((node) => ({
+        headline: node.querySelector('[role="status"]')?.textContent ?? "",
+        rows: [...node.querySelectorAll("tbody tr")].map((row) =>
+          [...row.children].map((cell) => cell.textContent?.trim()),
+        ),
+      }));
+    }
+    await page.keyboard.press("Escape");
+  });
   if (!/Run complete/.test(seen.final))
     failed = `the run ended as: ${seen.final}`;
 } catch (error) {

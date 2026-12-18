@@ -65,8 +65,10 @@ export function consequenceOf(event: RunEvent): Consequence | null {
 export function recalledOf(event: RunEvent): {
   lessons: Experience[];
   reflection: string;
+  fixes: Record<string, string[]>;
 } {
   const lessons = event.data.lessons;
+  const fixes = event.data.fixes;
   return {
     lessons: Array.isArray(lessons)
       ? lessons.filter(
@@ -76,6 +78,16 @@ export function recalledOf(event: RunEvent): {
       : [],
     reflection:
       typeof event.data.reflection === "string" ? event.data.reflection : "",
+    // What the Verifier's catalog says fixes each recalled lesson's test (absent in older records).
+    fixes: isRecord(fixes)
+      ? Object.fromEntries(
+          Object.entries(fixes).flatMap(([id, list]) =>
+            Array.isArray(list)
+              ? [[id, list.filter((item) => typeof item === "string")]]
+              : [],
+          ),
+        )
+      : {},
   };
 }
 

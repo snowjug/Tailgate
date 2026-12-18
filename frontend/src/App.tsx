@@ -109,6 +109,10 @@ export default function App() {
     run.startRun(decision);
     navigate("arena");
   }
+  function launchPair(decision: Decision) {
+    run.startPair(decision);
+    navigate("arena");
+  }
   function recorded() {
     run.startRecorded();
     navigate("arena");
@@ -128,11 +132,12 @@ export default function App() {
     if (target.nodeId) focusStep(target, 4000);
   }
 
-  const busy = Boolean(
-    view &&
-    ["queued", "running"].includes(view.phase) &&
-    session.origin === "live",
-  );
+  // A pair is busy while either of its runs is, however the chapter on stage is doing.
+  const busy =
+    session.origin === "live" &&
+    run.views.some(
+      (entry) => entry !== null && ["queued", "running"].includes(entry.phase),
+    );
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
   // The Arena scene and the Vault's constellation fill the screen, so the status capsule steps
@@ -299,6 +304,7 @@ export default function App() {
               connection={connection}
               busy={busy}
               onLaunch={launch}
+              onLaunchPair={launchPair}
               onRecorded={recorded}
               onRealRecording={hasRealRecording ? realRecorded : undefined}
               onLiveStory={liveStory}
@@ -313,11 +319,16 @@ export default function App() {
               onMode={setArenaMode}
               onStudio={() => navigate("studio")}
               onBattle={() => navigate("battle")}
+              onLab={() => navigate("lab")}
               onPresent={presenter.toggle}
             />
           )}
           {screen === "battle" && (
-            <Battle run={run} onStudio={() => navigate("studio")} />
+            <Battle
+              run={run}
+              onStudio={() => navigate("studio")}
+              onLab={() => navigate("lab")}
+            />
           )}
           {screen === "vault" && (
             <Suspense fallback={<ScreenLoading />}>

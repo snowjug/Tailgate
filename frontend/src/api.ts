@@ -7,6 +7,7 @@ import type {
   Evidence,
   Experience,
   Health,
+  Pair,
   RunRecord,
   Verification,
 } from "./types";
@@ -165,6 +166,12 @@ export const api = {
   run: (id: string) => request<RunRecord>(`/runs/${encodeURIComponent(id)}`),
   createRun: (decision: Decision) =>
     request<RunRecord>("/runs", {
+      method: "POST",
+      body: JSON.stringify(decision),
+    }),
+  // The same decision twice, Memory OFF and Memory ON, admitted together.
+  createPair: (decision: Decision) =>
+    request<Pair>("/pairs", {
       method: "POST",
       body: JSON.stringify(decision),
     }),

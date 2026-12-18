@@ -119,9 +119,13 @@ try {
   const shoot = shooter(page);
   await shoot("decision-studio", { settle: 1200 });
 
-  // The Home opens on the real model when the server has a key; the capture plays the scripted
-  // agents with Memory OFF.
+  // The Home opens on the real model, with Memory ON, when the server has them; the capture plays
+  // the scripted agents with Memory OFF, so the persistent bank is never written to.
   await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+  await page
+    .getByRole("radiogroup", { name: "Memory" })
+    .getByRole("radio", { name: "Off", exact: true })
+    .check();
   const submitted = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/runs") &&

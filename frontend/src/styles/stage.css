@@ -101,8 +101,10 @@
 }
 .head-left {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
+  min-width: 0;
 }
 .arena-hero[data-view="scene"] .hero-head[data-bare="true"] {
   left: auto;

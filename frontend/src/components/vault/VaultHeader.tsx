@@ -12,6 +12,7 @@ import {
 import type { VaultData } from "../../lib/bank";
 import { formatLatency } from "../../lib/format";
 import { isReal } from "../../lib/providers";
+import { vaultScopeLine } from "../../lib/memoryModes";
 import type { Provider } from "../../types";
 import { Counter } from "./Counter";
 import { ProvenanceBadge } from "./ProvenanceBadge";
@@ -74,6 +75,11 @@ export function VaultHeader({
               </button>
             )}
           </p>
+          {data?.origin === "live" && (
+            <p className="v-scope" data-testid="vault-scope">
+              {vaultScopeLine(data.scope, data.visitor)}
+            </p>
+          )}
         </div>
       </div>
       {data && (

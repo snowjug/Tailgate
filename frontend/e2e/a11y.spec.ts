@@ -154,6 +154,16 @@ for (const { width, height } of SIZES) {
     await expect(page.getByTestId("scene-result")).toBeVisible();
     await audit(page, "Arena scene, finished");
     expect(await fits(page), "Arena scene fits").toBe(true);
+    await page.getByRole("button", { name: "What changed" }).click();
+    await page
+      .getByRole("dialog", { name: "What changed" })
+      .evaluate((element) =>
+        Promise.all(
+          element.getAnimations().map((animation) => animation.finished),
+        ),
+      );
+    await audit(page, "Arena, what changed");
+    await page.keyboard.press("Escape");
 
     await page.getByRole("button", { name: "Inspect", exact: true }).click();
     await expect(page.getByTestId("arena-inspect")).toBeVisible();

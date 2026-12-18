@@ -26,24 +26,27 @@ function renderStudio(
     connection?: Connection;
     onRealRecording?: () => void;
     onRetryConnection?: () => void;
+    onAccessChanged?: () => void;
   } = {},
 ) {
   const handlers = {
     onLaunch: vi.fn(),
+    onLaunchPair: vi.fn(),
     onRecorded: vi.fn(),
     onLiveStory: vi.fn(),
   };
-  render(
+  const view = render(
     <Studio
       health={value}
       connection={options.connection ?? (value ? "ready" : "offline")}
       busy={false}
       onRealRecording={options.onRealRecording}
       onRetryConnection={options.onRetryConnection ?? (() => undefined)}
+      onAccessChanged={options.onAccessChanged}
       {...handlers}
     />,
   );
-  return handlers;
+  return { ...handlers, unmount: view.unmount };
 }
 
 const realModel = () => screen.getByRole("radio", { name: /Real model/ });
@@ -59,6 +62,9 @@ const closeSheet = () =>
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
 const providerChoice = () =>
   screen.queryByRole("radiogroup", { name: "Real model provider" });
+const memoryGroup = () => screen.getByRole("radiogroup", { name: "Memory" });
+const memoryChoice = (name: "Off" | "On" | "Both") =>
+  within(memoryGroup()).getByRole("radio", { name: new RegExp(`^${name}\\b`) });
 
 describe("Studio and the free-tier quota", () => {
   it("shows the estimate in the Customize sheet, only when the server knows it", () => {
@@ -369,13 +375,21 @@ describe("Studio when the backend or the model is missing", () => {
     ).toBeInTheDocument();
 
     openSheet();
-    const memory = screen.getByRole("switch", { name: "Memory" });
-    for (const control of [realModel(), memory]) expect(control).toBeDisabled();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(realModel()).toBeDisabled();
     expect(realModel().closest("label")).toHaveAttribute(
       "title",
       "Live runs need the backend.",
     );
-    expect(memory).toHaveAttribute("title", "Live runs need the backend.");
+    const memory = memoryGroup();
+    for (const radio of within(memory).getAllByRole("radio"))
+      expect(radio).toBeDisabled();
+    expect(
+      within(memory).getByRole("radio", { name: "On" }).closest("label"),
+    ).toHaveAttribute("title", "Live runs need the backend.");
+    expect(
+      screen.getByText("Live runs need the backend.", { selector: "p" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -424,7 +438,13 @@ const publicHealth = (overrides: Partial<Health> = {}): Health => ({
 describe("Studio on a public server", () => {
   it("says next to Launch where the text goes, by what is about to run", () => {
     renderStudio(publicHealth());
-    // A real run is the default: the text goes to Gemini.
+    // A real run with Memory ON is the default: the text goes to Gemini and Hindsight.
+    expect(
+      screen.getByText(
+        "Your text is sent to Google Gemini and Hindsight and kept 14 days.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(memoryChoice("Off"));
     expect(
       screen.getByText("Your text is sent to Google Gemini and kept 14 days."),
     ).toBeInTheDocument();
@@ -432,17 +452,9 @@ describe("Studio on a public server", () => {
     expect(
       screen.getByText("Your text stays on this server and is kept 14 days."),
     ).toBeInTheDocument();
-    openSheet();
-    fireEvent.click(screen.getByRole("switch", { name: "Memory" }));
-    closeSheet();
+    fireEvent.click(memoryChoice("On"));
     expect(
       screen.getByText("Your text is sent to Hindsight and kept 14 days."),
-    ).toBeInTheDocument();
-    fireEvent.click(realModel());
-    expect(
-      screen.getByText(
-        "Your text is sent to Google Gemini and Hindsight and kept 14 days.",
-      ),
     ).toBeInTheDocument();
     fireEvent.click(mode("Recording"));
     expect(screen.queryByText(/Your text/)).toBeNull();
@@ -457,30 +469,29 @@ describe("Studio on a public server", () => {
     const wording: [Health["memory_mode"], RegExp][] = [
       [
         "per-visitor",
-        /curated lessons \(read-only\) and your own bank.*24 hours/,
+        /\(curated, read-only, plus your own\) and stores new ones the Verifier proved in your own bank/,
       ],
       [
         "curated-readonly",
-        /curated lessons \(read-only\)\. Nothing you run is stored/,
+        /curated verified lessons \(read-only\) before round 1\. Nothing you run is stored/,
       ],
-      ["curated-write", /stores the ones the Verifier proves/],
+      [
+        "curated-write",
+        /^Recalls verified lessons before round 1 and stores new ones the Verifier proved\.$/,
+      ],
     ];
     for (const [memoryMode, words] of wording) {
-      const { unmount } = render(
-        <Studio
-          health={publicHealth({ memory_mode: memoryMode })}
-          connection="ready"
-          busy={false}
-          onLaunch={vi.fn()}
-          onRecorded={vi.fn()}
-          onLiveStory={vi.fn()}
-          onRetryConnection={vi.fn()}
-        />,
+      const { unmount } = renderStudio(
+        publicHealth({ memory_mode: memoryMode }),
       );
-      openSheet();
-      expect(screen.getByText(/Off: starts blank/)).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("switch", { name: "Memory" }));
       expect(screen.getByText(words)).toBeInTheDocument();
+      fireEvent.click(memoryChoice("Off"));
+      expect(screen.queryByText(words)).toBeNull();
+      expect(
+        screen.getByText(
+          "Starts blank. Nothing is recalled and nothing is stored.",
+        ),
+      ).toBeInTheDocument();
       unmount();
     }
   });
@@ -488,33 +499,16 @@ describe("Studio on a public server", () => {
   it("offers the access code only where the server has one, keeps it here and sends nothing else", () => {
     window.localStorage.clear();
     const onAccessChanged = vi.fn();
-    const { unmount } = render(
-      <Studio
-        health={publicHealth({ access: { enabled: false, valid: false } })}
-        connection="ready"
-        busy={false}
-        onLaunch={vi.fn()}
-        onRecorded={vi.fn()}
-        onLiveStory={vi.fn()}
-        onRetryConnection={vi.fn()}
-      />,
+    const { unmount } = renderStudio(
+      publicHealth({ access: { enabled: false, valid: false } }),
     );
     openSheet();
     expect(screen.queryByLabelText("Have an access code?")).toBeNull();
     unmount();
 
-    render(
-      <Studio
-        health={publicHealth({ access: { enabled: true, valid: false } })}
-        connection="ready"
-        busy={false}
-        onLaunch={vi.fn()}
-        onRecorded={vi.fn()}
-        onLiveStory={vi.fn()}
-        onRetryConnection={vi.fn()}
-        onAccessChanged={onAccessChanged}
-      />,
-    );
+    renderStudio(publicHealth({ access: { enabled: true, valid: false } }), {
+      onAccessChanged,
+    });
     openSheet();
     const field = screen.getByLabelText("Have an access code?");
     expect(field).toHaveAttribute("type", "password");
@@ -537,21 +531,175 @@ describe("Studio on a public server", () => {
 
   it("tells the owner the code was accepted", () => {
     window.localStorage.setItem("tailgate.access", "s3cret");
-    render(
-      <Studio
-        health={publicHealth({ access: { enabled: true, valid: true } })}
-        connection="ready"
-        busy={false}
-        onLaunch={vi.fn()}
-        onRecorded={vi.fn()}
-        onLiveStory={vi.fn()}
-        onRetryConnection={vi.fn()}
-      />,
-    );
+    renderStudio(publicHealth({ access: { enabled: true, valid: true } }));
     openSheet();
     expect(
       screen.getByText("Accepted. Your runs are not limited per visitor."),
     ).toBeInTheDocument();
     window.localStorage.clear();
+  });
+});
+
+describe("Studio: Memory Off, On or Both", () => {
+  it("is on the launch bar, On by default, and the line under it says what the choice does", () => {
+    renderStudio(health(78));
+    const labels = within(memoryGroup())
+      .getAllByRole("radio")
+      .map((radio) => radio.closest("label")?.textContent);
+    expect(labels).toEqual(["Off", "On", "Both"]);
+    expect(memoryChoice("On")).toBeChecked();
+    expect(
+      screen.getByText(
+        "Recalls verified lessons before round 1 and stores new ones the Verifier proved.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(memoryChoice("Off"));
+    expect(memoryChoice("Off")).toBeChecked();
+    expect(
+      screen.getByText(
+        "Starts blank. Nothing is recalled and nothing is stored.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(memoryChoice("Both"));
+    expect(
+      screen.getByText(
+        /The same decision twice, Memory OFF and ON, side by side\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/One pair of runs, not a benchmark\./),
+    ).toBeInTheDocument();
+  });
+
+  it("is no longer a switch hidden in Customize", () => {
+    renderStudio(health(78));
+    openSheet();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(
+      within(
+        screen.getByRole("dialog", { name: "Customize the run" }),
+      ).queryByText(/^Memory$/),
+    ).toBeNull();
+  });
+
+  it("launches one run with the memory flag the choice means, and a pair for Both", () => {
+    const { onLaunch, onLaunchPair } = renderStudio(health(78));
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls.at(-1)?.[0]).toMatchObject({ memory: true });
+    fireEvent.click(memoryChoice("Off"));
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls.at(-1)?.[0]).toMatchObject({ memory: false });
+    expect(onLaunch).toHaveBeenCalledTimes(2);
+    expect(onLaunchPair).not.toHaveBeenCalled();
+
+    fireEvent.click(memoryChoice("Both"));
+    fireEvent.click(launch());
+    expect(onLaunch).toHaveBeenCalledTimes(2);
+    expect(onLaunchPair).toHaveBeenCalledTimes(1);
+    expect(onLaunchPair.mock.calls[0][0] as Decision).toMatchObject({
+      provider: "groq",
+      swarm: false,
+      domain: "ecommerce",
+    });
+  });
+
+  it("shows the cost of a pair of Gemini runs on the Both option, before launching it", () => {
+    renderStudio(providersHealth({ gemini: 12 }));
+    expect(memoryChoice("Both")).toHaveAccessibleName(
+      "Both about 10–20 requests",
+    );
+    expect(memoryChoice("Off")).toHaveAccessibleName("Off");
+    fireEvent.click(scripted());
+    expect(memoryChoice("Both")).toHaveAccessibleName("Both");
+  });
+
+  it("disables Both, with the reason, when the remaining quota cannot cover two runs", () => {
+    renderStudio(providersHealth({ gemini: 385 }));
+    expect(memoryChoice("Both")).toBeDisabled();
+    expect(memoryChoice("Both").closest("label")).toHaveAttribute(
+      "title",
+      "The real-model budget cannot cover two runs now: 15 requests are left and a pair needs about 20.",
+    );
+    expect(memoryChoice("On")).toBeEnabled();
+    fireEvent.click(scripted());
+    expect(memoryChoice("Both")).toBeEnabled();
+  });
+
+  it("keeps the owner's reserve out of what a visitor's pair may spend", () => {
+    const server = (used: number) =>
+      publicHealth({
+        ...providersHealth({ gemini: used }),
+        limits: {
+          real_run_requests: 10,
+          real_reserve_requests: 100,
+          retention_days: 14,
+          visitor_bank_idle_hours: 24,
+        } as Health["limits"],
+      });
+    const { unmount } = renderStudio(server(290));
+    expect(memoryChoice("Both")).toBeDisabled();
+    expect(memoryChoice("Both").closest("label")).toHaveAttribute(
+      "title",
+      "The real-model budget cannot cover two runs now: 110 requests are left and a pair needs about 20, with 100 kept for the owner.",
+    );
+    unmount();
+    renderStudio(server(270));
+    expect(memoryChoice("Both")).toBeEnabled();
+  });
+
+  it("disables Both when the visitor has fewer than two runs left, and says when a slot opens", () => {
+    renderStudio(
+      publicHealth({
+        visitor: {
+          real: { hour_left: 0, hour_next: 1500, day_left: 6, day_next: null },
+          scripted: { hour_left: 30, hour_next: null },
+        },
+      }),
+    );
+    expect(memoryChoice("Both")).toBeDisabled();
+    expect(memoryChoice("Both").closest("label")).toHaveAttribute(
+      "title",
+      "Both needs two runs and you have 0 left this hour. The next slot opens in about 25 minutes.",
+    );
+    fireEvent.click(scripted());
+    expect(memoryChoice("Both")).toBeEnabled();
+  });
+
+  it("is Off, with the reason, when the server has no memory", () => {
+    const { onLaunch } = renderStudio(
+      health(78, { memory_configured: false, memory_mode: "off" }),
+    );
+    expect(memoryChoice("Off")).toBeChecked();
+    expect(memoryChoice("On")).toBeDisabled();
+    expect(memoryChoice("Both")).toBeDisabled();
+    expect(
+      screen.getByText("Memory is off here: No Hindsight key on this server."),
+    ).toBeInTheDocument();
+    fireEvent.click(launch());
+    expect(onLaunch.mock.calls[0][0]).toMatchObject({ memory: false });
+  });
+
+  it("only shows the state when the mode decides memory itself", () => {
+    renderStudio(health(78));
+    fireEvent.click(memoryChoice("Off"));
+    fireEvent.click(mode("Story"));
+    for (const radio of within(memoryGroup()).getAllByRole("radio"))
+      expect(radio).toBeDisabled();
+    expect(memoryChoice("On")).toBeChecked();
+    expect(
+      screen.getByText(
+        "The story always uses memory: what e-commerce stores, ticket booking recalls.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(mode("Recording"));
+    expect(memoryChoice("On")).toBeChecked();
+    expect(
+      screen.getByText(
+        "Recorded with Memory ON: the second chapter recalls what the first stored.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(mode("Run"));
+    expect(memoryChoice("Off")).toBeChecked();
+    expect(memoryChoice("Off")).toBeEnabled();
   });
 });
