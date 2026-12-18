@@ -55,6 +55,8 @@ from tailgate.store import Store
 from tailgate.version import deployed_version
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
+# The API's round budget; protocol v3's benchmark alone runs five (tailgate/protocol.py).
+MAX_API_ROUNDS = 3
 JOB_ID = re.compile(r"[a-z0-9_-]{1,80}")
 EVIDENCE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}")
 LOCAL = Client(ip="local", visitor="", owner=True)
@@ -416,6 +418,10 @@ def create_app(
         }
 
     def new_run(decision: Decision, pair_id: str | None = None) -> Run:
+        if decision.max_rounds > MAX_API_ROUNDS:
+            raise HTTPException(
+                422, f"max_rounds is at most {MAX_API_ROUNDS}; five-round runs are benchmark-only."
+            )
         if decision.provider == "gemini" and "live" not in decision.model_fields_set:
             decision = decision.model_copy(update={"live": list(LIVE_DEFAULT)})
         return Run(
@@ -682,6 +688,10 @@ def create_app(
         benchmark: BenchmarkRequest, request: Request, client: Who
     ) -> dict[str, object]:
         benchmarks_closed(client)
+        if benchmark.provider == "gemini":
+            raise HTTPException(
+                422, "Gemini benchmarks run from the command line (make bench-v3), not the API."
+            )
         validate_provider(benchmark.provider, benchmark.provider == "groq", client)
         if benchmark.provider == "groq" and benchmark.repetitions < 5:
             raise HTTPException(422, "Real benchmarks require at least five repetitions per arm.")

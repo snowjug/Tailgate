@@ -187,5 +187,7 @@ None so far.
 ## Results
 
 <!-- results:start -->
-Not run yet. This block is written by `python -m tailgate.report --write` from the committed raw records once they exist.
+This benchmark has not produced published evidence yet. It runs from a frozen
+checkout and the Lab shows its progress. This section is written from the committed
+raw records by `python -m tailgate.report --write` once they are in `results/`.
 <!-- results:end -->

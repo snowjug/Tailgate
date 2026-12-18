@@ -153,7 +153,7 @@ outside the registered text, which is unchanged):
 
 **Verdict, computed from the data:** Memory ON was not better on 4 of 7 metrics. better on 3, equal on 1, worse on 2, not measurable on 1
 
-Every repetition, the paired difference (ON minus OFF) and the mean [min, max] per arm; `TBD` means a value was not measurable, never a guess:
+Every repetition, the paired difference (ON minus OFF) and the mean [min, max] per arm:
 
 | Metric | Better is | Arm | rep 1 | rep 2 | rep 3 | rep 4 | rep 5 | mean [min, max] |
 |---|---|---|---|---|---|---|---|---|
@@ -172,23 +172,25 @@ Every repetition, the paired difference (ON minus OFF) and the mean [min, max] p
 | Regression tests passed | higher | 🔕 OFF | 3 | 1 | 2 | 4 | 4 | 2.8 [1, 4] |
 | | | 🔔 ON | 5 | 4 | 5 | 5 | 4 | 4.6 [4, 5] |
 | | | ON − OFF | +2 | +3 | +3 | +1 | +0 | mean +1.8 |
-| Rounds required | lower | 🔕 OFF | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` |
-| | | 🔔 ON | 3 | `TBD` | 3 | 3 | `TBD` | `TBD` |
-| | | ON − OFF | `TBD` | `TBD` | `TBD` | `TBD` | `TBD` | mean `TBD` |
+| Rounds required | lower | 🔕 OFF | — | — | — | — | — | 0 of 5 finished |
+| | | 🔔 ON | 3 | — | 3 | 3 | — | 3 of 5 finished, median 3 |
+| | | ON − OFF | — | — | — | — | — | — |
 | Cross-domain lesson transfer | higher | 🔕 OFF | 0 | 0 | 0 | 0 | 0 | 0 [0, 0] |
 | | | 🔔 ON | 1 | 0 | 0 | 0 | 1 | 0.4 [0, 1] |
 | | | ON − OFF | +1 | +0 | +0 | +0 | +1 | mean +0.4 |
 
-Exact two-sided sign test over the repetitions with a non-zero difference (ties dropped). It is descriptive: with 5 pairs and no ties the smallest possible p is 0.0625, so p below 0.05 is unattainable by construction and no p-value is used to declare success.
+**Rounds required.** A repetition that did not get every test of the scenario selected and passing within the round budget (3 rounds) has no number of rounds (— in the table): that is a measured outcome, not a missing value, and nothing is imputed. Memory OFF: 0 of 5 finished. Memory ON: 3 of 5 finished, median 3.
+
+Exact two-sided sign test over the repetitions with a non-zero difference (ties dropped). It is descriptive: with 5 pairs and no ties the smallest possible p is 0.0625, so p below 0.05 is unattainable by construction and no p-value is used to declare success. The p-value is undefined when no pair differs.
 
 | Metric | ON better | ON worse | ties | exact two-sided p |
 |---|:---:|:---:|:---:|:---:|
 | Known failure modes discovered | 0 | 2 | 3 | 0.5 |
 | Failure detection rate | 0 | 3 | 2 | 0.25 |
-| Repeated failed approaches | 0 | 0 | 5 | `TBD` |
+| Repeated failed approaches | 0 | 0 | 5 | undefined |
 | Valid executable tests | 1 | 0 | 4 | 1 |
 | Regression tests passed | 4 | 0 | 1 | 0.125 |
-| Rounds required | 0 | 0 | 0 | `TBD` |
+| Rounds required | 0 | 0 | 0 | undefined |
 | Cross-domain lesson transfer | 2 | 0 | 3 | 0.5 |
 
 Attack sequences (test ids by round, `!` marks a failing test, `+` joins the tests of a round):
@@ -246,3 +248,24 @@ across domains. An improvement in discovery is not demonstrated.
 
 **What is not done.** The prompt is not iterated in search of a better number. A further experiment would be protocol v3, with
 its own pre-registration; none has been run, and every version that was run stays published.
+
+## Presentation change (2026-12-18)
+
+This changes how the result is worded on the published pages, not the protocol, the data or the verdict. The registered text
+above (sections 5 to 7) says that a metric that cannot be measured is shown with a three-letter placeholder instead of a
+number; that text is unchanged, and so is every raw record under `results/groq-675a440fb8114180843473ca8ffc316b/`.
+
+The metric concerned is **Rounds required**. A repetition that did not get all five ticketing tests selected and passing
+within the three-round budget has no number of rounds. That is a measured outcome, not a missing value: the run ended and
+what happened is known. The README table, the generated results block above and `BENCHMARK.md` therefore say it in
+words and counts, and take no mean over the repetitions that did not finish:
+
+| Arm | The pages say | What it means |
+|---|---|---|
+| Memory OFF | 0 of 5 finished | no repetition got all five tests within 3 rounds |
+| Memory ON | 3 of 5 finished, median 3 | repetitions 1, 3 and 4 needed 3 rounds; repetitions 2 and 5 did not finish |
+
+"Finished" counts the repetitions that have a number of rounds, and the median is taken over those alone. The paired
+difference of a repetition in which either arm did not finish is not defined, so the sign test for this metric has no pair
+to compare and its p-value is said to be undefined. The same words are used for v1 (0 of 5 finished in both arms). The
+verdict is unchanged: it is computed from the same records by the same rule, and its counts above are the published ones.

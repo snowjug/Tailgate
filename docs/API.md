@@ -49,22 +49,26 @@ curl -s http://localhost:8000/api/runs \
 ```
 
 Optional fields: `domain` (`ecommerce`, the default, `ticketing` or `devops`, which selects the test and
-countermeasure catalog), `objectives`, `constraints`, `seed`, `max_rounds` (bounded by the
-orchestrator budget), `tests_per_round`, `provider` (`scripted`, `groq` or `gemini`), `memory`,
+countermeasure catalog), `objectives`, `constraints`, `seed`, `max_rounds` (1 to 3; the API refuses more with
+HTTP 422, because the five rounds of protocol v3 are for its benchmark only), `tests_per_round`, `provider` (`scripted`, `groq` or `gemini`), `memory`,
 `swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the
 Hindsight reflection, which saves model requests), `initial_plan` (`baseline`, the default, attacks the
 decision as submitted; `strategist` lets the model propose the first plan) and `protocol` (`v1`, the default,
-or `v2`: the declared benchmark settings, that is the extra Nemesis sentence and temperature 0.6 of
-[BENCHMARK_V2.md](BENCHMARK_V2.md); `v1` requests are byte-identical to the published first benchmark) and `live`
+`v2` or `v3`: the declared benchmark settings, that is the extra Nemesis sentence and temperature 0.6 of
+[BENCHMARK_V2.md](BENCHMARK_V2.md), and the pinned model, levers and temperature of
+[BENCHMARK_V3.md](BENCHMARK_V3.md); `v1` requests are byte-identical to the published first benchmark) and `live`
 (the live-profile levers of this run, a list of `fresh_tests`, `revision_repair` and `carry_failures`, described in
 [REAL_TEST.md](REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find) and `tailgate/live.py`; a run with
 `provider: "gemini"` that does not send the field gets all three, because that is what was measured, `"live": []` is the
 standard orchestration, and a Groq or scripted run gets none unless it asks). The levers a run used are recorded in its
-`request.live`, a run with any lever is never accepted as benchmark evidence, and `/api/benchmark` never sets one.
+`request.live`, a run with any lever is never accepted as benchmark evidence (except protocol v3, whose registration
+makes the three levers part of the protocol and checks that every run of both arms used exactly them), and
+`/api/benchmark` never sets one.
 Missing real-provider credentials return HTTP 503 naming the variable (`GROQ_API_KEY` or `GEMINI_API_KEY`)
 rather than silently switching providers. A run with `provider: "gemini"` is a single run: its record says
 `source: "gemini"`, every step records the model that answered, and nothing aggregates it into a benchmark
-(`POST /api/benchmark` accepts only `scripted` and `groq`).
+(`POST /api/benchmark` accepts only `scripted` and `groq`: a Gemini benchmark, protocol v3, is started from the
+command line with `make bench-v3`, and `provider: "gemini"` is refused with HTTP 422).
 Bad input returns HTTP 422. A run ends early (event `converged`) once every catalog test of its
 domain has run and passes. When a real provider's limits are reached the run does not fail and does not
 sleep for hours: a short wait (Groq's 60 s token window, Gemini's per-minute cap) is slept through and

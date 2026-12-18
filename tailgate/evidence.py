@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import shutil
+import statistics
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -24,6 +25,7 @@ from tailgate.benchmark import (
     validate_evidence,
 )
 from tailgate.models import Run, timestamp
+from tailgate.protocol import PROTOCOLS, ProtocolVersion
 
 Direction = Literal["higher", "lower"]
 Outcome = Literal["better", "equal", "worse", "unmeasurable"]
@@ -184,8 +186,25 @@ def outcome_of(direction: Direction, off: Arm, on: Arm) -> Outcome:
     return "better" if improved else "worse"
 
 
-def metric_rows(records: dict[str, list[Run]]) -> list[MetricRow]:
+def finished_first(off: Arm, on: Arm) -> Outcome:
+    """Protocol v3's rule for "Rounds required" (docs/BENCHMARK_V3.md, section 5): the arm in
+    which more repetitions finished is better; with the same number above zero, the lower median
+    among the finished is better; when none finished in either arm the two are equal."""
+    done_off = [float(value) for value in off.values if value is not None]
+    done_on = [float(value) for value in on.values if value is not None]
+    if len(done_off) != len(done_on):
+        return "better" if len(done_on) > len(done_off) else "worse"
+    if not done_on:
+        return "equal"
+    median_off, median_on = statistics.median(done_off), statistics.median(done_on)
+    if math.isclose(median_off, median_on, rel_tol=1e-9, abs_tol=1e-12):
+        return "equal"
+    return "better" if median_on < median_off else "worse"
+
+
+def metric_rows(records: dict[str, list[Run]], version: ProtocolVersion = "v1") -> list[MetricRow]:
     derived = {arm: [metrics(run) for run in runs] for arm, runs in records.items()}
+    rounds_rule = PROTOCOLS[version].rounds_rule
     rows = []
     for key, label in METRIC_LABELS.items():
         off = arm_of([entry[key] for entry in derived["off"]])
@@ -195,6 +214,7 @@ def metric_rows(records: dict[str, list[Run]]) -> list[MetricRow]:
             for a, b in zip(off.values, on.values, strict=True)
         ]
         known = [d for d in differences if d is not None]
+        by_rule = key == "rounds_required" and rounds_rule == "finished-first"
         rows.append(
             MetricRow(
                 key=key,
@@ -206,7 +226,9 @@ def metric_rows(records: dict[str, list[Run]]) -> list[MetricRow]:
                 mean_difference=(
                     sum(known) / len(known) if known and len(known) == len(differences) else None
                 ),
-                outcome=outcome_of(METRIC_DIRECTIONS[key], off, on),
+                outcome=finished_first(off, on)
+                if by_rule
+                else outcome_of(METRIC_DIRECTIONS[key], off, on),
                 sign_test=sign_test(differences),
             )
         )
@@ -279,8 +301,10 @@ def exploratory_of(run: Run) -> dict[str, int]:
     return {"redundant_selections": redundant, "distinct_tests_selected": len(seen)}
 
 
-def analyse(records: dict[str, list[Run]], target: int) -> Analysis:
-    rows = metric_rows(records)
+def analyse(
+    records: dict[str, list[Run]], target: int, version: ProtocolVersion = "v1"
+) -> Analysis:
+    rows = metric_rows(records, version)
     sequences = []
     for index, (off, on) in enumerate(zip(records["off"], records["on"], strict=True)):
         classes = recalled_classes(on)
@@ -346,7 +370,7 @@ def load_entry(folder: Path, *, allow_mock: bool = False) -> Entry | None:
         id=identifier,
         state=state,
         manifest=manifest,
-        analysis=analyse(records, target),
+        analysis=analyse(records, target, manifest.get("protocol_version", "v1")),
     )
 
 

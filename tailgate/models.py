@@ -27,7 +27,8 @@ class Decision(BaseModel):
     memory: bool = False
     provider: Provider = "scripted"
     seed: int = Field(default=42, ge=0, le=2**31 - 1)
-    max_rounds: int = Field(default=3, ge=1, le=3)
+    # The API refuses more than three (tailgate/api.py): only protocol v3's benchmark runs use five.
+    max_rounds: int = Field(default=3, ge=1, le=5)
     tests_per_round: int = Field(default=2, ge=1, le=2)
     swarm: bool = True
     reflect: bool = True

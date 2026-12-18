@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2 deploy smoke
+.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2 bench-v3 deploy smoke
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -41,6 +41,11 @@ bench:
 # Protocol v2 is pre-registered (docs/BENCHMARK_V2.md). Run it from a clean worktree pinned at its commit.
 bench-v2:
 	$(PYTHON) -m tailgate.benchmark --provider groq --protocol v2
+
+# Protocol v3 (Gemini, five rounds) is pre-registered in docs/BENCHMARK_V3.md. Run it from a clean
+# worktree pinned at the commit that holds its code; it waits for the request limiter and resumes.
+bench-v3:
+	$(PYTHON) -m tailgate.benchmark --provider gemini --protocol v3
 
 # The public site (docs/DEPLOYMENT.md). `make deploy` builds COMMIT into the release checkout, switches
 # the site to it, smoke-tests it and rolls back if that fails; `make smoke` checks a running site

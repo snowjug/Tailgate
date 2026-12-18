@@ -21,13 +21,13 @@ Updated by the autonomous build agent after every milestone. Plan: [BUILD_PLAN.m
   (refilling roughly one every 14.4 minutes) and 8,000 tokens per minute. `qwen/qwen3-32b` does not exist for this
   key (`model_not_found`); the fallback model is `openai/gpt-oss-20b`. The real benchmark therefore needs pacing,
   resumable progress and economical prompts; see "Benchmark status" below. Two validated real-model runs are now
-  published (v1 and v2); a metric that cannot be measured stays `TBD`.
+  published (v1 and v2); a metric that cannot be measured is described in words, never shown as a number (Phase 6).
 - **Phase 4: live real-model runs no longer wait for that quota.** Gemini is a second real provider with this app's own
   request caps (`GEMINI_RPM` 20 and `GEMINI_DAILY_CAP` 400); the key's real Google quota is unknown (the API sends no rate-limit
   headers). Phase 5 saw the first real 429s: three on `gemini-3.5-flash-lite` at the 17th to 19th request of a minute (waited
   out by the client as designed, so a `GEMINI_RPM` below 20 may suit this key; the answers' bodies are not kept, so which quota was
   hit is unknown) and three on `gemini-3.1-pro-preview`, which has no free-tier quota on this key (`results/real-test/phase5/probes/`).
-  The benchmarks still use Groq only: a Gemini benchmark would be a new, pre-registered protocol, and none has been run.
+  The first two benchmarks used Groq; the third, on Gemini, is protocol v3, pre-registered in `docs/BENCHMARK_V3.md` (its state is in Phase 6).
 - **Phase 5, for the owner to decide: a per-model quota walls the whole key.** Google's quotas are per model, but a daily-quota 429 blocks
   the shared limiter for every model and process until midnight Pacific (the documented "a daily wall is a pause, never a silent
   fallback"). A model without quota in `GEMINI_MODELS` would therefore pause every run; scoping the block to the model, with or without
@@ -1210,3 +1210,40 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   the other's requests and the NOTE says to count from the records). *Found by running it*: `live-check.mjs` looked for the world buttons by a
   role the Home no longer has (they are radios now); fixed, and the failed first attempt sent no request. *Seen, to improve*: the recalled list
   repeats a lesson once per observation in the curated bank (18 entries, a few distinct sentences), which reads as noise; it will be grouped.
+- 2026-12-18 20:30 to 22:40 UTC, **Part 5, the pre-registration and the v3 code; Part 3, the words (Python and docs).** *Order, which is the proof*:
+  `docs/BENCHMARK_V3.md` was committed alone as **`a548558`** (no code, test or request existed for v3), then the code below. The registered text
+  is pinned three ways, as v2's is: its SHA-256 (the manifest's `preregistration_sha256`, which this time covers all of it because the marker
+  string appears once: v2's covered only 265 characters, its deviation D1), its full-section SHA-256, and its text in `a548558` read from git
+  history (skipped only in a shallow clone). Before committing it I dropped a per-run request-count metric from its exploratory list (the
+  manifest keeps the benchmark-level count; a per-run count would be wrong across a resume) and made the verdict-line sentence say what the code
+  prints. *Part 3, the words*: `Rounds required` is censored when a repetition did not get every catalog test selected and passing within the
+  round budget; that is a measured outcome, so `tailgate/censoring.py` says it as "k of n finished" and, when some did, "m median" ("0 of 5
+  finished" for v1 and for v2's OFF arm, "3 of 5 finished, median 3" for v2's ON arm; a test checks them against the committed v1 and v2
+  evidence, and the Lab will be tested against the same strings). `tailgate/report.py` has no placeholder left: a cell with no mean says how many
+  finished, one repetition without a number is "—", a p-value that cannot be computed is "undefined", a benchmark that was not run is "not run
+  yet" (or "pre-registered, not run yet") and one that is not published is "not published yet", the comparison table lists only protocols with
+  published numbers, and "Groq free tier" is "Provider limits" because there are two providers now. README, `docs/BENCHMARK.md` and
+  `docs/BENCHMARK_V2.md` were regenerated, and the hand-written sentences that described the placeholder (README, BENCHMARK.md, BUILD_PLAN.md)
+  and AGENTS.md rule 1 and its palette line were reworded as the owner approved (every number comes from a committed raw record; a value that was
+  not measured is described in words, never shown as a number and never invented; amber is for "not measured yet"). `docs/BENCHMARK_V2.md` has a
+  dated "Presentation change" note after its results; its registered text is untouched and its digest test is green. *Decision, the `TBD` gate*:
+  the brief's `grep -rniw TBD README.md docs/*.md frontend/src tailgate` cannot come back empty, because the hash-pinned registered text of
+  `docs/BENCHMARK_V2.md` contains the word three times (lines 71, 94 and 113) and the same brief says never to edit that text and to keep its
+  digest test green. The gate is therefore a test with an exact allowlist (that frozen span, historical `PROGRESS.md` entries, and tests that
+  assert the word's absence); it lands with the Lab change, because `frontend/src` still shows the word until then, which a sub-agent is
+  changing in an isolated worktree. *Part 5, protocol v3 in code* (additive: v1 and v2 requests are byte-identical, the wire goldens did not
+  change): `tailgate/protocol.py` declares provider, the one pinned model (`gemini-3.5-flash-lite`, no fallback), 5 rounds, the three live
+  levers, 6 attempts per request, and the rounds rule; `Decision.max_rounds` accepts 5 but the API refuses more than 3 (`MAX_API_ROUNDS`) and
+  refuses a Gemini benchmark (`make bench-v3` is the way); `GeminiLLM(max_attempts=...)` (the app's own runs keep 2); `decision_for` sets rounds
+  and levers only where the protocol declares them; `validate_pair` and `validate_evidence` check the protocol's provider, model, rounds and
+  levers, the seeding run included, keeping the exact v1 and v2 messages; `gemini_limiter` is the benchmark's view of the shared 24-hour window
+  (the API's cap less the 100 reserve, same state file); `evidence.finished_first` is v3's registered rule for a repetition that did not finish
+  (more finished is better, then the lower median, none in either arm is equal), applied only to v3: v2's verdict still reads "not measurable on
+  1" and a test shows the committed v2 records would read "better" under v3's rule, so the two rules are not mixed up; the report writes a v3
+  results block and column; `make bench-v3`. *Checks (`make verify`)*: ruff clean; **576** offline Python tests (553 before this part; 9 live
+  deselected): 9 are a rehearsal of the whole v3 pipeline on the labelled Gemini stand-in (5 pairs, every manifest field, the gate accepting it
+  only as a rehearsal, rejecting 12 departures from the registration and detecting an edited record), 6 pin the registration and the protocol's
+  wire requests (model, temperature, levers, no seed, 6 attempts, the cap less the reserve), 2 cover the API's guards, 5 the censoring words
+  and 1 the detail report's words for a repetition that did not finish. *Process slips, recorded*: I stopped
+  a hung test run of mine with `pkill -f` (a name-based kill; the pattern could match only my own pytest process, but the rule is to kill by PID);
+  the hang was my test using the limiter's default 20 requests per minute with a real sleep, fixed by giving it the fake clock.

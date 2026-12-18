@@ -20,11 +20,13 @@ Metrics use ticketing attack executions (not hypothetical Swarm outputs):
 * cross_domain_transfer: distinct tests failing in the first attack round whose class
   occurs in actually recalled experiences from another domain.
 
-Aggregate cells report mean [minimum, maximum]; if any repetition did not reach
-all-pass coverage, rounds_required remains null (TBD), rather than hiding censoring.
+Aggregate cells report mean [minimum, maximum]; if any repetition did not reach all-pass coverage,
+rounds_required has no mean (its aggregate is null) rather than hiding the censoring: the report and
+the Lab say how many repetitions finished and the median among those (tailgate/censoring.py).
 
 Evidence classes, recorded in every manifest and enforced before any number is published:
-* real-model: a live Groq model and a live Hindsight bank. The only class that may reach the README.
+* real-model: a live Groq or Gemini model and a live Hindsight bank. The only class that may reach
+  the README.
 * mock-transport: the real client code against a scripted stand-in server (pipeline rehearsal).
 * scripted: the offline fixtures. Neither of the last two is ever evidence of improvement.
 
@@ -49,8 +51,11 @@ from pydantic import BaseModel, Field
 from tailgate.agents.historian import Historian
 from tailgate.config import Settings
 from tailgate.llm.base import LLM
+from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.groq import GroqLLM
+from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer
+from tailgate.llm.providers import KEY_VARIABLES, NAMES
 from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
@@ -78,11 +83,13 @@ DECISIONS = {
 Evidence = Literal["real-model", "mock-transport", "scripted"]
 MIN_REAL_PAIRS = 5
 RESERVE_REQUESTS = 15
+# Gemini requests a benchmark never spends: the owner demos from the same key (BENCHMARK_V3.md).
+GEMINI_RESERVE_REQUESTS = 100
 MEMORY_EVENTS = {"recalled", "retained", "memory_op"}
 
 
 class BenchmarkRequest(BaseModel):
-    provider: Literal["scripted", "groq"] = "scripted"
+    provider: Literal["scripted", "groq", "gemini"] = "scripted"
     repetitions: int = Field(default=5, ge=1, le=20)
     seed: int = Field(default=42, ge=0, le=2**31 - 21)
     attempts: int = Field(default=3, ge=1, le=5)
@@ -92,7 +99,7 @@ class BenchmarkRequest(BaseModel):
 def registered_request(protocol: Protocol) -> BenchmarkRequest:
     """The one request a protocol was pre-registered with (v1 predates registration)."""
     return BenchmarkRequest(
-        provider="groq",
+        provider=protocol.provider,
         repetitions=protocol.repetitions,
         seed=protocol.seed,
         attempts=3,
@@ -108,13 +115,28 @@ class Backends:
     memory_backend: Literal["hindsight", "scripted"]
     make_llm: Callable[[int], LLM]
     make_memory: Callable[[str], Memory]
-    pacer: Pacer | None = None
+    pacer: Pacer | RequestLimiter | None = None
+
+
+def gemini_limiter(
+    settings: Settings, announce: Callable[[str], None] | None = None
+) -> RequestLimiter:
+    """The benchmark's view of the 24-hour window it shares with the live API.
+
+    Its cap is the API's less the reserve, so a benchmark waits while the window holds that many
+    requests (whoever sent them) and never takes the owner's last `GEMINI_RESERVE_REQUESTS`."""
+    return RequestLimiter(
+        rpm=settings.gemini_rpm,
+        daily_cap=max(1, settings.gemini_daily_cap - GEMINI_RESERVE_REQUESTS),
+        state_path=settings.gemini_state_path,
+        announce=announce,
+    )
 
 
 def default_backends(
     provider: str,
     settings: Settings,
-    pacer: Pacer | None = None,
+    pacer: Pacer | RequestLimiter | None = None,
     protocol: Protocol = PROTOCOLS["v1"],
 ) -> Backends:
     if provider == "groq":
@@ -123,6 +145,21 @@ def default_backends(
             "hindsight",
             lambda seed: GroqLLM(
                 settings, seed=seed, temperature=protocol.temperature, pacer=pacer
+            ),
+            lambda bank: HindsightMemory(bank, settings),
+            pacer,
+        )
+    if provider == "gemini":
+        # The Gemini endpoint refuses a `seed`, so the repetition's seed reaches only the Verifier.
+        return Backends(
+            "real-model",
+            "hindsight",
+            lambda seed: GeminiLLM(
+                settings,
+                models=[protocol.model] if protocol.model else None,
+                temperature=protocol.temperature,
+                pacer=pacer,
+                max_attempts=protocol.request_attempts,
             ),
             lambda bank: HindsightMemory(bank, settings),
             pacer,
@@ -183,13 +220,17 @@ def validate_pair(off: Run, on: Run, real: bool = False) -> None:
         raise ValueError("Unfair benchmark: paired settings must differ only in memory")
     if off.model != on.model or off.source != on.source:
         raise ValueError("Unfair benchmark: models/providers differ")
-    if off.request.live or on.request.live:
-        raise ValueError("Benchmark protocol: a live-profile run is never benchmark evidence")
+    protocol = PROTOCOLS[off.request.protocol]
+    if sorted(off.request.live) != sorted(protocol.levers):
+        if not protocol.levers:
+            raise ValueError("Benchmark protocol: a live-profile run is never benchmark evidence")
+        raise ValueError(f"Benchmark protocol {protocol.version}: runs use exactly its levers")
     if real:
         for run in (off, on):
             if (
-                run.source != "groq"
+                run.source != protocol.provider
                 or run.model == "scripted"
+                or run.model != (protocol.model or run.model)
                 or run.status != "completed"
                 or run.errors
                 or any(event.data.get("model", run.model) != run.model for event in run.events)
@@ -206,6 +247,14 @@ def digest(path: Path) -> str:
 
 
 def decision_for(domain: str, request: BenchmarkRequest, seed: int, memory: bool) -> Decision:
+    protocol = PROTOCOLS[request.protocol]
+    # Only what a protocol declares differently from the standard run is set, so v1 and v2 requests
+    # stay exactly what they were.
+    declared: dict[str, object] = {}
+    if protocol.max_rounds != Decision.model_fields["max_rounds"].default:
+        declared["max_rounds"] = protocol.max_rounds
+    if protocol.levers:
+        declared["live"] = list(protocol.levers)
     return Decision(
         decision=DECISIONS[domain],
         domain=domain,  # type: ignore[arg-type]
@@ -215,6 +264,7 @@ def decision_for(domain: str, request: BenchmarkRequest, seed: int, memory: bool
         swarm=False,
         reflect=False,
         protocol=request.protocol,
+        **declared,  # type: ignore[arg-type]
     )
 
 
@@ -326,8 +376,10 @@ def run_benchmark(
     resume: bool = False,
     provenance: dict[str, object] | None = None,
 ) -> dict[str, object]:
-    real = request.provider == "groq"
+    real = request.provider != "scripted"
     protocol = PROTOCOLS[request.protocol]
+    if real and request.provider != protocol.provider:
+        raise ValueError(f"Protocol {protocol.version} runs on {NAMES[protocol.provider]}")
     if real and request.repetitions < MIN_REAL_PAIRS:
         raise ValueError("Real benchmarks require at least five repetitions per arm")
     if real and protocol.registration and request != registered_request(protocol):
@@ -335,15 +387,18 @@ def run_benchmark(
             f"Protocol {protocol.version} is pre-registered and runs only with "
             f"{registered_request(protocol).model_dump()}"
         )
+    keys = {"groq": settings.groq_api_key, "gemini": settings.gemini_api_key}
     if (
         real
         and backends is None
         and not (
-            settings.groq_api_key.get_secret_value()
+            keys[request.provider].get_secret_value()
             and settings.hindsight_api_key.get_secret_value()
         )
     ):
-        raise ValueError("Real benchmarks require GROQ_API_KEY and HINDSIGHT_API_KEY")
+        raise ValueError(
+            f"Real benchmarks require {KEY_VARIABLES[request.provider]} and HINDSIGHT_API_KEY"
+        )
     identifier = benchmark_id or f"{request.provider}-{uuid4().hex}"
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", identifier):
         raise ValueError("Invalid benchmark ID")
@@ -374,15 +429,15 @@ def run_benchmark(
         save()
 
     if backends is None:
-        pacer = (
-            Pacer(
+        pacer: Pacer | RequestLimiter | None = None
+        if request.provider == "groq":
+            pacer = Pacer(
                 reserve=RESERVE_REQUESTS,
                 state_path=settings.runs_dir / "groq-quota.json",
                 announce=announce,
             )
-            if real
-            else None
-        )
+        elif request.provider == "gemini":
+            pacer = gemini_limiter(settings, announce)
         backends = default_backends(request.provider, settings, pacer, protocol)
     if backends.evidence == "real-model" and protocol.registration:
         if not (REVISION.fullmatch(str(code.get("git_revision"))) and code.get("git_clean")):
@@ -401,12 +456,17 @@ def run_benchmark(
         manifest["requests_before"] = manifest.get("requests_used", 0)
     else:
         folder.mkdir(parents=True, exist_ok=False)
+        provider = NAMES.get(request.provider, "the provider")
         notices = {
             "real-model": "Real model on deterministic synthetic systems.",
-            "mock-transport": "MOCK TRANSPORT rehearsal: scripted stand-in for Groq. "
+            "mock-transport": f"MOCK TRANSPORT rehearsal: scripted stand-in for {provider}. "
             "Not model output and not evidence.",
             "scripted": "SCRIPTED fixture: not model output and not evidence of improvement.",
         }
+        reserve = GEMINI_RESERVE_REQUESTS if request.provider == "gemini" else RESERVE_REQUESTS
+        models: list[str] = []
+        if real:
+            models = [protocol.model] if protocol.model else settings.groq_models
         manifest = {
             "id": identifier,
             "created_at": timestamp(),
@@ -419,15 +479,15 @@ def run_benchmark(
             "temperature": protocol.temperature,
             "nemesis_guidance": protocol.nemesis_guidance,
             "provenance": {**code, "preregistration_sha256": registration},
-            "max_rounds": 3,
+            "max_rounds": protocol.max_rounds,
             "tests_per_round": 2,
-            "models": settings.groq_models if real else [],
+            "models": models,
             "protocol": {
                 "seeding": "Memory ON arm only, e-commerce",
                 "swarm": False,
                 "reflect": False,
                 "early_stop": "once every catalog test has run and passed",
-                "reserve_requests": RESERVE_REQUESTS,
+                "reserve_requests": reserve,
             },
             "pairs": [],
             "discarded": [],
@@ -439,6 +499,8 @@ def run_benchmark(
             "requests_used": 0,
             "progress": {"waiting": None},
         }
+        if protocol.levers:
+            manifest["levers"] = list(protocol.levers)
     progress = manifest["progress"]
     pairs: list[dict[str, str]] = manifest["pairs"]  # type: ignore[assignment]
     discarded: list[dict[str, object]] = manifest["discarded"]  # type: ignore[assignment]
@@ -526,7 +588,7 @@ def validate_evidence(
     statuses = {"completed", "running", "paused", "failed"} if partial else {"completed"}
     pairs = manifest.get("pairs", [])
     if (
-        manifest.get("source") != "groq"
+        manifest.get("source") not in {"groq", "gemini"}
         or manifest.get("evidence") not in classes
         or manifest.get("status") not in statuses
         or manifest.get("memory_backend") != backend
@@ -537,11 +599,20 @@ def validate_evidence(
     if version not in PROTOCOLS or manifest["request"].get("protocol", "v1") != version:
         raise ValueError("Evidence names an unknown or inconsistent protocol version")
     protocol = PROTOCOLS[version]
+    if manifest["source"] != protocol.provider:
+        raise ValueError(f"Evidence is not from the provider declared by protocol {version}")
     if (
         manifest.get("temperature") != protocol.temperature
         or manifest.get("nemesis_guidance", "") != protocol.nemesis_guidance
     ):
         raise ValueError(f"Evidence does not use the declared protocol {version} settings")
+    declared_models = [protocol.model] if protocol.model else manifest.get("models")
+    if (
+        manifest.get("models") != declared_models
+        or manifest.get("max_rounds", 3) != protocol.max_rounds
+        or manifest.get("levers", []) != list(protocol.levers)
+    ):
+        raise ValueError(f"Evidence does not use the declared protocol {version} model and budget")
     if protocol.registration:
         code = manifest.get("provenance") or {}
         if manifest["request"] != registered_request(protocol).model_dump():
@@ -568,6 +639,8 @@ def validate_evidence(
                 raise ValueError("Evidence record seed does not match its repetition")
             if loaded[arm].request.protocol != version:
                 raise ValueError("Evidence record was produced under a different protocol")
+            if loaded[arm].request.max_rounds != protocol.max_rounds:
+                raise ValueError("Evidence record has a round budget its protocol does not declare")
         seeding = loaded["seed"]
         if (
             seeding.request.domain != "ecommerce"
@@ -577,6 +650,12 @@ def validate_evidence(
             or not seeding.retained
         ):
             raise ValueError("Evidence seeding run is not a complete error-free e-commerce run")
+        if (
+            seeding.source != protocol.provider
+            or seeding.model != (protocol.model or seeding.model)
+            or sorted(seeding.request.live) != sorted(protocol.levers)
+        ):
+            raise ValueError("Evidence seeding run does not use the declared protocol settings")
         off = loaded["off"]
         if off.lessons or off.retained or any(e.kind in MEMORY_EVENTS for e in off.events):
             raise ValueError("The Memory OFF arm touched memory")
@@ -612,7 +691,7 @@ def describe(manifest: dict[str, object]) -> str:
         for arm in ("off", "on"):
             value = summary[arm][key]
             cells.append(
-                "TBD"
+                "not finished in every repetition"
                 if value is None
                 else f"{value['mean']:.3g} [{value['min']:.3g}, {value['max']:.3g}]"
             )
@@ -634,7 +713,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
-    parser.add_argument("--provider", choices=["scripted", "groq"], default="scripted")
+    parser.add_argument("--provider", choices=["scripted", "groq", "gemini"], default="scripted")
     parser.add_argument(
         "--protocol", choices=sorted(PROTOCOLS), default="v1", help="declared protocol version"
     )

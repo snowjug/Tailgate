@@ -70,7 +70,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | **Lessons** | Stay inside one conversation | Transfer across sessions and business domains |
 
 > [!NOTE]
-> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Two real Memory ON vs OFF benchmarks (5 paired repetitions each, one model) are published exactly as measured, the second pre-registered before it ran: **in neither did Memory ON discover more failure modes than Memory OFF.** It carried the verified lesson into the new domain in all five repetitions of the first and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`, and the one metric that could not be measured stays `TBD`.
+> **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Two real Memory ON vs OFF benchmarks (5 paired repetitions each, one model) are published exactly as measured, the second pre-registered before it ran: **in neither did Memory ON discover more failure modes than Memory OFF.** It carried the verified lesson into the new domain in all five repetitions of the first and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`; where a run produced no number the page says so in words (for example "0 of 5 finished" for the rounds a repetition needed when none got through all the tests).
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -103,7 +103,7 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 | [1:13](https://cdn.jsdelivr.net/gh/snowjug/Tailgate@main/docs/video/tailgate-explainer.mp4#t=72.9) | **Outro** | *It learns how to challenge them better.* |
 
 > [!NOTE]
-> The video was made before the build and illustrates the intended behavior. Its three rounds are the illustrative Flash Sale script, its product screens are design sketches of the five surfaces (now built), and every metric in it reads `TBD`. Measured outcomes come from the running test harness: see [Memory ON vs OFF](#memory-benchmark).
+> The video was made before the build and illustrates the intended behavior. Its three rounds are the illustrative Flash Sale script, its product screens are design sketches of the five surfaces (now built), and the metrics it shows are placeholders, not measurements. Measured outcomes come from the running test harness: see [Memory ON vs OFF](#memory-benchmark).
 
 <details>
 <summary><b>Make it yourself</b> (the video is code: an HTML timeline rendered frame by frame)</summary>
@@ -484,36 +484,42 @@ Both configurations get **the same LLM, the same input scenario, the same agent 
 | Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
 | Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
 | Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
-| Rounds required | `TBD` | `TBD` | `TBD` | `TBD` |
+| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 |
 | Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
 > 0 the repetitions share nearly the same model behaviour, so their ranges understate real
-> variability. The samples are small, so they are indicative, not conclusive. A benchmark that
-> is not finished and validated shows `TBD` in every cell and says why below; nothing is
-> extrapolated. Memory ON and OFF prompts differ only in the recalled-lessons section. Every
-> repetition, the paired differences, the descriptive sign test and the attack sequences:
-> [BENCHMARK_V2.md](docs/BENCHMARK_V2.md#results) and the Lab.
+> variability. The samples are small, so they are indicative, not conclusive. Rounds required is
+> how many rounds passed until every test of the scenario had been run and passed; where a
+> repetition did not get there within the round budget it has no number of rounds, which is a
+> measured outcome, so the cell says how many repetitions finished ("3 of 5 finished, median 3")
+> and no mean is taken over the others. A benchmark that is not finished and validated has no
+> numbers; its state is in the second table, and nothing is extrapolated. Memory ON and OFF
+> prompts differ only in the recalled-lessons section. Every repetition, the paired differences,
+> the descriptive sign test and the attack sequences: [v2](docs/BENCHMARK_V2.md#results),
+> [v3](docs/BENCHMARK_V3.md#results) and the Lab.
 
-| | `v1` | `v2` |
-|---|---|---|
-| Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](docs/BENCHMARK_V2.md) |
-| State | complete, validated | complete, validated |
-| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` |
-| Temperature | 0 | 0.6 |
-| Paired repetitions | 5 of 5 | 5 of 5 |
-| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each |
-| Groq free tier | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute |
-| Model requests | 112 | 94 |
-| Waited for quota | 5 min | 405 min |
-| Run on | 2026-12-16 | 2026-12-17 |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](results/groq-675a440fb8114180843473ca8ffc316b/) |
+| | `v1` | `v2` | `v3` |
+|---|---|---|---|
+| Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](docs/BENCHMARK_V2.md) | [`v3`, pre-registered](docs/BENCHMARK_V3.md) |
+| State | complete, validated | complete, validated | pre-registered, not run yet |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | not run yet |
+| Temperature | 0 | 0.6 | 0.6 (registered) |
+| Paired repetitions | 5 of 5 | 5 of 5 | none of 5 yet |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | not run yet |
+| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | not run yet |
+| Model requests | 112 | 94 | not run yet |
+| Waited for quota | 5 min | 405 min | not run yet |
+| Run on | 2026-12-16 | 2026-12-17 | not run yet |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](results/groq-675a440fb8114180843473ca8ffc316b/) | not run yet |
 <!-- benchmark-compare:end -->
 
 **Reading the v1 result.** In this first run Memory ON did not outperform Memory OFF. Hindsight did what the design promises on the cross-domain axis: the verified e-commerce lesson was recalled, and the matching ticketing failure was attacked in round 1 in all five repetitions (against none for OFF). Within the three-round budget, though, the ON arm found fewer distinct failure modes (2 vs 4) and detected fewer failures (0.58 vs 0.853). In the last round it mostly re-selected tests it had already run, and it never selected `REPEATED-CALLBACK` or `CANCEL-BOOK-RACE`, while the OFF arm selected at least one of them in all five repetitions. That is an observation from the records, not a proven cause. One model, one scenario pair, temperature 0 and five paired repetitions make it indicative, not conclusive, and the protocol was not tuned after the numbers came in. The full analysis and per-round test sequences are in [docs/BENCHMARK.md](docs/BENCHMARK.md).
 
 **Reading the v2 result.** The second benchmark was pre-registered before it ran (temperature 0.6, one added Nemesis sentence, new seeds), and it did not support its hypothesis either: Memory ON discovered 4 [3, 5] distinct failure modes against 4.4 [4, 5] for OFF. The verified lesson was recalled in all five repetitions, but the matching test was attacked in round 1 in only two of them; ON passed more regression tests (4.6 against 2.8) and OFF detected a larger share of failures (0.88 against 0.773). Five pairs cannot reach p below 0.05, so this is descriptive, and two settings changed at once, so it cannot say which mattered. What Tailgate shows for memory is verified transfer across domains, not a demonstrated improvement in discovery. The report with every repetition is [docs/BENCHMARK_V2.md](docs/BENCHMARK_V2.md#results), and its reading is [there too](docs/BENCHMARK_V2.md#reading-the-v2-result).
+
+**The third benchmark, on Gemini.** The product runs Gemini, so v3 measures Gemini the way the product runs it: one pinned model (`gemini-3.5-flash-lite`), five rounds so that "Rounds required" can be observed, the live profile's three levers in both arms, and 100 requests of the key always left alone. Its hypotheses, its rule for a repetition that does not finish and its quota arithmetic were committed in [docs/BENCHMARK_V3.md](docs/BENCHMARK_V3.md) before any code or request existed for it (the commit order is the proof). Its numbers appear in the table above only when its evidence is complete and has passed validation; until then the table says it was not run, or how far it got.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -765,19 +771,20 @@ A real Gemini test of the whole product, with its numbers, is in [docs/REAL_TEST
 ```bash
 make dev                                            # Backend only; interactive API at /docs
 make bench                                          # Real fair benchmark: 5 pairs, validate, update the README comparison
+make bench-v3                                       # Protocol v3 on Gemini, pre-registered: run it from a clean worktree (docs/BENCHMARK_V3.md)
 .venv/bin/python -m pytest -m live                  # Real isolated Hindsight integration
 .venv/bin/python -m tailgate.benchmark --provider scripted --repetitions 1
 .venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --validate
 .venv/bin/python -m tailgate.benchmark --evidence BENCHMARK_ID --update-readme
-.venv/bin/python -m tailgate.report --write         # README, docs/BENCHMARK.md and BENCHMARK_V2.md from every validated benchmark
+.venv/bin/python -m tailgate.report --write         # README, docs/BENCHMARK.md, BENCHMARK_V2.md and BENCHMARK_V3.md from every validated benchmark
 ```
 
 `make bench` needs both service credentials and stops with a clear message, without
 creating any file, when one is missing. It writes raw evidence and SHA-256 checksums under
 `results/`, uses disposable banks, retries only infrastructure-invalid pairs (every discard is
 recorded in the manifest), re-validates the evidence, and only then publishes mean/range
-results. Mock-transport or scripted output is refused at that last step. Without a Groq key
-the README and Lab metrics remain `TBD`.
+results. Mock-transport or scripted output is refused at that last step. Without a provider key
+the README and Lab show no numbers for that benchmark and say it was not run.
 The local demo is not an authenticated public deployment.
 
 See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),

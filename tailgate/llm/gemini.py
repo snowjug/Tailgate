@@ -137,10 +137,13 @@ class GeminiLLM(OpenAICompatLLM):
         temperature: float = 0,
         pacer: RequestLimiter | None = None,
         client: httpx.Client | None = None,
+        max_attempts: int | None = None,
     ) -> None:
         if not settings.gemini_api_key.get_secret_value():
             raise ValueError("GEMINI_API_KEY is required for real model runs")
         self.settings = settings
+        if max_attempts is not None:
+            self.max_attempts = max_attempts
         # With no shared limiter given, it still spends from the budget of every process here.
         self.limiter = pacer or RequestLimiter(
             rpm=settings.gemini_rpm,
@@ -170,6 +173,7 @@ class GeminiLLM(OpenAICompatLLM):
             temperature=self.temperature,
             pacer=self.limiter,
             client=self.client,
+            max_attempts=self.max_attempts,
         )
 
     def request_body(

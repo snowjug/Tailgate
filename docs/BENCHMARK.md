@@ -9,9 +9,9 @@ Everything on this page is derived from the raw records in
 
 Every benchmark that was run is published, each labelled with its protocol, model, temperature, number of pairs,
 request count and evidence folder. This block is written by `python -m tailgate.report --write` from the validated
-evidence only, so a benchmark that is not finished shows `TBD`. The sections below describe **v1** in detail; the full
-**v2** report (every repetition, paired differences, sign test, attack sequences) is in
-[BENCHMARK_V2.md](BENCHMARK_V2.md#results).
+evidence only, so a benchmark that is not finished has no numbers and the table says where it is. The sections below
+describe **v1** in detail; the full **v2** report (every repetition, paired differences, sign test, attack sequences) is
+in [BENCHMARK_V2.md](BENCHMARK_V2.md#results).
 
 <!-- benchmark-compare:start -->
 | Metric | v1 · 🔕 OFF | v1 · 🔔 ON | v2 · 🔕 OFF | v2 · 🔔 ON |
@@ -21,31 +21,35 @@ evidence only, so a benchmark that is not finished shows `TBD`. The sections bel
 | Repeated failed approaches | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] | 0 [0, 0] |
 | Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] | 5 [5, 5] | 5.2 [5, 6] |
 | Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] | 2.8 [1, 4] | 4.6 [4, 5] |
-| Rounds required | `TBD` | `TBD` | `TBD` | `TBD` |
+| Rounds required | 0 of 5 finished | 0 of 5 finished | 0 of 5 finished | 3 of 5 finished, median 3 |
 | Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] | 0 [0, 0] | 0.4 [0, 1] |
 
 > [!NOTE]
 > Measured, not estimated. Cells are mean [min, max] over the paired repetitions. At temperature
 > 0 the repetitions share nearly the same model behaviour, so their ranges understate real
-> variability. The samples are small, so they are indicative, not conclusive. A benchmark that
-> is not finished and validated shows `TBD` in every cell and says why below; nothing is
-> extrapolated. Memory ON and OFF prompts differ only in the recalled-lessons section. Every
-> repetition, the paired differences, the descriptive sign test and the attack sequences:
-> [BENCHMARK_V2.md](BENCHMARK_V2.md#results) and the Lab.
+> variability. The samples are small, so they are indicative, not conclusive. Rounds required is
+> how many rounds passed until every test of the scenario had been run and passed; where a
+> repetition did not get there within the round budget it has no number of rounds, which is a
+> measured outcome, so the cell says how many repetitions finished ("3 of 5 finished, median 3")
+> and no mean is taken over the others. A benchmark that is not finished and validated has no
+> numbers; its state is in the second table, and nothing is extrapolated. Memory ON and OFF
+> prompts differ only in the recalled-lessons section. Every repetition, the paired differences,
+> the descriptive sign test and the attack sequences: [v2](BENCHMARK_V2.md#results),
+> [v3](BENCHMARK_V3.md#results) and the Lab.
 
-| | `v1` | `v2` |
-|---|---|---|
-| Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](BENCHMARK_V2.md) |
-| State | complete, validated | complete, validated |
-| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` |
-| Temperature | 0 | 0.6 |
-| Paired repetitions | 5 of 5 | 5 of 5 |
-| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each |
-| Groq free tier | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute |
-| Model requests | 112 | 94 |
-| Waited for quota | 5 min | 405 min |
-| Run on | 2026-12-16 | 2026-12-17 |
-| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/) |
+| | `v1` | `v2` | `v3` |
+|---|---|---|---|
+| Protocol | `v1` (measured before protocols were versioned) | [`v2`, pre-registered](BENCHMARK_V2.md) | [`v3`, pre-registered](BENCHMARK_V3.md) |
+| State | complete, validated | complete, validated | pre-registered, not run yet |
+| Model | `openai/gpt-oss-120b` | `openai/gpt-oss-120b` | not run yet |
+| Temperature | 0 | 0.6 | 0.6 (registered) |
+| Paired repetitions | 5 of 5 | 5 of 5 | none of 5 yet |
+| Budget per run | up to 3 rounds, 2 tests each | up to 3 rounds, 2 tests each | not run yet |
+| Provider limits | 100 requests per day, 8,000 tokens per minute | 100 requests per day, 8,000 tokens per minute | not run yet |
+| Model requests | 112 | 94 | not run yet |
+| Waited for quota | 5 min | 405 min | not run yet |
+| Run on | 2026-12-16 | 2026-12-17 | not run yet |
+| Evidence | [`results/groq-ffcfecf0cc12480eb84dc225eb0179c9/`](../results/groq-ffcfecf0cc12480eb84dc225eb0179c9/) | [`results/groq-675a440fb8114180843473ca8ffc316b/`](../results/groq-675a440fb8114180843473ca8ffc316b/) | not run yet |
 <!-- benchmark-compare:end -->
 
 ## Setup (v1)
@@ -78,11 +82,12 @@ ran and passed, and up to three rounds with two tests per round are allowed.
 | Repeated failed approaches | 0 [0, 0] | 0 [0, 0] |
 | Valid executable tests | 4.8 [4, 6] | 5.2 [5, 6] |
 | Regression tests passed | 3.4 [3, 4] | 2.8 [2, 3] |
-| Rounds required | `TBD` | `TBD` |
+| Rounds required | 0 of 5 finished | 0 of 5 finished |
 | Cross-domain lesson transfer | 0 [0, 0] | 1 [1, 1] |
 
-`Rounds required` stays `TBD`: no repetition reached all five ticketing tests within three rounds, and a censored
-value is never reported as a number.
+`Rounds required` is stated as an outcome, not as a number: no repetition, in either arm (0 of 5), got all five ticketing
+tests selected and passing within three rounds, so there is no number of rounds to average, and a value that was cut off
+by the round budget is never reported as a number.
 
 **Memory ON did not outperform Memory OFF here.** It transferred the lesson immediately (the transferred failure class
 was attacked in round 1 in all five repetitions, against none for OFF), but it discovered fewer distinct failure modes

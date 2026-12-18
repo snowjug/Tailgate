@@ -77,6 +77,26 @@ def test_api_runs_the_devops_domain_and_rejects_unknown_domains(client):
     assert client.post("/api/runs", json={**body, "domain": "aviation"}).status_code == 422
 
 
+def test_the_api_runs_at_most_three_rounds_and_leaves_five_to_the_v3_benchmark(client):
+    body = {"decision": "Launch the festival flash sale", "domain": "ecommerce"}
+    for rounds in (4, 5):
+        over = client.post("/api/runs", json={**body, "max_rounds": rounds})
+        assert over.status_code == 422 and "benchmark-only" in over.json()["detail"]
+    assert client.post("/api/runs", json={**body, "max_rounds": 6}).status_code == 422
+    allowed = client.post("/api/runs", json={**body, "max_rounds": 3})
+    assert allowed.status_code == 202
+    assert wait_for(client, f"/api/runs/{allowed.json()['id']}")["status"] == "completed"
+
+
+def test_a_gemini_benchmark_cannot_be_started_from_the_api(client):
+    request = {"provider": "gemini", "repetitions": 5, "seed": 242, "protocol": "v3"}
+    refused = client.post("/api/benchmark", json=request)
+    assert refused.status_code == 422 and "command line" in refused.json()["detail"]
+    scripted = client.post("/api/benchmark", json={"provider": "scripted", "repetitions": 1})
+    assert scripted.status_code == 202
+    assert wait_for(client, f"/api/benchmark/{scripted.json()['id']}")["status"] == "completed"
+
+
 def test_health_missing_secrets_validation_and_not_found(client):
     assert client.get("/api/health").json()["real_model_configured"] is False
     assert client.get("/api/memory").json() == {

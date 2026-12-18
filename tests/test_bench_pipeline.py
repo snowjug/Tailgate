@@ -46,7 +46,7 @@ WARNING = [
 ]
 TABLE = "\n".join(
     ["# Scratch README", "", "| Metric | OFF | ON |", "|---|:---:|:---:|"]
-    + [f"| {label} | `TBD` | `TBD` |" for label in METRIC_LABELS.values()]
+    + [f"| {label} | not run yet | not run yet |" for label in METRIC_LABELS.values()]
     + ["", *WARNING, "", "Closing words stay untouched."]
 )
 REQUEST = BenchmarkRequest(provider="groq", repetitions=5)
@@ -136,7 +136,7 @@ def test_labelled_rehearsal_rewrites_only_the_comparison_block(rehearsal, tmp_pa
     for fragment in ("5 of 5", "results/rehearsal/", "`openai/gpt-oss-120b`", "(mock)"):
         assert fragment in text
     rows = [line for line in text.splitlines() if line.startswith("| Known failure modes")]
-    assert len(rows) == 1 and rows[0].count("(mock)") == 2 and rows[0].count("`TBD`") == 2
+    assert len(rows) == 1 and rows[0].count("(mock)") == 2 and "v2" not in rows[0]
     update_readme(results / "rehearsal", readme, allow_mock=True)
     assert readme.read_text() == text and text.count(COMPARE[0]) == 1
 
