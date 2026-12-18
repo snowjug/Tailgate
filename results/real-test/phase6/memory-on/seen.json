@@ -1,0 +1,115 @@
+{
+  "base": "https://localhost:8443",
+  "agents": "real",
+  "memory": "on",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "expectedWhileRestarting": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "runIds": [
+    "fcc6b50b650446ed9516a9d5c7924193"
+  ],
+  "document": {
+    "status": 200,
+    "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "hsts": "max-age=31536000",
+    "nosniff": "nosniff",
+    "referrer": "strict-origin-when-cross-origin",
+    "permissions": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "cache": "no-cache",
+    "protocol": "h2"
+  },
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1439
+    },
+    {
+      "name": "choose",
+      "ms": 398
+    },
+    {
+      "name": "launch",
+      "ms": 113
+    },
+    {
+      "name": "finish",
+      "ms": 51385
+    },
+    {
+      "name": "what-changed",
+      "ms": 1252
+    }
+  ],
+  "home": {
+    "health": {
+      "public_mode": true,
+      "version": "55e16d5fa6baf3183a59f41a4ea8e9b0d0dc057c",
+      "memory_mode": "per-visitor",
+      "real_provider": "gemini",
+      "visitor": {
+        "real": {
+          "hour_left": 3,
+          "hour_next": null,
+          "day_left": 8,
+          "day_next": null
+        },
+        "scripted": {
+          "hour_left": 30,
+          "hour_next": null
+        }
+      }
+    },
+    "text": "Fail in simulation. Win in reality. E-commerce Operation Flash Sale Ticket booking The reservation dilemma DevOps The release gauntlet Run Story Recording Scripted Real model Gemini · gemini-3.5-flash-lite Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Launch Customize A real model plays both sides; the Verifier judges. Your text is sent to Google Gemini and Hindsight and kept 14 days."
+  },
+  "memoryLine": "Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank.",
+  "final": "Run complete · plan v3 passes 5 of 5 executed checks",
+  "memoryState": "Memory ON, recalled 18, stored 3",
+  "changes": "What changed\nMemory\nMemory ON, recalled 18, stored 3\nRecalled before round 1 · 18\n\nResource ownership must be updated atomically under concurrency.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include atomic_seat_updates.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nResource ownership must be updated atomically under concurrency.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include atomic_seat_updates.\n\nResource ownership must be updated atomically under concurrency.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include atomic_seat_updates.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nE-commerce\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nE-commerce\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nA payment without its promised resource needs automatic compensation.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include compensating_refund.\n\nAsynchronous payment completion must be coordinated with the lifecycle of the reserved resource.\n\nE-commerce\n\nMatches the plan: its fix and this run's plan both include payment_reconciliation, reservation_validation and state_transition_rules.\n\nA payment without its promised resource needs automatic compensation.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include compensating_refund.\n\nRepeated deliveries must not repeat business effects or resource allocations.\n\nE-commerce\n\nMatches the plan: its fix and this run's plan both include dedupe_events and idempotency_keys.\n\nRepeated deliveries must not repeat business effects or resource allocations.\n\nE-commerce\n\nMatches the plan: its fix and this run's plan both include dedupe_events and idempotency_keys.\n\nRepeated deliveries must not repeat business effects or resource allocations.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include dedupe_events and idempotency_keys.\n\nRepeated deliveries must not repeat business effects or resource allocations.\n\nTicket booking\n\nMatches the plan: its fix and this run's plan both include dedupe_events and idempotency_keys.\n\nBound demand admission to sustainable processing capacity.\n\nE-commerce\n\nNo test of this failure class ran in this run.\n\nBound demand admission to sustainable processing capacity.\n\nE-commerce\n\nNo test of this failure class ran in this run.\n\nBound demand admission to sustainable processing capacity.\n\nE-commerce\n\nNo test of this failure class ran in this run.\n\nStored by this run · 3\n\nConcurrent allocation\n\nTK-DUP-ALLOCATION · stored with a verified fix\n\nAsync payment after reservation expiry\n\nTK-PAY-AFTER-EXPIRY · stored with a verified fix\n\nDuplicate event\n\nTK-REPEATED-CALLBACK · stored with a verified fix\n\nRound 1\nAttack:\nAttacked TK-DUP-ALLOCATION and TK-PAY-AFTER-EXPIRY.\nVerdict:\nTK-DUP-ALLOCATION failed (bookings committed for one seat: 4) and now passes (1).\nVerdict:\nTK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 2) and now passes (1).\nPlan:\nAdded atomic_seat_updates, state_transition_rules, reservation_validation, idempotency_keys, compensating_refund and payment_reconciliation.\nRound 2\nAttack:\nAttacked TK-REPEATED-CALLBACK and TK-PAID-NO-SEAT.\nVerdict:\nTK-REPEATED-CALLBACK failed (bookings created: 4) and now passes (1).\nPlan:\nAdded dedupe_events.\nRound 3\nAttack:\nAttacked TK-CANCEL-BOOK-RACE.\nVerdict:\nNothing broke: every attacked test held.",
+  "eventStream": true,
+  "failed": "",
+  "clean": true
+}

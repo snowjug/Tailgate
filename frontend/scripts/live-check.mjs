@@ -34,6 +34,16 @@ const out = resolve(args.get("out") ?? "/tmp/tailgate-live-check");
 const agents = args.get("agents") ?? "scripted";
 const memory = args.get("memory");
 const domain = args.get("domain");
+// The names of the three worlds in the Home's radio group.
+const WORLD = {
+  ecommerce: /^E-commerce/,
+  ticketing: /^Ticket booking/,
+  devops: /^DevOps/,
+};
+if (domain && !(domain in WORLD)) {
+  console.error(`--domain must be one of ${Object.keys(WORLD).join(", ")}`);
+  process.exit(2);
+}
 const timeout = Number(args.get("timeout") ?? 120) * 1000;
 const restartAfter = args.has("restart-after")
   ? Number(args.get("restart-after"))
@@ -166,8 +176,8 @@ try {
     await page.getByRole("radio", { name: "Run", exact: true }).check();
     if (domain)
       await page
-        .getByRole("button", { name: new RegExp(domain, "i") })
-        .first()
+        .getByRole("radiogroup", { name: "Choose a world" })
+        .getByRole("radio", { name: WORLD[domain] })
         .click();
     await page
       .getByRole("radio", {

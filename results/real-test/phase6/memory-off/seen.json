@@ -1,0 +1,115 @@
+{
+  "base": "https://localhost:8443",
+  "agents": "real",
+  "memory": "off",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "expectedWhileRestarting": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "runIds": [
+    "03c82f3950bd42bf838826f5dc49d7b5"
+  ],
+  "document": {
+    "status": 200,
+    "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "hsts": "max-age=31536000",
+    "nosniff": "nosniff",
+    "referrer": "strict-origin-when-cross-origin",
+    "permissions": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "cache": "no-cache",
+    "protocol": "h2"
+  },
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1088
+    },
+    {
+      "name": "choose",
+      "ms": 601
+    },
+    {
+      "name": "launch",
+      "ms": 159
+    },
+    {
+      "name": "finish",
+      "ms": 22775
+    },
+    {
+      "name": "what-changed",
+      "ms": 1246
+    }
+  ],
+  "home": {
+    "health": {
+      "public_mode": true,
+      "version": "55e16d5fa6baf3183a59f41a4ea8e9b0d0dc057c",
+      "memory_mode": "per-visitor",
+      "real_provider": "gemini",
+      "visitor": {
+        "real": {
+          "hour_left": 3,
+          "hour_next": null,
+          "day_left": 8,
+          "day_next": null
+        },
+        "scripted": {
+          "hour_left": 30,
+          "hour_next": null
+        }
+      }
+    },
+    "text": "Fail in simulation. Win in reality. E-commerce Operation Flash Sale Ticket booking The reservation dilemma DevOps The release gauntlet Run Story Recording Scripted Real model Gemini · gemini-3.5-flash-lite Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Launch Customize A real model plays both sides; the Verifier judges. Your text is sent to Google Gemini and Hindsight and kept 14 days."
+  },
+  "memoryLine": "Starts blank. Nothing is recalled and nothing is stored.",
+  "final": "Run complete · plan v3 passes 3 of 3 executed checks",
+  "memoryState": "Memory OFF, nothing recalled",
+  "changes": "What changed\nMemory\nMemory OFF, nothing recalled\n\nMemory was off for this run: nothing recalled, nothing stored.\n\nRound 1\nAttack:\nAttacked EC-LOAD-TIMEOUT and EC-RESERVATION-EXPIRY.\nVerdict:\nEC-LOAD-TIMEOUT failed (payments that timed out: 90%) and still fails (70%).\nVerdict:\nEC-RESERVATION-EXPIRY failed (customers holding the same stock unit: 2) and still fails.\nPlan:\nAdded waiting_queue, idempotency_keys, atomic_reservation_updates, state_transition_rules and payment_reconciliation.\nRound 2\nAttack:\nAttacked EC-DUPLICATE-CALLBACK.\nVerdict:\nEC-DUPLICATE-CALLBACK failed (orders created: 4) and now passes (1).\nPlan:\nAdded dedupe_events, reservation_validation and capacity_increase.",
+  "eventStream": true,
+  "failed": "",
+  "clean": true
+}

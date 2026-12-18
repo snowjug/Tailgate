@@ -1197,3 +1197,16 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   **curated** bank (the old default was Off). That is what On means there, and it is why `capture.mjs` and `live-check.mjs` select Off
   explicitly. *Slip, recorded*: I fixed a failing assertion in my own new test file `useRunSession.pair.test.tsx` with `sed -i` instead of the
   `edit` tool; the same lint and tests ran on it as on any other file, but the rule is the rule.
+- 2026-12-18 20:15 UTC, **Part 2, the gates through the production stack.** Release `55e16d5` is deployed (`deploy/deploy.sh 55e16d5`, 27
+  checks; `deploy/smoke.sh` through nginx on 8443: **45 of 45**). One real Gemini run per Memory choice, from the Home in a real browser
+  (`frontend/scripts/live-check.mjs`, headless Chromium) through nginx to the public-mode unit, each with 0 console messages, 0 page errors, 0
+  CSP violations, 0 failed requests and the stream followed: **Off** (e-commerce, 6 requests, 2 rounds, "Memory OFF, nothing recalled"), **On**
+  (ticketing, 5 requests, 3 rounds, "Memory ON, recalled 18, stored 3") and **Both** (ticketing, a pair of 7 and 10 requests). The pair's page
+  said "Memory ON did worse here: 2 checks still failing against 0 without memory", which is what the numbers were (5 of 5 final checks passed
+  without memory, 3 of 5 with it), and the page labels one pair "not a benchmark". 28 Gemini requests in all (the counter went from 152 to 180
+  of 400). After those runs, which stored 6 lessons, the curated bank still reports 18 lessons and 28 observations, so the visitors' writes went
+  to their own disposable banks. Records: `results/real-test/phase6/memory-{off,on,both}/` (the run records as the store held them, `seen.json`
+  with what the page showed, the ledger lines in `meta.json`, `NOTE.md`; in the pair the two runs overlapped, so each run's ledger window holds
+  the other's requests and the NOTE says to count from the records). *Found by running it*: `live-check.mjs` looked for the world buttons by a
+  role the Home no longer has (they are radios now); fixed, and the failed first attempt sent no request. *Seen, to improve*: the recalled list
+  repeats a lesson once per observation in the curated bank (18 entries, a few distinct sentences), which reads as noise; it will be grouped.

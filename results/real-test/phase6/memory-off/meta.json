@@ -1,0 +1,129 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "provider": "gemini",
+  "model_chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest"
+  ],
+  "caps": {
+    "rpm": 20,
+    "daily": 400
+  },
+  "code": {
+    "git_revision": "55e16d5fa6baf3183a59f41a4ea8e9b0d0dc057c",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "date": "2026-12-18T20:12:09",
+  "arm": "memory-off",
+  "levers": [],
+  "adopted": true,
+  "via": "frontend/scripts/live-check.mjs in headless Chromium through nginx (8443) to the tailgate-api unit (8100)",
+  "requests": 6,
+  "request_seconds": {
+    "n": 6,
+    "min": 0.771,
+    "p50": 1.105,
+    "p95": 6.774,
+    "max": 6.774
+  },
+  "answer_seconds": {
+    "n": 4,
+    "min": 1.094,
+    "p50": 1.105,
+    "p95": 6.774,
+    "max": 6.774
+  },
+  "runs": [
+    {
+      "name": "off",
+      "run_id": "03c82f3950bd42bf838826f5dc49d7b5",
+      "domain": "ecommerce",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 19.4,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 2,
+      "requests": 6,
+      "ledger": [
+        {
+          "at": "2026-12-18T20:12:14.818+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.608
+        },
+        {
+          "at": "2026-12-18T20:12:15.922+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.771
+        },
+        {
+          "at": "2026-12-18T20:12:18.028+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.105
+        },
+        {
+          "at": "2026-12-18T20:12:19.331+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 1.172
+        },
+        {
+          "at": "2026-12-18T20:12:27.106+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 6.774
+        },
+        {
+          "at": "2026-12-18T20:12:28.217+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.094
+        }
+      ],
+      "attempts": {
+        "200": 4,
+        "503": 2
+      },
+      "request_seconds": {
+        "n": 6,
+        "min": 0.771,
+        "p50": 1.105,
+        "p95": 6.774,
+        "max": 6.774
+      },
+      "answer_seconds": {
+        "n": 4,
+        "min": 1.094,
+        "p50": 1.105,
+        "p95": 6.774,
+        "max": 6.774
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "EC-LOAD-TIMEOUT",
+        "EC-RESERVATION-EXPIRY",
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    }
+  ]
+}

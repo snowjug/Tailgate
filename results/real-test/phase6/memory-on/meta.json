@@ -1,0 +1,122 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "provider": "gemini",
+  "model_chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest"
+  ],
+  "caps": {
+    "rpm": 20,
+    "daily": 400
+  },
+  "code": {
+    "git_revision": "55e16d5fa6baf3183a59f41a4ea8e9b0d0dc057c",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "date": "2026-12-18T20:12:48",
+  "arm": "memory-on",
+  "levers": [],
+  "adopted": true,
+  "via": "frontend/scripts/live-check.mjs in headless Chromium through nginx (8443) to the tailgate-api unit (8100)",
+  "requests": 5,
+  "request_seconds": {
+    "n": 5,
+    "min": 0.979,
+    "p50": 5.194,
+    "p95": 7.121,
+    "max": 7.121
+  },
+  "answer_seconds": {
+    "n": 5,
+    "min": 0.979,
+    "p50": 5.194,
+    "p95": 7.121,
+    "max": 7.121
+  },
+  "runs": [
+    {
+      "name": "on",
+      "run_id": "fcc6b50b650446ed9516a9d5c7924193",
+      "domain": "ticketing",
+      "memory": true,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 49.4,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 5,
+      "ledger": [
+        {
+          "at": "2026-12-18T20:13:12.265+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.194
+        },
+        {
+          "at": "2026-12-18T20:13:17.774+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.48
+        },
+        {
+          "at": "2026-12-18T20:13:24.918+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 7.121
+        },
+        {
+          "at": "2026-12-18T20:13:26.175+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.231
+        },
+        {
+          "at": "2026-12-18T20:13:27.197+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.979
+        }
+      ],
+      "attempts": {
+        "200": 5
+      },
+      "request_seconds": {
+        "n": 5,
+        "min": 0.979,
+        "p50": 5.194,
+        "p95": 7.121,
+        "max": 7.121
+      },
+      "answer_seconds": {
+        "n": 5,
+        "min": 0.979,
+        "p50": 5.194,
+        "p95": 7.121,
+        "max": 7.121
+      },
+      "memory_calls": 7,
+      "memory_seconds": {
+        "n": 7,
+        "min": 1.311,
+        "p50": 3.013,
+        "p95": 12.364,
+        "max": 12.364
+      },
+      "discovered": [
+        "TK-DUP-ALLOCATION",
+        "TK-PAY-AFTER-EXPIRY",
+        "TK-REPEATED-CALLBACK"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 3,
+      "ui": null
+    }
+  ]
+}

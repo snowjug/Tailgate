@@ -1,0 +1,305 @@
+{
+  "label": "real model, single run, not a benchmark",
+  "provider": "gemini",
+  "model_chain": [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest"
+  ],
+  "caps": {
+    "rpm": 20,
+    "daily": 400
+  },
+  "code": {
+    "git_revision": "55e16d5fa6baf3183a59f41a4ea8e9b0d0dc057c",
+    "git_clean": true,
+    "dirty_paths": []
+  },
+  "date": "2026-12-18T20:14:08",
+  "arm": "memory-both",
+  "levers": [],
+  "adopted": true,
+  "via": "frontend/scripts/live-check.mjs in headless Chromium through nginx (8443) to the tailgate-api unit (8100)",
+  "requests": 26,
+  "request_seconds": {
+    "n": 26,
+    "min": 0.694,
+    "p50": 1.145,
+    "p95": 9.077,
+    "max": 11.187
+  },
+  "answer_seconds": {
+    "n": 17,
+    "min": 0.842,
+    "p50": 1.369,
+    "p95": 11.187,
+    "max": 11.187
+  },
+  "runs": [
+    {
+      "name": "off",
+      "run_id": "884776e241384d5ea536523eecc113d0",
+      "domain": "ticketing",
+      "memory": false,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 21.5,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 9,
+      "ledger": [
+        {
+          "at": "2026-12-18T20:14:11.967+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 3.671
+        },
+        {
+          "at": "2026-12-18T20:14:14.005+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.037
+        },
+        {
+          "at": "2026-12-18T20:14:14.889+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.842
+        },
+        {
+          "at": "2026-12-18T20:14:15.778+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.843
+        },
+        {
+          "at": "2026-12-18T20:14:16.595+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.789
+        },
+        {
+          "at": "2026-12-18T20:14:23.268+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.672
+        },
+        {
+          "at": "2026-12-18T20:14:29.309+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 6.309
+        },
+        {
+          "at": "2026-12-18T20:14:29.755+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 6.475
+        },
+        {
+          "at": "2026-12-18T20:14:30.016+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.694
+        }
+      ],
+      "attempts": {
+        "200": 6,
+        "503": 3
+      },
+      "request_seconds": {
+        "n": 9,
+        "min": 0.694,
+        "p50": 1.037,
+        "p95": 6.475,
+        "max": 6.475
+      },
+      "answer_seconds": {
+        "n": 6,
+        "min": 0.842,
+        "p50": 1.037,
+        "p95": 6.475,
+        "max": 6.475
+      },
+      "memory_calls": 0,
+      "memory_seconds": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "discovered": [
+        "TK-PAY-AFTER-EXPIRY",
+        "TK-DUP-ALLOCATION",
+        "TK-REPEATED-CALLBACK"
+      ],
+      "unresolved": [],
+      "untested": [],
+      "retained": 0,
+      "ui": null
+    },
+    {
+      "name": "on",
+      "run_id": "27c4919e5ab6468191cbe384cb0fc0c6",
+      "domain": "ticketing",
+      "memory": true,
+      "provider": "gemini",
+      "status": "completed",
+      "clean": true,
+      "seconds": 65.6,
+      "errors": [],
+      "models": [
+        "gemini-3.5-flash-lite"
+      ],
+      "rounds": 3,
+      "requests": 17,
+      "ledger": [
+        {
+          "at": "2026-12-18T20:14:11.967+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 3.671
+        },
+        {
+          "at": "2026-12-18T20:14:14.005+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.037
+        },
+        {
+          "at": "2026-12-18T20:14:14.889+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.842
+        },
+        {
+          "at": "2026-12-18T20:14:15.778+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 0.843
+        },
+        {
+          "at": "2026-12-18T20:14:16.595+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.789
+        },
+        {
+          "at": "2026-12-18T20:14:23.268+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 5.672
+        },
+        {
+          "at": "2026-12-18T20:14:29.309+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 6.309
+        },
+        {
+          "at": "2026-12-18T20:14:29.755+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 6.475
+        },
+        {
+          "at": "2026-12-18T20:14:30.016+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.694
+        },
+        {
+          "at": "2026-12-18T20:14:42.205+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 11.187
+        },
+        {
+          "at": "2026-12-18T20:14:43.290+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 1.07
+        },
+        {
+          "at": "2026-12-18T20:14:45.882+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.59
+        },
+        {
+          "at": "2026-12-18T20:14:54.978+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 9.077
+        },
+        {
+          "at": "2026-12-18T20:14:57.168+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.189
+        },
+        {
+          "at": "2026-12-18T20:14:58.140+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 503,
+          "seconds": 0.951
+        },
+        {
+          "at": "2026-12-18T20:15:00.511+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.369
+        },
+        {
+          "at": "2026-12-18T20:15:01.756+00:00",
+          "model": "gemini-3.5-flash-lite",
+          "outcome": 200,
+          "seconds": 1.145
+        }
+      ],
+      "attempts": {
+        "200": 11,
+        "503": 6
+      },
+      "request_seconds": {
+        "n": 17,
+        "min": 0.694,
+        "p50": 1.189,
+        "p95": 11.187,
+        "max": 11.187
+      },
+      "answer_seconds": {
+        "n": 11,
+        "min": 0.842,
+        "p50": 1.369,
+        "p95": 11.187,
+        "max": 11.187
+      },
+      "memory_calls": 7,
+      "memory_seconds": {
+        "n": 7,
+        "min": 1.264,
+        "p50": 3.424,
+        "p95": 8.181,
+        "max": 8.181
+      },
+      "discovered": [
+        "TK-CANCEL-BOOK-RACE",
+        "TK-PAY-AFTER-EXPIRY",
+        "TK-REPEATED-CALLBACK"
+      ],
+      "unresolved": [
+        "TK-PAY-AFTER-EXPIRY",
+        "TK-REPEATED-CALLBACK"
+      ],
+      "untested": [],
+      "retained": 3,
+      "ui": null
+    }
+  ]
+}
