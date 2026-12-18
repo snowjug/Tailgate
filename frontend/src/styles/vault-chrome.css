@@ -60,28 +60,34 @@
   box-shadow: var(--v-shadow);
 }
 
-/* Header */
+/* Header: one glass line over the scene, with the totals as numerals in it */
 .vault .v-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px 24px;
-  padding: 14px 24px;
+  gap: 10px 28px;
+  padding: 10px 20px;
+  border-radius: 28px;
 }
 .vault .v-title {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
+}
+.vault .v-title h2 {
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 .vault .v-mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--v-violet-line);
-  border-radius: 16px;
+  border-radius: 50%;
   background: radial-gradient(
     circle at 30% 25%,
     color-mix(in srgb, var(--violet) 38%, transparent),
@@ -107,14 +113,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 999px;
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 .vault .v-badge-live {
@@ -142,48 +146,40 @@
   color: var(--cyan);
 }
 
-/* Totals as big numerals */
+/* Totals as numerals in the header line, not as cards */
 .vault .v-counters {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 28px;
+  margin-left: auto;
 }
 .vault .v-counter {
   display: grid;
-  grid-template-areas:
-    "icon num"
-    "icon label";
-  grid-template-columns: auto auto;
-  align-items: center;
-  column-gap: 12px;
-  padding: 8px 16px 8px 8px;
-  border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--line));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--tone) 8%, transparent);
+  grid-template-areas: "icon num label";
+  grid-template-columns: auto auto auto;
+  align-items: baseline;
+  column-gap: 8px;
 }
 .vault .v-counter-icon {
   display: grid;
   grid-area: icon;
+  align-self: center;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--tone) 18%, transparent);
   color: var(--tone-text);
 }
 .vault .v-num {
   grid-area: num;
-  font-size: 26px;
+  color: var(--tone-text);
+  font-size: 44px;
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
 }
 .vault .v-counter-label {
   grid-area: label;
   color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 14px;
 }
 
 /* Controls */
@@ -364,16 +360,20 @@
   }
 }
 
-/* Details drawer: right-hand panel on wide screens, bottom sheet on phones */
+/* Details: a sheet from the bottom edge, above the dock */
 .vault .v-drawer {
-  position: sticky;
-  top: 132px;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 70;
   display: flex;
   flex-direction: column;
-  align-self: start;
-  max-height: calc(100vh - 156px);
+  width: min(960px, 100%);
+  max-height: min(48dvh, 480px);
+  margin-inline: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 28px 28px 0 0;
   overflow: hidden;
-  animation: v-drawer-in var(--v-base) var(--v-out);
+  animation: v-sheet-in var(--v-base) var(--v-out);
 }
 .vault .v-drawer:focus {
   outline: none;
@@ -617,15 +617,12 @@
   justify-items: start;
 }
 .vault .v-scrim {
-  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 69;
+  background: color-mix(in srgb, var(--bg) 35%, transparent);
 }
 
-@keyframes v-drawer-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
 @keyframes v-sheet-in {
   from {
     opacity: 0;
@@ -633,80 +630,33 @@
   }
 }
 
-/* Beside the navigation rail the header is narrower than the screen: totals get their own row. */
-@media (max-width: 1359px) {
-  .vault .v-head {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .vault .v-counters {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .vault .v-counter {
-    flex: 1;
-  }
-}
-
-@media (min-width: 700px) and (max-width: 1359px) {
-  .vault .v-counter {
-    column-gap: 10px;
-    padding: 6px 14px 6px 6px;
-  }
-  .vault .v-counter-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-  }
-  .vault .v-num {
-    font-size: 22px;
-  }
-}
-
-@media (max-width: 1099px) {
-  .vault .v-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 44;
-    background: color-mix(in srgb, var(--bg) 35%, transparent);
-  }
-  .vault .v-drawer {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 50;
-    max-height: 70vh;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-radius: 20px 20px 0 0;
-    animation-name: v-sheet-in;
-  }
-}
-
 @media (max-width: 699px) {
   .vault .v-head {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+    padding: 12px 16px;
+  }
+  .vault .v-counters {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin-left: 0;
+    gap: 12px;
+  }
+  .vault .v-counter {
+    grid-template-areas: "num" "label";
+    grid-template-columns: auto;
+    justify-items: start;
+    row-gap: 2px;
+  }
+  .vault .v-counter-icon {
+    display: none;
+  }
+  .vault .v-num {
+    font-size: 40px;
+  }
+  .vault .v-counter-label {
+    font-size: 13px;
   }
   .vault .v-actions {
     justify-content: space-between;
-  }
-  .vault .v-counters {
-    grid-row: auto;
-    gap: 8px;
-  }
-  .vault .v-counter {
-    grid-template-areas:
-      "icon"
-      "num"
-      "label";
-    grid-template-columns: 1fr;
-    justify-items: center;
-    row-gap: 4px;
-    padding: 12px 4px;
-    text-align: center;
-  }
-  .vault .v-counter-label {
-    font-size: 12px;
-    letter-spacing: 0.04em;
   }
   .vault .v-fact {
     grid-template-columns: minmax(0, 1fr);

@@ -1,24 +1,26 @@
-/* Operations strip: one glyph per recorded memory call, a bar as tall as the call was slow. */
+/* Operations strip: one glyph per recorded memory call, a bar as tall as the call was slow. One
+   slim glass line under the header; the latency of each call is in its tooltip and its name. */
 .vault .v-ops {
-  display: grid;
-  gap: 8px;
-  padding: 12px 24px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding: 6px 20px;
+  border-radius: 28px;
 }
 .vault .v-ops-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 10px;
 }
 .vault .v-ops-title {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 600;
 }
 .vault .v-ops-head .chip code {
   font-size: 12px;
@@ -29,20 +31,20 @@
 .vault .v-sums {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
 }
 .vault .v-sum {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
+  gap: 5px;
+  padding: 2px 9px;
   border: 1px solid
     color-mix(in srgb, var(--op, var(--control)) 40%, var(--line));
   border-radius: 999px;
   background: color-mix(in srgb, var(--op, var(--control)) 10%, transparent);
   color: var(--op-text, var(--text-2));
-  font-size: 14px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .vault .v-sum b {
@@ -73,23 +75,22 @@
 
 .vault .v-strip {
   display: flex;
-  align-items: flex-end;
-  min-height: 96px;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
 }
 .vault .v-strip li {
-  flex: 1 1 0;
-  max-width: 104px;
+  flex: none;
   min-width: 0;
-  padding: 0 4px;
 }
 .vault .v-op {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 4px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 999px;
   background: none;
   color: inherit;
   transition:
@@ -107,9 +108,10 @@
   background: color-mix(in srgb, var(--op) 12%, transparent);
 }
 .vault .v-op-ms {
-  min-height: 18px;
+  order: 2;
+  min-width: 2.6em;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -117,13 +119,13 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 100%;
-  height: 44px;
-  border-bottom: 1px solid var(--line);
+  order: 1;
+  width: 8px;
+  height: 26px;
 }
 .vault .v-op-bar {
-  width: 14px;
-  border-radius: 6px 6px 0 0;
+  width: 8px;
+  border-radius: 4px 4px 0 0;
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--op) 70%, white),
@@ -138,9 +140,10 @@
 .vault .v-op-disc {
   position: relative;
   display: grid;
+  order: 0;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border: 1px solid color-mix(in srgb, var(--op) 60%, transparent);
   border-radius: 50%;
   background: color-mix(in srgb, var(--op) 14%, var(--panel));
@@ -187,8 +190,11 @@
 }
 
 @media (max-width: 699px) {
+  .vault .v-stage {
+    margin-inline: calc(var(--space-4) * -1);
+  }
   .vault .v-ops {
-    padding: 16px;
+    padding: 10px 14px;
   }
   .vault .v-sums {
     margin-left: 0;
@@ -196,12 +202,8 @@
   .vault .v-op-ms {
     display: none;
   }
-  .vault .v-strip li {
-    padding: 0 2px;
-  }
-  .vault .v-op-disc {
-    width: 28px;
-    height: 28px;
+  .vault .v-op {
+    padding: 3px 6px 3px 3px;
   }
   .vault .v-op-disc svg:first-child {
     width: 16px;

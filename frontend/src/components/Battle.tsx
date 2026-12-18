@@ -1,11 +1,12 @@
-import { RotateCw, Swords } from "lucide-react";
+import { Swords } from "lucide-react";
 import type { RunSession } from "../session/useRunSession";
-import { RoundCard } from "./battle/RoundCard";
+import { Booth } from "./battle/Booth";
 import { Scoreboard } from "./battle/Scoreboard";
 import { StateCard } from "./StateCard";
 
-// The battle log: every round as a card of icons, chips and a few numerals. The full evidence
-// (violated clauses, before and after, the event trace) opens under Details.
+// The replay booth: every round as one card in a strip, remembered by one number before and after
+// the fix. The full account of a round (plans, attacks, violated clauses, the event trace) opens
+// in a sheet from its card.
 export function Battle({
   run,
   onStudio,
@@ -43,21 +44,8 @@ export function Battle({
     );
   return (
     <div className="battle">
-      <div className="battle-log">
-        {view.rounds.map((round) => (
-          <RoundCard key={round.number} round={round} view={view} />
-        ))}
-        {view.pendingResume !== null && (
-          <span
-            className="chip"
-            title={`The run resumed after round ${view.pendingResume} from its saved record.`}
-          >
-            <RotateCw size={14} aria-hidden="true" />
-            Resumed
-          </span>
-        )}
-      </div>
       <Scoreboard view={view} origin={session.origin ?? "live"} />
+      <Booth view={view} />
     </div>
   );
 }

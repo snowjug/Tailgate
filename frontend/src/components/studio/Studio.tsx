@@ -10,7 +10,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   configuredProviders,
   modelLabel,
@@ -38,6 +38,7 @@ import type {
   Provider,
   RealProvider,
 } from "../../types";
+import { useModal } from "../../session/useModal";
 import { Portals } from "./Portals";
 
 interface Props {
@@ -158,17 +159,7 @@ export function Studio({
 
   // The sheet is a native modal dialog: focus trap, Escape and the return of focus come with it.
   const [customizing, setCustomizing] = useState(false);
-  useEffect(() => {
-    const element = sheet.current;
-    if (!element) return;
-    if (customizing && !element.open) {
-      if (typeof element.showModal === "function") element.showModal();
-      else element.setAttribute("open", "");
-    } else if (!customizing && element.open) {
-      if (typeof element.close === "function") element.close();
-      else element.removeAttribute("open");
-    }
-  }, [customizing]);
+  useModal(sheet, customizing);
 
   function chooseDomain(value: Domain) {
     const untouchedDecision = Object.values(SCENARIOS).includes(decision);

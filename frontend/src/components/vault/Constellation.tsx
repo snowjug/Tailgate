@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type PointerEvent,
 } from "react";
 import type { VaultData } from "../../lib/bank";
 import {
@@ -22,12 +23,18 @@ interface Props {
   data: VaultData;
   selected: string | null;
   onOpen: (key: string, opener: Element) => void;
+  // Pixels the map is raised by, so the node being read stays above the details sheet.
+  lift?: number;
 }
+
+// How far each cluster drifts against the pointer, in pixels: nearer ones move more, which is the
+// depth of the map.
+const DEPTHS = [9, 16, 23];
 
 // The living map of the bank: one cluster per failure class, lessons on a ring, the observations
 // Hindsight consolidated on a second ring, and a recall travelling along a link only where a
-// stored run really reused a lesson.
-export function Constellation({ data, selected, onOpen }: Props) {
+// stored run really reused a lesson. A lesson is larger the more runs reused it.
+export function Constellation({ data, selected, onOpen, lift = 0 }: Props) {
   const [frame, measured] = useElementWidth<HTMLDivElement>();
   const width = measured ?? 0;
   const layout = useMemo(() => layoutConstellation(data, width), [data, width]);
@@ -74,8 +81,34 @@ export function Constellation({ data, selected, onOpen }: Props) {
   const clamp = (value: number) =>
     Math.min(Math.max(value, 140), Math.max(layout.width - 140, 140));
 
+  // The pointer sets the drift; leaving the map lets it settle back.
+  const drift = (event: PointerEvent<HTMLDivElement>) => {
+    if (reduced) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const style = event.currentTarget.style;
+    style.setProperty(
+      "--px",
+      String(((event.clientX - box.left) / box.width - 0.5) * 2),
+    );
+    style.setProperty(
+      "--py",
+      String(((event.clientY - box.top) / box.height - 0.5) * 2),
+    );
+  };
+  const settle = (event: PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.style.setProperty("--px", "0");
+    event.currentTarget.style.setProperty("--py", "0");
+  };
+
   return (
-    <div className="v-frame" ref={frame}>
+    <div
+      className="v-frame"
+      ref={frame}
+      onPointerMove={drift}
+      onPointerLeave={settle}
+      style={lift ? { transform: `translateY(${-lift}px)` } : undefined}
+    >
       <svg
         ref={svg}
         className="v-svg"
@@ -87,10 +120,11 @@ export function Constellation({ data, selected, onOpen }: Props) {
         aria-label="Memory constellation"
       >
         <Gradients id={gradients} />
-        {layout.clusters.map((cluster) => (
+        {layout.clusters.map((cluster, index) => (
           <ClusterView
             key={cluster.key}
             cluster={cluster}
+            depth={DEPTHS[index % DEPTHS.length]}
             gradients={gradients}
             active={active}
             related={related}

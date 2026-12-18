@@ -4,7 +4,6 @@ import {
   Compass,
   FlaskConical,
   Info,
-  Layers,
   RotateCw,
   ScanLine,
   Swords,
@@ -33,7 +32,8 @@ function Note({
   );
 }
 
-// One round of the battle: the plan under attack, the attacks, the executed evidence, the revision.
+// The full account of one round, opened from its tile: the plan under attack, the attacks, the
+// executed evidence, the revision.
 export function RoundCard({
   round,
   view,
@@ -44,50 +44,9 @@ export function RoundCard({
   const carried = new Set(round.plan.countermeasures);
   const baseline =
     round.planSource === "baseline" || round.planSource === "degraded";
-  const converged = view.converged?.round === round.number;
-  const stoppedEarly =
-    converged &&
-    view.converged !== null &&
-    round.number < view.request.max_rounds;
   const swarm = swarmState(view.request, round);
   return (
-    <section
-      className="round-card glass"
-      aria-labelledby={`round-${round.number}`}
-    >
-      <header className="round-head">
-        <h2 id={`round-${round.number}`}>Round {round.number}</h2>
-        <span
-          className="chip plan-chip"
-          title={`Attacking plan v${round.planVersion}`}
-        >
-          <Layers size={14} aria-hidden="true" />v{round.planVersion}
-        </span>
-        {round.resumedAfter !== null && (
-          <span
-            className="chip"
-            title={`The run resumed after round ${round.resumedAfter} from its saved record.`}
-          >
-            <RotateCw size={14} aria-hidden="true" />
-            Resumed
-          </span>
-        )}
-        {converged && view.converged && (
-          <span
-            className="chip good-chip"
-            role="status"
-            title={`All ${view.converged.tests} catalog tests ran and pass.${
-              stoppedEarly
-                ? ` The run stopped early: rounds ${round.number + 1} to ${view.request.max_rounds} were not needed.`
-                : ""
-            }`}
-          >
-            <CircleCheck size={14} aria-hidden="true" />
-            Converged
-          </span>
-        )}
-      </header>
-
+    <div className="round-card">
       <AgentRow tone="cyan" icon={Compass} name="Strategist">
         <div className="chips">
           {baseline && (
@@ -198,6 +157,6 @@ export function RoundCard({
           </div>
         </AgentRow>
       )}
-    </section>
+    </div>
   );
 }

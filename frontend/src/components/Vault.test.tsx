@@ -37,9 +37,9 @@ const story = recordedStory().map((record) =>
 );
 const noop = () => undefined;
 
-function stubMedia(reduced: boolean, compact = false) {
+function stubMedia(reduced: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduced-motion") ? reduced : compact,
+    matches: query.includes("reduced-motion") ? reduced : false,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -363,18 +363,42 @@ describe("the live bank", () => {
     );
   });
 
-  it("scrolls the node above the bottom sheet on a phone", async () => {
-    stubMedia(true, true);
-    const scrollBy = vi.fn();
-    window.scrollBy = scrollBy;
+  it("raises the map until the node is above the bottom sheet, and lets it down again", async () => {
     await open();
-    fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
-    expect(scrollBy).toHaveBeenCalled();
+    const node = screen.getAllByTestId("lesson-node")[0];
+    // The test DOM has no layout: say where the node is and how tall the sheet is.
+    node.getBoundingClientRect = () => ({ bottom: 600 }) as DOMRect;
+    const heights = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "offsetHeight",
+    );
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get: () => 400,
+    });
+    try {
+      fireEvent.click(node);
+      const lifted = 600 - (window.innerHeight - 400 - 16);
+      const frame = screen.getByTestId("vault-constellation").parentElement!;
+      expect(frame.style.transform).toBe(`translateY(${-lifted}px)`);
+      fireEvent.keyDown(screen.getByTestId("vault-drawer"), { key: "Escape" });
+      expect(frame.style.transform).toBe("");
+    } finally {
+      if (heights)
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", heights);
+    }
   });
 
-  it("puts the sheet outside the page shell on a narrow screen, still closing on Escape", async () => {
-    stubMedia(true, true);
-    window.scrollBy = vi.fn();
+  it("leaves the map where it is when the node is already above the sheet", async () => {
+    await open();
+    const node = screen.getAllByTestId("lesson-node")[0];
+    node.getBoundingClientRect = () => ({ bottom: 120 }) as DOMRect;
+    fireEvent.click(node);
+    const frame = screen.getByTestId("vault-constellation").parentElement!;
+    expect(frame.style.transform).toBe("");
+  });
+
+  it("puts the sheet outside the page shell, still closing on Escape", async () => {
     const { container } = await open();
     const node = screen.getAllByTestId("lesson-node")[0];
     node.focus();
@@ -387,10 +411,15 @@ describe("the live bank", () => {
     expect(node).toHaveFocus();
   });
 
-  it("keeps the panel inside the page on a wide screen", async () => {
+  it("shows the details as a sheet from the bottom edge on a wide screen too, with a scrim that closes it", async () => {
     const { container } = await open();
     fireEvent.click(screen.getAllByTestId("lesson-node")[0]);
-    expect(container.contains(screen.getByTestId("vault-drawer"))).toBe(true);
+    const sheet = screen.getByTestId("vault-drawer");
+    expect(container.contains(sheet)).toBe(false);
+    const scrim = sheet.parentElement!.querySelector(".v-scrim")!;
+    expect(scrim).not.toBeNull();
+    fireEvent.click(scrim);
+    expect(screen.queryByTestId("vault-drawer")).toBeNull();
   });
 });
 

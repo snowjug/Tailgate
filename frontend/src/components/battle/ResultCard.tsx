@@ -9,26 +9,9 @@ import { evidenceStats } from "../../lib/explain";
 import { failureClassLabel } from "../../lib/labels";
 import type { RoundView, TestRow } from "../../lib/runView";
 import { classOfTest, glyphIconOf } from "../../lib/scene";
+import { TEST_STATE_WORD, testStateOf } from "../../lib/testState";
 import { TestDetails } from "../Evidence";
 import { GLYPH_ICON } from "../hero/glyphs";
-
-type CardState = "running" | "held" | "failed" | "fixed" | "unresolved";
-
-const WORD: Record<CardState, string> = {
-  running: "Running",
-  held: "Held",
-  failed: "Failed",
-  fixed: "Failed, then fixed",
-  unresolved: "Failed, still failing",
-};
-
-function stateOf(row: TestRow): CardState {
-  const { result, rerun } = row;
-  if (!result) return "running";
-  if (result.passed) return "held";
-  if (!rerun) return "failed";
-  return rerun.passed ? "fixed" : "unresolved";
-}
 
 function Mark({ ok }: { ok: boolean }) {
   return ok ? (
@@ -42,7 +25,7 @@ function Mark({ ok }: { ok: boolean }) {
 // why, and everything else behind Details.
 export function ResultCard({ round, row }: { round: RoundView; row: TestRow }) {
   const { result, rerun } = row;
-  const state = stateOf(row);
+  const state = testStateOf(row);
   const failureClass = result?.failure_class ?? classOfTest(row.testId);
   const Glyph = GLYPH_ICON[glyphIconOf(failureClass)];
   const stats = result ? evidenceStats(result, rerun, 3) : [];
@@ -66,7 +49,7 @@ export function ResultCard({ round, row }: { round: RoundView; row: TestRow }) {
             )}
           </span>
           <span className="mono test-id-text">{row.testId}</span>
-          <span className="sr-only">. {WORD[state]}</span>
+          <span className="sr-only">. {TEST_STATE_WORD[state]}</span>
         </h3>
         <span
           className="class-glyph"

@@ -118,12 +118,19 @@ function Links({
 interface ClusterProps extends Focus, Handlers {
   cluster: Cluster;
   gradients: string;
+  // Pixels this cluster drifts against the pointer at most.
+  depth: number;
 }
 
 // One failure class: its glyph in the middle, lessons on the first ring, the observations Hindsight
 // consolidated on the second, and a station outside for each domain and the tests that ran there.
 // Tab order follows importance (lessons, tests, domains, observations), painting order follows depth.
-export function ClusterView({ cluster, gradients, ...rest }: ClusterProps) {
+export function ClusterView({
+  cluster,
+  gradients,
+  depth,
+  ...rest
+}: ClusterProps) {
   const { icon: CoreIcon, label } = classGlyph(cluster.failureClass);
   const { transform } = {
     transform: `translate(${cluster.x + cluster.cx * cluster.scale}px, ${cluster.y + cluster.cy * cluster.scale}px) scale(${cluster.scale})`,
@@ -133,7 +140,7 @@ export function ClusterView({ cluster, gradients, ...rest }: ClusterProps) {
       className="v-cluster"
       role="group"
       aria-label={label}
-      style={{ transform }}
+      style={{ transform, "--depth": depth } as React.CSSProperties}
     >
       <g data-reveal="ring" data-key={cluster.key} aria-hidden="true">
         <circle className="v-orbit" r={cluster.r1} />
@@ -181,12 +188,12 @@ export function ClusterView({ cluster, gradients, ...rest }: ClusterProps) {
           >
             <circle
               className="v-halo"
-              r={32}
+              r={32 + Math.min(reused, 2) * 3}
               fill={`url(#${gradients}-halo)`}
             />
             <circle
               className="v-orb"
-              r={SIZE.lesson}
+              r={SIZE.lesson + Math.min(reused, 2) * 2}
               fill={`url(#${gradients}-orb)`}
             />
             <Check

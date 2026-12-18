@@ -135,7 +135,10 @@ export default function App() {
   );
   const idle = session.chapters.length === 0;
   const pacing = !idle && !run.revealedEverything && !session.fast;
-  const immersive = screen === "arena" && arenaMode === "scene";
+  // The Arena scene and the Vault's constellation fill the screen, so the status capsule steps
+  // aside there; the Arena's film strip has the playback controls.
+  const immersive =
+    (screen === "arena" && arenaMode === "scene") || screen === "vault";
   const showStatus = !idle && !immersive && screen !== "studio";
   const presenter = usePresenter(
     useCallback((index: number) => navigate(PLACES[index].id), [navigate]),

@@ -1,44 +1,45 @@
-/* The constellation: an SVG map of the bank. Fills are gradients defined in the component. */
+/* The constellation: an SVG map of the bank, on an open canvas so the Vault's world shows behind
+   it. Fills are gradients defined in the component. */
 .vault .v-stage {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-}
-.vault .v-stage[data-drawer="open"] {
-  grid-template-columns: minmax(0, 1fr) 380px;
+  margin-inline: calc(var(--space-5) * -1);
 }
 .vault .v-scene {
   position: relative;
-  min-height: 360px;
-  border: 1px solid var(--v-hairline);
-  border-radius: var(--radius);
-  background:
-    radial-gradient(
-      ellipse 80% 50% at 50% 0%,
-      color-mix(in srgb, var(--violet) 10%, transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-        circle at 1px 1px,
-        color-mix(in srgb, white 7%, transparent) 1px,
-        transparent 1.5px
-      )
-      0 0 / 24px 24px,
-    var(--bg-raised);
+  min-height: 320px;
 }
 .vault .v-frame {
   position: relative;
   width: 100%;
+  transition: transform var(--v-slow) var(--v-out);
+}
+/* The far layer: faint stars that drift less than the clusters in front of them. */
+.vault .v-frame::before {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  background: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in srgb, white 14%, transparent) 1px,
+      transparent 1.6px
+    )
+    0 0 / 38px 38px;
+  translate: calc(var(--px, 0) * 4px) calc(var(--py, 0) * 4px);
+  transition: translate var(--v-slow) var(--v-out);
+  pointer-events: none;
 }
 .vault .v-svg {
+  position: relative;
   display: block;
   max-width: 100%;
 }
 
 .vault .v-cluster {
-  transition: transform var(--v-slow) var(--v-out);
+  translate: calc(var(--px, 0) * var(--depth, 0) * -1px)
+    calc(var(--py, 0) * var(--depth, 0) * -1px);
+  transition:
+    transform var(--v-slow) var(--v-out),
+    translate var(--v-slow) var(--v-out);
 }
 .vault .v-orbit {
   fill: none;

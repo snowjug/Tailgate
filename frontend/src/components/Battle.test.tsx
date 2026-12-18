@@ -38,6 +38,16 @@ function renderBattle(record: RunRecord, shown = record.events.length) {
 const round = (number: number) =>
   screen.getByRole("heading", { name: `Round ${number}` }).closest("section")!;
 
+// The whole account of a round is in a sheet: it opens from the round's card.
+const openRound = (number: number) => {
+  fireEvent.click(
+    within(round(number)).getByRole("button", {
+      name: `Details of round ${number}`,
+    }),
+  );
+  return screen.getByRole("dialog", { name: `Round ${number} in full` });
+};
+
 describe("Battle log plans", () => {
   it("labels the first plan as the baseline and shows what the revision added", () => {
     renderBattle(baselineRecord("ticketing"));
@@ -77,7 +87,8 @@ describe("Battle log plans", () => {
 describe("Battle log evidence", () => {
   it("shows a failed-then-fixed test as marks and numbers, with the clauses behind Details", () => {
     renderBattle(recordedRun("ecommerce"));
-    const card = screen
+    const sheet = openRound(1);
+    const card = within(sheet)
       .getByRole("heading", { name: /EC-LOAD-TIMEOUT/ })
       .closest("article")!;
     expect(card).toHaveAttribute("data-state", "fixed");
@@ -103,7 +114,9 @@ describe("Battle log evidence", () => {
       (item) => item.kind === "test_result",
     );
     renderBattle(record, firstVerdict);
-    const card = screen
+    expect(within(round(1)).getByText("Judging")).toBeInTheDocument();
+    const sheet = openRound(1);
+    const card = within(sheet)
       .getAllByRole("heading", { level: 3 })
       .find((heading) => /EC-/.test(heading.textContent ?? ""))!
       .closest("article")!;
@@ -128,6 +141,59 @@ describe("Battle log evidence", () => {
       "title",
       expect.stringContaining("Swarm narration was off"),
     );
+  });
+});
+
+describe("Battle booth", () => {
+  it("remembers each round by one number from the evidence, before and after the fix", () => {
+    renderBattle(recordedRun("ecommerce"));
+    const first = within(round(1).querySelector<HTMLElement>(".headline")!);
+    expect(first.getByText("90%")).toHaveClass("num");
+    expect(first.getByText("0%")).toHaveClass("after");
+    expect(first.getByText("Payments that timed out")).toBeInTheDocument();
+    expect(first.getByText(/Measured:/)).toBeInTheDocument();
+    expect(first.getByText(/After the fix:/)).toBeInTheDocument();
+  });
+
+  it("counts the tests that held when a round proved nothing", () => {
+    renderBattle(recordedRun("ticketing"));
+    const last = within(round(3));
+    expect(last.getByText("1/1")).toBeInTheDocument();
+    expect(last.getByText("tests held")).toBeInTheDocument();
+    expect(last.queryByText("0%")).toBeNull();
+  });
+
+  it("lists the tests of each round with their verdicts, and cracks the still only where a test failed", () => {
+    renderBattle(recordedRun("ticketing"));
+    const failed = within(round(1)).getByRole("list", {
+      name: "Tests in round 1",
+    });
+    const rows = within(failed).getAllByRole("listitem");
+    expect(rows.map((row) => row.dataset.state)).toEqual(["fixed", "fixed"]);
+    expect(round(1).querySelectorAll(".thumb-crack")).toHaveLength(2);
+    const held = within(round(3)).getByRole("list", {
+      name: "Tests in round 3",
+    });
+    expect(
+      within(held)
+        .getAllByRole("listitem")
+        .map((row) => row.dataset.state),
+    ).toEqual(["held"]);
+    expect(round(3).querySelectorAll(".thumb-crack")).toHaveLength(0);
+  });
+
+  it("opens the whole account of a round in a sheet and closes it again", () => {
+    renderBattle(recordedRun("ecommerce"));
+    const sheet = screen.getByLabelText("Round 2 in full", {
+      selector: "dialog",
+    });
+    expect(sheet).not.toHaveAttribute("open");
+    openRound(2);
+    expect(sheet).toHaveAttribute("open");
+    for (const agent of [/Strategist:/, /Nemesis:/, /Verifier:/])
+      expect(within(sheet).getAllByText(agent).length).toBeGreaterThan(0);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(sheet).not.toHaveAttribute("open");
   });
 });
 

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,8 +22,6 @@ import { fromRecording } from "../lib/bank";
 import { opsOf, opsState, type StepTarget } from "../lib/memoryOps";
 import type { RunView } from "../lib/runView";
 import { useBank } from "../session/useBank";
-import { useMediaQuery } from "../session/useMediaQuery";
-import { usePrefersReducedMotion } from "../session/usePrefersReducedMotion";
 import { Constellation } from "./vault/Constellation";
 import { ConstellationList } from "./vault/ConstellationList";
 import { describeSelection } from "./vault/details";
@@ -45,8 +43,6 @@ interface Props {
   onOpenStep?: (target: StepTarget) => void;
 }
 
-const COMPACT = "(max-width: 1099px)";
-
 export function Vault({
   replay,
   online,
@@ -66,10 +62,10 @@ export function Vault({
   const rows = useMemo(() => opsOf(view?.events ?? []), [view]);
   const [mode, setMode] = useState<SceneMode>("constellation");
   const [selection, setSelection] = useState<string | null>(null);
+  // How far the map is raised so the node being read stays above the sheet.
+  const [lift, setLift] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
-  const compact = useMediaQuery(COMPACT);
-  const reduced = usePrefersReducedMotion();
 
   const data = replay
     ? recorded
@@ -98,22 +94,20 @@ export function Vault({
   }, [selection]);
   const openPlain = useCallback((key: string) => setSelection(key), []);
 
-  // On a phone the sheet covers the lower part of the screen, so bring the node above it.
-  useEffect(() => {
-    if (!selection || !compact) return;
+  // The sheet covers the lower part of the screen, so the map rises until the node is above it.
+  useLayoutEffect(() => {
+    if (!selection) return setLift(0);
     const node = root.current?.querySelector(`[data-opener="${selection}"]`);
     const sheet = document.querySelector<HTMLElement>(
       '[data-testid="vault-drawer"]',
     );
     if (!node || !sheet) return;
-    const box = node.getBoundingClientRect();
-    const clear = window.innerHeight - sheet.offsetHeight - 8;
-    if (box.top < 120 || box.bottom > clear)
-      window.scrollBy({
-        top: box.top - 132,
-        behavior: reduced ? "auto" : "smooth",
-      });
-  }, [selection, compact, reduced]);
+    const bottom = node.getBoundingClientRect().bottom + lift;
+    const clear = window.innerHeight - sheet.offsetHeight - 16;
+    setLift(Math.max(0, bottom - clear));
+    // Only a new selection moves the map; the lift it causes must not feed back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape" && selection) {
@@ -134,29 +128,25 @@ export function Vault({
     : null;
 
   const directive = data?.directives[0];
-  const details = described && (
-    <>
-      <div className="v-scrim" aria-hidden="true" onClick={close} />
-      <Drawer
-        selection={selection ?? ""}
-        title={described.title}
-        icon={described.icon}
-        tone={described.tone}
-        onClose={close}
-      >
-        {described.body}
-      </Drawer>
-    </>
-  );
-  // The page shell stacks above the rail and the tab bar, so on a narrow screen the sheet
-  // leaves it; .vault keeps its styles and tokens.
-  const sheet =
-    compact && details
-      ? createPortal(
-          <div className="vault v-portal">{details}</div>,
-          document.body,
-        )
-      : null;
+  // The sheet is outside the page shell, which stacks above the rail and the dock; .vault keeps its
+  // styles and tokens.
+  const sheet = described
+    ? createPortal(
+        <div className="vault v-portal">
+          <div className="v-scrim" aria-hidden="true" onClick={close} />
+          <Drawer
+            selection={selection ?? ""}
+            title={described.title}
+            icon={described.icon}
+            tone={described.tone}
+            onClose={close}
+          >
+            {described.body}
+          </Drawer>
+        </div>,
+        document.body,
+      )
+    : null;
   const stage = (() => {
     if (replay && !recorded.lessons.length)
       return (
@@ -244,7 +234,12 @@ export function Vault({
     return mode === "list" ? (
       <ConstellationList data={data} selected={selection} onOpen={open} />
     ) : (
-      <Constellation data={data} selected={selection} onOpen={open} />
+      <Constellation
+        data={data}
+        selected={selection}
+        onOpen={open}
+        lift={lift}
+      />
     );
   })();
 
@@ -272,7 +267,7 @@ export function Vault({
         onOpen={open}
         onRecorded={onRecorded}
       />
-      <div className="v-stage" data-drawer={described ? "open" : undefined}>
+      <div className="v-stage">
         <div className="v-scene">
           {stage}
           {data && data.origin === "live" && (
@@ -293,7 +288,6 @@ export function Vault({
             </button>
           )}
         </div>
-        {!compact && details}
       </div>
       {sheet}
     </div>

@@ -1,0 +1,40 @@
+import { evidenceStats } from "./explain";
+import type { RoundView } from "./runView";
+
+// The one number a round is remembered by, before and after the fix. It is read from the evidence
+// of a test the Verifier executed; a round with nothing proved is remembered by how many tests held.
+export interface Headline {
+  tone: "rose" | "emerald";
+  before: string;
+  after: string | null;
+  label: string;
+  testId: string | null;
+}
+
+const NUMERIC = /^[\d,.]+%?$/;
+
+export function headlineOf(round: RoundView): Headline | null {
+  const failed = round.tests.find((row) => row.result && !row.result.passed);
+  if (failed?.result) {
+    const stats = evidenceStats(failed.result, failed.rerun, 8);
+    const stat = stats.find((item) => NUMERIC.test(item.before)) ?? stats[0];
+    if (stat)
+      return {
+        tone: "rose",
+        before: stat.before,
+        after: stat.after !== null && stat.changed ? stat.after : null,
+        label: stat.label,
+        testId: failed.testId,
+      };
+  }
+  const ran = round.tests.filter((row) => row.result);
+  if (ran.length === 0) return null;
+  const held = ran.filter((row) => row.result?.passed).length;
+  return {
+    tone: held === ran.length ? "emerald" : "rose",
+    before: `${held}/${ran.length}`,
+    after: null,
+    label: "tests held",
+    testId: null,
+  };
+}

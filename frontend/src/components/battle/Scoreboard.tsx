@@ -74,7 +74,7 @@ export function Scoreboard({
         )}
       </div>
 
-      <ul className="final" aria-label="Final regression">
+      <ul className="final" aria-label="Final regression" tabIndex={0}>
         {regression.length === 0 && (
           <li className="final-empty" title="Nothing re-executed yet">
             ·
