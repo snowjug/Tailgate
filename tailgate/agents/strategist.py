@@ -83,6 +83,34 @@ def plan(
     return ask_for_plan(llm, decision, brief(decision, current, failures), notes, GUIDANCE)
 
 
+def unchosen(decision: Decision, current: Strategy) -> list[str]:
+    """The catalog's countermeasures that the plan does not hold, in catalog order."""
+    return [
+        name for name in countermeasures(decision.domain) if name not in current.countermeasures
+    ]
+
+
+def repair(
+    llm: LLM,
+    decision: Decision,
+    current: Strategy,
+    failures: list[TestResult],
+    notes: list[str],
+) -> tuple[Strategy, str, dict[str, object]]:
+    """Ask again, after a revision that added nothing, with the failing evidence and the names
+    of the countermeasures not yet in the plan; never which one fixes which failure."""
+    missing = unchosen(decision, current)
+    repaired, model = ask_for_plan(
+        llm,
+        decision,
+        {**brief(decision, current, failures), "not_yet_chosen": missing},
+        notes,
+        f"{GUIDANCE} {REPAIR_GUIDANCE}",
+    )
+    added = [name for name in repaired.countermeasures if name not in current.countermeasures]
+    return repaired, model, {"not_yet_chosen": missing, "added": added}
+
+
 def revise(
     llm: LLM,
     decision: Decision,
@@ -93,30 +121,21 @@ def revise(
     """The revision after executed failures; the third value describes a repair, if one was asked.
 
     With the live profile's `revision_repair`, a revision that adds no countermeasure is asked for
-    once more, with the failing evidence and the names of the countermeasures not yet in the plan.
+    once more (`repair`) while the plan still lacks catalog countermeasures; a repair that fails
+    keeps the first revision, and a quota pause stays a pause.
     """
     revised, model = plan(llm, decision, current, failures, notes)
-    if "revision_repair" not in decision.live or set(revised.countermeasures) - set(
-        current.countermeasures
+    missing = unchosen(decision, current)
+    if (
+        "revision_repair" not in decision.live
+        or set(revised.countermeasures) - set(current.countermeasures)
+        or not missing
     ):
         return revised, model, None
-    missing = [
-        name for name in countermeasures(decision.domain) if name not in current.countermeasures
-    ]
-    if not missing:
-        return revised, model, None
     try:
-        repaired, repair_model = ask_for_plan(
-            llm,
-            decision,
-            {**brief(decision, current, failures), "not_yet_chosen": missing},
-            notes,
-            f"{GUIDANCE} {REPAIR_GUIDANCE}",
-        )
+        return repair(llm, decision, current, failures, notes)
     except QuotaPaused:
         raise
     except StepError as exc:
         notes.append(f"revision repair failed, the first revision was kept: {exc}")
         return revised, model, {"not_yet_chosen": missing, "added": []}
-    added = [name for name in repaired.countermeasures if name not in current.countermeasures]
-    return repaired, repair_model, {"not_yet_chosen": missing, "added": added}

@@ -53,14 +53,18 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
+from tailgate.agents import strategist
 from tailgate.config import Settings
+from tailgate.llm.base import LLM, StepError
+from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.providers import KEY_VARIABLES
 from tailgate.memory.hindsight import HindsightMemory
-from tailgate.models import Decision
+from tailgate.models import Decision, Strategy
 from tailgate.protocol import ROOT
 from tailgate.provenance import code_provenance
 from tailgate.story import DEVOPS, STORY
 from tailgate.verifier.catalog import Domain
+from tailgate.verifier.engine import TestResult, execute
 
 LABEL = "real model, single run, not a benchmark"
 # The Studio's three worlds in order, Memory ON on one throwaway bank, then one run with Memory OFF.
@@ -615,6 +619,115 @@ def adopt(
     return reports
 
 
+def replay_step(
+    settings: Settings,
+    record: dict[str, Any],
+    round_number: int,
+    mode: str,
+    models: list[str] | None = None,
+    make_llm: Callable[[list[str] | None], LLM] | None = None,
+) -> dict[str, Any]:
+    """Ask the Strategist again from one recorded state; the Verifier then judges its plan.
+
+    `repair` repeats the live profile's second ask for a revision that added nothing, and `plan` is
+    the ordinary revision (to try another model on a state a first model already answered). The
+    answer is never fed back into a run: it is a probe, and its plan is only executed."""
+    decision = Decision.model_validate({**record["request"], "live": []})
+    round_ = next(r for r in record["rounds"] if r["number"] == round_number)
+    current = Strategy.model_validate(round_["strategy"])
+    failures = [TestResult.model_validate(r) for r in round_["results"] if not r["passed"]]
+    llm = make_llm(models) if make_llm else GeminiLLM(settings, models=models)
+    notes: list[str] = []
+    started = time.time()
+    outcome: dict[str, Any] = {"error": None}
+    try:
+        if mode == "repair":
+            revised, model, _ = strategist.repair(llm, decision, current, failures, notes)
+        else:
+            revised, model = strategist.plan(llm, decision, current, failures, notes)
+        outcome |= {
+            "model": model,
+            "plan_after": revised.countermeasures,
+            "added": [
+                name for name in revised.countermeasures if name not in current.countermeasures
+            ],
+            "passing_after": {
+                f.test_id: execute(f.test_id, revised.countermeasures, decision.seed).passed
+                for f in failures
+            },
+        }
+    except StepError as exc:
+        outcome["error"] = str(exc)
+    finally:
+        llm.close()
+    return {
+        "mode": mode,
+        "run": record["id"],
+        "round": round_number,
+        "models_asked": models or settings.models_for("gemini"),
+        "seconds": round(time.time() - started, 1),
+        "plan_before": current.countermeasures,
+        "failing_tests": [f.test_id for f in failures],
+        "notes": notes,
+        **outcome,
+    }
+
+
+def probe(
+    settings: Settings,
+    session: Path,
+    states: list[tuple[str, int]],
+    mode: str,
+    models: list[str] | None,
+    out: Path,
+    *,
+    say: Callable[[str], None] = print,
+    make_llm: Callable[[list[str] | None], LLM] | None = None,
+) -> list[dict[str, Any]]:
+    """Replay recorded states `(run name, round)` of a saved session, one request each (or more
+    when the provider retries), and write what the Verifier made of the answers into `out`."""
+    state, results = settings.gemini_state_path, []
+    before, started = counted(state), datetime.now(UTC)
+    for name, round_number in states:
+        record = json.loads((session / f"{name}.json").read_text())
+        run_before, begun = counted(state), time.time()
+        result = replay_step(settings, record, round_number, mode, models, make_llm)
+        rows = ledger_rows(state.with_suffix(".jsonl"), os.getpid(), begun, time.time())
+        results.append(
+            {
+                **result,
+                "state": f"{name}:{round_number}",
+                "session": session.name,
+                "requests": counted(state) - run_before,
+                "ledger": [{k: v for k, v in row.items() if k != "pid"} for row in rows],
+            }
+        )
+        say(f"{name}:{round_number} {mode}: {describe_probe(results[-1])}")
+    write_json(
+        out,
+        {
+            "label": LABEL,
+            "mode": mode,
+            "date": started.isoformat(timespec="seconds"),
+            "code": code_provenance(),
+            "counter_before": before,
+            "counter_after": counted(state),
+            "probes": results,
+        },
+    )
+    return results
+
+
+def describe_probe(result: dict[str, Any]) -> str:
+    if result["error"]:
+        return f"no usable answer ({result['requests']} requests): {result['error'][:120]}"
+    fixed = [test for test, passed in result["passing_after"].items() if passed]
+    return (
+        f"{result['model']} in {result['seconds']} s, added {result['added'] or 'nothing'}, "
+        f"{len(fixed)} of {len(result['failing_tests'])} failing tests now pass"
+    )
+
+
 def bank_gone(settings: Settings, bank: str) -> bool | None:
     """True when Hindsight no longer has the bank, False when it still does, None without a key."""
     if not settings.hindsight_api_key.get_secret_value():
@@ -1039,6 +1152,34 @@ ARM_HEADER = [
 ]
 
 
+def probe_table(root: Path) -> str:
+    """One row per replayed state of every probe file under `root/probes`, or nothing."""
+    rows = []
+    for path in sorted((root / "probes").glob("*.json")):
+        saved = json.loads(path.read_text())
+        for one in saved["probes"]:
+            passing = [test for test, passed in one.get("passing_after", {}).items() if passed]
+            rows.append(
+                [
+                    f"`{path.stem}`",
+                    one["mode"],
+                    ", ".join(f"`{model}`" for model in one["models_asked"]),
+                    f"`{one['state']}`",
+                    f"`{one['model']}`" if one["error"] is None else "no usable answer",
+                    one["seconds"],
+                    one["requests"],
+                    ", ".join(f"`{name}`" for name in one.get("added", [])) or "nothing",
+                    f"{len(passing)} of {len(one['failing_tests'])}",
+                ]
+            )
+    if not rows:
+        return ""
+    header = ["Probe", "Mode", "Asked", "State", "Answered by", "Seconds", "Requests"]
+    return "\n\n### Probes: the Strategist asked again from recorded states\n\n" + table(
+        header + ["Added", "Failing tests now passing"], rows
+    )
+
+
 def live_report(root: Path) -> str:
     """Markdown tables over the live-profile arms under `root`: what docs/REAL_TEST.md quotes."""
     rows = live_rows(root)
@@ -1095,6 +1236,7 @@ def live_report(root: Path) -> str:
             ARM_HEADER,
             [arm_row(a, [r for r in same_four if r[0]["arm"] == a]) for a in arms],
         )
+        + probe_table(root)
         + "\n"
     )
 
@@ -1136,6 +1278,12 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("live-report").add_argument(
         "--root", type=Path, default=ROOT / "results" / "real-test" / "phase5"
     )
+    probing = commands.add_parser("probe", help="ask the Strategist again from recorded states")
+    probing.add_argument("--session", type=Path, required=True, help="a saved session folder")
+    probing.add_argument("--mode", choices=["repair", "plan"], required=True)
+    probing.add_argument("--model", action="append", help="a model to ask (repeat for a chain)")
+    probing.add_argument("--out", type=Path, required=True, help="the JSON file to write")
+    probing.add_argument("state", nargs="+", help="run name:round, for example ecommerce-a:2")
     browser = commands.add_parser("ui")
     browser.add_argument("--records", type=Path, required=True, help="the script's OUT folder")
     browser.add_argument("--pid", type=int, required=True, help="the backend pid `serve` printed")
@@ -1152,6 +1300,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         serve(settings)
         return 0
+    if args.command == "probe":
+        states = [(entry.rsplit(":", 1)[0], int(entry.rsplit(":", 1)[1])) for entry in args.state]
+        probed = probe(settings, args.session, states, args.mode, args.model, args.out)
+        return 0 if all(result["error"] is None for result in probed) else 1
     if args.command == "adopt":
         runs = dict(entry.split("=", 1) for entry in args.run)
         saved = adopt(

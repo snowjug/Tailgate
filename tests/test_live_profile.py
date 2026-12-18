@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from gemini_mock import FAKE_GEMINI_KEY
 from pydantic import ValidationError
 
+from tailgate import realtest
 from tailgate.agents import strategist
 from tailgate.api import create_app
 from tailgate.config import Settings
@@ -257,3 +258,57 @@ def test_a_real_provider_run_gets_the_default_levers_unless_it_says_otherwise(
         assert own.json()["request"]["live"] == ["carry_failures"]
         scripted = {**TICKETING, "provider": "scripted"}
         assert client.post("/api/runs", json=scripted).json()["request"]["live"] == []
+
+
+def saved_session(tmp_path):
+    """A recorded run whose first revision added nothing, saved the way a session saves it."""
+    run = Orchestrator(Stubborn(), NullMemory()).run(Decision(**TICKETING, max_rounds=1))
+    session = tmp_path / "phase5" / "session"
+    session.mkdir(parents=True)
+    (session / "ticketing-a.json").write_text(json.dumps(run.model_dump(mode="json")))
+    return session
+
+
+def test_a_probe_asks_again_from_a_recorded_state_and_the_verifier_judges_the_answer(tmp_path):
+    session = saved_session(tmp_path)
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    quiet = {"say": lambda line: None, "make_llm": lambda models: Stubborn()}
+    repaired = realtest.probe(
+        settings, session, [("ticketing-a", 1)], "repair", None, tmp_path / "a.json", **quiet
+    )
+    assert repaired[0]["plan_before"] == [] and repaired[0]["added"]
+    assert repaired[0]["failing_tests"] == ["TK-PAY-AFTER-EXPIRY", "TK-DUP-ALLOCATION"]
+    assert all(repaired[0]["passing_after"].values())
+    # The same state asked the ordinary way gets the stubborn model's empty plan: nothing passes.
+    plain = realtest.probe(
+        settings, session, [("ticketing-a", 1)], "plan", None, tmp_path / "b.json", **quiet
+    )
+    assert plain[0]["added"] == [] and not any(plain[0]["passing_after"].values())
+    saved = json.loads((tmp_path / "a.json").read_text())
+    assert saved["mode"] == "repair" and saved["probes"][0]["state"] == "ticketing-a:1"
+    assert "2 of 2 failing tests now pass" in realtest.describe_probe(repaired[0])
+    probes = session.parent / "probes"
+    probes.mkdir()
+    (probes / "a.json").write_text((tmp_path / "a.json").read_text())
+    assert "| `ticketing-a:1` |" in realtest.live_report(session.parent)
+
+
+def test_a_probe_that_gets_no_usable_answer_says_so_instead_of_inventing_one(tmp_path):
+    class Silent(Recording):
+        def complete(self, messages, json_schema=None):
+            return "not json"
+
+    session = saved_session(tmp_path)
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs")
+    result = realtest.probe(
+        settings,
+        session,
+        [("ticketing-a", 1)],
+        "repair",
+        None,
+        tmp_path / "c.json",
+        say=lambda line: None,
+        make_llm=lambda models: Silent(),
+    )[0]
+    assert result["error"] and "passing_after" not in result and "added" not in result
+    assert realtest.describe_probe(result).startswith("no usable answer")
