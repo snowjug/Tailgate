@@ -6,6 +6,7 @@ only thing that can change the outcome."""
 
 import json
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from gemini_mock import FAKE_GEMINI_KEY
@@ -312,3 +313,66 @@ def test_a_probe_that_gets_no_usable_answer_says_so_instead_of_inventing_one(tmp
     )[0]
     assert result["error"] and "passing_after" not in result and "added" not in result
     assert realtest.describe_probe(result).startswith("no usable answer")
+
+
+QUOTA_BODY = [
+    {
+        "error": {
+            "code": 429,
+            "status": "RESOURCE_EXHAUSTED",
+            "message": "You exceeded your current quota; provider-secret-body",
+            "details": [
+                {
+                    "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                    "violations": [
+                        {
+                            "quotaMetric": "generate_content_free_tier_requests",
+                            "quotaId": "GenerateRequestsPerDayPerModel-FreeTier",
+                            "quotaDimensions": {"location": "global", "model": "gemini-x"},
+                            "description": "provider-secret-body",
+                        }
+                    ],
+                },
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "9741s"},
+            ],
+        }
+    }
+]
+
+
+def asked_about_quota(tmp_path, answer):
+    settings = Settings(_env_file=None, runs_dir=tmp_path / "runs", gemini_api_key=FAKE_GEMINI_KEY)
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: answer))
+    result = realtest.quota_probe(settings, "gemini-x", tmp_path / "quota.json", client=client)
+    return settings, result
+
+
+def test_a_quota_probe_reads_a_refusal_without_blocking_anyone_or_keeping_its_text(tmp_path):
+    settings, result = asked_about_quota(tmp_path, httpx.Response(429, json=QUOTA_BODY))
+    assert result["http"] == 429 and result["status"] == "RESOURCE_EXHAUSTED"
+    assert result["quotas_violated"] == [
+        {
+            "quotaId": "GenerateRequestsPerDayPerModel-FreeTier",
+            "quotaMetric": "generate_content_free_tier_requests",
+            "quotaDimensions": {"location": "global", "model": "gemini-x"},
+        }
+    ]
+    assert result["retry_delay_seconds"] == 9741.0
+    assert (
+        result["every_violated_quota_is_this_model_s"] and result["client_would_read_a_daily_wall"]
+    )
+    state = json.loads(settings.gemini_state_path.read_text())
+    assert state["total"] == 1 and state["blocked_until"] == 0.0, (
+        "the shared limiter is not blocked"
+    )
+    ledger = settings.gemini_state_path.with_suffix(".jsonl").read_text().splitlines()
+    assert [json.loads(line)["outcome"] for line in ledger] == [429]
+    saved = (tmp_path / "quota.json").read_text()
+    assert "provider-secret-body" not in saved and FAKE_GEMINI_KEY not in saved
+
+
+def test_a_quota_probe_of_a_model_that_answers_finds_nothing_violated(tmp_path):
+    ok = httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+    _, result = asked_about_quota(tmp_path, ok)
+    assert result["http"] == 200 and result["quotas_violated"] == []
+    assert result["status"] is None and not result["every_violated_quota_is_this_model_s"]

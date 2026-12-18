@@ -56,7 +56,16 @@ from pydantic import BaseModel
 from tailgate.agents import strategist
 from tailgate.config import Settings
 from tailgate.llm.base import LLM, StepError
-from tailgate.llm.gemini import GeminiLLM
+from tailgate.llm.gemini import (
+    BASE_URL,
+    GeminiLLM,
+    daily_quota_hit,
+    details_of,
+    error_of,
+    retry_delay,
+    status_name,
+)
+from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.providers import KEY_VARIABLES
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.models import Decision, Strategy
@@ -111,6 +120,8 @@ for _case in ("ecommerce-a", "ticketing-a", "devops-a"):
     LIVE_CASES[f"{_case}-r2"] = LIVE_CASES[_case]
 # The baseline's four runs, which every arm repeats so that arms compare like with like.
 SAME_FOUR = ("ecommerce-a", "ecommerce-a-r2", "ticketing-a", "devops-a")
+# The further decisions, run only for the baseline and the full profile.
+FURTHER = ("ecommerce-b", "ticketing-b", "devops-b")
 TERMINAL = {"completed", "failed", "interrupted"}
 # A run needs at least this many requests; with fewer left in the budget the session stops.
 SMALLEST_RUN = 5
@@ -728,6 +739,69 @@ def describe_probe(result: dict[str, Any]) -> str:
     )
 
 
+def quota_probe(
+    settings: Settings, model: str, out: Path, *, client: httpx.Client | None = None
+) -> dict[str, Any]:
+    """One accounted request to a model, and what a refusal says about its quota.
+
+    It goes around the Gemini client on purpose: a 429 there blocks the shared limiter for every
+    process on the machine until Google's retry delay is over, which is the wrong price for a
+    question about one model. Only identifiers and numbers are kept: no body text, no key."""
+    limiter = RequestLimiter(
+        rpm=settings.gemini_rpm,
+        daily_cap=settings.gemini_daily_cap,
+        max_wait=90.0,
+        state_path=settings.gemini_state_path,
+    )
+    before, started = counted(settings.gemini_state_path), datetime.now(UTC)
+    limiter.acquire(0)
+    begun = time.perf_counter()
+    http = client or httpx.Client(timeout=60)
+    try:
+        answer = http.post(
+            f"{BASE_URL}chat/completions",
+            headers={"Authorization": f"Bearer {settings.gemini_api_key.get_secret_value()}"},
+            json={
+                "model": model,
+                "messages": [{"role": "user", "content": "{}"}],
+                "max_tokens": 16,
+            },
+        )
+    finally:
+        if client is None:
+            http.close()
+    seconds = time.perf_counter() - begun
+    limiter.log(model, answer.status_code, seconds)
+    error = error_of(answer)
+    violations = [
+        violation
+        for failure in details_of(error, "QuotaFailure")
+        for violation in failure.get("violations", [])
+        if isinstance(violation, dict)
+    ]
+    result = {
+        "label": "one request about a model's quota, not a benchmark",
+        "model": model,
+        "http": answer.status_code,
+        "status": status_name(error) or None,
+        "seconds": round(seconds, 3),
+        "quotas_violated": [
+            {key: violation.get(key) for key in ("quotaId", "quotaMetric", "quotaDimensions")}
+            for violation in violations
+        ],
+        "retry_delay_seconds": retry_delay(error),
+        "client_would_read_a_daily_wall": daily_quota_hit(error),
+        "every_violated_quota_is_this_model_s": bool(violations)
+        and all("model" in (violation.get("quotaDimensions") or {}) for violation in violations),
+        "date": started.isoformat(timespec="seconds"),
+        "code": code_provenance(),
+        "counter_before": before,
+        "counter_after": counted(settings.gemini_state_path),
+    }
+    write_json(out, result)
+    return result
+
+
 def bank_gone(settings: Settings, bank: str) -> bool | None:
     """True when Hindsight no longer has the bank, False when it still does, None without a key."""
     if not settings.hindsight_api_key.get_secret_value():
@@ -1186,6 +1260,8 @@ def live_report(root: Path) -> str:
     arms = list(dict.fromkeys(meta["arm"] for meta, _, _ in rows))
     sessions = {meta["folder"]: meta for meta, _, _ in rows}
     same_four = [row for row in rows if row[1]["name"] in SAME_FOUR]
+    further = [row for row in rows if row[1]["name"] in FURTHER]
+    arms_further = [a for a in arms if any(r[0]["arm"] == a for r in further)]
     return (
         "### Arms\n\n"
         + table(
@@ -1236,6 +1312,11 @@ def live_report(root: Path) -> str:
             ARM_HEADER,
             [arm_row(a, [r for r in same_four if r[0]["arm"] == a]) for a in arms],
         )
+        + "\n\n### Per arm, the three further cases (`ecommerce-b`, `ticketing-b`, `devops-b`)\n\n"
+        + table(
+            ARM_HEADER,
+            [arm_row(a, [r for r in further if r[0]["arm"] == a]) for a in arms_further],
+        )
         + probe_table(root)
         + "\n"
     )
@@ -1284,6 +1365,9 @@ def main(argv: list[str] | None = None) -> int:
     probing.add_argument("--model", action="append", help="a model to ask (repeat for a chain)")
     probing.add_argument("--out", type=Path, required=True, help="the JSON file to write")
     probing.add_argument("state", nargs="+", help="run name:round, for example ecommerce-a:2")
+    asking = commands.add_parser("quota-probe", help="one request about a model's quota")
+    asking.add_argument("--model", required=True)
+    asking.add_argument("--out", type=Path, required=True, help="the JSON file to write")
     browser = commands.add_parser("ui")
     browser.add_argument("--records", type=Path, required=True, help="the script's OUT folder")
     browser.add_argument("--pid", type=int, required=True, help="the backend pid `serve` printed")
@@ -1299,6 +1383,10 @@ def main(argv: list[str] | None = None) -> int:
     settings = Settings()
     if args.command == "serve":
         serve(settings)
+        return 0
+    if args.command == "quota-probe":
+        answer = quota_probe(settings, args.model, args.out)
+        print(json.dumps({k: v for k, v in answer.items() if k not in {"code", "label"}}, indent=2))
         return 0
     if args.command == "probe":
         states = [(entry.rsplit(":", 1)[0], int(entry.rsplit(":", 1)[1])) for entry in args.state]
