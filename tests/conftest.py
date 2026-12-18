@@ -3,7 +3,7 @@
 import pytest
 from ci_annotations import annotation
 
-from tailgate.config import Settings
+from tailgate.config import PUBLIC_DEFAULTS, Settings
 
 
 def pytest_runtest_logreport(report):
@@ -28,6 +28,10 @@ SETTINGS_ENV = (
     "RUNS_DIR",
     "RESULTS_DIR",
     "EVIDENCE_DIRS",
+    *(name.upper() for name in PUBLIC_DEFAULTS),
+    "TAILGATE_ACCESS_CODE",
+    "TAILGATE_LOG_SALT",
+    "TAILGATE_VERSION",
 )
 
 

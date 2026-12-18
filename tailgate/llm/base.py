@@ -74,6 +74,10 @@ class QuotaPaused(StepError):
         self.wait_seconds = wait_seconds
 
 
+class RunTimeLimit(Exception):
+    """The run used up its wall-clock allowance (public mode); what it proved so far is saved."""
+
+
 class ModelUnavailable(ProviderError):
     """The key cannot use this model (for example `model_not_found`); skip it."""
 

@@ -8,6 +8,31 @@ from tailgate.llm.providers import REAL_PROVIDERS, RealProvider
 DEFAULT_GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest"
 DEFAULT_GEMINI_RPM = 20
 DEFAULT_GEMINI_DAILY_CAP = 400
+# Public mode (tailgate/public.py). Every number can be overridden by the environment.
+PUBLIC_DEFAULTS: dict[str, int | bool] = {
+    "tailgate_public": False,
+    "tailgate_real_per_hour": 3,
+    "tailgate_real_per_day": 8,
+    "tailgate_scripted_per_hour": 30,
+    "tailgate_ip_factor": 3,
+    "tailgate_real_running": 2,
+    "tailgate_real_waiting": 4,
+    "tailgate_scripted_queue": 8,
+    "tailgate_run_seconds": 900,
+    "tailgate_body_bytes": 65_536,
+    "tailgate_memory_cache_seconds": 60,
+    # Gemini requests of the shared daily cap that only the owner's access code may spend.
+    "tailgate_public_reserve": 100,
+    "tailgate_visitor_banks_max": 200,
+    "tailgate_visitor_bank_hours": 24,
+    "tailgate_prune_days": 14,
+}
+AT_LEAST_ONE = {
+    "tailgate_ip_factor",
+    "tailgate_run_seconds",
+    "tailgate_body_bytes",
+    "tailgate_visitor_bank_hours",
+}
 
 
 class Settings(BaseSettings):
@@ -34,10 +59,55 @@ class Settings(BaseSettings):
     results_dir: Path = Path("results")
     evidence_dirs: str = ""
 
+    # Public mode: safe to expose to strangers. Off by default, so local use is unchanged.
+    tailgate_public: bool = False
+    # The owner's access code: lifts the per-client limits, allows Groq and benchmarks and writes to
+    # the curated bank. It is never the global request cap. Empty means nobody has one.
+    tailgate_access_code: SecretStr = SecretStr("")
+    tailgate_real_per_hour: int = 3
+    tailgate_real_per_day: int = 8
+    tailgate_scripted_per_hour: int = 30
+    tailgate_ip_factor: int = 3
+    tailgate_real_running: int = 2
+    tailgate_real_waiting: int = 4
+    tailgate_scripted_queue: int = 8
+    tailgate_run_seconds: int = 900
+    tailgate_body_bytes: int = 65_536
+    # Public mode only: how long `GET /api/memory*` answers are reused (0 caches nothing).
+    tailgate_memory_cache_seconds: int = 60
+    tailgate_public_reserve: int = 100
+    tailgate_visitor_banks_max: int = 200
+    tailgate_visitor_bank_hours: int = 24
+    # Public mode only: saved runs older than this are deleted (0 keeps them for ever).
+    tailgate_prune_days: int = 14
+    # Hashes client addresses in logs. Empty: a random salt kept in the state folder.
+    tailgate_log_salt: SecretStr = SecretStr("")
+    # The deployed commit, for /api/health. Empty: read it from git.
+    tailgate_version: str = ""
+
     @field_validator("gemini_state_dir", mode="before")
     @classmethod
     def blank_state_dir_means_beside_the_runs(cls, value: object) -> object:
         return None if value is None or str(value).strip() == "" else value
+
+    @field_validator(*PUBLIC_DEFAULTS, mode="before")
+    @classmethod
+    def blank_public_settings_mean_the_default(cls, value: object, info: ValidationInfo) -> object:
+        if value is None or str(value).strip() == "":
+            return PUBLIC_DEFAULTS[str(info.field_name)]
+        return value
+
+    @field_validator(
+        *(name for name, default in PUBLIC_DEFAULTS.items() if not isinstance(default, bool))
+    )
+    @classmethod
+    def public_limits_are_in_range(cls, value: int, info: ValidationInfo) -> int:
+        # 0 is meaningful for a count (0 real runs closes the real model to the public, 0 cache
+        # seconds caches nothing, 0 prune days keeps runs); a size, a time or a factor needs 1.
+        minimum = 1 if info.field_name in AT_LEAST_ONE else 0
+        if value < minimum:
+            raise ValueError(f"{str(info.field_name).upper()} must be at least {minimum}")
+        return value
 
     @field_validator("gemini_models", mode="before")
     @classmethod

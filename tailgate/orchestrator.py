@@ -1,8 +1,9 @@
+import time
 from collections.abc import Callable
 
 from tailgate.agents import nemesis, strategist, swarm
 from tailgate.agents.historian import Historian
-from tailgate.llm.base import LLM, ProviderError, QuotaPaused, StepError
+from tailgate.llm.base import LLM, ProviderError, QuotaPaused, RunTimeLimit, StepError
 from tailgate.llm.providers import WAIT_REASONS
 from tailgate.memory.base import Memory
 from tailgate.memory.null import NullMemory
@@ -55,10 +56,24 @@ def watch_waits(llm: LLM, hook: Callable[[float], None] | None) -> None:
 
 
 class Orchestrator:
-    def __init__(self, llm: LLM, memory: Memory, store: Store | None = None) -> None:
+    def __init__(
+        self,
+        llm: LLM,
+        memory: Memory,
+        store: Store | None = None,
+        *,
+        deadline: float | None = None,
+    ) -> None:
         self.llm = llm
         self.memory = memory
         self.store = store
+        # A `time.monotonic()` instant (public mode): no step starts after it, and the run fails
+        # with what it proved so far saved. None is no limit.
+        self.deadline = deadline
+
+    def check_time(self) -> None:
+        if self.deadline is not None and time.monotonic() > self.deadline:
+            raise RunTimeLimit("The run reached its time limit; what it proved so far is saved.")
 
     def run(
         self,
@@ -81,8 +96,9 @@ class Orchestrator:
                 on_event(event)
 
         def error(stage: str, exc: Exception) -> None:
-            # Both carry messages written without response bodies, so they are safe to record.
-            detail = str(exc) if isinstance(exc, StepError | ProviderError) else type(exc).__name__
+            # All carry messages written without response bodies, so they are safe to record.
+            known = isinstance(exc, StepError | ProviderError | RunTimeLimit)
+            detail = str(exc) if known else type(exc).__name__
             record.errors.append(f"{stage}: {detail}")
             emit("error", stage=stage, message=record.errors[-1])
 
@@ -146,6 +162,7 @@ class Orchestrator:
             supported = {spec.id for spec in catalog(decision.domain)}
             first = record.rounds[-1].number + 1 if record.rounds else 1
             for number in range(first, decision.max_rounds + 1):
+                self.check_time()
                 notes = []
                 try:
                     proposal, model = nemesis.attack(
@@ -183,6 +200,7 @@ class Orchestrator:
                     discovered.setdefault(failure.test_id, failure)
                     if not decision.swarm:
                         continue
+                    self.check_time()
                     try:
                         impact, model = swarm.consequences(self.llm, current, failure)
                         consequences.append(impact)
@@ -194,6 +212,7 @@ class Orchestrator:
                 revised = current
                 evidence = with_carried(decision, record, failures)
                 if evidence:
+                    self.check_time()
                     notes = []
                     try:
                         revised, model, repair = strategist.revise(
@@ -231,8 +250,11 @@ class Orchestrator:
             # Final coverage executes only selected tests. Unselected catalog tests remain unknown.
             record.final_strategy = current
             record.final_regression = run_regression(current.countermeasures, seen, decision.seed)
-            if decision.memory:
-                retain_verified(record, historian, discovered, emit, error, flush)
+            if decision.memory and getattr(active_memory, "writable", True):
+                retain_verified(record, historian, discovered, emit, error, flush, self.check_time)
+            elif decision.memory:
+                # A visitor without a bank of their own: recall worked, nothing may be stored.
+                emit("memory_readonly", discovered=len(discovered))
             unknown = [spec.id for spec in catalog(decision.domain) if spec.id not in seen]
             record.report = {
                 "source": record.source,
@@ -272,9 +294,11 @@ def retain_verified(
     emit: Callable[..., None],
     error: Callable[[str, Exception], None],
     flush: Callable[[dict[str, object]], None],
+    check_time: Callable[[], None] = lambda: None,
 ) -> None:
     """Store each executed failure with the verified resolution, when there is one."""
     for test_id, failure in discovered.items():
+        check_time()
         resolution = next(
             (r for r in record.final_regression if r.test_id == test_id and r.passed), None
         )

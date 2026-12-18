@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -76,6 +77,70 @@ def test_restart_marks_unfinished_runs_interrupted(tmp_path):
     store.save(run)
     store.interrupt_pending()
     assert store.get(run.id).status == "interrupted"
+
+
+def test_a_restart_touches_only_the_runs_that_were_unfinished(tmp_path):
+    store = Store(tmp_path / "runs.sqlite3")
+    done = Orchestrator(ScriptedLLM(), NullMemory(), store).run(Decision(decision="A flash sale"))
+    waiting = Run(request=Decision(decision="A flash sale"), source="scripted", model="scripted")
+    store.save(waiting)
+    store.interrupt_pending()
+    assert store.get(done.id) == done
+    assert store.get(waiting.id).status == "interrupted"
+
+
+def test_pruning_deletes_runs_created_before_the_cutoff_and_nothing_else(tmp_path):
+    store = Store(tmp_path / "runs.sqlite3")
+    make = lambda created: Run(  # noqa: E731
+        request=Decision(decision="A flash sale"),
+        source="scripted",
+        model="scripted",
+        created_at=created,
+    )
+    old, edge, new = (
+        make("2026-12-01T00:00:00+00:00"),
+        make("2026-12-10T00:00:00+00:00"),
+        make("2026-12-18T00:00:00+00:00"),
+    )
+    for run in (old, edge, new):
+        store.save(run)
+    store.save_benchmark("job", {"id": "job", "status": "completed"})
+    assert store.prune("2026-12-10T00:00:00+00:00") == 1
+    assert store.get(old.id) is None and store.get(edge.id) and store.get(new.id)
+    assert store.get_benchmark("job") == {"id": "job", "status": "completed"}
+    assert store.prune("2026-12-10T00:00:00+00:00") == 0
+
+
+def test_a_run_past_its_deadline_fails_cleanly_and_a_run_inside_it_is_unaffected(tmp_path):
+    store = Store(tmp_path / "runs.sqlite3")
+    expired = Orchestrator(ScriptedLLM(), NullMemory(), store, deadline=time.monotonic() - 1)
+    run = expired.run(Decision(decision="Launch the festival flash sale"))
+    assert run.status == "failed" and run.rounds == []
+    assert run.errors == ["run: The run reached its time limit; what it proved so far is saved."]
+    assert [event.kind for event in run.events][-2:] == ["error", "completed"]
+    assert store.get(run.id) == run
+    ok = Orchestrator(ScriptedLLM(), NullMemory(), store, deadline=time.monotonic() + 600)
+    assert ok.run(Decision(decision="Launch the festival flash sale")).status == "completed"
+
+
+def test_a_memory_that_cannot_be_written_recalls_and_says_so_instead_of_claiming_a_lesson():
+    class ReadOnly(ScriptedMemory):
+        writable = False
+
+    memory = ReadOnly()
+    historian = Historian(memory)
+    failure = execute("EC-LOAD-TIMEOUT", [], 42)
+    resolution = execute("EC-LOAD-TIMEOUT", sorted(REQUIRED_FIXES["EC-LOAD-TIMEOUT"]), 42)
+    historian.retain_verified("seeding", failure, resolution)
+    seeded = len(memory.experiences)
+    run = Orchestrator(ScriptedLLM(), memory).run(
+        Decision(decision="Launch the festival flash sale", memory=True)
+    )
+    assert run.status == "completed" and run.lessons, "recall still works"
+    assert run.retained == [] and len(memory.experiences) == seeded
+    assert not any(event.kind == "retained" for event in run.events)
+    [note] = [event for event in run.events if event.kind == "memory_readonly"]
+    assert note.data["discovered"] == len(run.report["discovered_failures"]) > 0
 
 
 class RecordingLLM(ScriptedLLM):

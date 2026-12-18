@@ -1,0 +1,58 @@
+# Tailgate API in public mode: one uvicorn worker on 127.0.0.1:8100 behind nginx (deploy/nginx).
+# Installed by deploy/install.sh; the code it runs is the release checkout, never the working tree.
+#
+#   sudo systemctl status tailgate-api        sudo journalctl -u tailgate-api -f
+#
+# Secrets come only from the environment file (never from the repository); everything else that
+# can be tuned is an Environment= line below or a drop-in (docs/DEPLOYMENT.md lists them all).
+
+[Unit]
+Description=Tailgate API (public mode)
+Documentation=https://github.com/snowjug/Tailgate/blob/main/docs/DEPLOYMENT.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tgdev
+Group=tgdev
+WorkingDirectory=/home/tgdev/tailgate-release
+EnvironmentFile=/home/tgdev/.tailgate/secrets.env
+
+Environment=TAILGATE_PUBLIC=1
+Environment=RUNS_DIR=/var/lib/tailgate/runs
+Environment=GEMINI_STATE_DIR=/var/lib/tailgate/state
+Environment=RESULTS_DIR=/home/tgdev/tailgate-release/results
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+# One worker: SQLite and the in-process executor are single-process by design. The access log is
+# off because it would print client addresses; tailgate.logs writes one hashed line per request.
+ExecStart=/home/tgdev/tailgate-release/.venv/bin/uvicorn tailgate.api:app \
+    --host 127.0.0.1 --port 8100 --workers 1 \
+    --proxy-headers --forwarded-allow-ips=127.0.0.1 \
+    --no-access-log --timeout-graceful-shutdown 8
+Restart=always
+RestartSec=2
+# A run that is still going when the unit stops is cut off, saved as interrupted at the next start
+# and resumable from the page.
+TimeoutStopSec=20
+
+StateDirectory=tailgate
+ReadWritePaths=/var/lib/tailgate
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=2G
+TasksMax=512
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

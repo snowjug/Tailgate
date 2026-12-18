@@ -37,6 +37,9 @@ BANK_CONFIG = {
     "disposition_literalism": 5,
     "disposition_empathy": 1,
 }
+# Tests, benchmarks and the per-visitor banks of the public site are disposable; the curated bank
+# (`HINDSIGHT_BANK`, "tailgate") is never deleted by this adapter.
+DISPOSABLE_PREFIXES = ("tg-test-", "tg-bench-", "tg-visit-")
 DIRECTIVE_NAME = "verified-only"
 DIRECTIVE = (
     "Never present a countermeasure as effective unless the memory records that the verifier "
@@ -120,7 +123,7 @@ class HindsightMemory:
             )
 
     def delete_bank(self) -> None:
-        if not self.bank_id.startswith(("tg-test-", "tg-bench-")):
+        if not self.bank_id.startswith(DISPOSABLE_PREFIXES):
             raise ValueError("Only disposable Tailgate banks may be deleted by this adapter")
         self.client.delete_bank(self.bank_id)
 

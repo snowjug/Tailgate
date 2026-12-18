@@ -1,0 +1,589 @@
+{
+  "label": "real Hindsight Cloud, disposable banks, not a benchmark",
+  "measured_at": "2026-12-18T17:01:55Z",
+  "hindsight_url": "https://api.hindsight.ai",
+  "provenance": {
+    "git_revision": "35e08181b1250d7a4fc1217a4a63775f4437c75a",
+    "git_clean": false,
+    "dirty_paths": [
+      "tailgate/memory/hindsight.py",
+      "tailgate/bankprobe.py"
+    ]
+  },
+  "cycles": [
+    {
+      "bank": "tg-visit-probe-ca509313358b",
+      "retained_ids": [
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f"
+      ],
+      "recalled_ids": [
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f"
+      ],
+      "every_retained_lesson_recalled": true,
+      "bank_gone_after_delete": true,
+      "steps": [
+        {
+          "step": "create_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 3.547,
+          "operations": [
+            {
+              "op": "create_bank",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 3547,
+              "ok": true,
+              "error": null,
+              "detail": "missions, dispositions and observations configured; `verified-only` directive created"
+            }
+          ]
+        },
+        {
+          "step": "recall_empty",
+          "ok": true,
+          "value": 0,
+          "seconds": 1.321,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": 0,
+              "latency_ms": 1321,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 0 returned, 0 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-LOAD-TIMEOUT",
+          "ok": true,
+          "value": null,
+          "seconds": 3.897,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "capacity-overload"
+              ],
+              "document_ids": [
+                "EC-LOAD-TIMEOUT-f323261338"
+              ],
+              "results": null,
+              "latency_ms": 3599,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-LOAD-TIMEOUT failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-RESERVATION-EXPIRY",
+          "ok": true,
+          "value": null,
+          "seconds": 3.637,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "async-payment-after-reservation-expiry"
+              ],
+              "document_ids": [
+                "EC-RESERVATION-EXPIRY-262cfd124f"
+              ],
+              "results": null,
+              "latency_ms": 3636,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-RESERVATION-EXPIRY failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "recall_after_retain",
+          "ok": true,
+          "value": 6,
+          "seconds": 2.262,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [
+                "EC-LOAD-TIMEOUT-f323261338",
+                "EC-RESERVATION-EXPIRY-262cfd124f"
+              ],
+              "results": 6,
+              "latency_ms": 2262,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 6 returned, 6 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "reflect",
+          "ok": true,
+          "value": 2043,
+          "seconds": 8.605,
+          "operations": [
+            {
+              "op": "reflect",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 8604,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`"
+            }
+          ]
+        },
+        {
+          "step": "delete_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 2.579,
+          "operations": []
+        },
+        {
+          "step": "overview_after_delete",
+          "ok": true,
+          "value": false,
+          "seconds": 1.392,
+          "operations": [
+            {
+              "op": "overview",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-ca509313358b",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 1392,
+              "ok": false,
+              "error": "ClientResponseError (HTTP 404)",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bank": "tg-visit-probe-809ee34246ff",
+      "retained_ids": [
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f"
+      ],
+      "recalled_ids": [
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-LOAD-TIMEOUT-f323261338"
+      ],
+      "every_retained_lesson_recalled": true,
+      "bank_gone_after_delete": true,
+      "steps": [
+        {
+          "step": "create_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 4.921,
+          "operations": [
+            {
+              "op": "create_bank",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 4921,
+              "ok": true,
+              "error": null,
+              "detail": "missions, dispositions and observations configured; `verified-only` directive created"
+            }
+          ]
+        },
+        {
+          "step": "recall_empty",
+          "ok": true,
+          "value": 0,
+          "seconds": 0.456,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": 0,
+              "latency_ms": 455,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 0 returned, 0 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-LOAD-TIMEOUT",
+          "ok": true,
+          "value": null,
+          "seconds": 4.776,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "capacity-overload"
+              ],
+              "document_ids": [
+                "EC-LOAD-TIMEOUT-f323261338"
+              ],
+              "results": null,
+              "latency_ms": 4446,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-LOAD-TIMEOUT failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-RESERVATION-EXPIRY",
+          "ok": true,
+          "value": null,
+          "seconds": 4.421,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "async-payment-after-reservation-expiry"
+              ],
+              "document_ids": [
+                "EC-RESERVATION-EXPIRY-262cfd124f"
+              ],
+              "results": null,
+              "latency_ms": 4421,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-RESERVATION-EXPIRY failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "recall_after_retain",
+          "ok": true,
+          "value": 6,
+          "seconds": 0.66,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [
+                "EC-RESERVATION-EXPIRY-262cfd124f",
+                "EC-LOAD-TIMEOUT-f323261338"
+              ],
+              "results": 6,
+              "latency_ms": 660,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 6 returned, 6 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "reflect",
+          "ok": true,
+          "value": 2128,
+          "seconds": 7.633,
+          "operations": [
+            {
+              "op": "reflect",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 7632,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`"
+            }
+          ]
+        },
+        {
+          "step": "delete_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 2.685,
+          "operations": []
+        },
+        {
+          "step": "overview_after_delete",
+          "ok": true,
+          "value": false,
+          "seconds": 1.335,
+          "operations": [
+            {
+              "op": "overview",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-809ee34246ff",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 1335,
+              "ok": false,
+              "error": "ClientResponseError (HTTP 404)",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bank": "tg-visit-probe-c388dae2917b",
+      "retained_ids": [
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f"
+      ],
+      "recalled_ids": [
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-LOAD-TIMEOUT-f323261338",
+        "EC-RESERVATION-EXPIRY-262cfd124f",
+        "EC-RESERVATION-EXPIRY-262cfd124f"
+      ],
+      "every_retained_lesson_recalled": true,
+      "bank_gone_after_delete": true,
+      "steps": [
+        {
+          "step": "create_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 3.53,
+          "operations": [
+            {
+              "op": "create_bank",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 3530,
+              "ok": true,
+              "error": null,
+              "detail": "missions, dispositions and observations configured; `verified-only` directive created"
+            }
+          ]
+        },
+        {
+          "step": "recall_empty",
+          "ok": true,
+          "value": 0,
+          "seconds": 1.578,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": 0,
+              "latency_ms": 1578,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 0 returned, 0 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-LOAD-TIMEOUT",
+          "ok": true,
+          "value": null,
+          "seconds": 4.316,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "capacity-overload"
+              ],
+              "document_ids": [
+                "EC-LOAD-TIMEOUT-f323261338"
+              ],
+              "results": null,
+              "latency_ms": 3748,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-LOAD-TIMEOUT failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "retain_EC-RESERVATION-EXPIRY",
+          "ok": true,
+          "value": null,
+          "seconds": 5.003,
+          "operations": [
+            {
+              "op": "retain",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [
+                "verified",
+                "ecommerce",
+                "async-payment-after-reservation-expiry"
+              ],
+              "document_ids": [
+                "EC-RESERVATION-EXPIRY-262cfd124f"
+              ],
+              "results": null,
+              "latency_ms": 5003,
+              "ok": true,
+              "error": null,
+              "detail": "verified EC-RESERVATION-EXPIRY failure, seed 42; synchronous retain, stable document id so a repeat replaces the document"
+            }
+          ]
+        },
+        {
+          "step": "recall_after_retain",
+          "ok": true,
+          "value": 7,
+          "seconds": 0.764,
+          "operations": [
+            {
+              "op": "recall",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [
+                "EC-LOAD-TIMEOUT-f323261338",
+                "EC-RESERVATION-EXPIRY-262cfd124f"
+              ],
+              "results": 7,
+              "latency_ms": 764,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, types=world+experience; 7 returned, 7 admitted by the verified-tag allowlist"
+            }
+          ]
+        },
+        {
+          "step": "reflect",
+          "ok": true,
+          "value": 2017,
+          "seconds": 6.696,
+          "operations": [
+            {
+              "op": "reflect",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [
+                "verified"
+              ],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 6696,
+              "ok": true,
+              "error": null,
+              "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`"
+            }
+          ]
+        },
+        {
+          "step": "delete_bank",
+          "ok": true,
+          "value": null,
+          "seconds": 1.764,
+          "operations": []
+        },
+        {
+          "step": "overview_after_delete",
+          "ok": true,
+          "value": false,
+          "seconds": 2.408,
+          "operations": [
+            {
+              "op": "overview",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 2084,
+              "ok": true,
+              "error": null,
+              "detail": "read bank configuration: missions and settings"
+            },
+            {
+              "op": "overview",
+              "source": "hindsight",
+              "bank": "tg-visit-probe-c388dae2917b",
+              "tags": [],
+              "document_ids": [],
+              "results": null,
+              "latency_ms": 324,
+              "ok": false,
+              "error": "NotFoundException (HTTP 404)",
+              "detail": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

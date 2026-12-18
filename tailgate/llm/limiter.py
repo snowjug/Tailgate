@@ -143,6 +143,20 @@ class RequestLimiter:
         with self.exclusive():
             return self.wait_needed(self.clock())[0]
 
+    def room(self, need: int) -> tuple[int, float]:
+        """How many requests the daily cap has left, and how long until `need` of them are free.
+
+        A cap smaller than `need` can never have the room: that waits a whole window."""
+        with self.exclusive():
+            now = self.clock()
+            recent = sorted(self.window(now))
+            left = max(0, self.daily_cap - len(recent))
+            if left >= need:
+                return left, 0.0
+            if need > self.daily_cap:
+                return left, DAY_SECONDS
+            return left, max(0.0, recent[need - left - 1] + DAY_SECONDS - now)
+
     def acquire(self, tokens: int, on_wait: Callable[[float], None] | None = None) -> None:
         """Block until a request fits both limits, then count it. `tokens` is not limited."""
         while True:

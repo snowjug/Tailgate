@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from tailgate.config import DEFAULT_GEMINI_MODELS, Settings
+from tailgate.config import DEFAULT_GEMINI_MODELS, PUBLIC_DEFAULTS, Settings
 
 
 def test_settings_load_dotenv_without_revealing_secrets(tmp_path):
@@ -91,3 +91,59 @@ def test_real_model_means_gemini_unless_only_groq_has_a_key(keys, real):
     assert settings.configured("scripted") is False
     assert bool(settings.models_for("gemini")) is ("gemini_api_key" in keys)
     assert bool(settings.models_for("groq")) is ("groq_api_key" in keys)
+
+
+def test_public_mode_is_off_by_default_and_its_limits_are_the_documented_numbers():
+    settings = Settings()
+    assert settings.tailgate_public is False
+    assert settings.tailgate_access_code.get_secret_value() == ""
+    assert {name: getattr(settings, name) for name in PUBLIC_DEFAULTS} == PUBLIC_DEFAULTS
+    assert (settings.tailgate_real_per_hour, settings.tailgate_real_per_day) == (3, 8)
+    assert (settings.tailgate_scripted_per_hour, settings.tailgate_real_running) == (30, 2)
+    assert (settings.tailgate_real_waiting, settings.tailgate_body_bytes) == (4, 65_536)
+    assert settings.tailgate_prune_days == 14 and settings.tailgate_visitor_bank_hours == 24
+
+
+def test_public_settings_come_from_the_environment_and_never_show_the_access_code(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text(
+        "TAILGATE_PUBLIC=1\nTAILGATE_ACCESS_CODE=open-sesame\nTAILGATE_REAL_PER_HOUR=5\n"
+        "TAILGATE_RUN_SECONDS=120\nTAILGATE_LOG_SALT=pepper\nTAILGATE_VERSION=abc\n"
+    )
+    settings = Settings(_env_file=env)
+    assert settings.tailgate_public is True and settings.tailgate_real_per_hour == 5
+    assert settings.tailgate_run_seconds == 120 and settings.tailgate_version == "abc"
+    assert settings.tailgate_access_code.get_secret_value() == "open-sesame"
+    for secret in ("open-sesame", "pepper"):
+        assert secret not in repr(settings) and secret not in str(settings)
+
+
+def test_blank_public_settings_mean_their_defaults_so_the_example_file_just_works():
+    settings = Settings(_env_file=Path(".env.example"))
+    assert settings.tailgate_public is False
+    assert {name: getattr(settings, name) for name in PUBLIC_DEFAULTS} == PUBLIC_DEFAULTS
+
+
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("tailgate_real_per_hour", -1),
+        ("tailgate_body_bytes", 0),
+        ("tailgate_run_seconds", 0),
+        ("tailgate_ip_factor", 0),
+        ("tailgate_visitor_bank_hours", 0),
+        ("tailgate_public_reserve", -5),
+        ("tailgate_real_per_day", "lots"),
+    ],
+)
+def test_a_limit_out_of_range_is_refused_at_startup(name, value):
+    with pytest.raises(ValidationError):
+        Settings(**{name: value})
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["tailgate_real_per_hour", "tailgate_memory_cache_seconds", "tailgate_prune_days"],
+)
+def test_zero_is_a_meaningful_limit_for_a_count_and_for_the_cache_and_retention(name):
+    assert getattr(Settings(**{name: 0}), name) == 0

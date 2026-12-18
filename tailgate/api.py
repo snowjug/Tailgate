@@ -1,19 +1,25 @@
 import asyncio
 import json
+import re
+import secrets
 import time
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 from uuid import uuid4
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 
+from tailgate import logs
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
 from tailgate.config import Settings
+from tailgate.edge import SCOPE_KEY, Edge, install_error_shape
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
+from tailgate.janitor import Janitor
 from tailgate.live import LIVE_DEFAULT
 from tailgate.llm.base import LLM, Pacing
 from tailgate.llm.gemini import GeminiLLM
@@ -22,13 +28,71 @@ from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.pacer import Pacer, describe_wait
 from tailgate.llm.providers import KEY_VARIABLES, NAMES, REAL_PROVIDERS
 from tailgate.llm.scripted import ScriptedLLM
+from tailgate.logs import log_event
+from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
 from tailgate.memory.reuse import compute_reuse
+from tailgate.memory.visitors import VisitorBanks, VisitorMemory
 from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import PROTOCOLS
+from tailgate.public import (
+    ACCESS_HEADER,
+    REAL_RUN_REQUESTS,
+    BodyLimit,
+    Client,
+    Gate,
+    Ledger,
+    Refusal,
+    RunKind,
+    TTLCache,
+    fingerprint,
+    identify,
+)
 from tailgate.store import Store
+from tailgate.version import deployed_version
+
+RUN_ID = re.compile(r"[0-9a-f]{32}")
+JOB_ID = re.compile(r"[a-z0-9_-]{1,80}")
+EVIDENCE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}")
+LOCAL = Client(ip="local", visitor="", owner=True)
+
+
+class Counted:
+    """The shared limiter, counting what one run asked of it: the requests it spent."""
+
+    def __init__(self, shared: Pacing) -> None:
+        self.shared = shared
+        self.spent = 0
+
+    def acquire(self, tokens: int, on_wait: Callable[[float], None] | None = None) -> None:
+        self.shared.acquire(tokens, on_wait)
+        self.spent += 1
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.shared, name)
+
+
+def kind_of(provider: str) -> RunKind:
+    return "real" if provider in REAL_PROVIDERS else "scripted"
+
+
+def load_salt(config: Settings) -> str:
+    """The salt of the client hashes in the logs: the configured one, or one kept in the state
+    folder so the same client hashes the same way after a restart."""
+    configured = config.tailgate_log_salt.get_secret_value()
+    if configured:
+        return configured
+    path = config.gemini_state_path.with_name("log-salt")
+    try:
+        return path.read_text().strip()
+    except OSError:
+        salt = secrets.token_hex(16)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(salt)
+        path.chmod(0o600)
+        return salt
 
 
 def create_app(
@@ -39,6 +103,7 @@ def create_app(
 ) -> FastAPI:
     """`llm_factory`, `pacer` and `limiter` put labelled stand-ins in place of a provider."""
     config = settings or Settings()
+    public = config.tailgate_public
     store = Store(config.runs_dir / "tailgate.sqlite3")
     evidence = EvidenceIndex([config.results_dir, *config.extra_evidence_dirs])
     # Interactive runs share the quota file with a running benchmark. They sleep through a short
@@ -53,52 +118,192 @@ def create_app(
         state_path=config.gemini_state_path,
     )
     pacing: dict[str, Pacing] = {"groq": pacer, "gemini": limiter}
+    ledger = Ledger(store.connect)
+    banks = VisitorBanks(store.connect)
+    salt = load_salt(config) if public else ""
+    memory_cache = TTLCache(config.tailgate_memory_cache_seconds if public else 0)
+    version = deployed_version(config.tailgate_version)
+    counters: dict[str, Counted] = {}
+    access_code = config.tailgate_access_code.get_secret_value()
+
+    def budget(need: int) -> tuple[int, float]:
+        room = getattr(limiter, "room", None)
+        if room is None:
+            snapshot = limiter.snapshot() or {}
+            return int(snapshot.get("remaining") or 0), 0.0
+        return room(need)
+
+    gate = Gate(
+        ledger=ledger,
+        real_per_hour=config.tailgate_real_per_hour,
+        real_per_day=config.tailgate_real_per_day,
+        scripted_per_hour=config.tailgate_scripted_per_hour,
+        ip_factor=config.tailgate_ip_factor,
+        real_running=config.tailgate_real_running,
+        real_waiting=config.tailgate_real_waiting,
+        scripted_queue=config.tailgate_scripted_queue,
+        reserve=config.tailgate_public_reserve,
+        budget=budget,
+    )
+    janitor = Janitor(
+        store=store,
+        ledger=ledger,
+        banks=banks,
+        bank_idle_hours=config.tailgate_visitor_bank_hours,
+        retention_days=config.tailgate_prune_days,
+        open_bank=lambda bank: HindsightMemory(bank, config),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         store.interrupt_pending()
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="tailgate") as executor:
-            app.state.executor = executor
-            yield
+        with ThreadPoolExecutor(
+            max_workers=config.tailgate_real_running if public else 2,
+            thread_name_prefix="tailgate",
+        ) as real_pool:
+            if public:
+                scripted_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="tailgate-s")
+                janitor.start()
+            else:
+                scripted_pool = real_pool
+            app.state.pools = {"real": real_pool, "scripted": scripted_pool}
+            app.state.executor = real_pool
+            try:
+                yield
+            finally:
+                if public:
+                    janitor.stop()
+                    scripted_pool.shutdown(wait=True, cancel_futures=True)
 
-    app = FastAPI(title="Tailgate", version="0.1.0", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Last-Event-ID"],
+    app = FastAPI(
+        title="Tailgate",
+        version="0.1.0",
+        lifespan=lifespan,
+        # The interactive docs are for people who run the server; a public one serves none.
+        docs_url=None if public else "/docs",
+        redoc_url=None if public else "/redoc",
+        openapi_url=None if public else "/openapi.json",
     )
+    install_error_shape(app)
     app.state.store = store
+    app.state.gate = gate
+    app.state.janitor = janitor
+    app.state.visitor_banks = banks
+    if public:
+        logs.configure()
+        app.add_middleware(BodyLimit, limit=config.tailgate_body_bytes)
+        app.add_middleware(
+            Edge,
+            identify=lambda request: identify(request, access_code)[0],
+            salt=salt,
+        )
+    else:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+            allow_methods=["GET", "POST"],
+            allow_headers=["Content-Type", "Last-Event-ID"],
+        )
 
-    def validate_provider(provider: str, memory: bool = False) -> None:
+    def who(request: Request) -> Client:
+        """Who is asking. Locally everybody is the owner; in public mode a wrong access code is
+        counted, so it cannot be guessed."""
+        if not public:
+            return LOCAL
+        client: Client | None = request.scope.get(SCOPE_KEY)
+        if client is None:
+            client = identify(request, access_code)[0]
+        if request.headers.get(ACCESS_HEADER) and not client.owner:
+            gate.guess(client.ip)
+        return client
+
+    Who = Annotated[Client, Depends(who)]
+
+    def visible_providers(client: Client) -> list[str]:
+        """The public sees Gemini; Groq is the owner's."""
+        return [p for p in REAL_PROVIDERS if client.owner or not public or p == "gemini"]
+
+    def memory_mode(client: Client) -> str:
+        """What Memory ON means for this client right now."""
+        if not config.hindsight_api_key.get_secret_value():
+            return "off"
+        if not public or client.owner:
+            return "curated-write"
+        cap = config.tailgate_visitor_banks_max
+        if cap and (banks.get(client.visitor) or banks.count() < cap):
+            return "per-visitor"
+        return "curated-readonly"
+
+    def validate_provider(provider: str, memory: bool, client: Client) -> None:
+        if provider not in visible_providers(client) and provider in REAL_PROVIDERS:
+            raise Refusal(
+                403,
+                "provider_disabled",
+                "This site runs Gemini and the scripted agents. Groq is reserved for its owner.",
+            )
         if provider in REAL_PROVIDERS and not config.configured(provider):
-            raise HTTPException(
-                503, f"{KEY_VARIABLES[provider]} is absent; choose the labelled scripted provider."
+            raise Refusal(
+                503,
+                "provider_unconfigured",
+                f"{KEY_VARIABLES[provider]} is absent; choose the labelled scripted provider.",
             )
         if memory and not config.hindsight_api_key.get_secret_value():
-            raise HTTPException(503, "HINDSIGHT_API_KEY is absent; Memory ON is unavailable.")
+            raise Refusal(
+                503, "memory_unconfigured", "HINDSIGHT_API_KEY is absent; Memory ON is unavailable."
+            )
 
     def build_llm(record: Run) -> LLM:
         temperature = PROTOCOLS[record.request.protocol].temperature
         if record.source == "groq":
-            return GroqLLM(config, seed=record.request.seed, temperature=temperature, pacer=pacer)
+            counted = counters[record.id] = Counted(pacer)
+            return GroqLLM(config, seed=record.request.seed, temperature=temperature, pacer=counted)  # type: ignore[arg-type]
         if record.source == "gemini":
-            return GeminiLLM(config, temperature=temperature, pacer=limiter)
+            counted = counters[record.id] = Counted(limiter)
+            return GeminiLLM(config, temperature=temperature, pacer=counted)  # type: ignore[arg-type]
         return ScriptedLLM()
 
     make_llm = llm_factory or build_llm
 
-    def execute_run(record: Run) -> None:
+    def build_memory(record: Run, client: Client) -> Memory:
+        """Memory OFF is nothing. Memory ON writes to the configured bank for its owner; for a
+        visitor it reads the curated bank and writes to the visitor's own."""
+        if not record.request.memory:
+            return NullMemory()
+        curated = HindsightMemory(config.hindsight_bank, config)
+        if not public or client.owner:
+            curated.create_bank()
+            return curated
+        bank, created = banks.claim(client.visitor, config.tailgate_visitor_banks_max)
+        own: HindsightMemory | None = None
+        if bank:
+            own = HindsightMemory(bank, config)
+            if created:
+                try:
+                    own.create_bank()
+                except Exception:
+                    # No bank of their own after all: read-only, and nothing is left registered.
+                    banks.forget(client.visitor)
+                    own.close()
+                    own = None
+        return VisitorMemory(curated, own)
+
+    def execute_run(record: Run, client: Client, kind: RunKind) -> None:
         llm = None
         memory = None
+        started = time.monotonic()
+        log_event(
+            "run_started",
+            run_id=record.id,
+            provider=record.source,
+            memory=record.request.memory,
+            mode=memory_mode(client) if record.request.memory else None,
+            client=fingerprint(salt, client.ip),
+        )
         try:
             llm = make_llm(record)
-            if record.request.memory:
-                memory = HindsightMemory(config.hindsight_bank, config)
-                memory.create_bank()
-            else:
-                memory = NullMemory()
-            Orchestrator(llm, memory, store).run(record.request, record)
+            memory = build_memory(record, client)
+            deadline = started + config.tailgate_run_seconds if public else None
+            Orchestrator(llm, memory, store, deadline=deadline).run(record.request, record)
         except Exception as exc:
             record.status = "failed"
             record.completed_at = timestamp()
@@ -112,27 +317,58 @@ def create_app(
             )
             store.save(record)
         finally:
+            if isinstance(memory, VisitorMemory) and memory.own is not None:
+                banks.add_lessons(client.visitor, record.retained)
             if memory:
                 memory.close()
             if llm:
                 llm.close()
+            if public:
+                gate.release(kind)
+            spent = counters.pop(record.id, None)
+            log_event(
+                "run_finished",
+                run_id=record.id,
+                provider=record.source,
+                memory=record.request.memory,
+                outcome=record.status,
+                seconds=round(time.monotonic() - started, 1),
+                rounds=len(record.rounds),
+                requests=None if spent is None else spent.spent,
+            )
 
     def quota_of(provider: str) -> dict[str, object] | None:
         """What a provider's pacing knows about its limits, labelled with the provider."""
         snapshot = pacing[provider].snapshot()
         return None if snapshot is None else {**snapshot, "provider": provider}
 
+    def limits_of() -> dict[str, object]:
+        return {
+            "real_per_hour": config.tailgate_real_per_hour,
+            "real_per_day": config.tailgate_real_per_day,
+            "scripted_per_hour": config.tailgate_scripted_per_hour,
+            "real_running": config.tailgate_real_running,
+            "real_waiting": config.tailgate_real_waiting,
+            "run_seconds": config.tailgate_run_seconds,
+            "body_bytes": config.tailgate_body_bytes,
+            "real_run_requests": REAL_RUN_REQUESTS,
+            "retention_days": config.tailgate_prune_days,
+            "visitor_bank_idle_hours": config.tailgate_visitor_bank_hours,
+        }
+
     @app.get("/api/health")
-    def health() -> dict[str, object]:
+    def health(client: Who) -> dict[str, object]:
+        visible = visible_providers(client)
         providers = {
             name: {
-                "configured": config.configured(name),
-                "models": config.models_for(name),
-                "quota": quota_of(name) if config.configured(name) else None,
+                "configured": config.configured(name) and name in visible,
+                "models": config.models_for(name) if name in visible else [],
+                "quota": quota_of(name) if config.configured(name) and name in visible else None,
             }
             for name in REAL_PROVIDERS
         }
-        real = config.real_provider
+        real = next((name for name in visible if config.configured(name)), None)
+        mode = memory_mode(client)
         return {
             "status": "ok",
             # Any real provider; `models` and `quota` are those of the default "Real model".
@@ -145,11 +381,26 @@ def create_app(
             "default_provider": "scripted",
             # What a real-model run uses when it does not name its own levers (tailgate/live.py).
             "live_levers": list(LIVE_DEFAULT),
+            "public_mode": public,
+            "version": version,
+            # Off: no memory service. curated-readonly and per-visitor: a public visitor reads the
+            # curated bank (per-visitor adds a bank of their own); curated-write: the owner's.
+            "memory_mode": mode,
+            "limits": limits_of() if public else None,
+            "access": {"enabled": bool(access_code), "valid": client.owner and public},
+            "visitor": gate.usage(client) if public else None,
+            "can": {
+                "real_runs": real is not None,
+                "scripted_runs": True,
+                "benchmarks": client.owner,
+                "groq": "groq" in visible and config.configured("groq"),
+                "write_curated_bank": mode == "curated-write",
+            },
         }
 
     @app.post("/api/runs", status_code=202, response_model=Run)
-    def create_run(decision: Decision, request: Request) -> Run:
-        validate_provider(decision.provider, decision.memory)
+    def create_run(decision: Decision, request: Request, client: Who) -> Run:
+        validate_provider(decision.provider, decision.memory, client)
         if decision.provider == "gemini" and "live" not in decision.model_fields_set:
             decision = decision.model_copy(update={"live": list(LIVE_DEFAULT)})
         record = Run(
@@ -159,37 +410,51 @@ def create_app(
             if decision.provider in REAL_PROVIDERS
             else "scripted",
         )
+        kind = kind_of(decision.provider)
+        if public:
+            gate.admit(client, kind, [record.id])
         store.save(record)
-        request.app.state.executor.submit(execute_run, record.model_copy(deep=True))
+        request.app.state.pools[kind].submit(
+            execute_run, record.model_copy(deep=True), client, kind
+        )
         return record
 
-    @app.get("/api/runs/{run_id}", response_model=Run)
     def get_run(run_id: str) -> Run:
-        record = store.get(run_id)
+        record = store.get(run_id) if RUN_ID.fullmatch(run_id) else None
         if record is None:
             raise HTTPException(404, "Run not found")
         return record
 
+    app.get("/api/runs/{run_id}", response_model=Run)(get_run)
+
     @app.post("/api/runs/{run_id}/resume", status_code=202, response_model=Run)
-    def resume_run(run_id: str, request: Request) -> Run:
+    def resume_run(run_id: str, request: Request, client: Who) -> Run:
         """Continue an interrupted run from its saved record: a quota pause or a restart."""
         record = get_run(run_id)
         if record.status != "interrupted":
             raise HTTPException(409, "Only an interrupted run can be resumed.")
-        validate_provider(record.source, record.request.memory)
+        if public and not client.owner and ledger.owner_of(run_id) != client.visitor:
+            raise Refusal(403, "not_your_run", "Only the visitor who started a run can resume it.")
+        validate_provider(record.source, record.request.memory, client)
         keeper = pacing.get(record.source)
         wait = keeper.pending_wait() if keeper else 0.0
         if keeper and keeper.max_wait is not None and wait > keeper.max_wait:
             limits = "free tier" if record.source == "groq" else "request limit"
-            raise HTTPException(
+            raise Refusal(
                 429,
+                "provider_paused",
                 f"The {NAMES[record.source]} {limits} needs about {describe_wait(wait)} before "
                 "the next request. Nothing was lost: resume then.",
-                headers={"Retry-After": str(round(wait))},
+                wait,
             )
+        kind = kind_of(record.source)
+        if public:
+            gate.take_slot(kind)
         record.status = "queued"
         store.save(record)
-        request.app.state.executor.submit(execute_run, record.model_copy(deep=True))
+        request.app.state.pools[kind].submit(
+            execute_run, record.model_copy(deep=True), client, kind
+        )
         return record
 
     @app.get("/api/runs/{run_id}/events")
@@ -236,42 +501,67 @@ def create_app(
     ) -> dict[str, object]:
         if not config.hindsight_api_key.get_secret_value():
             return {"available": False, "experiences": [], "reason": "HINDSIGHT_API_KEY is absent."}
-        memory = HindsightMemory(config.hindsight_bank, config)
-        bank = {"bank": config.hindsight_bank, "source": "hindsight"}
-        try:
-            lessons = memory.recall(query)
-            return {"available": True, **bank, "experiences": [x.model_dump() for x in lessons]}
-        except Exception as exc:
-            if getattr(exc, "status", None) == 404:
-                # The persistent bank is created by the first Memory ON run.
-                return {"available": True, **bank, "experiences": [], "bank_exists": False}
-            raise HTTPException(
-                503, "Hindsight recall unavailable; no experiences were invented."
-            ) from None
-        finally:
-            memory.close()
+
+        def read() -> dict[str, object]:
+            memory = HindsightMemory(config.hindsight_bank, config)
+            bank = {"bank": config.hindsight_bank, "source": "hindsight"}
+            try:
+                lessons = memory.recall(query)
+                return {"available": True, **bank, "experiences": [x.model_dump() for x in lessons]}
+            except Exception as exc:
+                if getattr(exc, "status", None) == 404:
+                    # The persistent bank is created by the first Memory ON run.
+                    return {"available": True, **bank, "experiences": [], "bank_exists": False}
+                raise HTTPException(
+                    503, "Hindsight recall unavailable; no experiences were invented."
+                ) from None
+            finally:
+                memory.close()
+
+        result: dict[str, object] = memory_cache.get(("recall", query), read)
+        return result
 
     @app.get("/api/memory/bank")
-    def get_memory_bank() -> dict[str, object]:
+    def get_memory_bank(client: Who) -> dict[str, object]:
         """The live bank with provenance, and which stored runs reused each lesson."""
         if not config.hindsight_api_key.get_secret_value():
             return {"available": False, "reason": "HINDSIGHT_API_KEY is absent."}
-        memory = HindsightMemory(config.hindsight_bank, config)
-        started = time.perf_counter()
-        try:
-            overview = memory.overview()
-        except Exception:
-            raise HTTPException(503, "Hindsight bank unavailable; nothing was invented.") from None
-        finally:
-            memory.close()
-        fetched_ms = round((time.perf_counter() - started) * 1000)
-        reuse = compute_reuse(store.memory_runs(), overview.lessons, overview.bank)
+
+        def read() -> dict[str, object]:
+            memory = HindsightMemory(config.hindsight_bank, config)
+            started = time.perf_counter()
+            try:
+                overview = memory.overview()
+            except Exception:
+                raise HTTPException(
+                    503, "Hindsight bank unavailable; nothing was invented."
+                ) from None
+            finally:
+                memory.close()
+            fetched_ms = round((time.perf_counter() - started) * 1000)
+            reuse = compute_reuse(store.memory_runs(), overview.lessons, overview.bank)
+            return {
+                "available": True,
+                "source": "hindsight",
+                **overview.model_dump(),
+                "reuse": reuse.model_dump(),
+                "fetched_ms": fetched_ms,
+            }
+
+        shown: dict[str, object] = memory_cache.get(("bank",), read)
+        if not public:
+            return shown
+        # The curated bank is the same for everyone; what is the visitor's own is added to it.
+        own = banks.get(client.visitor)
         return {
-            "available": True,
-            "source": "hindsight",
-            **overview.model_dump(),
-            "reuse": reuse.model_dump(),
-            "fetched_ms": fetched_ms,
+            **shown,
+            "scope": "curated" if not client.owner else "owner",
+            "visitor": {
+                "mode": memory_mode(client),
+                "has_bank": own is not None,
+                "lessons": len(own.lessons) if own else 0,
+                "idle_hours": config.tailgate_visitor_bank_hours,
+            },
         }
 
     @app.get("/api/evidence")
@@ -299,7 +589,11 @@ def create_app(
         }
 
     def served_folder(identifier: str) -> Path:
-        entry = next((e for e in evidence.entries() if e.id == identifier), None)
+        entry = (
+            next((e for e in evidence.entries() if e.id == identifier), None)
+            if EVIDENCE_NAME.fullmatch(identifier)
+            else None
+        )
         folder = evidence.folder_of(identifier) if entry else None
         if entry is None or entry.state == "invalid" or folder is None:
             raise HTTPException(404, "Benchmark evidence not found")
@@ -310,7 +604,8 @@ def create_app(
         """A raw record, so a browser can recompute its SHA-256 itself."""
         folder = served_folder(identifier)
         manifest = json.loads((folder / "manifest.json").read_text())
-        if name != "manifest.json" and name not in manifest.get("files", {}):
+        listed = name == "manifest.json" or name in manifest.get("files", {})
+        if not EVIDENCE_NAME.fullmatch(name) or not listed:
             raise HTTPException(404, "Record not found")
         return FileResponse(folder / name, media_type="application/json")
 
@@ -334,24 +629,37 @@ def create_app(
                 },
             )
 
+    def benchmarks_closed(client: Client) -> None:
+        if public and not client.owner:
+            raise Refusal(
+                403,
+                "benchmark_disabled",
+                "Benchmarks run only for the owner of this site. The published benchmarks are in "
+                "the Lab.",
+            )
+
     @app.post("/api/benchmark", status_code=202)
-    def create_benchmark(benchmark: BenchmarkRequest, request: Request) -> dict[str, object]:
-        validate_provider(benchmark.provider, memory=benchmark.provider == "groq")
+    def create_benchmark(
+        benchmark: BenchmarkRequest, request: Request, client: Who
+    ) -> dict[str, object]:
+        benchmarks_closed(client)
+        validate_provider(benchmark.provider, benchmark.provider == "groq", client)
         if benchmark.provider == "groq" and benchmark.repetitions < 5:
             raise HTTPException(422, "Real benchmarks require at least five repetitions per arm.")
         job_id = f"{benchmark.provider}-{uuid4().hex}"
         record: dict[str, object] = {"id": job_id, "status": "queued"}
         store.save_benchmark(job_id, record)
-        request.app.state.executor.submit(execute_benchmark, job_id, benchmark)
+        request.app.state.pools["real"].submit(execute_benchmark, job_id, benchmark)
         return record
 
     @app.get("/api/benchmark/{job_id}")
-    def get_benchmark(job_id: str) -> dict[str, object]:
+    def get_benchmark(job_id: str, client: Who) -> dict[str, object]:
+        benchmarks_closed(client)
+        if not JOB_ID.fullmatch(job_id):
+            raise HTTPException(404, "Benchmark not found")
         if record := store.get_benchmark(job_id):
             return record
         # Published evidence remains available after moving a checkout or resetting local runs.
-        if not job_id or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-_" for c in job_id):
-            raise HTTPException(404, "Benchmark not found")
         path = config.results_dir / job_id / "manifest.json"
         if path.is_file():
             return json.loads(path.read_text())

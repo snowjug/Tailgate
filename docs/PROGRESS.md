@@ -1090,3 +1090,44 @@ because it contained the word "kill" (about the kill cam), so every message was 
 `git commit -F`. The tmux session `hermes` and `~/hermes-run` were never touched, nothing was killed by name (my own `vite preview` on
 :4180 was stopped by its pid), the demo in `app` was checked serving before and after every heavy run, and no secret was printed or
 committed.
+
+## Phase 6: the live product, public and real; memory you can see; no TBD
+
+Mission (`phase6-brief.md`): Part 1, a backend that is safe to expose and how it is deployed (it gates the public launch); Part 2, memory as a
+first-class control and a UI that shows what changed; Part 3, no `TBD` anywhere; Part 4, the live product as the front door; Part 5, a
+pre-registered benchmark on the real model. The owner's words: "i want it to be production grade and real. Not like another simulation or
+recorded. There should be no tbd thing now and memory on off button and ui should be clear like what changed." `main` was `35e0818`.
+Co-authored-by trailers are not added (the brief says the VM hook strips them).
+
+### Log
+
+- 2026-12-18 17:00 to 18:40 UTC, **Part 1, the backend and the deploy files** (the gates are listed as open below). *Measured first*: whether a
+  disposable per-visitor Hindsight bank is cheap and reliable, on the real service, through the same adapter the app uses
+  (`python -m tailgate.bankprobe`, 3 cycles, `results/real-test/phase6/visitor-bank-probe/probe.json`): `create_bank` 3.5 to 4.9 s, an empty
+  `recall` 0.5 to 1.6 s, `retain` 3.6 to 5.0 s each, `recall` after the retains 0.7 to 2.3 s, `reflect` 6.7 to 8.6 s, `delete_bank` 1.8 to 2.7 s;
+  no failed call in 24, every retained lesson recalled at once (the retain is synchronous), the bank gone after the delete. So per-visitor banks
+  ship (a visitor pays the 4 s once, at their first Memory ON run). *Built*, public mode behind `TAILGATE_PUBLIC=1` (off by default; local use and
+  every existing test are unchanged): `tailgate/public.py` (the client is the opaque `tg_visitor` cookie, HttpOnly, Secure, SameSite=Lax, and the
+  address nginx saw, believed from `X-Forwarded-For` only when the peer is 127.0.0.1; the limits are 3 real runs per hour and 8 per day and 30
+  scripted runs per hour per visitor, **three times those per address** so that a shared network works and clearing cookies is no free pass; at
+  most 2 real runs executing and 4 waiting; a real run needs 10 Gemini requests free (the most any of the 29 recorded real runs spent, median
+  6) plus a reserve of 100 that only the owner's code may spend; every refusal is `{"detail", "code", "retry_after"}` with 429 or 503 and
+  `Retry-After`; a 64 KB body cap; the cache of the memory reads), `tailgate/edge.py` (cookie, one hashed log line per request, one error
+  shape), `tailgate/janitor.py` (visitor banks idle for 24 h, runs older than 14 days, old counters), `tailgate/memory/visitors.py` (a visitor
+  recalls from the curated bank **read-only** and from a disposable bank of their own, `tg-visit-<random>`, and stores only there; the registry
+  caps the banks at 200 and past the cap a visitor still recalls and nothing is stored, which the run records as `memory_readonly` instead of
+  claiming a lesson), a wall-clock cap per run (900 s, checked between steps; the run fails with what it proved saved), the owner's access code
+  (`X-Tailgate-Access`, constant-time, 10 wrong guesses an hour per address) which lifts the per-client limits and allows Groq, benchmarks and
+  writes to the curated bank but never the shared Gemini cap, `/api/health` with `public_mode`, `limits`, `version`, `memory_mode`, `access`,
+  `can` and the visitor's own remaining runs, ids and evidence names validated, no `/docs` or `/openapi.json` in public mode, and per-run request
+  counts in the log. The deploy files are in `deploy/` (the systemd unit, `nginx/tailgate.conf` with `render.sh` and `local-test.sh`,
+  `install.sh`, `deploy.sh`, `smoke.sh`) with `make deploy` and `make smoke`.
+  *Checks*: ruff clean; **543** offline Python tests (438 at the start of the phase; 9 live deselected). Each rule has a test and 22 mutations of
+  the code (a limit removed, the forwarded address believed from anyone, the visitor writing to the curated bank, a body cap, the wall clock, the
+  benchmark refusal, id and evidence-name validation, the sweep, the prune, the cookie flags, ...) were each caught by the tests that guard them;
+  two first survived (a declared-length shortcut and id validation that SQLite parameters made redundant) and got tests that fail without them.
+  *Process*: I wrote a few of my own new, untracked test files and the probe's docstring through a shell heredoc or script instead of the editor
+  tools before I noticed; everything after that went through the editor tools.
+  *Open (Part 1 gates)*: nginx on 8443 in front of the unit on 8100 passing `deploy/smoke.sh`; a Playwright run of Home to Launch (Scripted) over
+  SSE through it; one real Gemini run through the same stack recorded under `results/real-test/phase6/`; the unit surviving a restart mid-session;
+  then `~/PUBLIC_READY`.

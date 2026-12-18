@@ -46,7 +46,10 @@ class Store:
 
     def interrupt_pending(self) -> None:
         with self.connect() as db:
-            records = db.execute("SELECT record FROM runs").fetchall()
+            records = db.execute(
+                "SELECT record FROM runs WHERE json_extract(record, '$.status') IN "
+                "('queued', 'running')"
+            ).fetchall()
         for (record,) in records:
             run = Run.model_validate_json(record)
             if run.status in {"queued", "running"}:
@@ -63,6 +66,16 @@ class Store:
                 job["status"] = "interrupted"
                 job["error"] = "Server restarted before benchmark completion."
                 self.save_benchmark(job_id, job)
+
+    def prune(self, created_before: str) -> int:
+        """Delete saved runs created before an ISO timestamp (UTC); returns how many.
+
+        Only this store is touched: the recordings committed to the repository are files."""
+        with self.connect() as db:
+            return db.execute(
+                "DELETE FROM runs WHERE json_extract(record, '$.created_at') < ?",
+                (created_before,),
+            ).rowcount
 
     def save_benchmark(self, job_id: str, record: dict[str, object]) -> None:
         with self.connect() as db:

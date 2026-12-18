@@ -222,3 +222,19 @@ def test_processes_never_lose_a_count_either(tmp_path):
     stored = json.loads(path.read_text())
     assert stored["total"] == 160 and len(stored["sent"]) == 160
     assert time.monotonic() - started < 60
+
+
+def test_the_room_left_in_the_daily_cap_and_when_a_run_of_requests_would_fit():
+    clock = FakeClock()
+    limiter = make(clock, rpm=1000, daily_cap=10)
+    assert limiter.room(4) == (10, 0.0)
+    for _ in range(8):
+        limiter.acquire(1)
+        clock.now += 1000
+    # 8 spent at 0, 1000, ... 7000 s; now is 8000 s. Two are left, four are wanted.
+    left, wait = limiter.room(4)
+    assert left == 2
+    assert wait == pytest.approx(DAY_SECONDS - 8000 + 1000), "the second-oldest must age out"
+    assert limiter.room(2) == (2, 0.0)
+    assert limiter.room(11) == (2, DAY_SECONDS), "more than the whole cap never fits"
+    assert limiter.requests == 8, "asking about the room spends nothing"

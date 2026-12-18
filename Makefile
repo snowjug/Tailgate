@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2
+.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2 deploy smoke
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -41,3 +41,14 @@ bench:
 # Protocol v2 is pre-registered (docs/BENCHMARK_V2.md). Run it from a clean worktree pinned at its commit.
 bench-v2:
 	$(PYTHON) -m tailgate.benchmark --provider groq --protocol v2
+
+# The public site (docs/DEPLOYMENT.md). `make deploy` builds COMMIT into the release checkout, switches
+# the site to it, smoke-tests it and rolls back if that fails; `make smoke` checks a running site
+# (add SMOKE_FLAGS=--no-edge to check the bare API unit instead of the nginx edge).
+COMMIT ?= HEAD
+URL ?= https://tailgate-live.centralindia.cloudapp.azure.com
+deploy:
+	deploy/deploy.sh $(COMMIT)
+
+smoke:
+	deploy/smoke.sh $(URL) $(SMOKE_FLAGS)
