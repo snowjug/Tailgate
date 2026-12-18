@@ -1412,13 +1412,21 @@ seen in this phase; what was not is listed under "Not done or not verified".
   also contains the word; it is outside the gate's paths and I did not touch it.
 - **The quota is a rolling 24 hours, not a reset at 00:00 UTC**, so the page says "frees up again in about N hours" instead of a clock time it
   cannot promise (decided in Part 1).
-- **No Memory ON or Both run was made through the public address** (it is not switched, and a real run costs 5 to 10 of the 110 requests that are left
+- **Real-model headroom for visitors tonight is one run.** The v3 benchmark (109 requests) and the gate runs took the app's rolling window to 290 of
+  400. The app keeps 100 for the owner and admits a visitor's real run only with 10 requests free above that, so once the site is switched one visitor
+  run fits until older requests age out of the 24 hours: the first of the 290 leave at 04:04 UTC on 2026-12-19, 16 by 04:09, 60 by 05:04 and 110 by
+  05:12 (read from `/var/lib/tailgate/state/gemini-quota.json`). The Home already shows this in words (the Both option is disabled with its reason,
+  and a refused real run says when it frees up) and Scripted and Recording stay available. Raising `GEMINI_DAILY_CAP` is the owner's decision; the
+  key's own Google quota is unknown.
+- **No Memory ON or Both run was made through the public address** (it is not switched, and a real run costs 5 to 10 of the 10 requests that are free
   above the owner's reserve). Those runs were made through the same stack on this machine.
 - **The dev demo is not public mode**: a Home launch there with the default Memory ON writes the lessons the Verifier proves into the **curated**
   bank, which is what On means on a local server. `capture.mjs` and `live-check.mjs` select Off explicitly.
 - **A flaky test of mine reached CI**: `test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay` raced the janitor's start-up sweep (CI
-  of `55e16d5`, `assert 0 == 1`). Reproduced by widening the window and fixed by stopping the janitor first; I have no evidence about other tests
-  under a slow runner beyond the green runs of `a548558`, `e246787` and `fb72090`.
+  of `55e16d5`, `assert 0 == 1`). Reproduced by widening the window and fixed by stopping the janitor first. Afterwards the four files with real
+  threads or clocks (`test_api_public.py`, `test_limiter.py`, `test_public.py`, `test_api.py`) ran three times in a row on this machine at a load
+  average of 26 to 40 (other projects' work, plus my own busy loops for the first round, which I stopped by PID): 123 passed each time. The rest of
+  the suite has only the green CI runs of `a548558`, `e246787`, `fb72090` and `b674b9d` as evidence.
 - **Process slips** (recorded where they happened): several untracked files in Part 1 were written through a heredoc, a Python one-liner or `sed`
   instead of the editor tools; one assertion in `useRunSession.pair.test.tsx` was fixed with `sed -i`; a full Python run without `-m "not live"` spent
   4 Gemini requests (18:35 UTC, in the ledger); one hung pytest of mine was stopped with `pkill -f` instead of by PID. No file or process of the Hermes
