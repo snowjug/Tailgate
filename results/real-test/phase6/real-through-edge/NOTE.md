@@ -1,0 +1,3 @@
+# A real Gemini run through the public stack
+
+Label: **real model, single run, not a benchmark**. The run was started from the Home in a real browser, through the exact nginx server block that will serve the public site (on port 8443 with a throwaway certificate) to the API unit in public mode. `run.json` is the record exactly as the unit's run store held it; `meta.json` lists the run's requests from the Gemini ledger (the unit's own process id). `seen.json` is what the browser saw: the document's security headers, every /api response, and no console message. Memory was OFF.

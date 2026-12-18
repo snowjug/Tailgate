@@ -586,11 +586,15 @@ def adopt(
     *,
     arm: str,
     revision: str,
+    note: str | None = None,
+    via: str | None = None,
 ) -> list[RunReport]:
     """Save runs another backend (the demo, process `pid`) already ran as one session.
 
     The records come from that backend's run store exactly as stored, and each run's requests from
-    the backend's ledger, so a run made before the measurement tooling existed is still evidence."""
+    the backend's ledger, so a run made before the measurement tooling existed is still evidence.
+    `note` replaces the default NOTE.md (which describes the Phase 5 baseline) and `via` says how
+    the runs were driven, for sessions that are not that baseline."""
     connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     ledger, reports, created = settings.gemini_state_path.with_suffix(".jsonl"), [], []
     try:
@@ -618,15 +622,19 @@ def adopt(
             levers=[],
             adopted=True,
             code={"git_revision": revision, "git_clean": True, "dirty_paths": []},
+            **({"via": via} if via else {}),
         ),
     )
     (out / "NOTE.md").write_text(
-        "# Baseline runs made before the live profile\n\n"
-        f"Label: **{LABEL}**. These runs were sent to `POST /api/runs` of the demo backend "
-        f"(process {pid}) at revision `{revision[:7]}`, before any live lever existed, and are "
-        "kept here exactly as that backend's run store held them. `meta.json` lists each run's "
-        "requests from the backend's ledger. They are the baseline of the live-profile "
-        "measurement in docs/REAL_TEST.md, not a benchmark.\n"
+        note
+        or (
+            "# Baseline runs made before the live profile\n\n"
+            f"Label: **{LABEL}**. These runs were sent to `POST /api/runs` of the demo backend "
+            f"(process {pid}) at revision `{revision[:7]}`, before any live lever existed, and "
+            "are kept here exactly as that backend's run store held them. `meta.json` lists each "
+            "run's requests from the backend's ledger. They are the baseline of the "
+            "live-profile measurement in docs/REAL_TEST.md, not a benchmark.\n"
+        )
     )
     return reports
 
@@ -1385,6 +1393,8 @@ def main(argv: list[str] | None = None) -> int:
     adopted.add_argument("--db", type=Path, default=ROOT / "runs" / "tailgate.sqlite3")
     adopted.add_argument("--pid", type=int, required=True, help="the demo backend's process id")
     adopted.add_argument("--revision", required=True, help="the full git revision it was running")
+    adopted.add_argument("--note", help="the NOTE.md text (default: the Phase 5 baseline's)")
+    adopted.add_argument("--via", help="how the runs were driven, recorded in meta.json")
     adopted.add_argument("run", nargs="+", help="name=run id")
     commands.add_parser("live-report").add_argument(
         "--root", type=Path, default=ROOT / "results" / "real-test" / "phase5"
@@ -1425,7 +1435,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "adopt":
         runs = dict(entry.split("=", 1) for entry in args.run)
         saved = adopt(
-            settings, args.db, runs, args.pid, args.out, arm=args.arm, revision=args.revision
+            settings,
+            args.db,
+            runs,
+            args.pid,
+            args.out,
+            arm=args.arm,
+            revision=args.revision,
+            note=args.note,
+            via=args.via,
         )
         print("\n".join(describe(report) for report in saved))
         return 0

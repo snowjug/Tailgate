@@ -21,7 +21,9 @@ as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
 as_root install -d -o "$user" -g "$user" -m 755 "$state" "$state/runs" "$state/state"
 as_root install -d -o "$user" -g "$user" -m 755 /var/www/tailgate-releases
 # nginx serves /var/www/tailgate; deploy.sh swaps the `current` link inside the releases folder.
-if [ ! -e /var/www/tailgate ]; then as_root ln -s /var/www/tailgate-releases/current /var/www/tailgate; fi
+if [ ! -L /var/www/tailgate ] && [ ! -e /var/www/tailgate ]; then
+  as_root ln -s /var/www/tailgate-releases/current /var/www/tailgate
+fi
 as_root install -m 644 "$here/tailgate-api.service" /etc/systemd/system/tailgate-api.service
 as_root systemctl daemon-reload
 as_root systemctl enable tailgate-api >/dev/null

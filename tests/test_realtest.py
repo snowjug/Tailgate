@@ -452,6 +452,24 @@ def test_a_run_the_demo_already_made_is_adopted_with_only_its_own_requests(tmp_p
     assert meta["code"]["git_revision"] == "a" * 40 and meta["date"] == "2026-12-18T04:00:10"
     assert json.loads((out / "ticketing-a.json").read_text()) == record
     assert "before any live lever existed" in (out / "NOTE.md").read_text()
+    assert "via" not in meta, "the Phase 5 baseline names no driver"
+
+    again = tmp_path / "phase6" / "through-the-edge"
+    realtest.adopt(
+        settings,
+        database,
+        {"ticketing-a": "r1"},
+        7,
+        again,
+        arm="phase6-gate",
+        revision="b" * 40,
+        note="# A run through the public stack\n",
+        via="nginx on 8443, then the API unit on 8100",
+    )
+    second = json.loads((again / "meta.json").read_text())
+    assert second["via"] == "nginx on 8443, then the API unit on 8100"
+    assert second["arm"] == "phase6-gate" and second["code"]["git_revision"] == "b" * 40
+    assert (again / "NOTE.md").read_text() == "# A run through the public stack\n"
 
 
 def test_the_live_command_refuses_an_unknown_case_or_lever_before_spending_anything(capsys):

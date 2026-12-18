@@ -135,8 +135,13 @@ expect "with the code body_too_large and the stable shape" jq -e '.code == "body
 http -D "$work/n.head" -o "$work/n.json" "$base/api/runs/00000000000000000000000000000000"
 [ "$(status_of "$work/n.head")" = "404" ] && pass "an unknown run is a 404" || fail "an unknown run is a 404"
 expect "every error is {detail, code, retry_after}" jq -e 'has("detail") and has("code") and has("retry_after") and .code == "not_found"' "$work/n.json"
-http -D "$work/g.head" -o "$work/g.json" -H 'Content-Type: application/json' -d '{"decision":"too short"}' "$base/api/runs"
-expect "invalid input is a 422 with a code" bash -c "[ \"\$(sed -n '1s/^HTTP\/[0-9.]* \([0-9]*\).*/\1/p' '$work/g.head')\" = 422 ] && jq -e '.code == \"invalid_request\"' '$work/g.json'"
+http -D "$work/g.head" -o "$work/g.json" -H 'Content-Type: application/json' -d '{"decision":"short"}' "$base/api/runs"
+code="$(status_of "$work/g.head")"
+if [ "$code" = "422" ] && jq -e '.code == "invalid_request"' "$work/g.json" >/dev/null; then
+  pass "invalid input is a 422 with the code invalid_request"
+else
+  fail "invalid input is a 422 with the code invalid_request" "got '$code'"
+fi
 
 echo "Reads"
 http -D "$work/v.head" -o "$work/evidence.json" "$base/api/evidence"

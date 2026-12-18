@@ -31,12 +31,12 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 ExecStart=/home/tgdev/tailgate-release/.venv/bin/uvicorn tailgate.api:app \
     --host 127.0.0.1 --port 8100 --workers 1 \
     --proxy-headers --forwarded-allow-ips=127.0.0.1 \
-    --no-access-log --timeout-graceful-shutdown 8
+    --no-access-log --timeout-graceful-shutdown 5
 Restart=always
 RestartSec=2
-# A run that is still going when the unit stops is cut off, saved as interrupted at the next start
-# and resumable from the page.
-TimeoutStopSec=20
+# A run that is still going when the unit stops gets 10 s, then it is cut off: the next start saves
+# it as interrupted and the page offers Resume (its rounds so far are kept and never repeated).
+TimeoutStopSec=10
 
 StateDirectory=tailgate
 ReadWritePaths=/var/lib/tailgate

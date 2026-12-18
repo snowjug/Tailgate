@@ -29,7 +29,6 @@ smoke_url="${TAILGATE_SMOKE_URL:-}"
 
 say() { printf '==> %s\n' "$*"; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
-rev() { git -C "$release" rev-parse HEAD 2>/dev/null || true; }
 
 wait_for_version() { # wait_for_version <sha>: the unit answers and runs exactly this commit
   local want="$1"
@@ -82,8 +81,11 @@ git -C "$release" remote set-url origin "$src"
 git -C "$release" fetch --quiet --tags origin '+refs/heads/*:refs/remotes/origin/*'
 git -C "$release" cat-file -e "${sha}^{commit}" 2>/dev/null || git -C "$release" fetch --quiet origin "$sha"
 
-before="$(rev)"
-before_folder="$(readlink -f "$www/current" 2>/dev/null || true)"
+before="$(cat "$release/.deploy-current" 2>/dev/null || true)"
+# The folder the site points at now: only if the link exists and leads to a real folder (a missing
+# link must not be mistaken for one: `readlink -f` prints a path even for a link that is not there).
+before_folder=""
+if [ -L "$www/current" ] && [ -d "$www/current" ]; then before_folder="$(readlink -f "$www/current")"; fi
 git -C "$release" checkout --detach --force --quiet "$sha"
 
 say "installing the Python package"

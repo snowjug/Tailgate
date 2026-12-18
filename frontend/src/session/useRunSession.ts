@@ -24,6 +24,9 @@ import type { Decision, Provider, RunEvent } from "../types";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
 const STORY_LABELS = ["E-commerce", "Ticket booking"];
+// How long the page keeps asking for a stream that was cut (a restart, a deploy): 30 tries, 2 s apart.
+const STREAM_RETRY_MS = 2000;
+const STREAM_RETRIES = 30;
 
 function parseEvent(raw: string): RunEvent | null {
   try {
@@ -284,57 +287,81 @@ export function useRunSession() {
     launch,
   ]);
 
-  // Live stream: replays persisted events, then follows the run until it settles.
+  // Live stream: replays persisted events, then follows the run until it settles. A restart or a
+  // deploy cuts the stream for a few seconds (the proxy answers 503, which an EventSource does not
+  // retry by itself), so the page asks again every couple of seconds for about a minute before it
+  // says the connection is lost, and picks the events up where they stopped.
   const streaming = session.chapters.findIndex((entry) => entry.liveId);
   const liveId = streaming >= 0 ? session.chapters[streaming].liveId : null;
   useEffect(() => {
     if (!liveId) return;
     let disposed = false;
-    const source = new EventSource(
-      `/api/runs/${encodeURIComponent(liveId)}/events`,
-    );
+    let source: EventSource | null = null;
+    let timer: number | undefined;
+    let lastSequence = -1;
+    let failures = 0;
     const settle = () => {
-      source.close();
+      source?.close();
       if (!disposed) dispatch({ type: "settled", index: streaming });
     };
-    source.onmessage = (message: MessageEvent<string>) => {
-      const event = parseEvent(message.data);
-      if (!event || disposed) return;
-      dispatch({ type: "events", index: streaming, events: [event] });
-      if (event.kind === "completed")
+    const lose = () => {
+      source?.close();
+      dispatch({
+        type: "notice",
+        index: streaming,
+        message:
+          "Lost the connection to the backend while the run was in progress.",
+      });
+      dispatch({ type: "settled", index: streaming });
+    };
+    const connect = () => {
+      const after = lastSequence >= 0 ? `?after=${lastSequence}` : "";
+      const current = new EventSource(
+        `/api/runs/${encodeURIComponent(liveId)}/events${after}`,
+      );
+      source = current;
+      current.onmessage = (message: MessageEvent<string>) => {
+        const event = parseEvent(message.data);
+        if (!event || disposed) return;
+        failures = 0;
+        lastSequence = Math.max(lastSequence, event.sequence);
+        dispatch({ type: "events", index: streaming, events: [event] });
+        if (event.kind === "completed")
+          void api
+            .run(liveId)
+            .then((record) => {
+              if (!disposed)
+                dispatch({ type: "merge", index: streaming, record });
+            })
+            .catch(() => undefined)
+            .finally(settle);
+      };
+      current.onerror = () => {
         void api
           .run(liveId)
           .then((record) => {
-            if (!disposed)
-              dispatch({ type: "merge", index: streaming, record });
+            if (disposed) return;
+            failures = 0;
+            dispatch({ type: "merge", index: streaming, record });
+            if (["completed", "failed", "interrupted"].includes(record.status))
+              settle();
+            else if (current.readyState === EventSource.CLOSED)
+              timer = window.setTimeout(connect, STREAM_RETRY_MS);
           })
-          .catch(() => undefined)
-          .finally(settle);
-    };
-    source.onerror = () => {
-      void api
-        .run(liveId)
-        .then((record) => {
-          if (disposed) return;
-          dispatch({ type: "merge", index: streaming, record });
-          if (["completed", "failed", "interrupted"].includes(record.status))
-            settle();
-        })
-        .catch(() => {
-          if (disposed) return;
-          source.close();
-          dispatch({
-            type: "notice",
-            index: streaming,
-            message:
-              "Lost the connection to the backend while the run was in progress.",
+          .catch(() => {
+            if (disposed) return;
+            current.close();
+            failures += 1;
+            if (failures >= STREAM_RETRIES) lose();
+            else timer = window.setTimeout(connect, STREAM_RETRY_MS);
           });
-          dispatch({ type: "settled", index: streaming });
-        });
+      };
     };
+    connect();
     return () => {
       disposed = true;
-      source.close();
+      window.clearTimeout(timer);
+      source?.close();
     };
   }, [liveId, streaming]);
 
