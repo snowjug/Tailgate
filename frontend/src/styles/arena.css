@@ -670,7 +670,7 @@ marker path {
 }
 .react-flow__attribution {
   background: transparent;
-  font-size: 11px;
+  font-size: 12px;
 }
 .react-flow__attribution a {
   color: var(--muted);
