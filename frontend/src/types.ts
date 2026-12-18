@@ -127,6 +127,35 @@ export interface ProviderHealth {
   quota: Quota | null;
 }
 
+// What Memory ON means for this visitor on this server (GET /api/health `memory_mode`).
+export type MemoryMode =
+  "off" | "curated-readonly" | "per-visitor" | "curated-write";
+
+export interface Limits {
+  real_per_hour: number;
+  real_per_day: number;
+  scripted_per_hour: number;
+  real_running: number;
+  real_waiting: number;
+  run_seconds: number;
+  body_bytes: number;
+  // The most Gemini requests any recorded real run spent: what a launch needs free.
+  real_run_requests: number;
+  retention_days: number;
+  visitor_bank_idle_hours: number;
+}
+
+// What this visitor has left, per window; `*_next` is the seconds until a slot opens when none does.
+export interface VisitorUsage {
+  real: {
+    hour_left: number;
+    hour_next: number | null;
+    day_left: number;
+    day_next: number | null;
+  };
+  scripted: { hour_left: number; hour_next: number | null };
+}
+
 export interface Health {
   status: string;
   real_model_configured: boolean;
@@ -138,6 +167,14 @@ export interface Health {
   providers?: Partial<Record<RealProvider, ProviderHealth>>;
   // The levers a Gemini run gets when it does not name any.
   live_levers?: string[];
+  // Public mode (an older backend omits all of these): the commit, the limits, the visitor's own
+  // remaining runs, what Memory ON does, and whether an owner's access code is set and valid.
+  public_mode?: boolean;
+  version?: string;
+  memory_mode?: MemoryMode;
+  limits?: Limits | null;
+  visitor?: VisitorUsage | null;
+  access?: { enabled: boolean; valid: boolean };
 }
 
 export interface Running {

@@ -5,6 +5,7 @@ scripted LLM, a labelled Gemini endpoint, an in-memory Hindsight with one fake p
 
 import json
 import logging
+import re
 import threading
 import time
 from collections import defaultdict
@@ -16,6 +17,7 @@ from fastapi.testclient import TestClient
 from gemini_mock import FAKE_GEMINI_KEY, MockGemini, gemini
 from groq_mock import FakeClock
 from hindsight_fake import FakeHindsight
+from pydantic import ValidationError
 
 from tailgate import logs
 from tailgate.api import create_app
@@ -25,6 +27,7 @@ from tailgate.llm.scripted import ScriptedLLM
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.models import VerifiedExperience
 from tailgate.models import Decision, Run
+from tailgate.public import visitor_key
 from tailgate.verifier.engine import execute
 
 CODE = "an-owner-code-for-tests"
@@ -513,6 +516,11 @@ def written(fake):
     return [call for call in fake.calls if call in {"create_bank", "create_directive", "retain"}]
 
 
+def visitor_of(client):
+    """The key the limits ledger holds for this browser: a hash of its cookie."""
+    return visitor_key(client.cookies.get("tg_visitor"))
+
+
 def test_a_visitors_memory_run_never_writes_to_the_curated_bank(tmp_path, monkeypatch):
     banks = Banks()
     seed_curated(banks)
@@ -563,6 +571,104 @@ def test_the_owner_writes_to_the_curated_bank_as_before(tmp_path, monkeypatch):
         record = finished(client, MEMORY, {"X-Tailgate-Access": CODE})
     assert record["retained"] and "retain" in banks[CURATED].calls
     assert not [name for name in banks if name.startswith("tg-visit-")]
+
+
+# -- a pair of runs: the same decision with Memory OFF and Memory ON ("Both") ------------------
+
+
+def test_a_pair_is_two_runs_of_one_decision_that_differ_only_in_memory(tmp_path, monkeypatch):
+    banks = Banks()
+    seed_curated(banks)
+    with app_for(tmp_path, monkeypatch, banks=banks) as client:
+        created = client.post("/api/pairs", json={**BODY, "memory": True, "seed": 7})
+        assert created.status_code == 202
+        pair = created.json()
+        off, on = wait_for(client, pair["off"]["id"]), wait_for(client, pair["on"]["id"])
+    assert re.fullmatch(r"[0-9a-f]{32}", pair["pair_id"])
+    assert off["pair_id"] == on["pair_id"] == pair["pair_id"] and off["id"] != on["id"]
+    assert (off["request"]["memory"], on["request"]["memory"]) == (False, True)
+    same = {key for key in off["request"] if key != "memory"}
+    assert all(off["request"][key] == on["request"][key] for key in same)
+    assert off["request"]["seed"] == on["request"]["seed"] == 7
+    assert off["status"] == on["status"] == "completed"
+    assert not [e for e in off["events"] if e["kind"] in {"memory_op", "recalled", "retained"}]
+    assert on["lessons"] and on["retained"], "only the Memory ON run recalls and stores"
+    assert written(banks[CURATED]) == [], "a visitor's pair never writes the curated bank"
+
+
+def test_a_pair_needs_the_memory_service_and_a_known_provider(tmp_path, monkeypatch):
+    with app_for(tmp_path, monkeypatch, hindsight_api_key="") as client:
+        refused = client.post("/api/pairs", json=BODY)
+        assert refused.status_code == 503 and refused.json()["code"] == "memory_unconfigured"
+        assert client.post("/api/pairs", json={**BODY, "provider": "openai"}).status_code == 422
+        assert client.post("/api/pairs", json={"decision": "short"}).status_code == 422
+
+
+def test_a_pair_counts_as_two_runs_and_is_refused_whole_when_two_do_not_fit(tmp_path, monkeypatch):
+    with app_for(tmp_path, monkeypatch, banks=Banks()) as client:
+        first = client.post("/api/pairs", json=REAL)
+        assert first.status_code == 202
+        refused = client.post("/api/pairs", json=REAL)
+        assert (refused.status_code, refused.json()["code"]) == (429, "real_hourly_limit")
+        store = client.app.state.store
+        assert (
+            len(client.app.state.gate.ledger.times("real", "visitor", visitor_of(client), 0)) == 2
+        )
+        # One real run is still left in the hour; the refused pair left nothing behind.
+        assert launch(client, REAL).status_code == 202
+        assert launch(client, REAL).status_code == 429
+        wait_for(client, first.json()["off"]["id"])
+        wait_for(client, first.json()["on"]["id"])
+        assert store.get(first.json()["on"]["id"]).pair_id == first.json()["pair_id"]
+
+
+def test_a_pair_beyond_the_shared_budget_is_refused_whole_but_not_for_the_owner(
+    tmp_path, monkeypatch
+):
+    clock = FakeClock()
+    limiter = RequestLimiter(
+        daily_cap=115, clock=clock.time, sleep=clock.sleep, state_path=tmp_path / "state" / "q.json"
+    )
+    with app_for(tmp_path, monkeypatch, banks=Banks(), limiter=limiter) as client:
+        # 115 left, a reserve of 100 and 10 per run: one run fits (110), two do not (120).
+        refused = client.post("/api/pairs", json=REAL)
+        assert (refused.status_code, refused.json()["code"]) == (503, "real_budget_used")
+        assert launch(client, REAL).status_code == 202
+        owner = client.post("/api/pairs", json=REAL, headers={"X-Tailgate-Access": CODE})
+        assert owner.status_code == 202
+
+
+def test_a_pair_is_available_locally_with_no_limits(tmp_path, monkeypatch):
+    banks = Banks()
+    monkeypatch.setattr(
+        "tailgate.api.HindsightMemory",
+        lambda bank, settings: HindsightMemory(bank, settings, client=banks[bank]),
+    )
+    settings = Settings(
+        runs_dir=tmp_path / "runs",
+        results_dir=tmp_path / "results",
+        hindsight_api_key="k",
+        hindsight_bank=CURATED,
+    )
+    with TestClient(create_app(settings)) as local:
+        for _ in range(4):
+            pair = local.post("/api/pairs", json=BODY)
+            assert pair.status_code == 202
+        done = [wait_for(local, pair.json()[side]["id"]) for side in ("off", "on")]
+    assert [run["status"] for run in done] == ["completed", "completed"]
+    assert "retain" in banks[CURATED].calls, "locally a Memory ON run writes the bank as before"
+
+
+def test_a_run_that_is_not_a_pair_has_no_pair_id(tmp_path, monkeypatch):
+    with app_for(tmp_path, monkeypatch) as client:
+        assert finished(client, BODY)["pair_id"] is None
+
+
+def test_a_pair_id_that_is_not_hex_is_not_a_record():
+    request = Decision(decision=DECISION)
+    with pytest.raises(ValidationError):
+        Run(request=request, source="scripted", model="scripted", pair_id="not-a-pair")
+    assert Run(request=request, source="scripted", model="scripted").pair_id is None
 
 
 def test_past_the_bank_cap_a_visitor_still_recalls_but_nothing_is_stored(tmp_path, monkeypatch):
@@ -767,4 +873,7 @@ def test_every_request_and_run_leaves_one_structured_line_without_secrets_or_tex
     assert done["run_id"] == record["id"] and done["outcome"] == "completed"
     assert done["memory"] is False and done["rounds"] == len(record["rounds"])
     assert done["requests"] == len(mock.requests) > 0, "the run's own requests are counted"
+    # The same count is in the record, on its `completed` event, for the page to show.
+    completed = record["events"][-1]
+    assert completed["kind"] == "completed" and completed["data"]["requests"] == done["requests"]
     assert isinstance(done["seconds"], float)

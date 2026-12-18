@@ -1,6 +1,113 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ApiError, detailOf } from "../api";
-import { describeError, describeRunError, readableWait } from "./errors";
+import {
+  describeError,
+  describeRunError,
+  readableWait,
+  waitWords,
+} from "./errors";
+
+// The server's own list of the codes it refuses with (tailgate/public.py REFUSAL_CODES).
+function serverCodes(): string[] {
+  const source = readFileSync(
+    resolve(__dirname, "../../../tailgate/public.py"),
+    "utf8",
+  );
+  const block = /REFUSAL_CODES = \{([^}]*)\}/.exec(source)?.[1] ?? "";
+  return [...block.matchAll(/"([a-z_]+)":/g)].map((match) => match[1]);
+}
+
+describe("a refusal's code becomes this interface's own sentence", () => {
+  // These three are worded by the status and detail rules further down (they name a key or a wait
+  // the server writes itself); every other code has its own copy.
+  const worded = new Set([
+    "provider_unconfigured",
+    "memory_unconfigured",
+    "provider_paused",
+  ]);
+
+  it("covers every code the server can refuse with", () => {
+    const codes = serverCodes();
+    expect(codes.length).toBeGreaterThanOrEqual(13);
+    for (const code of codes) {
+      if (worded.has(code)) continue;
+      const friendly = describeError(
+        new ApiError(429, "SERVER SENTENCE", code, 600),
+        "run",
+      );
+      expect(friendly.title, code).not.toMatch(
+        /backend reported an error|Request failed/,
+      );
+      expect(friendly.message, code).not.toContain("SERVER SENTENCE");
+      expect(friendly.title.length, code).toBeGreaterThan(8);
+    }
+  });
+
+  it("says when the next real-model run opens, in words", () => {
+    const hourly = describeError(
+      new ApiError(429, "x", "real_hourly_limit", 720),
+      "run",
+    );
+    expect(hourly.title).toBe("That is this hour's real-model limit");
+    expect(hourly.message).toContain("in about 12 minutes");
+    expect(hourly.hint).toMatch(/scripted agents and the recorded real run/);
+    const budget = describeError(
+      new ApiError(503, "x", "real_budget_used", 18_000),
+      "run",
+    );
+    expect(budget.message).toContain("in about 5 hours");
+    expect(budget.hint).toBe(
+      "The recording of a real run is available meanwhile.",
+    );
+    expect(
+      describeError(new ApiError(429, "x", "real_daily_limit", 45), "run")
+        .message,
+    ).toContain("in about 45 seconds");
+    expect(
+      describeError(new ApiError(429, "x", "real_daily_limit"), "run").message,
+    ).toContain("in a little while");
+  });
+
+  it("keeps the old words for a server that sends no code", () => {
+    expect(
+      describeError(
+        new ApiError(429, "The Groq free tier needs a moment"),
+        "run",
+      ).title,
+    ).toBe("The free tier needs a moment");
+    expect(
+      describeError(new ApiError(429, "x", "constructor"), "run").title,
+    ).toBe("The free tier needs a moment");
+  });
+
+  it("words a wait the way a person says it", () => {
+    expect(
+      [null, 0, 5, 600, 3700, 7200].map((seconds) => waitWords(seconds)),
+    ).toEqual([
+      "a little while",
+      "a little while",
+      "about 5 seconds",
+      "about 10 minutes",
+      "about 62 minutes",
+      "about 2 hours",
+    ]);
+  });
+
+  it("names a restart and a time limit in the run's own errors", () => {
+    expect(
+      describeRunError(
+        "Server restarted before this run finished; resume it or submit a new run.",
+      ).title,
+    ).toBe("The server restarted during this run");
+    expect(
+      describeRunError(
+        "run: The run reached its time limit; what it proved so far is saved.",
+      ).title,
+    ).toBe("The run reached its time limit");
+  });
+});
 
 describe("describeError", () => {
   it("explains an unreachable backend and points to the offline demo", () => {

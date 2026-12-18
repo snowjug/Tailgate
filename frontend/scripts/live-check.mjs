@@ -59,22 +59,32 @@ const seen = {
   pageErrors: [],
   cspViolations: [],
   failedRequests: [],
+  expectedWhileRestarting: [],
   api: [],
   runIds: [],
   document: null,
   steps: [],
 };
+// A restart on purpose cuts the stream and makes the proxy answer 503 for a few seconds, which
+// Chromium logs as failed loads. Those are listed apart; anything else is still a finding.
+const cutByTheRestart = (text) =>
+  restartAfter !== null && /Failed to load resource/.test(text);
 page.on("console", (message) => {
-  if (["error", "warning"].includes(message.type()))
-    seen.console.push({ type: message.type(), text: message.text() });
+  if (!["error", "warning"].includes(message.type())) return;
+  const entry = { type: message.type(), text: message.text() };
+  (cutByTheRestart(entry.text)
+    ? seen.expectedWhileRestarting
+    : seen.console
+  ).push(entry);
 });
 page.on("pageerror", (error) => seen.pageErrors.push(error.message));
-page.on("requestfailed", (request) =>
-  seen.failedRequests.push({
-    url: request.url(),
-    failure: request.failure()?.errorText,
-  }),
-);
+page.on("requestfailed", (request) => {
+  const entry = { url: request.url(), failure: request.failure()?.errorText };
+  (restartAfter !== null && /\/events/.test(entry.url)
+    ? seen.expectedWhileRestarting
+    : seen.failedRequests
+  ).push(entry);
+});
 page.on("response", async (response) => {
   const url = new URL(response.url());
   if (!url.pathname.startsWith("/api/")) return;

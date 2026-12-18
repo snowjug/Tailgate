@@ -1,7 +1,9 @@
 """The rules of public mode, one at a time. Each test is built to fail when its rule is removed."""
 
+import re
 import sqlite3
 import threading
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, Request
@@ -14,6 +16,7 @@ from tailgate.public import (
     DAY,
     HOUR,
     REAL_RUN_REQUESTS,
+    REFUSAL_CODES,
     BodyLimit,
     Client,
     Gate,
@@ -264,6 +267,25 @@ def test_every_refusal_is_the_same_json_with_its_retry_header():
         "code": "not_found",
         "retry_after": None,
     }
+
+
+def test_a_refusal_can_only_carry_a_registered_code_with_its_status():
+    with pytest.raises(ValueError, match="not a registered refusal code"):
+        Refusal(429, "made_up_code", "x")
+    with pytest.raises(ValueError, match="not a registered refusal code"):
+        Refusal(503, "real_hourly_limit", "a registered code, but another status")
+
+
+def test_every_code_the_source_raises_is_registered_so_the_interface_has_words_for_it(tmp_path):
+    source = "\n".join(
+        (Path("tailgate") / name).read_text() for name in ("api.py", "public.py", "edge.py")
+    )
+    raised = re.findall(r"Refusal\(\s*(\d+),\s*\"([a-z_]+)\"", source)
+    assert len(raised) >= 10, "the scan found the refusals"
+    for status, code in raised:
+        assert REFUSAL_CODES.get(code) == int(status), code
+    gate = make_gate(tmp_path, FakeClock())
+    assert {rule.code for rule in gate.rules} <= set(REFUSAL_CODES)
 
 
 def request_from(peer, headers=None, cookies=None):

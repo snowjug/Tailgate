@@ -27,6 +27,95 @@ function geminiCause(cause: string): string {
   return `${cause}.`;
 }
 
+// A wait as a person says it: "about 12 minutes". Mirrors what the server writes into `detail`.
+export function waitWords(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds <= 0)
+    return "a little while";
+  if (seconds < 90) return `about ${Math.round(seconds)} seconds`;
+  const minutes = seconds / 60;
+  if (minutes < 90) return `about ${Math.round(minutes)} minutes`;
+  return `about ${Math.round(minutes / 60)} hours`;
+}
+
+const meanwhile = "The scripted agents and the recorded real run are open.";
+
+// Every `code` the server refuses with, in this interface's own words. A code that is not here
+// (an older or newer server) falls through to the status and the server's own sentence.
+const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
+  real_hourly_limit: (retry) => ({
+    title: "That is this hour's real-model limit",
+    message: `You have used the real-model runs this site gives a visitor each hour. The next one opens in ${waitWords(retry)}.`,
+    hint: meanwhile,
+    offline: false,
+  }),
+  real_daily_limit: (retry) => ({
+    title: "That is today's real-model limit",
+    message: `You have used the real-model runs this site gives a visitor in 24 hours. The next one opens in ${waitWords(retry)}.`,
+    hint: meanwhile,
+    offline: false,
+  }),
+  scripted_hourly_limit: (retry) => ({
+    title: "That is a lot of runs for one hour",
+    message: `The next scripted run opens in ${waitWords(retry)}.`,
+    hint: "The recorded demo needs no run.",
+    offline: false,
+  }),
+  real_budget_used: (retry) => ({
+    title: "The real-model budget is used up for now",
+    message: `Everyone shares one budget of model requests, and it is spent. It frees up again in ${waitWords(retry)}.`,
+    hint: "The recording of a real run is available meanwhile.",
+    offline: false,
+  }),
+  busy: () => ({
+    title: "Many runs are going right now",
+    message: "The queue is full, so this run could not start.",
+    hint: "Try again in a minute, or use the scripted agents.",
+    offline: false,
+  }),
+  benchmark_disabled: () => ({
+    title: "Benchmarks are for the site's owner",
+    message: "Running a benchmark spends a great deal of the shared budget.",
+    hint: "The published benchmarks are in the Lab.",
+    offline: false,
+  }),
+  provider_disabled: () => ({
+    title: "That model is not offered here",
+    message: "This site runs Gemini and the scripted agents.",
+    hint: "Choose Real model or Scripted.",
+    offline: false,
+  }),
+  body_too_large: () => ({
+    title: "That decision is too long to send",
+    message: "A run request may be at most 64 KB.",
+    hint: "Shorten the decision, the success measure or the guardrails.",
+    offline: false,
+  }),
+  rate_limited: (retry) => ({
+    title: "Too many requests at once",
+    message: `Wait ${waitWords(retry)} and try again.`,
+    hint: "",
+    offline: false,
+  }),
+  unavailable: () => ({
+    title: "The server is restarting",
+    message: "It will be back in a few seconds.",
+    hint: "A run that was going is saved: reload to find it.",
+    offline: false,
+  }),
+  too_many_attempts: () => ({
+    title: "Too many access codes were tried",
+    message: "This network tried several codes that did not match.",
+    hint: "Try again later.",
+    offline: false,
+  }),
+  not_your_run: () => ({
+    title: "That run belongs to another visitor",
+    message: "Only the visitor who started a run can resume it.",
+    hint: "Start a run of your own from the Home.",
+    offline: false,
+  }),
+};
+
 // Backend details are shown as plain, actionable sentences; raw text never reaches the page.
 export function describeError(
   error: unknown,
@@ -34,6 +123,7 @@ export function describeError(
 ): FriendlyError {
   const status = error instanceof ApiError ? error.status : -1;
   const detail = error instanceof ApiError ? error.message : "";
+  const code = error instanceof ApiError ? error.code : "";
 
   if (status === 0)
     return {
@@ -42,6 +132,8 @@ export function describeError(
       hint: "Start it with make dev (port 8000), or use the recorded demo, which runs fully offline.",
       offline: true,
     };
+  if (Object.hasOwn(CODE_COPY, code))
+    return CODE_COPY[code](error instanceof ApiError ? error.retryAfter : null);
   if (status === 429) {
     const gemini = /Gemini/.test(detail);
     return {
@@ -137,6 +229,22 @@ export function describeRunError(
   message: string,
   source?: Provider,
 ): FriendlyError {
+  if (/^Server restarted before this run finished/i.test(message))
+    return {
+      title: "The server restarted during this run",
+      message:
+        "Everything it proved before the restart is saved and still valid.",
+      hint: "Resume continues from there; nothing already proved runs again.",
+      offline: false,
+    };
+  if (/reached its time limit/i.test(message))
+    return {
+      title: "The run reached its time limit",
+      message:
+        "Runs on this site have a time limit. What it proved before then is saved below.",
+      hint: "Start a new run, or use the scripted agents, which take seconds.",
+      offline: false,
+    };
   if (/^memory recall/i.test(message))
     return {
       title: "Hindsight recall failed",

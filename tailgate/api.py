@@ -13,6 +13,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
 
 from tailgate import logs
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
@@ -57,6 +58,14 @@ RUN_ID = re.compile(r"[0-9a-f]{32}")
 JOB_ID = re.compile(r"[a-z0-9_-]{1,80}")
 EVIDENCE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}")
 LOCAL = Client(ip="local", visitor="", owner=True)
+
+
+class Pair(BaseModel):
+    """Two runs of one decision, Memory OFF and Memory ON, that share a `pair_id`."""
+
+    pair_id: str
+    off: Run
+    on: Run
 
 
 class Counted:
@@ -303,7 +312,14 @@ def create_app(
             llm = make_llm(record)
             memory = build_memory(record, client)
             deadline = started + config.tailgate_run_seconds if public else None
-            Orchestrator(llm, memory, store, deadline=deadline).run(record.request, record)
+            counter = counters.get(record.id)
+            Orchestrator(
+                llm,
+                memory,
+                store,
+                deadline=deadline,
+                spent=None if counter is None else (lambda: counter.spent),
+            ).run(record.request, record)
         except Exception as exc:
             record.status = "failed"
             record.completed_at = timestamp()
@@ -398,18 +414,22 @@ def create_app(
             },
         }
 
-    @app.post("/api/runs", status_code=202, response_model=Run)
-    def create_run(decision: Decision, request: Request, client: Who) -> Run:
-        validate_provider(decision.provider, decision.memory, client)
+    def new_run(decision: Decision, pair_id: str | None = None) -> Run:
         if decision.provider == "gemini" and "live" not in decision.model_fields_set:
             decision = decision.model_copy(update={"live": list(LIVE_DEFAULT)})
-        record = Run(
+        return Run(
             request=decision,
             source=decision.provider,
             model=config.models_for(decision.provider)[0]
             if decision.provider in REAL_PROVIDERS
             else "scripted",
+            pair_id=pair_id,
         )
+
+    @app.post("/api/runs", status_code=202, response_model=Run)
+    def create_run(decision: Decision, request: Request, client: Who) -> Run:
+        validate_provider(decision.provider, decision.memory, client)
+        record = new_run(decision)
         kind = kind_of(decision.provider)
         if public:
             gate.admit(client, kind, [record.id])
@@ -418,6 +438,24 @@ def create_app(
             execute_run, record.model_copy(deep=True), client, kind
         )
         return record
+
+    @app.post("/api/pairs", status_code=202, response_model=Pair)
+    def create_pair(decision: Decision, request: Request, client: Who) -> Pair:
+        """The same decision twice, Memory OFF and Memory ON, started together ("Both" on the
+        Home). One admission for both, so the pair is refused whole or runs whole."""
+        validate_provider(decision.provider, True, client)
+        pair_id = uuid4().hex
+        off = new_run(decision.model_copy(update={"memory": False}), pair_id)
+        on = new_run(decision.model_copy(update={"memory": True}), pair_id)
+        kind = kind_of(decision.provider)
+        if public:
+            gate.admit(client, kind, [off.id, on.id])
+        for record in (off, on):
+            store.save(record)
+            request.app.state.pools[kind].submit(
+                execute_run, record.model_copy(deep=True), client, kind
+            )
+        return Pair(pair_id=pair_id, off=off, on=on)
 
     def get_run(run_id: str) -> Run:
         record = store.get(run_id) if RUN_ID.fullmatch(run_id) else None

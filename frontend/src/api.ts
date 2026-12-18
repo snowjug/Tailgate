@@ -1,4 +1,5 @@
 import { STATIC, publicUrl } from "./static";
+import { accessHeaders } from "./lib/access";
 import type {
   BankResponse,
   BenchmarkEntry,
@@ -10,14 +11,44 @@ import type {
   Verification,
 } from "./types";
 
+// `code` and `retryAfter` come from the server's one error shape, {detail, code, retry_after}: a
+// refusal always has a stable code the interface words itself, and says when to try again.
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code: string = "",
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+export function codeOf(body: unknown): string {
+  return body && typeof body === "object" && "code" in body
+    ? String(body.code)
+    : "";
+}
+
+export function retryOf(body: unknown): number | null {
+  return body &&
+    typeof body === "object" &&
+    "retry_after" in body &&
+    typeof body.retry_after === "number"
+    ? body.retry_after
+    : null;
+}
+
+// What an error response says, in the server's shape (the status alone when it sent no JSON).
+export async function failure(response: Response): Promise<ApiError> {
+  const body: unknown = await response.json().catch(() => null);
+  return new ApiError(
+    response.status,
+    detailOf(body, response.status),
+    codeOf(body),
+    retryOf(body),
+  );
 }
 
 // FastAPI answers validation errors with a list of {loc, msg}; everything else is a string.
@@ -48,15 +79,16 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(`/api${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: {
+        "Content-Type": "application/json",
+        ...accessHeaders(),
+        ...init?.headers,
+      },
     });
   } catch {
     throw new ApiError(0, "The backend did not answer.");
   }
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    throw new ApiError(response.status, detailOf(body, response.status));
-  }
+  if (!response.ok) throw await failure(response);
   return response.json() as Promise<T>;
 }
 
@@ -73,10 +105,7 @@ async function requestBytes(
       throw error;
     throw new ApiError(0, "The backend did not answer.");
   }
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    throw new ApiError(response.status, detailOf(body, response.status));
-  }
+  if (!response.ok) throw await failure(response);
   return response.arrayBuffer();
 }
 

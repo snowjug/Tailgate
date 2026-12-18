@@ -303,6 +303,7 @@ export default function App() {
               onRealRecording={hasRealRecording ? realRecorded : undefined}
               onLiveStory={liveStory}
               onRetryConnection={checkHealth}
+              onAccessChanged={refreshHealth}
             />
           )}
           {screen === "arena" && (

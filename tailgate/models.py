@@ -105,3 +105,6 @@ class Run(BaseModel):
     final_regression: list[TestResult] = Field(default_factory=list)
     final_strategy: Strategy | None = None
     report: dict[str, object] = Field(default_factory=dict)
+    # Memory OFF and Memory ON runs of one decision, started together from the Home ("Both"):
+    # the two records share this id. It is not part of the Decision, so no protocol sees it.
+    pair_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")

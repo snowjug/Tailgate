@@ -409,3 +409,149 @@ describe("Studio recordings", () => {
     expect(onRecorded).not.toHaveBeenCalled();
   });
 });
+
+const publicHealth = (overrides: Partial<Health> = {}): Health => ({
+  ...providersHealth({ gemini: 12 }),
+  public_mode: true,
+  memory_mode: "per-visitor",
+  limits: {
+    retention_days: 14,
+    visitor_bank_idle_hours: 24,
+  } as Health["limits"],
+  ...overrides,
+});
+
+describe("Studio on a public server", () => {
+  it("says next to Launch where the text goes, by what is about to run", () => {
+    renderStudio(publicHealth());
+    // A real run is the default: the text goes to Gemini.
+    expect(
+      screen.getByText("Your text is sent to Google Gemini and kept 14 days."),
+    ).toBeInTheDocument();
+    fireEvent.click(scripted());
+    expect(
+      screen.getByText("Your text stays on this server and is kept 14 days."),
+    ).toBeInTheDocument();
+    openSheet();
+    fireEvent.click(screen.getByRole("switch", { name: "Memory" }));
+    closeSheet();
+    expect(
+      screen.getByText("Your text is sent to Hindsight and kept 14 days."),
+    ).toBeInTheDocument();
+    fireEvent.click(realModel());
+    expect(
+      screen.getByText(
+        "Your text is sent to Google Gemini and Hindsight and kept 14 days.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(mode("Recording"));
+    expect(screen.queryByText(/Your text/)).toBeNull();
+  });
+
+  it("says nothing of the kind on a server that is not public", () => {
+    renderStudio(providersHealth({ gemini: 12 }));
+    expect(screen.queryByText(/Your text/)).toBeNull();
+  });
+
+  it("states which memory a Memory ON run reads, in each mode", () => {
+    const wording: [Health["memory_mode"], RegExp][] = [
+      [
+        "per-visitor",
+        /curated lessons \(read-only\) and your own bank.*24 hours/,
+      ],
+      [
+        "curated-readonly",
+        /curated lessons \(read-only\)\. Nothing you run is stored/,
+      ],
+      ["curated-write", /stores the ones the Verifier proves/],
+    ];
+    for (const [memoryMode, words] of wording) {
+      const { unmount } = render(
+        <Studio
+          health={publicHealth({ memory_mode: memoryMode })}
+          connection="ready"
+          busy={false}
+          onLaunch={vi.fn()}
+          onRecorded={vi.fn()}
+          onLiveStory={vi.fn()}
+          onRetryConnection={vi.fn()}
+        />,
+      );
+      openSheet();
+      expect(screen.getByText(/Off: starts blank/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("switch", { name: "Memory" }));
+      expect(screen.getByText(words)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("offers the access code only where the server has one, keeps it here and sends nothing else", () => {
+    window.localStorage.clear();
+    const onAccessChanged = vi.fn();
+    const { unmount } = render(
+      <Studio
+        health={publicHealth({ access: { enabled: false, valid: false } })}
+        connection="ready"
+        busy={false}
+        onLaunch={vi.fn()}
+        onRecorded={vi.fn()}
+        onLiveStory={vi.fn()}
+        onRetryConnection={vi.fn()}
+      />,
+    );
+    openSheet();
+    expect(screen.queryByLabelText("Have an access code?")).toBeNull();
+    unmount();
+
+    render(
+      <Studio
+        health={publicHealth({ access: { enabled: true, valid: false } })}
+        connection="ready"
+        busy={false}
+        onLaunch={vi.fn()}
+        onRecorded={vi.fn()}
+        onLiveStory={vi.fn()}
+        onRetryConnection={vi.fn()}
+        onAccessChanged={onAccessChanged}
+      />,
+    );
+    openSheet();
+    const field = screen.getByLabelText("Have an access code?");
+    expect(field).toHaveAttribute("type", "password");
+    expect(
+      screen.getByText("Only the site's owner has one."),
+    ).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "  s3cret  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(window.localStorage.getItem("tailgate.access")).toBe("s3cret");
+    expect(onAccessChanged).toHaveBeenCalledTimes(1);
+    expect(field).toHaveValue("");
+    expect(
+      screen.getByText("That code did not match this server's."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(window.localStorage.getItem("tailgate.access")).toBeNull();
+    expect(onAccessChanged).toHaveBeenCalledTimes(2);
+    window.localStorage.clear();
+  });
+
+  it("tells the owner the code was accepted", () => {
+    window.localStorage.setItem("tailgate.access", "s3cret");
+    render(
+      <Studio
+        health={publicHealth({ access: { enabled: true, valid: true } })}
+        connection="ready"
+        busy={false}
+        onLaunch={vi.fn()}
+        onRecorded={vi.fn()}
+        onLiveStory={vi.fn()}
+        onRetryConnection={vi.fn()}
+      />,
+    );
+    openSheet();
+    expect(
+      screen.getByText("Accepted. Your runs are not limited per visitor."),
+    ).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+});

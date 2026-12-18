@@ -9,7 +9,7 @@ from tailgate.memory.base import Memory
 from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Event, Round, Run, Strategy, timestamp
 from tailgate.store import Store
-from tailgate.verifier.catalog import catalog
+from tailgate.verifier.catalog import REQUIRED_FIXES, catalog
 from tailgate.verifier.engine import TestResult, execute, run_regression
 
 BASELINE_PLAN = Strategy(
@@ -63,6 +63,7 @@ class Orchestrator:
         store: Store | None = None,
         *,
         deadline: float | None = None,
+        spent: Callable[[], int] | None = None,
     ) -> None:
         self.llm = llm
         self.memory = memory
@@ -70,6 +71,10 @@ class Orchestrator:
         # A `time.monotonic()` instant (public mode): no step starts after it, and the run fails
         # with what it proved so far saved. None is no limit.
         self.deadline = deadline
+        # How many model requests this run has asked for, when the caller counts them (the API
+        # does, for a real provider): the report says so. Benchmarks count nothing and their
+        # reports stay exactly what they were.
+        self.spent = spent
 
     def check_time(self) -> None:
         if self.deadline is not None and time.monotonic() > self.deadline:
@@ -134,7 +139,14 @@ class Orchestrator:
                     flush()
                     record.lessons = [lesson.model_dump() for lesson in lessons]
                     record.reflection = reflection
-                    emit("recalled", lessons=record.lessons, reflection=reflection)
+                    # `fixes`: what the Verifier proved fixes each recalled lesson's test, for the
+                    # page ("this plan shares x with that lesson"). Never sent to a model.
+                    fixes = {
+                        str(lesson["id"]): sorted(REQUIRED_FIXES[str(lesson["test_id"])])
+                        for lesson in record.lessons
+                        if lesson.get("test_id") in REQUIRED_FIXES
+                    }
+                    emit("recalled", lessons=record.lessons, reflection=reflection, fixes=fixes)
                 except Exception as exc:
                     flush()
                     error("memory recall", exc)
@@ -283,7 +295,8 @@ class Orchestrator:
             record.status = "failed"
         watch_waits(self.llm, None)
         record.completed_at = timestamp()
-        emit("completed", status=record.status, report=record.report)
+        extra = {"requests": self.spent()} if self.spent else {}
+        emit("completed", status=record.status, report=record.report, **extra)
         return record
 
 

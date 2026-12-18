@@ -53,6 +53,23 @@ STATUS_CODES = {
     429: "rate_limited",
     503: "unavailable",
 }
+# Every specific code a refusal may carry, with its status. The interface words each of them
+# (frontend/src/lib/errors.ts, and a test there fails for a code it has no words for).
+REFUSAL_CODES = {
+    "real_hourly_limit": 429,
+    "real_daily_limit": 429,
+    "scripted_hourly_limit": 429,
+    "too_many_attempts": 429,
+    "provider_paused": 429,
+    "real_budget_used": 503,
+    "busy": 503,
+    "provider_unconfigured": 503,
+    "memory_unconfigured": 503,
+    "benchmark_disabled": 403,
+    "provider_disabled": 403,
+    "not_your_run": 403,
+    "body_too_large": 413,
+}
 
 
 class Refusal(HTTPException):
@@ -61,6 +78,8 @@ class Refusal(HTTPException):
     def __init__(
         self, status: int, code: str, detail: str, retry_after: float | None = None
     ) -> None:
+        if REFUSAL_CODES.get(code) != status:
+            raise ValueError(f"{code!r} is not a registered refusal code for status {status}")
         wait = None if retry_after is None else max(1, math.ceil(retry_after))
         headers = None if wait is None else {"Retry-After": str(wait)}
         super().__init__(status, detail, headers=headers)

@@ -38,7 +38,9 @@ import type {
   Provider,
   RealProvider,
 } from "../../types";
+import { memoryLine, privacyLine } from "../../lib/memoryModes";
 import { useModal } from "../../session/useModal";
+import { AccessCode } from "./AccessCode";
 import { Portals } from "./Portals";
 
 interface Props {
@@ -52,6 +54,8 @@ interface Props {
   // The guided story, played by the scripted agents or by the real provider chosen here.
   onLiveStory: (provider: Provider) => void;
   onRetryConnection: () => void;
+  // The owner's access code was saved or cleared: ask the server what it makes of it.
+  onAccessChanged?: () => void;
 }
 
 // The one reason every live-only control gives on the static page.
@@ -92,6 +96,7 @@ export function Studio({
   onRealRecording,
   onLiveStory,
   onRetryConnection,
+  onAccessChanged,
 }: Props) {
   const ids = useId();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -204,6 +209,14 @@ export function Studio({
           : `${real ? modelLabel(real, realModels.slice(0, 1)) : "A real model"} on the deterministic Verifier. Real-model runs skip the Swarm narration to save ${real === "groq" ? "free-tier " : ""}requests.`;
   const realDisabled =
     mode === "recording" ? !realRecordingReady : modelUnavailable;
+  // Where the text goes, said next to Launch on a public server (a recording sends nothing).
+  const privacy =
+    mode === "recording" || !online
+      ? ""
+      : privacyLine(health, {
+          real: provider !== "scripted",
+          memory: memory && memoryReady,
+        });
 
   return (
     <div className="home" data-testid="studio" data-mode={mode}>
@@ -335,6 +348,7 @@ export function Studio({
             </button>
           )}
         </p>
+        {privacy && <p className="launch-note">{privacy}</p>}
       </form>
 
       <dialog
@@ -438,10 +452,26 @@ export function Studio({
             </div>
           )}
         </div>
+        {memoryReady && (
+          <p className="sheet-note">
+            {memory
+              ? memoryLine(
+                  health.memory_mode,
+                  health.limits?.visitor_bank_idle_hours,
+                )
+              : "Off: starts blank, nothing is recalled and nothing is stored."}
+          </p>
+        )}
         {online && real && realQuota && (
           <p className="sheet-note" title={quotaDetail(realQuota) ?? undefined}>
             {quotaLine(realQuota)}
           </p>
+        )}
+        {online && health.access?.enabled && (
+          <AccessCode
+            valid={health.access.valid}
+            onChanged={onAccessChanged ?? (() => undefined)}
+          />
         )}
       </dialog>
     </div>

@@ -1,0 +1,168 @@
+# Deployment: the public site
+
+Tailgate runs publicly at **<https://tailgate-live.centralindia.cloudapp.azure.com/>**: the real model
+(Gemini), the real memory (Hindsight) and the deterministic Verifier, no replay. This page says how that is
+built, what it stores, and how to operate it. The offline replay on GitHub Pages is a separate build with no
+backend ([README](../README.md)).
+
+## The picture
+
+```
+ browser ──HTTPS (HTTP/2)──▶ nginx :443 ──────────────▶ /var/www/tailgate  (the built frontend, static)
+                               │   deploy/nginx/tailgate.conf
+                               │
+                               └─ /api/ ──HTTP, X-Forwarded-For $remote_addr──▶ uvicorn 127.0.0.1:8100
+                                                                                 tailgate-api.service
+                                                                                 (one worker, public mode)
+                                                                                   │
+                       ┌──────────────────────────┬────────────────────────────────┼───────────────────────┐
+                       ▼                          ▼                                ▼                       ▼
+        /var/lib/tailgate/runs        /var/lib/tailgate/state          Google Gemini API        Hindsight Cloud
+        tailgate.sqlite3              gemini-quota.{json,jsonl}        (the one real model)     curated bank (read-only
+        (runs, limits, bank registry) log-salt                                                   for visitors) + one bank
+                                                                                                 per visitor
+```
+
+* **nginx** (port 443, plus the owner's port-80 block that redirects and answers certbot) terminates TLS, serves
+  the static build, proxies only `/api/`, sets the security headers and rate-limits as a first line of defence.
+  `/docs` and `/openapi.json` are not proxied (and the API itself serves none in public mode).
+* **The API unit** is `uvicorn tailgate.api:app` with `TAILGATE_PUBLIC=1`, one worker (SQLite and the in-process
+  executor are single-process by design), `Restart=always`, enabled at boot, so the site survives a reboot with no tmux.
+* **Production runs from a release checkout**, `~/tailgate-release` (a clone at a chosen commit, its own `.venv` and
+  `frontend/node_modules`), never from the working tree anyone is editing.
+* **The dev demo** (`make demo`: API on 8000, Vite on 5173, tmux window `app`) is the owner's workbench, not public.
+  It counts Gemini requests in the same place as the unit (`GEMINI_STATE_DIR=/var/lib/tailgate/state` in `.env`).
+
+| Port | What | Public |
+|---|---|---|
+| 80, 443 | nginx | yes |
+| 8100 | the API unit (127.0.0.1) | no |
+| 8000, 5173 | the dev demo | no |
+| 8443, 8480 | a private nginx test instance (`deploy/nginx/local-test.sh`) | no |
+
+## Files
+
+| Where | What | Owner |
+|---|---|---|
+| `deploy/tailgate-api.service` → `/etc/systemd/system/` | the unit | `deploy/install.sh` |
+| `deploy/nginx/tailgate.conf` → `/etc/nginx/conf.d/10-site.conf` | the zones, the catch-all and the site | rendered by `deploy/nginx/render.sh <host>` |
+| `/etc/nginx/conf.d/00-edge-80.conf` | port 80: ACME challenge, redirect to HTTPS | the owner's assistant |
+| `/etc/letsencrypt/live/<host>/` | the certificate; renewed by certbot's timer | certbot (not this repository) |
+| `~/.tailgate/secrets.env` | `HINDSIGHT_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `TAILGATE_ACCESS_CODE`; mode 600, never committed | the owner |
+| `~/tailgate-release/` | the release checkout (`.deploy-current`, `.deploy-previous` hold the commits) | `deploy/deploy.sh` |
+| `/var/www/tailgate` → `/var/www/tailgate-releases/current` → `<commit>-<time>/` | the built site; the last three builds are kept | `deploy/deploy.sh` |
+| `/var/lib/tailgate/runs/tailgate.sqlite3` | saved runs, the limits ledger, the visitor-bank registry | the unit |
+| `/var/lib/tailgate/state/` | `gemini-quota.json` (the budget), `gemini-quota.jsonl` (the request ledger), `log-salt` | the unit |
+
+## Environment
+
+The unit loads `~/.tailgate/secrets.env`, then the `Environment=` lines of the unit file. To change one without
+editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Environment=NAME=value`, then
+`sudo systemctl restart tailgate-api`. Every name is listed, with its default, in [`.env.example`](../.env.example).
+
+| Variable | Default | What |
+|---|---|---|
+| `TAILGATE_PUBLIC` | off | `1` turns on everything on this page; off, the API is the trusted local one |
+| `TAILGATE_ACCESS_CODE` | none | the owner's code (header `X-Tailgate-Access`); a secret |
+| `TAILGATE_REAL_PER_HOUR`, `_PER_DAY` | 3, 8 | real-model runs per visitor |
+| `TAILGATE_SCRIPTED_PER_HOUR` | 30 | scripted runs per visitor |
+| `TAILGATE_IP_FACTOR` | 3 | a whole network gets this many times the visitor limits |
+| `TAILGATE_REAL_RUNNING`, `_WAITING` | 2, 4 | real runs executing, and waiting behind them |
+| `TAILGATE_SCRIPTED_QUEUE` | 8 | scripted runs in the queue |
+| `TAILGATE_RUN_SECONDS` | 900 | wall-clock cap of one run |
+| `TAILGATE_BODY_BYTES` | 65536 | request body cap (nginx has the same 64 KB) |
+| `TAILGATE_PUBLIC_RESERVE` | 100 | Gemini requests of the daily cap only the access code may spend |
+| `TAILGATE_MEMORY_CACHE_SECONDS` | 60 | how long `GET /api/memory*` answers are reused |
+| `TAILGATE_VISITOR_BANKS_MAX`, `_BANK_HOURS` | 200, 24 | per-visitor banks: how many, idle hours before deletion (`0` banks: read-only recall) |
+| `TAILGATE_PRUNE_DAYS` | 14 | saved runs older than this are deleted |
+| `TAILGATE_LOG_SALT`, `TAILGATE_VERSION` | random, git | the log hash salt; the commit `/api/health` reports |
+| `GEMINI_RPM`, `GEMINI_DAILY_CAP` | 20, 400 | the app's own caps on the key (a rolling 24 hours) |
+| `RUNS_DIR`, `GEMINI_STATE_DIR`, `RESULTS_DIR` | set by the unit | data and the published evidence |
+
+## Limits and what a visitor sees
+
+A **client** is the opaque random cookie `tg_visitor` (HttpOnly, Secure, SameSite=Lax; only a hash of it is stored)
+and the address nginx saw (`X-Forwarded-For`, believed only from 127.0.0.1; nginx overwrites it). The cookie gets
+the numbers above; the address gets three times as many, so a campus network works and clearing cookies is no free
+pass. A real run is also admitted only when 10 Gemini requests (the most any of the 29 recorded real runs spent)
+plus the reserve are free in the shared 24-hour window. The owner's access code lifts the per-client limits and the
+reserve, allows Groq, benchmarks and writes to the curated bank, and never lifts the shared cap.
+
+Every refusal is `{"detail", "code", "retry_after"}` with 429 or 503 and `Retry-After`; the page words each `code`
+itself (`frontend/src/lib/errors.ts`, with a test that fails for a code it has no words for). nginx answers its own
+refusals (a flood: 429, a big body: 413, the unit down: 503) in the same shape. The page also keeps asking for a
+run's event stream for about a minute when the server restarts, so a deploy is not an error.
+
+**Memory.** A visitor with Memory ON recalls from the **curated bank, read-only** (`HINDSIGHT_BANK`, which feeds the
+Vault and the README; nothing a visitor does can change it) and from a **disposable bank of their own**
+(`tg-visit-<random>`), where only lessons their own runs *proved* are stored, so a second run really learns from the
+first. Measured on the real service (`results/real-test/phase6/visitor-bank-probe/`): create 3.5 to 4.9 s, retain 3.6
+to 5.0 s each, recall 0.5 to 2.3 s, delete 1.8 to 2.7 s, no failure in 24 calls. Banks idle for 24 hours are deleted
+(a sweep every half hour); at most 200 exist; past that, or with `TAILGATE_VISITOR_BANKS_MAX=0`, a visitor still
+recalls and nothing is stored, and the run says so (`memory_readonly`).
+
+## Deploy, check, roll back
+
+```
+deploy/install.sh                       # once: data folders, web root, the unit (sudo)
+deploy/deploy.sh <commit>               # or: make deploy COMMIT=<commit>
+deploy/smoke.sh https://<host>          # or: make smoke   (45 checks; one scripted run, nothing else is written)
+deploy/deploy.sh --rollback             # the release that was live before the last deploy
+sudo systemctl status tailgate-api      sudo journalctl -u tailgate-api -f
+```
+
+`deploy.sh` fetches the commit into `~/tailgate-release`, installs the package into its `.venv`, builds the
+frontend (`npm ci` only when the lock file changed, then `npm run build`, no `VITE_STATIC`), copies the build to a new
+folder and swaps the `current` link atomically, restarts the unit, waits until `/api/health` reports that commit and
+runs `deploy/smoke.sh` against the unit. If the unit does not come up or the smoke test fails, the previous release is
+put back and the script exits 1. A run that is still going when the unit stops gets 10 s, then it is cut off; the next
+start saves it as `interrupted` and the page offers **Resume** (its rounds so far are kept and never repeated).
+
+`deploy/nginx/local-test.sh start` runs the exact `tailgate.conf` on a private nginx (port 8443, a throwaway
+certificate, no sudo) in front of the unit; it prints the four binding lines (port, two certificate paths, web root)
+that differ from the template. `frontend/scripts/live-check.mjs --base https://localhost:8443 --insecure` drives the
+Home to a finished run in a real browser and records every console message and CSP violation.
+
+**Installing the edge (needs sudo):** `deploy/nginx/render.sh <host> > /tmp/10-site.conf`, copy it over
+`/etc/nginx/conf.d/10-site.conf`, `sudo nginx -t && sudo systemctl reload nginx`, then `make smoke`.
+
+**Closing the real model** (for example when the key's budget must be saved): `sudo systemctl edit tailgate-api`,
+`Environment=TAILGATE_REAL_PER_HOUR=0`, restart. Visitors keep the scripted agents and the recordings.
+
+## Certificates, keys, the access code
+
+* **Certificate renewal** is certbot's timer (`systemctl list-timers certbot.timer`); it reloads nginx through its
+  deploy hook. Check with `sudo certbot renew --dry-run`. The files under `/etc/letsencrypt` are not touched by
+  anything in this repository.
+* **Rotating a key** (Gemini, Hindsight, Groq): edit `~/.tailgate/secrets.env`, `sudo systemctl restart tailgate-api`.
+  Gemini's budget is counted by the app, not by the key, so a new key keeps the same counter (`gemini-quota.json`);
+  delete nothing there unless the new key really has a new budget. Hindsight: the curated bank and the visitors' banks
+  live in one account, so a key for another account would orphan them (they are swept after 24 hours idle either way).
+* **Rotating the access code:** change `TAILGATE_ACCESS_CODE` in the same file and restart; the Customize field keeps a
+  code in the browser's `localStorage` only. Ten wrong guesses an hour from one address are refused (429).
+* The only way to use the owner's powers from a script: `curl -H "X-Tailgate-Access: $TAILGATE_ACCESS_CODE" ...`.
+
+## What is logged
+
+One JSON line per request and per run event on stdout (journald: `journalctl -u tailgate-api`), never a key and never
+the text of a decision (the fields are an allowlist in `tailgate/logs.py`):
+`{"ts","event":"request","client","visitor","method","route","status","ms"}` with `route` the template
+(`/api/runs/{run_id}`), and `run_started` / `run_finished` with `run_id, provider, memory, mode, outcome, seconds,
+rounds, requests` (the Gemini requests that run spent). `client` and `visitor` are 12-character salted hashes of the
+address and of the cookie; the salt is `TAILGATE_LOG_SALT`, or a random one kept in `/var/lib/tailgate/state/log-salt`.
+uvicorn's own access log is off (it would print addresses). **nginx's access log** (`/var/log/nginx/access.log`) does
+hold addresses, paths and status codes, as any web server's does; it is rotated daily and kept 14 days.
+
+## What is stored
+
+| What | Where | How long |
+|---|---|---|
+| A run: the decision text, every event, the lessons recalled and stored | SQLite `runs` | 14 days, then deleted |
+| Who started which run, when (hashes only) and the counters of the limits | SQLite `admissions` | 2 days |
+| Which visitor owns which memory bank (a hash, the bank name, the lessons stored) | SQLite `visitor_banks` | until the bank is swept (24 h idle) |
+| A visitor's Hindsight bank: only lessons the Verifier proved, in the Verifier's own words, never the decision text | Hindsight | deleted after 24 h idle |
+| Gemini requests: time, model, status, latency, never a body or a key | `gemini-quota.jsonl` | kept (it is the ledger of the budget) |
+| The text of a decision | sent to Google Gemini (a real run) and to Hindsight as the recall query (Memory ON) | the providers' own terms |
+
+The page says so next to Launch ("Your text is sent to Google Gemini and kept 14 days."), by what is about to run.
+Nothing in the committed recordings or `results/` is ever pruned.

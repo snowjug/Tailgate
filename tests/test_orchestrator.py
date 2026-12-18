@@ -439,6 +439,24 @@ def test_a_memory_off_run_persists_no_memory_events_even_if_a_memory_is_supplied
     assert memory.operations == [] and memory.experiences == []
 
 
+def test_the_recalled_event_says_what_the_verifier_proved_fixes_each_lesson_and_no_model_hears_it():
+    memory = ScriptedMemory()
+    historian = Historian(memory)
+    for test_id in ("TK-DUP-ALLOCATION", "TK-PAID-NO-SEAT"):
+        required = sorted(REQUIRED_FIXES[test_id])
+        historian.retain_verified("seed", execute(test_id, [], 42), execute(test_id, required, 42))
+    llm = RecordingLLM()
+    run = Orchestrator(llm, memory).run(Decision(decision="Launch a flash sale", memory=True))
+    recalled = next(e for e in run.events if e.kind == "recalled")
+    fixes = recalled.data["fixes"]
+    assert fixes and set(fixes) == {lesson["id"] for lesson in recalled.data["lessons"]}
+    for lesson in recalled.data["lessons"]:
+        assert fixes[lesson["id"]] == sorted(REQUIRED_FIXES[lesson["test_id"]])
+    # The Nemesis is told the lessons, never what fixes them.
+    assert llm.prompts, "the run asked a model"
+    assert not any('"fixes"' in message["content"] for p in llm.prompts for message in p)
+
+
 def test_a_failed_memory_call_is_persisted_as_failed_and_the_run_still_reports_it():
     class BrokenRetain(ScriptedMemory):
         def retain(self, experience):
