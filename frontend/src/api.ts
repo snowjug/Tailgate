@@ -166,8 +166,9 @@ const evidencePath = (id: string, name: string) =>
 export const api = {
   health: () => request<Health>("/health"),
   run: (id: string) => request<RunRecord>(`/runs/${encodeURIComponent(id)}`),
-  // A run of the visitor's own case starts from its stored analysis and the answers given: the
-  // server takes the world, the tests and the provider from the analysis, so only these are sent.
+  // A run of the visitor's own case starts from its stored analysis, the answers given and the
+  // assumptions chosen: the server takes the world, the tests and the provider from the analysis, so
+  // only these are sent (the assumptions only when there are some).
   createRun: (decision: Decision) =>
     decision.case
       ? request<RunRecord>(
@@ -177,6 +178,9 @@ export const api = {
             body: JSON.stringify({
               answers: decision.case.answers,
               memory: decision.memory,
+              ...(decision.case.assumptions
+                ? { assumptions: decision.case.assumptions }
+                : {}),
             }),
           },
         )
@@ -191,7 +195,12 @@ export const api = {
           `/cases/${encodeURIComponent(decision.case.analysis_id)}/pairs`,
           {
             method: "POST",
-            body: JSON.stringify({ answers: decision.case.answers }),
+            body: JSON.stringify({
+              answers: decision.case.answers,
+              ...(decision.case.assumptions
+                ? { assumptions: decision.case.assumptions }
+                : {}),
+            }),
           },
         )
       : request<Pair>("/pairs", {

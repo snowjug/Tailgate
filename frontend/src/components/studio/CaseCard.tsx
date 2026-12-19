@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import {
   FIT_WORDS,
   WEAK_FIT_NOTE,
+  assumptionsProblem,
   costLine,
   type Level,
 } from "../../lib/cases";
@@ -14,18 +15,22 @@ import {
 import type { CaseAnalysis, Health } from "../../types";
 import { CaseSource } from "../case/CaseSource";
 import { LevelTag } from "../case/LevelTag";
+import { CaseAssumptions } from "./CaseAssumptions";
 import { MemoryControl } from "./MemoryControl";
 
 const proved: Level = "proved";
 const hypothetical: Level = "hypothetical";
 
 // The card before any run: what will be PROVED (the world, the failure classes, the catalog tests
-// that will run), what cannot be tested here, what it costs, and the way to start, change the case
-// or pick a world instead. Nothing on it is a result: nothing has run.
+// that will run, and the numbers they will be run with), what cannot be tested here, what it
+// costs, and the way to start, change the case or pick a world instead. Nothing on it is a result:
+// nothing has run.
 export function CaseCard({
   analysis,
   answered,
   health,
+  values,
+  onValue,
   memory,
   memoryReasons,
   onMemory,
@@ -37,6 +42,8 @@ export function CaseCard({
   analysis: CaseAnalysis;
   answered: number;
   health: Health | null;
+  values: Record<string, string>;
+  onValue: (knob: string, text: string) => void;
   memory: MemoryChoice;
   memoryReasons: Partial<Record<MemoryChoice, string>>;
   onMemory: (choice: MemoryChoice) => void;
@@ -49,6 +56,18 @@ export function CaseCard({
   // The button that brought the visitor here is gone: focus goes to what is new.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  const assumptions = useRef<HTMLElement>(null);
+  // A number that cannot be run is not sent: the first box that is wrong takes the focus, where its
+  // reason is written, instead of a button that is switched off and says nothing.
+  const start = () => {
+    if (assumptionsProblem(analysis, values)) {
+      assumptions.current
+        ?.querySelector<HTMLInputElement>('[aria-invalid="true"]')
+        ?.focus();
+      return;
+    }
+    onStart();
+  };
   const { plan } = analysis;
   const weak = plan.fit === "weak";
   const words =
@@ -124,6 +143,12 @@ export function CaseCard({
             </li>
           ))}
         </ul>
+        <CaseAssumptions
+          analysis={analysis}
+          values={values}
+          onValue={onValue}
+          sectionRef={assumptions}
+        />
       </div>
 
       <div className="case-level" data-level="hypothetical">
@@ -166,7 +191,7 @@ export function CaseCard({
           type="button"
           className="launch"
           disabled={busy}
-          onClick={onStart}
+          onClick={start}
         >
           <span>
             {weak ? "Run the closest simulator anyway" : "Start the run"}

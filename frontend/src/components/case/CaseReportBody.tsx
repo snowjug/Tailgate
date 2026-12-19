@@ -3,6 +3,7 @@ import {
   type CaseReport,
   type ProvedTest,
 } from "../../lib/caseReport";
+import { ASSUMPTION_SOURCE_WORDS } from "../../lib/cases";
 import { countermeasureLabel } from "../../lib/labels";
 import { LevelTag } from "./LevelTag";
 
@@ -71,6 +72,19 @@ export function CaseReportBody({ report }: { report: CaseReport }) {
                 : "No test in this world."}
             </li>
           ))}
+          {report.tested.assumptions.length > 0 && (
+            <li data-testid="case-assumptions">
+              <strong>Assumptions:</strong>{" "}
+              {report.tested.assumptions.map((item, index) => (
+                <span key={item.phrase}>
+                  {index > 0 && ", "}
+                  {item.phrase} (
+                  {ASSUMPTION_SOURCE_WORDS[item.source].toLowerCase()})
+                </span>
+              ))}
+              . Every other value is the simulator’s own default.
+            </li>
+          )}
         </ul>
       </section>
 
@@ -84,6 +98,11 @@ export function CaseReportBody({ report }: { report: CaseReport }) {
               <p>
                 <code>{item.testId}</code> {item.description}
               </p>
+              {item.assumed.length > 0 && (
+                <p className="case-assumed">
+                  Run at {item.assumed.join(", ")}.
+                </p>
+              )}
               <p className="case-outcome">{OUTCOME[item.outcome]}</p>
               {item.before && (
                 <p className="case-note">

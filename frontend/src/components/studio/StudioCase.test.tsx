@@ -10,7 +10,13 @@ import injections from "../../../../tests/fixtures/case_injections.json";
 import { ApiError, api } from "../../api";
 import { CASE_DEFAULTS } from "../../lib/cases";
 import { providersHealth } from "../../testing/health";
-import type { CaseAnalysis, Connection, Decision, Health } from "../../types";
+import type {
+  AssumptionOffer,
+  CaseAnalysis,
+  Connection,
+  Decision,
+  Health,
+} from "../../types";
 import { Studio } from "./Studio";
 
 const CASE =
@@ -514,6 +520,192 @@ describe("the card before any run", () => {
       ),
     ).toBeInTheDocument();
     expect(box()).toHaveValue(CASE);
+  });
+});
+
+describe("the assumptions on the card", () => {
+  const offers: AssumptionOffer[] = [
+    {
+      knob: "confirmation_ratio",
+      label: "Confirmation time",
+      meaning:
+        "How long the payment takes to confirm, as a multiple of how long the hold lasts.",
+      default: null,
+      default_words: "3 to 4, drawn from the seed",
+      minimum: 0.1,
+      maximum: 10,
+      integer: false,
+      applies_to: ["TK-PAY-AFTER-EXPIRY"],
+      suggested: null,
+      reason: "",
+    },
+    {
+      knob: "concurrency",
+      label: "Concurrent actors",
+      meaning: "How many act on the same resource at the same moment.",
+      default: null,
+      default_words: "2 to 4, drawn from the seed",
+      minimum: 2,
+      maximum: 100,
+      integer: true,
+      applies_to: ["TK-DUP-ALLOCATION"],
+      suggested: null,
+      reason: "",
+    },
+  ];
+
+  // The card, reached the way a visitor reaches it, with the handlers the Home would pass.
+  const toCard = async (reading: CaseAnalysis) => {
+    const handlers = renderStudio();
+    vi.spyOn(api, "analyzeCase").mockResolvedValue(reading);
+    await write();
+    fireEvent.click(analyze());
+    await screen.findByRole("region", { name: "A few questions" });
+    fireEvent.click(screen.getByRole("button", { name: "Skip the questions" }));
+    return handlers;
+  };
+  const assumptions = () =>
+    screen.getByRole("region", { name: "Assumptions you can change" });
+  const field = (label: string) =>
+    within(assumptions()).getByRole("textbox", { name: label });
+  const type = (label: string, value: string) =>
+    fireEvent.change(field(label), { target: { value } });
+  const start = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Start the run" }));
+
+  it("offers each number with its default, its range and the tests it changes", async () => {
+    await toCard(analysis({ assumptions: offers }));
+    expect(field("Concurrent actors")).toHaveValue("");
+    expect(field("Concurrent actors")).toHaveAttribute(
+      "placeholder",
+      "default",
+    );
+    expect(assumptions()).toHaveTextContent(
+      "Default 2 to 4, drawn from the seed; range 2 to 100, whole numbers. Changes TK-DUP-ALLOCATION.",
+    );
+    expect(assumptions()).toHaveTextContent(
+      "Default 3 to 4, drawn from the seed; range 0.1 to 10. Changes TK-PAY-AFTER-EXPIRY.",
+    );
+    expect(within(assumptions()).getAllByText("Default")).toHaveLength(2);
+    expect(assumptions()).toHaveTextContent(
+      "Leave a box empty to keep the simulator's own default.",
+    );
+    // An input to a run, never a result: it does not wear the Verifier's level tag.
+    expect(within(assumptions()).queryByText("PROVED")).toBeNull();
+  });
+
+  it.each([
+    ["a server that predates them", analysis()],
+    ["an empty offer", analysis({ assumptions: [] })],
+  ])(
+    "is absent when there is no number to change (%s)",
+    async (_name, reading) => {
+      const { onLaunch } = await toCard(reading);
+      expect(
+        screen.queryByRole("region", { name: "Assumptions you can change" }),
+      ).toBeNull();
+      start();
+      expect((onLaunch.mock.calls[0][0] as Decision).case).not.toHaveProperty(
+        "assumptions",
+      );
+    },
+  );
+
+  it("starts the run with the numbers typed, and leaves an empty box at its default", async () => {
+    const { onLaunch } = await toCard(analysis({ assumptions: offers }));
+    type("Concurrent actors", "12");
+    expect(within(assumptions()).getByText("Set by you")).toBeInTheDocument();
+    start();
+    const decision = onLaunch.mock.calls[0][0] as Decision;
+    expect(decision.case).toEqual({
+      analysis_id: "a".repeat(32),
+      answers: [],
+      assumptions: { concurrency: 12 },
+    });
+  });
+
+  it("gives a pair the same numbers", async () => {
+    const { onLaunch, onLaunchPair } = await toCard(
+      analysis({ assumptions: offers }),
+    );
+    type("Confirmation time", "1.5");
+    fireEvent.click(screen.getByRole("radio", { name: /^Both/ }));
+    start();
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(
+      (onLaunchPair.mock.calls[0][0] as Decision).case?.assumptions,
+    ).toEqual({ confirmation_ratio: 1.5 });
+  });
+
+  it("starts from the analyst's proposal, says whose it is and why, and a different number is the visitor's", async () => {
+    const proposed = offers.map((offer) =>
+      offer.knob === "confirmation_ratio"
+        ? {
+            ...offer,
+            suggested: 1.5,
+            reason: "The case says the hold lasts 15 minutes and 20 minutes.",
+          }
+        : offer,
+    );
+    const { onLaunch } = await toCard(analysis({ assumptions: proposed }));
+    expect(field("Confirmation time")).toHaveValue("1.5");
+    expect(
+      within(assumptions()).getByText("Suggested from your case"),
+    ).toBeInTheDocument();
+    expect(assumptions()).toHaveTextContent(
+      "The analyst proposed 1.5, in its own words: The case says the hold lasts 15 minutes and 20 minutes.",
+    );
+    type("Confirmation time", "2");
+    expect(within(assumptions()).getByText("Set by you")).toBeInTheDocument();
+    expect(
+      within(assumptions()).queryByText("Suggested from your case"),
+    ).toBeNull();
+    type("Confirmation time", "1.5");
+    start();
+    expect((onLaunch.mock.calls[0][0] as Decision).case?.assumptions).toEqual({
+      confirmation_ratio: 1.5,
+    });
+  });
+
+  it("explains a number that cannot be run under its box, does not start, and takes the focus to the box", async () => {
+    const { onLaunch } = await toCard(analysis({ assumptions: offers }));
+    type("Concurrent actors", "500");
+    expect(field("Concurrent actors")).toHaveAttribute("aria-invalid", "true");
+    expect(assumptions()).toHaveTextContent("Concurrent actors is 2 to 100.");
+    expect(field("Concurrent actors")).toHaveAccessibleDescription(
+      /Concurrent actors is 2 to 100\./,
+    );
+    start();
+    expect(onLaunch).not.toHaveBeenCalled();
+    expect(field("Concurrent actors")).toHaveFocus();
+    type("Concurrent actors", "7.5");
+    expect(assumptions()).toHaveTextContent(
+      "Concurrent actors must be a whole number.",
+    );
+    type("Concurrent actors", "1,000");
+    expect(assumptions()).toHaveTextContent(
+      "Write a plain number, like 1000 or 1.5.",
+    );
+    type("Concurrent actors", "5");
+    expect(field("Concurrent actors")).not.toHaveAttribute("aria-invalid");
+    expect(assumptions()).not.toHaveTextContent(
+      "Concurrent actors is 2 to 100.",
+    );
+    start();
+    expect((onLaunch.mock.calls[0][0] as Decision).case?.assumptions).toEqual({
+      concurrency: 5,
+    });
+  });
+
+  it("renders what a model wrote as the reason as text and nothing else", async () => {
+    const hostile = offers.map((offer) => ({
+      ...offer,
+      suggested: offer.integer ? 5 : 1.5,
+      reason: "<img src=x onerror=alert(1)> and [a link](https://evil.test)",
+    }));
+    await toCard(analysis({ assumptions: hostile }));
+    expect(assumptions().querySelector("img, a")).toBeNull();
+    expect(assumptions()).toHaveTextContent("<img src=x onerror=alert(1)>");
   });
 });
 

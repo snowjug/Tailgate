@@ -6,7 +6,12 @@ import type {
   TestResult,
 } from "../types";
 import { countermeasureWords } from "./countermeasures";
-import { FIT_WORDS, LEVELS, sourceLine } from "./cases";
+import {
+  ASSUMPTION_SOURCE_WORDS,
+  FIT_WORDS,
+  LEVELS,
+  sourceLine,
+} from "./cases";
 import { evidenceStats, type EvidenceStat } from "./explain";
 import { countermeasureLabel, domainLabel, failureClassLabel } from "./labels";
 import type { RunView } from "./runView";
@@ -24,6 +29,8 @@ export interface ProvedTest {
   failureClass: string;
   description: string;
   outcome: Outcome;
+  // The assumptions the Verifier ran this test under, in words ("3x load"); empty at the defaults.
+  assumed: string[];
   // What the Verifier executed first (the failing run when there was one) and in its final check.
   before: RunFacts | null;
   after: RunFacts | null;
@@ -53,6 +60,13 @@ export interface NextRow {
   afterFailures: { testId: string; invariant: string }[];
 }
 
+// A number the run was started with, as the report names it: "3x load", and whose it was.
+export interface AssumedRow {
+  label: string;
+  phrase: string;
+  source: "suggested" | "visitor";
+}
+
 export interface CaseReport {
   provisional: boolean;
   yourCase: {
@@ -68,6 +82,7 @@ export interface CaseReport {
     fitNote: string;
     closestOnly: boolean;
     classes: ClassRow[];
+    assumptions: AssumedRow[];
   };
   proved: ProvedTest[];
   mapped: string;
@@ -121,6 +136,20 @@ function facts(result: TestResult | null): RunFacts | null {
         violations: result.violations ?? [],
       }
     : null;
+}
+
+// The numbers a result was executed under, in the words the server gave each one ("3x load"). A
+// result at the defaults has none.
+function assumedWords(
+  result: TestResult | null,
+  context: CaseContext,
+): string[] {
+  return Object.entries(result?.assumptions ?? {}).map(
+    ([knob, value]) =>
+      context.assumptions?.find(
+        (item) => item.knob === knob && item.value === value,
+      )?.phrase ?? `${knob} ${value}`,
+  );
 }
 
 function agents(view: RunView): string {
@@ -203,6 +232,7 @@ export function buildCaseReport(
       failureClass: test.failure_class,
       description: test.description,
       outcome,
+      assumed: assumedWords(before ?? final, context),
       before: facts(before),
       after: facts(after),
       stats: before ? evidenceStats(before, after, 3) : [],
@@ -213,8 +243,9 @@ export function buildCaseReport(
   const provedClasses = new Set(ran.map((item) => item.failureClass));
   const those =
     provedClasses.size === 1 ? "that failure class" : "those failure classes";
+  const stated = (context.assumptions ?? []).length > 0;
   const mapped = ran.length
-    ? `Proved in the ${domainLabel(plan.world)} simulator, the closest match, fit ${plan.fit}: this shows how ${those} behave${provedClasses.size === 1 ? "s" : ""} there, not how your system behaves.`
+    ? `Proved in the ${domainLabel(plan.world)} simulator, the closest match, fit ${plan.fit}: this shows how ${those} behave${provedClasses.size === 1 ? "s" : ""} there, not how your system behaves.${stated ? " The numbers you stated were run as stated: they are your assumptions, not measurements of your system." : ""}`
     : "Nothing was proved in this run, so nothing is mapped.";
 
   const plannedIds = new Set(plan.tests.map((test) => test.id));
@@ -263,6 +294,11 @@ export function buildCaseReport(
         tests: plan.tests
           .filter((test) => test.failure_class === hint.failure_class)
           .map((test) => test.id),
+      })),
+      assumptions: (context.assumptions ?? []).map((item) => ({
+        label: item.label,
+        phrase: item.phrase,
+        source: item.source,
       })),
     },
     proved,
@@ -387,6 +423,15 @@ export function caseReportMarkdown(report: CaseReport): string {
           : "no test in this world"
       }`,
     );
+  if (report.tested.assumptions.length)
+    lines.push(
+      `- Assumptions: ${report.tested.assumptions
+        .map(
+          (item) =>
+            `${md(item.phrase)} (${ASSUMPTION_SOURCE_WORDS[item.source].toLowerCase()})`,
+        )
+        .join(", ")}. Every other value is the simulator's own default.`,
+    );
   lines.push(
     "",
     `## ${LEVELS.proved.word}`,
@@ -397,7 +442,9 @@ export function caseReportMarkdown(report: CaseReport): string {
   if (report.proved.length === 0) lines.push("- Nothing was planned to run.");
   for (const item of report.proved) {
     lines.push(
-      `- **${item.testId}**: ${md(item.description)} It ${OUTCOME_WORDS[item.outcome]}.`,
+      `- **${item.testId}**: ${md(item.description)}${
+        item.assumed.length ? ` Run at ${item.assumed.map(md).join(", ")}.` : ""
+      } It ${OUTCOME_WORDS[item.outcome]}.`,
     );
     if (item.before)
       lines.push(

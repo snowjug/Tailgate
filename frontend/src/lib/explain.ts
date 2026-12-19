@@ -30,6 +30,7 @@ const LABELS: Record<string, (domain: Domain) => string> = {
   expired_payer_holds_unit: (domain) =>
     `Expired payer re-claimed the ${unit(domain)}`,
   refunded: () => "Payment refunded",
+  in_time: () => "Confirmed before the hold expired",
   payment_state: () => "Payment state",
   payments: () => "Payments received",
   claims: (domain) =>

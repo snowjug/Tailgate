@@ -2,11 +2,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type {
+  AssumptionOffer,
   CaseAnalysis,
+  CaseAssumption,
   CaseContext,
   Provider,
   RunEvent,
   RunRecord,
+  TestResult,
 } from "../src/types";
 
 // Your own case through a mocked backend: the fourth gate, the reading, the optional questions,
@@ -45,6 +48,52 @@ const tests = [
   ),
 ];
 
+// The numbers a visitor may state for this plan: the three tests of it that use a knob.
+const OFFERS: AssumptionOffer[] = [
+  {
+    knob: "confirmation_ratio",
+    label: "Confirmation time",
+    meaning:
+      "How long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen.",
+    default: null,
+    default_words: "3 to 4, drawn from the seed",
+    minimum: 0.1,
+    maximum: 10,
+    integer: false,
+    applies_to: ["TK-PAY-AFTER-EXPIRY"],
+    suggested: null,
+    reason: "",
+  },
+  {
+    knob: "redeliveries",
+    label: "Repeated deliveries",
+    meaning:
+      "How many times the provider redelivers the identical confirmation.",
+    default: null,
+    default_words: "1 to 3, drawn from the seed",
+    minimum: 1,
+    maximum: 50,
+    integer: true,
+    applies_to: ["TK-REPEATED-CALLBACK"],
+    suggested: null,
+    reason: "",
+  },
+  {
+    knob: "concurrency",
+    label: "Concurrent actors",
+    meaning:
+      "How many customers, pipelines or workers act on the same resource at the same moment.",
+    default: null,
+    default_words: "2 to 4, drawn from the seed",
+    minimum: 2,
+    maximum: 100,
+    integer: true,
+    applies_to: ["TK-DUP-ALLOCATION"],
+    suggested: null,
+    reason: "",
+  },
+];
+
 function analysisFor(provider: Provider): CaseAnalysis {
   const model = provider !== "scripted";
   return {
@@ -55,6 +104,7 @@ function analysisFor(provider: Provider): CaseAnalysis {
     model: model ? "gemini-3.5-flash-lite" : "keyword table",
     note: "",
     requests: model ? 1 : 0,
+    assumptions: OFFERS,
     restatement:
       "A hospital wants to assign beds without double booking, even when a transfer is cancelled during an admission.",
     questions: [
@@ -107,7 +157,10 @@ function analysisFor(provider: Provider): CaseAnalysis {
   };
 }
 
-function contextFor(analysis: CaseAnalysis): CaseContext {
+function contextFor(
+  analysis: CaseAnalysis,
+  stated: CaseAssumption[] = [],
+): CaseContext {
   return {
     analysis_id: analysis.id,
     source: analysis.source,
@@ -120,19 +173,77 @@ function contextFor(analysis: CaseAnalysis): CaseContext {
     answers: [
       { question: "How many nurses assign beds at once?", answer: "Two" },
     ],
+    assumptions: stated,
   };
 }
 
-function recordFor(provider: Provider): RunRecord {
-  const model = provider !== "scripted";
+// What the server answers to a run started with these numbers: the same run, its record naming them
+// and the results of the test that uses one carrying it, as the Verifier writes them.
+function assumedRun(run: RunRecord, values: Record<string, number>): RunRecord {
+  if (!("concurrency" in values)) return run;
+  const mark = (result: TestResult): TestResult =>
+    result.test_id === "TK-DUP-ALLOCATION"
+      ? { ...result, assumptions: { concurrency: values.concurrency } }
+      : result;
+  const events = run.events.map((event) =>
+    event.kind === "test_result"
+      ? {
+          ...event,
+          data: {
+            ...event.data,
+            result: mark(event.data.result as TestResult),
+          },
+        }
+      : event.kind === "regression"
+        ? {
+            ...event,
+            data: {
+              ...event.data,
+              results: (event.data.results as TestResult[]).map(mark),
+            },
+          }
+        : event,
+  );
   return {
-    ...story,
-    id: RUN_ID,
-    source: provider,
-    model: model ? "gemini-3.5-flash-lite" : "scripted",
-    request: { ...story.request, provider },
-    case: contextFor(analysisFor(provider)),
+    ...run,
+    events,
+    rounds: run.rounds.map((round) => ({
+      ...round,
+      results: round.results.map(mark),
+      regression: round.regression.map(mark),
+    })),
+    final_regression: run.final_regression.map(mark),
+    case: {
+      ...run.case!,
+      assumptions: [
+        {
+          knob: "concurrency",
+          label: "Concurrent actors",
+          value: values.concurrency,
+          phrase: `${values.concurrency} at once`,
+          source: "visitor",
+        },
+      ],
+    },
   };
+}
+
+function recordFor(
+  provider: Provider,
+  values: Record<string, number> = {},
+): RunRecord {
+  const model = provider !== "scripted";
+  return assumedRun(
+    {
+      ...story,
+      id: RUN_ID,
+      source: provider,
+      model: model ? "gemini-3.5-flash-lite" : "scripted",
+      request: { ...story.request, provider },
+      case: contextFor(analysisFor(provider)),
+    },
+    values,
+  );
 }
 const queued = (run: RunRecord): RunRecord => ({
   ...run,
@@ -207,6 +318,9 @@ interface Calls {
 
 async function mockBackend(page: Page): Promise<Calls> {
   const calls: Calls = { analyses: [], runs: [] };
+  // What the last run was started with: the server runs the case with these numbers.
+  let stated: Record<string, number> = {};
+  const provider = () => calls.analyses.at(-1)?.provider ?? "scripted";
   await page.route("**/api/**", (route) => route.abort());
   await page.route("**/api/health", (route) => route.fulfill({ json: HEALTH }));
   await page.route("**/api/memory/bank", (route) =>
@@ -225,18 +339,19 @@ async function mockBackend(page: Page): Promise<Calls> {
   await page.route(`**/api/cases/${ANALYSIS_ID}/runs`, (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     calls.runs.push(body);
-    const provider = calls.analyses.at(-1)?.provider ?? "scripted";
-    return route.fulfill({ status: 202, json: queued(recordFor(provider)) });
+    stated = (body.assumptions as Record<string, number> | undefined) ?? {};
+    return route.fulfill({
+      status: 202,
+      json: queued(recordFor(provider(), stated)),
+    });
   });
   await page.route(`**/api/runs/${RUN_ID}`, (route) =>
-    route.fulfill({
-      json: recordFor(calls.analyses.at(-1)?.provider ?? "scripted"),
-    }),
+    route.fulfill({ json: recordFor(provider(), stated) }),
   );
   await page.route(`**/api/runs/${RUN_ID}/events`, (route) =>
     route.fulfill({
       contentType: "text/event-stream",
-      body: sse(story.events),
+      body: sse(recordFor(provider(), stated).events),
     }),
   );
   return calls;
@@ -547,4 +662,80 @@ test("the whole flow works from the keyboard, and focus lands on what is new", a
   await page.keyboard.press("Enter");
   await expect(text(page)).toBeFocused();
   await expect(text(page)).toHaveValue(CASE);
+});
+
+test("the numbers stated on the card are what the run is asked for, and the report names them", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const calls = await mockBackend(page);
+  const errors = watchErrors(page);
+  await page.goto("/");
+  await connected(page);
+  await gate(page).click();
+  await text(page).fill(CASE);
+  await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+  await page.getByRole("button", { name: /Analyze my case/ }).click();
+  await page.getByRole("button", { name: "Skip the questions" }).click();
+
+  // Every number the plan's tests use is offered, with its default, its range and the tests it changes.
+  const card = page.getByRole("region", { name: "Your case, before any run" });
+  const section = card.getByRole("region", {
+    name: "Assumptions you can change",
+  });
+  await expect(section).toBeVisible();
+  await expect(section.getByRole("textbox")).toHaveCount(3);
+  await expect(section).toContainText(
+    "Default 2 to 4, drawn from the seed; range 2 to 100, whole numbers. Changes TK-DUP-ALLOCATION.",
+  );
+  await expect(section.getByText("Default", { exact: true })).toHaveCount(3);
+  await audit(page, "The card, assumptions offered");
+  expect(await fits(page), "The card fits").toBe(true);
+
+  // A number that cannot be run is explained where it is typed, and nothing is sent.
+  const actors = section.getByRole("textbox", { name: "Concurrent actors" });
+  await actors.fill("500");
+  await expect(actors).toHaveAttribute("aria-invalid", "true");
+  await expect(section).toContainText("Concurrent actors is 2 to 100.");
+  await audit(page, "The card, a number out of range");
+  await card.getByRole("button", { name: "Start the run" }).click();
+  await expect(actors).toBeFocused();
+  expect(calls.runs).toEqual([]);
+
+  // Fixed, it is sent, and only it: an empty box keeps the simulator's default.
+  await actors.fill("12");
+  await expect(section.getByText("Set by you", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Start the run" }).click();
+  await expect.poll(() => calls.runs.length).toBe(1);
+  expect(calls.runs[0]).toEqual({
+    answers: [],
+    memory: true,
+    assumptions: { concurrency: 12 },
+  });
+
+  // The report prints the numbers next to the result they changed, and says what they are.
+  await page.getByRole("button", { name: "Case report", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Case report" });
+  await expect(sheet).toBeVisible();
+  await settled(page, "Case report");
+  await expect(sheet.getByTestId("case-assumptions")).toContainText(
+    "Assumptions: 12 at once (set by you). Every other value is the simulator’s own default.",
+  );
+  const body = sheet.getByTestId("case-report");
+  await expect(body).toContainText("Run at 12 at once.");
+  await expect(body).toContainText("The numbers you stated were run as stated");
+  expect((await body.innerText()).match(/Run at/g)).toHaveLength(1);
+  await audit(page, "Case report with assumptions");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  // The Battle Room says under what the case ran.
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Battle Room", exact: true })
+    .click();
+  await expect(page.getByTestId("case-banner")).toContainText(
+    "Fit: partial. At 12 at once.",
+  );
+  expect(errors, "a quiet console").toEqual([]);
 });

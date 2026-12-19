@@ -1,5 +1,6 @@
 import type {
   AnalysisSource,
+  AssumptionOffer,
   CaseAnalysis,
   CasesHealth,
   Decision,
@@ -131,13 +132,18 @@ export function decisionForCase(
   analysis: CaseAnalysis,
   answers: { id: string; answer: string }[],
   memory: boolean,
+  assumptions: Record<string, number> = {},
 ): Decision {
   return decisionFor(analysis.plan.world, {
     decision: analysis.restatement,
     provider: analysis.provider,
     memory,
     ...(analysis.provider !== "scripted" ? { swarm: false } : {}),
-    case: { analysis_id: analysis.id, answers },
+    case: {
+      analysis_id: analysis.id,
+      answers,
+      ...(Object.keys(assumptions).length ? { assumptions } : {}),
+    },
   });
 }
 
@@ -154,4 +160,111 @@ export function answerOf(given: Given | undefined): string {
   const typed = given?.typed.trim() ?? "";
   const chip = given?.chip ?? "";
   return typed || (chip === NOT_SURE ? "" : chip);
+}
+
+// -- The assumptions a visitor may change ------------------------------------------------------------
+// The numbers a simulator was built with (tailgate/verifier/knobs.py) that a case may restate. The
+// server offers each one with its default and its range and enforces both; this page only reads what
+// was typed, says what is wrong with it, and sends the values that differ from the defaults.
+
+export const ASSUMPTIONS_NOTE =
+  "Each number you state is run as stated, inside the range shown, and the report says so next to the result. Leave a box empty to keep the simulator's own default.";
+
+// A number as a person writes it, and as the server writes it in its refusals: 3, 1.5, 1,000.
+export const numberWords = (value: number): string =>
+  new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value);
+
+export const offersOf = (analysis: CaseAnalysis): AssumptionOffer[] =>
+  analysis.assumptions ?? [];
+
+// What each box starts with: the analyst's proposal where it made one, nothing otherwise.
+export function suggestedValues(
+  analysis: CaseAnalysis,
+): Record<string, string> {
+  const start: Record<string, string> = {};
+  for (const offer of offersOf(analysis))
+    if (offer.suggested !== null) start[offer.knob] = String(offer.suggested);
+  return start;
+}
+
+export type AssumptionRead =
+  | { kind: "default" }
+  | { kind: "value"; value: number }
+  | { kind: "problem"; problem: string };
+
+const PLAIN_NUMBER = /^\d+(\.\d+)?$/;
+
+export function readAssumption(
+  offer: AssumptionOffer,
+  text: string,
+): AssumptionRead {
+  const typed = text.trim();
+  if (typed === "") return { kind: "default" };
+  if (!PLAIN_NUMBER.test(typed))
+    return {
+      kind: "problem",
+      problem: "Write a plain number, like 1000 or 1.5.",
+    };
+  const value = Number(typed);
+  if (offer.integer && !Number.isInteger(value))
+    return {
+      kind: "problem",
+      problem: `${offer.label} must be a whole number.`,
+    };
+  if (value < offer.minimum || value > offer.maximum)
+    return {
+      kind: "problem",
+      problem: `${offer.label} is ${numberWords(offer.minimum)} to ${numberWords(offer.maximum)}.`,
+    };
+  return { kind: "value", value };
+}
+
+export type AssumptionSource = "default" | "suggested" | "visitor";
+
+export const ASSUMPTION_SOURCE_WORDS: Record<AssumptionSource, string> = {
+  default: "Default",
+  suggested: "Suggested from your case",
+  visitor: "Set by you",
+};
+
+// Where the value in a box would come from: nothing typed is the default; the analyst's number left
+// as it was is its suggestion; anything else is the visitor's own.
+export function assumptionSource(
+  offer: AssumptionOffer,
+  text: string,
+): AssumptionSource {
+  const read = readAssumption(offer, text);
+  if (read.kind === "default") return "default";
+  if (
+    read.kind === "value" &&
+    offer.suggested !== null &&
+    read.value === offer.suggested
+  )
+    return "suggested";
+  return "visitor";
+}
+
+// The values a run is started with: each box that holds a number inside its range.
+export function assumptionsToSend(
+  analysis: CaseAnalysis,
+  values: Record<string, string>,
+): Record<string, number> {
+  const chosen: Record<string, number> = {};
+  for (const offer of offersOf(analysis)) {
+    const read = readAssumption(offer, values[offer.knob] ?? "");
+    if (read.kind === "value") chosen[offer.knob] = read.value;
+  }
+  return chosen;
+}
+
+// The first thing wrong with what was typed, or "" when every box is empty or a number in range.
+export function assumptionsProblem(
+  analysis: CaseAnalysis,
+  values: Record<string, string>,
+): string {
+  for (const offer of offersOf(analysis)) {
+    const read = readAssumption(offer, values[offer.knob] ?? "");
+    if (read.kind === "problem") return read.problem;
+  }
+  return "";
 }

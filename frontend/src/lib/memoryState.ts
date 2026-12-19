@@ -43,7 +43,11 @@ export function memoryStateOf(view: RunView): MemoryState {
       ? 0
       : null;
   const stored = view.retained.length;
-  const mode = view.readOnly ? "Memory ON, read-only here" : "Memory ON";
+  // A run of the visitor's own numbers stores nothing on purpose; every other read-only run is a
+  // visitor without a bank of their own.
+  const ownNumbers = view.readOnly && view.readOnlyReason === "assumptions";
+  const mode =
+    view.readOnly && !ownNumbers ? "Memory ON, read-only here" : "Memory ON";
   const heard =
     recalled === null
       ? "recalling"
@@ -61,7 +65,10 @@ export function memoryStateOf(view: RunView): MemoryState {
   }
   let whyNotStored: string | null = null;
   if (finished && stored === 0) {
-    if (view.readOnly)
+    if (ownNumbers)
+      whyNotStored =
+        "this run used your assumptions, and a lesson is stored only from a result the Verifier reproduces at its own defaults";
+    else if (view.readOnly)
       whyNotStored =
         "this site stores nothing for visitors without a memory of their own";
     else if (view.errors.some((message) => MEMORY_FAILED.test(message)))

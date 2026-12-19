@@ -253,6 +253,39 @@ describe("your own case", () => {
     });
   });
 
+  it("sends the assumptions chosen, in a run and in a pair, and sends none for a case that chose none", async () => {
+    const { api } = await liveApi();
+    const fetchMock = answering();
+    vi.stubGlobal("fetch", fetchMock);
+    const chosen = {
+      memory: true,
+      case: {
+        analysis_id: "d".repeat(32),
+        answers: [],
+        assumptions: { load_multiplier: 3, workers: 800 },
+      },
+    };
+    await api.createRun(chosen as never);
+    expect(lastCall(fetchMock)).toEqual({
+      url: `/api/cases/${"d".repeat(32)}/runs`,
+      body: {
+        answers: [],
+        memory: true,
+        assumptions: { load_multiplier: 3, workers: 800 },
+      },
+    });
+    await api.createPair(chosen as never);
+    expect(lastCall(fetchMock)).toEqual({
+      url: `/api/cases/${"d".repeat(32)}/pairs`,
+      body: { answers: [], assumptions: { load_multiplier: 3, workers: 800 } },
+    });
+    await api.createRun({
+      memory: false,
+      case: { analysis_id: "d".repeat(32), answers: [] },
+    } as never);
+    expect(lastCall(fetchMock).body).toEqual({ answers: [], memory: false });
+  });
+
   it("sends a world picked at the gate to the old routes, with the whole decision", async () => {
     const { api } = await liveApi();
     const fetchMock = answering();

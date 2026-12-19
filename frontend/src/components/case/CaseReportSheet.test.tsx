@@ -45,6 +45,44 @@ describe("the Case report sheet", () => {
     expect(screen.queryByRole("button", { name: "Copy Markdown" })).toBeNull();
   });
 
+  it("names the numbers a run was started with, beside the result they changed", () => {
+    const stated = caseContext({
+      assumptions: [
+        {
+          knob: "concurrency",
+          label: "Concurrent actors",
+          value: 12,
+          phrase: "12 at once",
+          source: "visitor",
+        },
+      ],
+    });
+    const mark = <T extends { test_id: string } | null>(result: T): T =>
+      result && result.test_id === "TK-DUP-ALLOCATION"
+        ? { ...result, assumptions: { concurrency: 12 } }
+        : result;
+    const marked = structuredClone(view);
+    for (const round of marked.rounds)
+      for (const row of round.tests) {
+        row.result = mark(row.result);
+        row.rerun = mark(row.rerun);
+      }
+    marked.finalRegression = marked.finalRegression.map(mark);
+    render(
+      <CaseReportSheet
+        run={session({ ...marked, case: stated })}
+        open
+        onClose={() => undefined}
+      />,
+    );
+    const body = screen.getByTestId("case-report");
+    expect(screen.getByTestId("case-assumptions")).toHaveTextContent(
+      "Assumptions: 12 at once (set by you). Every other value is the simulator’s own default.",
+    );
+    expect(body).toHaveTextContent("Run at 12 at once.");
+    expect(body.textContent?.match(/Run at/g)).toHaveLength(1);
+  });
+
   it("copies the same Markdown the report is built from, and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });

@@ -67,7 +67,7 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `config.py` | `.env`/environment settings; redacted secrets |
-| `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence |
+| `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence; `verifier/knobs.py` holds the bounded assumptions a visitor may state ([below](#assumptions-you-can-change)), and `sim/events.py` the step and time limits of a simulation |
 | `llm/`, `agents/` | Provider resilience (a shared client, Groq and Gemini on top of it), quota pacing and request limiting, compact validated role contracts |
 | `cases/`, `agents/analyst.py` | Your own case ([below](#your-own-case)): the text's hygiene, the closed-set analysis and its validation, the keyword table (the fallback and the scripted analyst), the plan and the fit the catalog can back, and the analyses kept for an hour, each bound to its visitor |
 | `orchestrator.py` | Round budget, early convergence, resume from recorded rounds, event history |
@@ -256,12 +256,15 @@ none, and the analysis says which tests each knob changes.
 - **The ranges are the server's.** A value is a finite number inside its knob's range, a whole number for a count, or
   a 422 in words that never repeat what was sent (`assumptions_for`, `checked`); the engine checks them again for every
   execution. A model may suggest a value from a number the case states (`SuggestedAssumption`), but a suggestion that
-  is not a number of the range is dropped on its own, and what reaches the Verifier is what the visitor sent. The
-  analysis carries the default, the range and the suggestion of each knob, and the run records where each value came
-  from (the analyst's suggestion, kept as it was, or the visitor's own).
-- **The proof says under what.** Each result carries the values it was executed with. A simulation is held to 250,000
-  steps and 20 seconds, the largest case allowed takes about 100,000 steps, and the one that passed a limit would end
-  the run in an error, never in a result.
+  is not a number of the range is dropped on its own, and what reaches the Verifier is what the visitor sent.
+- **The analysis carries the default, the range and the suggestion of each knob, and the run records where each value came
+  from** (the analyst's suggestion, kept as it was, or the visitor's own). The card shows them as "Assumptions you can change":
+  an empty box keeps the simulator's default, the analyst's proposal starts in its box with its reason in its own words, and a
+  number that cannot be run is explained under its box and not sent.
+- **The proof says under what.** Each result carries the values it was executed with, and the report prints them next to the
+  result ("Run at 3x load"), lists them with whose they are, and says they are the visitor's assumptions, not measurements of
+  the visitor's system. A simulation is held to 250,000 steps and 20 seconds, the largest case allowed takes about 100,000
+  steps, and the one that passed a limit would end the run in an error, never in a result.
 - **The numbers can break the plan, and that is a finding.** `REQUIRED_FIXES` describes the defaults. At twice the load
   and the default thousand workers no combination of the vocabulary serves the burst in time, and the run ends with the
   failure standing and says so; with a confirmation that arrives before the hold expires the late-payment test passes

@@ -78,6 +78,35 @@ export interface CaseAnalysis {
   unknowns: string[];
   cannot_test: string[];
   plan: CasePlan;
+  // The numbers the visitor may state before the run; a server that predates them omits the key.
+  assumptions?: AssumptionOffer[];
+}
+
+// One number a visitor may change (tailgate/verifier/knobs.py), as the analysis offers it: what it
+// is, the simulator's own default, the range the server enforces and the tests it changes.
+export interface AssumptionOffer {
+  knob: string;
+  label: string;
+  meaning: string;
+  // The simulator's own constant; null when it draws the value from the seed (`default_words`).
+  default: number | null;
+  default_words: string;
+  minimum: number;
+  maximum: number;
+  integer: boolean;
+  applies_to: string[];
+  // What the analyst proposed from a number the case states, and why (its words); only a suggestion.
+  suggested: number | null;
+  reason: string;
+}
+
+// A value a run was started with, after the range check. `phrase` is how a result names it.
+export interface CaseAssumption {
+  knob: string;
+  label: string;
+  value: number;
+  phrase: string;
+  source: "suggested" | "visitor";
 }
 
 export interface CaseAnswer {
@@ -88,6 +117,8 @@ export interface CaseAnswer {
 export interface CaseStart {
   analysis_id: string;
   answers: { id: string; answer: string }[];
+  // Knob id to the number the visitor chose; only what differs from the defaults is sent.
+  assumptions?: Record<string, number>;
 }
 
 // What a custom run carries: the analysis it started from, frozen, and the answers given.
@@ -101,6 +132,7 @@ export interface CaseContext {
   cannot_test: string[];
   plan: CasePlan;
   answers: CaseAnswer[];
+  assumptions?: CaseAssumption[];
 }
 
 export interface Strategy {
@@ -121,6 +153,8 @@ export interface TestResult {
   seed: number;
   countermeasures: string[];
   executed: boolean;
+  // The assumptions this result was executed under; absent for a result at the defaults.
+  assumptions?: Record<string, number>;
 }
 
 export interface RunEvent {

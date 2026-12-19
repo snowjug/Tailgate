@@ -1,7 +1,7 @@
 {
-  "id": "9d4ac7964077412db1cd6da8e7d9947b",
-  "created_at": "2026-12-19T19:55:29.904895+00:00",
-  "completed_at": "2026-12-19T19:55:29.986686+00:00",
+  "id": "39d8d8555e7e420bb91d67eeab189f35",
+  "created_at": "2026-12-19T23:05:16.971809+00:00",
+  "completed_at": "2026-12-19T23:05:17.061906+00:00",
   "request": {
     "decision": "A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",
     "objectives": "Keep payments and resource allocations consistent.",
@@ -45,18 +45,26 @@
           "passed": false,
           "invariant": "At most one booking per seat",
           "evidence": {
-            "customers": 4,
-            "bookings": 4,
+            "customers": 12,
+            "bookings": 12,
             "valid": false
           },
           "violations": [
-            "4 bookings were committed for one seat (limit 1)"
+            "12 bookings were committed for one seat (limit 1)"
           ],
           "trace": [
             "0.1113: customer 1 reads the seat as free",
             "0.1113: customer 2 reads the seat as free",
             "0.1113: customer 3 reads the seat as free",
             "0.1113: customer 4 reads the seat as free",
+            "0.1113: customer 5 reads the seat as free",
+            "0.1113: customer 6 reads the seat as free",
+            "0.1113: customer 7 reads the seat as free",
+            "0.1113: customer 8 reads the seat as free",
+            "0.1113: customer 9 reads the seat as free",
+            "0.1113: customer 10 reads the seat as free",
+            "0.1113: customer 11 reads the seat as free",
+            "0.1113: customer 12 reads the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
@@ -64,7 +72,10 @@
           ],
           "seed": 42,
           "countermeasures": [],
-          "executed": true
+          "executed": true,
+          "assumptions": {
+            "concurrency": 12
+          }
         },
         {
           "test_id": "TK-CANCEL-BOOK-RACE",
@@ -110,7 +121,7 @@
           "passed": true,
           "invariant": "At most one booking per seat",
           "evidence": {
-            "customers": 4,
+            "customers": 12,
             "bookings": 1,
             "valid": true
           },
@@ -120,6 +131,14 @@
             "0.1113: customer 2 reads the seat as free",
             "0.1113: customer 3 reads the seat as free",
             "0.1113: customer 4 reads the seat as free",
+            "0.1113: customer 5 reads the seat as free",
+            "0.1113: customer 6 reads the seat as free",
+            "0.1113: customer 7 reads the seat as free",
+            "0.1113: customer 8 reads the seat as free",
+            "0.1113: customer 9 reads the seat as free",
+            "0.1113: customer 10 reads the seat as free",
+            "0.1113: customer 11 reads the seat as free",
+            "0.1113: customer 12 reads the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
@@ -130,7 +149,10 @@
             "atomic_seat_updates",
             "state_transition_rules"
           ],
-          "executed": true
+          "executed": true,
+          "assumptions": {
+            "concurrency": 12
+          }
         },
         {
           "test_id": "TK-CANCEL-BOOK-RACE",
@@ -186,7 +208,7 @@
     {
       "sequence": 0,
       "kind": "started",
-      "timestamp": "2026-12-19T19:55:29.912086+00:00",
+      "timestamp": "2026-12-19T23:05:16.979086+00:00",
       "data": {
         "source": "scripted",
         "model": "scripted",
@@ -211,7 +233,7 @@
     {
       "sequence": 1,
       "kind": "strategy",
-      "timestamp": "2026-12-19T19:55:29.918012+00:00",
+      "timestamp": "2026-12-19T23:05:16.986438+00:00",
       "data": {
         "plan": {
           "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
@@ -224,7 +246,7 @@
     {
       "sequence": 2,
       "kind": "attack",
-      "timestamp": "2026-12-19T19:55:29.924072+00:00",
+      "timestamp": "2026-12-19T23:05:16.995750+00:00",
       "data": {
         "round": 1,
         "attack": {
@@ -242,7 +264,7 @@
     {
       "sequence": 3,
       "kind": "test_result",
-      "timestamp": "2026-12-19T19:55:29.928581+00:00",
+      "timestamp": "2026-12-19T23:05:17.000546+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -252,18 +274,26 @@
           "passed": false,
           "invariant": "At most one booking per seat",
           "evidence": {
-            "customers": 4,
-            "bookings": 4,
+            "customers": 12,
+            "bookings": 12,
             "valid": false
           },
           "violations": [
-            "4 bookings were committed for one seat (limit 1)"
+            "12 bookings were committed for one seat (limit 1)"
           ],
           "trace": [
             "0.1113: customer 1 reads the seat as free",
             "0.1113: customer 2 reads the seat as free",
             "0.1113: customer 3 reads the seat as free",
             "0.1113: customer 4 reads the seat as free",
+            "0.1113: customer 5 reads the seat as free",
+            "0.1113: customer 6 reads the seat as free",
+            "0.1113: customer 7 reads the seat as free",
+            "0.1113: customer 8 reads the seat as free",
+            "0.1113: customer 9 reads the seat as free",
+            "0.1113: customer 10 reads the seat as free",
+            "0.1113: customer 11 reads the seat as free",
+            "0.1113: customer 12 reads the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
@@ -271,14 +301,17 @@
           ],
           "seed": 42,
           "countermeasures": [],
-          "executed": true
+          "executed": true,
+          "assumptions": {
+            "concurrency": 12
+          }
         }
       }
     },
     {
       "sequence": 4,
       "kind": "test_result",
-      "timestamp": "2026-12-19T19:55:29.932440+00:00",
+      "timestamp": "2026-12-19T23:05:17.006035+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -313,7 +346,7 @@
     {
       "sequence": 5,
       "kind": "swarm",
-      "timestamp": "2026-12-19T19:55:29.936950+00:00",
+      "timestamp": "2026-12-19T23:05:17.012971+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -331,7 +364,7 @@
     {
       "sequence": 6,
       "kind": "swarm",
-      "timestamp": "2026-12-19T19:55:29.941760+00:00",
+      "timestamp": "2026-12-19T23:05:17.018848+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -349,7 +382,7 @@
     {
       "sequence": 7,
       "kind": "revision",
-      "timestamp": "2026-12-19T19:55:29.952663+00:00",
+      "timestamp": "2026-12-19T23:05:17.030638+00:00",
       "data": {
         "round": 1,
         "plan": {
@@ -367,7 +400,7 @@
     {
       "sequence": 8,
       "kind": "regression",
-      "timestamp": "2026-12-19T19:55:29.963829+00:00",
+      "timestamp": "2026-12-19T23:05:17.043609+00:00",
       "data": {
         "round": 1,
         "results": [
@@ -378,7 +411,7 @@
             "passed": true,
             "invariant": "At most one booking per seat",
             "evidence": {
-              "customers": 4,
+              "customers": 12,
               "bookings": 1,
               "valid": true
             },
@@ -388,6 +421,14 @@
               "0.1113: customer 2 reads the seat as free",
               "0.1113: customer 3 reads the seat as free",
               "0.1113: customer 4 reads the seat as free",
+              "0.1113: customer 5 reads the seat as free",
+              "0.1113: customer 6 reads the seat as free",
+              "0.1113: customer 7 reads the seat as free",
+              "0.1113: customer 8 reads the seat as free",
+              "0.1113: customer 9 reads the seat as free",
+              "0.1113: customer 10 reads the seat as free",
+              "0.1113: customer 11 reads the seat as free",
+              "0.1113: customer 12 reads the seat as free",
               "1.1113: customer 1 commits a booking for the seat",
               "1.1113: customer 2 commits a booking for the seat",
               "1.1113: customer 3 commits a booking for the seat",
@@ -398,7 +439,10 @@
               "atomic_seat_updates",
               "state_transition_rules"
             ],
-            "executed": true
+            "executed": true,
+            "assumptions": {
+              "concurrency": 12
+            }
           },
           {
             "test_id": "TK-CANCEL-BOOK-RACE",
@@ -433,7 +477,7 @@
     {
       "sequence": 9,
       "kind": "converged",
-      "timestamp": "2026-12-19T19:55:29.980096+00:00",
+      "timestamp": "2026-12-19T23:05:17.054843+00:00",
       "data": {
         "round": 1,
         "tests": 2
@@ -442,7 +486,7 @@
     {
       "sequence": 10,
       "kind": "completed",
-      "timestamp": "2026-12-19T19:55:29.986709+00:00",
+      "timestamp": "2026-12-19T23:05:17.061954+00:00",
       "data": {
         "status": "completed",
         "report": {
@@ -479,7 +523,7 @@
       "passed": true,
       "invariant": "At most one booking per seat",
       "evidence": {
-        "customers": 4,
+        "customers": 12,
         "bookings": 1,
         "valid": true
       },
@@ -489,6 +533,14 @@
         "0.1113: customer 2 reads the seat as free",
         "0.1113: customer 3 reads the seat as free",
         "0.1113: customer 4 reads the seat as free",
+        "0.1113: customer 5 reads the seat as free",
+        "0.1113: customer 6 reads the seat as free",
+        "0.1113: customer 7 reads the seat as free",
+        "0.1113: customer 8 reads the seat as free",
+        "0.1113: customer 9 reads the seat as free",
+        "0.1113: customer 10 reads the seat as free",
+        "0.1113: customer 11 reads the seat as free",
+        "0.1113: customer 12 reads the seat as free",
         "1.1113: customer 1 commits a booking for the seat",
         "1.1113: customer 2 commits a booking for the seat",
         "1.1113: customer 3 commits a booking for the seat",
@@ -499,7 +551,10 @@
         "atomic_seat_updates",
         "state_transition_rules"
       ],
-      "executed": true
+      "executed": true,
+      "assumptions": {
+        "concurrency": 12
+      }
     },
     {
       "test_id": "TK-CANCEL-BOOK-RACE",
@@ -558,7 +613,7 @@
   },
   "pair_id": null,
   "case": {
-    "analysis_id": "64420271849c4fe4de2a469da1299496",
+    "analysis_id": "f8411e39cc39b847addd3a91dcc4b6dd",
     "source": "scripted",
     "model": "scripted",
     "restatement": "In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",
@@ -609,6 +664,15 @@
       "untestable": [],
       "closest_only": false
     },
-    "answers": []
+    "answers": [],
+    "assumptions": [
+      {
+        "knob": "concurrency",
+        "label": "Concurrent actors",
+        "value": 12,
+        "phrase": "12 at once",
+        "source": "visitor"
+      }
+    ]
   }
 }

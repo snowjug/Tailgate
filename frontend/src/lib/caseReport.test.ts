@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import injections from "../../../tests/fixtures/case_injections.json";
 import { caseContext as context } from "../testing/cases";
 import { recordedRun } from "../testing/legacy";
+import type { TestResult } from "../types";
 import {
   buildCaseReport,
   caseReportMarkdown,
@@ -260,5 +261,104 @@ describe("the Markdown export", () => {
     expect(
       caseReportMarkdown(buildCaseReport(deriveRun(record, 4)!, context())),
     ).toContain("The run had not finished when this was exported");
+  });
+});
+
+describe("the assumptions a run was started with", () => {
+  const stated = context({
+    assumptions: [
+      {
+        knob: "concurrency",
+        label: "Concurrent actors",
+        value: 12,
+        phrase: "12 at once",
+        source: "visitor",
+      },
+      {
+        knob: "confirmation_ratio",
+        label: "Confirmation time",
+        value: 1.5,
+        phrase: "confirmation 1.5x the hold",
+        source: "suggested",
+      },
+    ],
+  });
+  // The recording, run again under assumptions: only the test that uses a knob carries it, as the
+  // Verifier writes it.
+  const under = (testId: string, assumptions: Record<string, number>) => {
+    const view = structuredClone(finished);
+    const mark = (result: TestResult | null) =>
+      result?.test_id === testId ? { ...result, assumptions } : result;
+    for (const round of view.rounds)
+      for (const row of round.tests) {
+        row.result = mark(row.result);
+        row.rerun = mark(row.rerun);
+      }
+    view.finalRegression = view.finalRegression.map((result) => mark(result)!);
+    return view;
+  };
+  const assumed = buildCaseReport(
+    under("TK-DUP-ALLOCATION", { concurrency: 12 }),
+    stated,
+  );
+
+  it("prints the numbers a test was executed under next to it, and none beside a test at the defaults", () => {
+    expect(
+      assumed.proved.find((item) => item.testId === "TK-DUP-ALLOCATION")
+        ?.assumed,
+    ).toEqual(["12 at once"]);
+    expect(
+      assumed.proved
+        .filter((item) => item.testId !== "TK-DUP-ALLOCATION")
+        .every((item) => item.assumed.length === 0),
+    ).toBe(true);
+    const lines = caseReportMarkdown(assumed).split("\n");
+    expect(
+      lines.find((line) => line.startsWith("- **TK-DUP-ALLOCATION**")),
+    ).toBe(
+      "- **TK-DUP-ALLOCATION**: The catalog's line for TK-DUP-ALLOCATION. Run at 12 at once. It failed first, and passed in the final check.",
+    );
+    expect(
+      lines.find((line) => line.startsWith("- **TK-CANCEL-BOOK-RACE**")),
+    ).not.toContain("Run at");
+  });
+
+  it("lists every number and whose it is, and says the rest are the simulator's defaults", () => {
+    expect(assumed.tested.assumptions).toEqual([
+      { label: "Concurrent actors", phrase: "12 at once", source: "visitor" },
+      {
+        label: "Confirmation time",
+        phrase: "confirmation 1.5x the hold",
+        source: "suggested",
+      },
+    ]);
+    expect(caseReportMarkdown(assumed)).toContain(
+      "- Assumptions: 12 at once (set by you), confirmation 1.5x the hold (suggested from your case). Every other value is the simulator's own default.",
+    );
+  });
+
+  it("says they are assumptions, not measurements of the visitor's system", () => {
+    expect(assumed.mapped).toBe(
+      "Proved in the Ticket booking simulator, the closest match, fit partial: this shows how those failure classes behave there, not how your system behaves. The numbers you stated were run as stated: they are your assumptions, not measurements of your system.",
+    );
+    expect(report.mapped).not.toContain("assumptions");
+  });
+
+  it("changes nothing for a run at the defaults", () => {
+    expect(report.tested.assumptions).toEqual([]);
+    expect(report.proved.every((item) => item.assumed.length === 0)).toBe(true);
+    const text = caseReportMarkdown(report);
+    expect(text).not.toContain("Assumptions:");
+    expect(text).not.toContain("Run at");
+  });
+
+  it("names a value the context does not hold by its knob, never by nothing", () => {
+    const bare = buildCaseReport(
+      under("TK-DUP-ALLOCATION", { workers: 800 }),
+      context(),
+    );
+    expect(
+      bare.proved.find((item) => item.testId === "TK-DUP-ALLOCATION")?.assumed,
+    ).toEqual(["workers 800"]);
   });
 });

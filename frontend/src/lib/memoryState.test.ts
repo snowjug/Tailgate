@@ -108,6 +108,27 @@ describe("what memory did, in words", () => {
     );
     expect(readOnly.whyNotStored).toMatch(/stores nothing for visitors/);
 
+    // A run of the visitor's own numbers stores nothing on purpose, and says that instead.
+    const ownNumbers = memoryStateOf(
+      viewOf({
+        ...stored,
+        events: [
+          ...stored.events.slice(0, -1),
+          {
+            sequence: 90,
+            kind: "memory_readonly",
+            timestamp: "2026-12-18T00:00:00+00:00",
+            data: { discovered: 4, reason: "assumptions" },
+          },
+          stored.events.at(-1) as RunEvent,
+        ],
+      }),
+    );
+    expect(ownNumbers.words).toBe("Memory ON, recalled 3, nothing stored");
+    expect(ownNumbers.whyNotStored).toBe(
+      "this run used your assumptions, and a lesson is stored only from a result the Verifier reproduces at its own defaults",
+    );
+
     const broken = memoryStateOf({
       ...viewOf(stored),
       errors: ["memory retain: Hindsight did not answer"],

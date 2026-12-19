@@ -83,6 +83,8 @@ export interface RunView {
   retained: { experienceId: string; testId: string }[];
   // Memory ON, but this server stored nothing for the run: the visitor has no bank of their own.
   readOnly: boolean;
+  // Why, when the record says: "assumptions" is a run of the visitor's own numbers.
+  readOnlyReason: string | null;
   errors: string[];
   report: RunRecord["report"] | null;
   finalRegression: TestResult[];
@@ -128,6 +130,7 @@ export function deriveRun(
   let waiting: number | null = null;
   let recalled: RunView["recalled"] = null;
   let readOnly = false;
+  let readOnlyReason: string | null = null;
   let report: RunView["report"] = null;
   let latestRegression: TestResult[] = [];
   let completion: RunEvent | undefined;
@@ -235,6 +238,8 @@ export function deriveRun(
       }
       case "memory_readonly":
         readOnly = true;
+        readOnlyReason =
+          typeof event.data.reason === "string" ? event.data.reason : null;
         break;
       case "retained": {
         const stored = retainedOf(event);
@@ -297,6 +302,7 @@ export function deriveRun(
     waiting,
     retained,
     readOnly,
+    readOnlyReason,
     errors: unique(errors),
     report,
     finalRegression:

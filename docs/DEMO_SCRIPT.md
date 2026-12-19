@@ -100,10 +100,13 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
   keyword table reads it; with **Real model** the line under the button says the case is sent to Google Gemini. Press
   **Analyze my case**. A few optional questions appear (every answer can be skipped, and nothing is searched on the web); then
   the **case card**, before anything runs: what will be PROVED (the closest world, the failure classes and the catalog tests that
-  will run), the fit, what cannot be tested here (HYPOTHETICAL, in the analyst's words) and what it costs. **Start the run**,
+  will run), the fit, what cannot be tested here (HYPOTHETICAL, in the analyst's words) and what it costs. Under the tests are
+  **Assumptions you can change**: type a number a test uses (for instance 12 actors at once) inside the range shown, or leave a
+  box empty for the simulator's default; a number the analyst proposed from your text starts in its box and says so. **Start
+  the run**,
   watch it in the Arena like any other, then open **Case report** beside **What changed**: the Verifier's numbers before and after
-  each fix (PROVED), the one sentence that says what that shows about the closest simulator and not about your system
-  (MAPPED), the model's suppositions with every figure removed (HYPOTHETICAL), what was not tested, and **Download Markdown**.
+  each fix (PROVED, with "Run at 12 at once" beside the test that used the number), the one sentence that says what that shows about the closest simulator and not about your system
+  (MAPPED, and that the numbers you stated are assumptions, not measurements), the model's suppositions with every figure removed (HYPOTHETICAL), what was not tested, and **Download Markdown**.
   Say that the report cannot show how the visitor's system behaves, only how failure classes behave in a world that resembles
   it, and that a weak fit is said as such on the card ("Run the closest simulator anyway").
 - **Memory Both, with a real model** (Home): choose **Real model** and **Memory: Both**. The launch bar says what it costs

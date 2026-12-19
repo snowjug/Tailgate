@@ -66,10 +66,20 @@ the catalog tests that will run. **HYPOTHETICAL** is what cannot be tested here,
 the cost, the Memory control and **Start the run**, **Edit my case** and **Pick a world instead**. When the fit is weak the
 primary button reads "Run the closest simulator anyway" and the card says what that means.
 
+![Assumptions you can change](screenshots/case-assumptions.png)
+
+Under the tests, **Assumptions you can change**: each number a test of the plan uses that the case may restate, with what it
+means, the simulator's own default, the range the server enforces and the tests it changes. A box left empty keeps the
+default; a number the analyst proposed from the text starts in its box, tagged "Suggested from your case" with its reason in
+the analyst's words, and typing another makes it "Set by you". A number that cannot be run is explained under its box and the
+run does not start. Here the visitor stated 12 actors acting at once. The numbers are inputs to a run, never results, so they
+do not wear a level tag.
+
 ![The Case report](screenshots/case-report.png)
 
-After the run, **Case report** (beside **What changed** in the Arena) opens the report: your case, what was tested and why,
-then what the Verifier executed, test by test, with the number before and after each fix (here 4 bookings for one seat, then 1).
+After the run, **Case report** (beside **What changed** in the Arena) opens the report: your case, what was tested and why
+(with the assumptions, whose they are, and that every other value is the simulator's default), then what the Verifier
+executed, test by test, "Run at 12 at once", with the number before and after each fix (here 12 bookings for one seat, then 1).
 **Download Markdown** and **Copy Markdown** export the same report, built from the same data.
 
 ![MAPPED, HYPOTHETICAL and what was not tested](screenshots/case-report-levels.png)

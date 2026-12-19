@@ -216,6 +216,16 @@ try {
     .getByRole("radio", { name: "Off", exact: true })
     .check();
   await shoot("case-card", { settle: 900 });
+  // The numbers a visitor may restate: the scripted reading offers the one its double-allocation test
+  // uses. 12 actors at once is what the run is then asked for, and what the report names.
+  const assumptions = card.getByRole("region", {
+    name: "Assumptions you can change",
+  });
+  await assumptions
+    .getByRole("textbox", { name: "Concurrent actors" })
+    .fill("12");
+  await assumptions.scrollIntoViewIfNeeded();
+  await shoot("case-assumptions", { keepScroll: true, settle: 900 });
   const caseSubmitted = page.waitForResponse(
     (response) =>
       /\/api\/cases\/[0-9a-f]+\/runs$/.test(response.url()) &&
@@ -240,6 +250,16 @@ try {
     caseRecord.errors.length ||
     !caseRecord.final_regression.every(
       (result) => result.executed && result.passed,
+    ) ||
+    // The number typed on the card is the number the Verifier ran the double-allocation test with.
+    JSON.stringify(
+      caseRecord.case.assumptions.map((item) => [item.knob, item.value]),
+    ) !== JSON.stringify([["concurrency", 12]]) ||
+    !caseRecord.final_regression.some(
+      (result) =>
+        result.test_id === "TK-DUP-ALLOCATION" &&
+        result.assumptions?.concurrency === 12 &&
+        result.evidence.customers === 12,
     )
   )
     throw new Error("Live scripted case run did not satisfy executable checks");

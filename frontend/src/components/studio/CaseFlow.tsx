@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import {
   answerOf,
+  assumptionsProblem,
+  assumptionsToSend,
   caseLimits,
   casePrivacy,
   decisionForCase,
   expiresInMinutes,
+  suggestedValues,
   type Given,
 } from "../../lib/cases";
 import { describeError, type FriendlyError } from "../../lib/errors";
@@ -55,6 +58,8 @@ export function CaseFlow({
   const [stage, setStage] = useState<Stage>("write");
   const [analysis, setAnalysis] = useState<CaseAnalysis | null>(null);
   const [given, setGiven] = useState<Record<string, Given>>({});
+  // What was typed in each assumption box (the analyst's proposals start there), as text.
+  const [values, setValues] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<FriendlyError | null>(null);
   const [slow, setSlow] = useState(false);
   const [chosenMemory, setChosenMemory] = useState<MemoryChoice | null>(null);
@@ -86,6 +91,7 @@ export function CaseFlow({
         if (latest.current !== mine) return;
         setAnalysis(reading);
         setGiven({});
+        setValues(suggestedValues(reading));
         setChosenMemory(null);
         setStage(reading.questions.length ? "questions" : "card");
       })
@@ -122,6 +128,7 @@ export function CaseFlow({
 
   function start() {
     if (!analysis) return;
+    if (assumptionsProblem(analysis, values)) return;
     if (expiresInMinutes(analysis, Date.now()) <= 0) {
       setProblem(
         describeError(
@@ -138,7 +145,12 @@ export function CaseFlow({
       return answer ? [{ id: question.id, answer }] : [];
     });
     onStart(
-      decisionForCase(analysis, answers, memory === "on"),
+      decisionForCase(
+        analysis,
+        answers,
+        memory === "on",
+        assumptionsToSend(analysis, values),
+      ),
       memory === "both",
     );
   }
@@ -167,6 +179,8 @@ export function CaseFlow({
           ).length
         }
         health={health}
+        values={values}
+        onValue={(knob, text) => setValues((all) => ({ ...all, [knob]: text }))}
         memory={memory}
         memoryReasons={{
           on: memoryWhy,

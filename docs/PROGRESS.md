@@ -1979,3 +1979,30 @@ trailer is added (the brief says the VM hook strips it).
   the analyst's tests were appended with a heredoc and one import line changed with a script, instead of the edit tool; everything else used the edit tool, and
   the files reached the tree by `cp`. *Verification:* `make verify` green on the tree (ruff clean, **971** offline Python tests with 9 live deselected, **703**
   unit tests in 66 files, **52** live and **8** static browser tests); the frontend of this part follows in its own commit.
+- 2026-12-19 23:00 to 23:45 UTC, **Part 2, the page: "Assumptions you can change".** *The card:* when the reading offers assumptions, the card has a section of that
+  name under what will run: for each knob a number box (empty means the simulator's own default; pre-filled, and labelled "suggested from your case", when the
+  analyst read a number the case states), what it changes in words, the default, the range and whether it must be whole, the tests it changes, and whose the
+  value is (Default, Suggested from your case, Set by you; the label follows the box as it is edited, by the same rule as the server: a value equal to the
+  proposal is the analyst's). A value outside its range, not a number, or not whole is named in the page's words (the range, never the digits as typed), the run
+  does not start and focus goes to the box; the server checks again (422). *The run and what it says:* the request carries `assumptions` only when some are set
+  (`assumptionsToSend`: a custom run still sends nothing but the answers, the memory choice and now the numbers); the Battle Room's banner names them ("At 3x
+  load."); the Memory block of a run with assumptions says that the run used the visitor's assumptions and that a lesson is stored only from a result the
+  Verifier reproduces at its own defaults, not "read-only here", which stays the wording for a visitor without a bank of their own (it reads the record's
+  `memory_readonly` reason); the Case report prints an "Assumptions:" line with each number's words and whose it is, "Run at 3x load" beside each result that was
+  executed under one (the Markdown has both), and the MAPPED sentence adds that the numbers were run as stated and are the visitor's assumptions, not
+  measurements of their system; the outcome label for the new `in_time` result reads "Confirmed before the hold expired". *Decisions where the brief left room:* (a) **a suggestion is shown as one, in the box, and goes with Start**: the visitor sees the value, its source
+  and its range before any run and may clear or change it (the brief: "only a suggestion until it passes the range check and the visitor can see and edit it");
+  nothing is hidden behind a default. (b) **A blank box sends nothing** for its knob (no zero, no "default" token), so a run with every box empty sends exactly
+  the request it sent before assumptions existed. (c) The page does not invent numbers: the ranges, the default words and the phrases ("3x load") all come
+  from the server's offer, and a result whose knob is not in the run's record is named by its raw key and value rather than dropped. *Tests* (new, 21 unit and
+  1 browser): the box (parsing, range and whole-number words, the source rule, what is sent), the card (offered, suggested, edited back to the proposal,
+  a bad value that holds the run and takes focus, a blank box), the API call (only when set), the report (the line, "Run at", the Markdown, the MAPPED
+  sentence, nothing when there are no assumptions), the banner and memory words, and a browser test that starts a run with a stated number and reads it
+  back in the banner and the report. *Screenshots:* `npm run capture` also walks the card with a stated number and writes `docs/screenshots/case-assumptions.png`;
+  `case-card.png`, `case-report.png` and `case-report-levels.png` were regenerated (they now show the section) and the other pictures, which the same run rewrote with
+  nothing but noise, were put back with `git checkout`; the three `results/demo/*.json` records it wrote are kept. *Docs:* README (a sentence and the new
+  picture in Core product experiences), SCREENSHOTS, DEMO_SCRIPT, ARCHITECTURE. *Process slips:* none beyond those recorded for the backend; the frontend was
+  developed in a scratch tree that links the repository's `node_modules` and moved into place with `cp`, so that the verify running on the repository was not
+  disturbed. *Verification:* `make verify` green on the tree (ruff clean, **971** offline Python tests with 9 live deselected, **724** unit tests in 66 files, **53**
+  live and **8** static browser tests; the bundle's entry is 132.4 kB gzip of 135 and the total 992.3 kB of 1000: 0.8 and 4.8 kB more than before, and only 7.7 kB
+  of room left, which any new world will have to pay for).

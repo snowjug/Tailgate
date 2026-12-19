@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
-import type { CaseAnalysis, Health } from "../types";
+import type { AssumptionOffer, CaseAnalysis, Health } from "../types";
 import {
   CASE_DEFAULTS,
   LEVELS,
+  assumptionSource,
+  assumptionsProblem,
+  assumptionsToSend,
   caseBlock,
   caseLimits,
   casePrivacy,
   costLine,
   decisionForCase,
   expiresInMinutes,
+  numberWords,
+  offersOf,
+  readAssumption,
   sourceLine,
+  suggestedValues,
   textProblem,
 } from "./cases";
 
@@ -189,5 +196,116 @@ describe("the decision handed to the run session", () => {
     expect(
       decisionForCase(analysis({ provider: "gemini" }), [], false).swarm,
     ).toBe(false);
+  });
+
+  it("carries the assumptions only when there are some, so a case without them is what it was", () => {
+    expect(decisionForCase(analysis(), [], false).case).toEqual({
+      analysis_id: "a".repeat(32),
+      answers: [],
+    });
+    expect(decisionForCase(analysis(), [], false, {}).case).not.toHaveProperty(
+      "assumptions",
+    );
+    expect(
+      decisionForCase(analysis(), [], false, { load_multiplier: 3 }).case,
+    ).toEqual({
+      analysis_id: "a".repeat(32),
+      answers: [],
+      assumptions: { load_multiplier: 3 },
+    });
+  });
+});
+
+const offer = (extra: Partial<AssumptionOffer> = {}): AssumptionOffer => ({
+  knob: "workers",
+  label: "Payment workers",
+  meaning: "How many payments the processor serves at once.",
+  default: 1000,
+  default_words: "1,000",
+  minimum: 250,
+  maximum: 4000,
+  integer: true,
+  applies_to: ["EC-LOAD-TIMEOUT"],
+  suggested: null,
+  reason: "",
+  ...extra,
+});
+const load = offer({
+  knob: "load_multiplier",
+  label: "Load",
+  default: 1,
+  default_words: "1",
+  minimum: 0.5,
+  maximum: 5,
+  integer: false,
+});
+const withOffers = (...offers: AssumptionOffer[]) =>
+  analysis({ assumptions: offers });
+
+describe("the assumptions a visitor may change", () => {
+  it("are read as plain numbers, and what is wrong is said in the server's own words", () => {
+    expect(readAssumption(offer(), "")).toEqual({ kind: "default" });
+    expect(readAssumption(offer(), "  800 ")).toEqual({
+      kind: "value",
+      value: 800,
+    });
+    expect(readAssumption(load, "2.5")).toEqual({ kind: "value", value: 2.5 });
+    const problem = (text: string, from = offer()) => {
+      const read = readAssumption(from, text);
+      return read.kind === "problem" ? read.problem : "a value";
+    };
+    expect(problem("100")).toBe("Payment workers is 250 to 4,000.");
+    expect(problem("4001")).toBe("Payment workers is 250 to 4,000.");
+    expect(problem("800.5")).toBe("Payment workers must be a whole number.");
+    expect(problem("0.4", load)).toBe("Load is 0.5 to 5.");
+    for (const text of ["abc", "1,000", "-5", "1e3", "5x", "NaN", "٣"])
+      expect(problem(text)).toBe("Write a plain number, like 1000 or 1.5.");
+  });
+
+  it("start empty, or with what the analyst proposed", () => {
+    expect(suggestedValues(withOffers(offer(), load))).toEqual({});
+    expect(
+      suggestedValues(withOffers(offer(), { ...load, suggested: 3 })),
+    ).toEqual({ load_multiplier: "3" });
+    expect(suggestedValues(analysis())).toEqual({});
+  });
+
+  it("say where a value came from: the default, the analyst's number left as it was, or the visitor's", () => {
+    const proposed = {
+      ...load,
+      suggested: 3,
+      reason: "The case says thirty thousand.",
+    };
+    expect(assumptionSource(proposed, "")).toBe("default");
+    expect(assumptionSource(proposed, "3")).toBe("suggested");
+    expect(assumptionSource(proposed, "3.0")).toBe("suggested");
+    expect(assumptionSource(proposed, "4")).toBe("visitor");
+    expect(assumptionSource(offer(), "800")).toBe("visitor");
+    expect(assumptionSource(proposed, "9")).toBe("visitor");
+  });
+
+  it("send only the boxes that hold a number in range, and block a start while one is wrong", () => {
+    const given = withOffers(offer(), load);
+    expect(assumptionsToSend(given, {})).toEqual({});
+    expect(
+      assumptionsToSend(given, { workers: "800", load_multiplier: "" }),
+    ).toEqual({ workers: 800 });
+    expect(assumptionsToSend(given, { load_multiplier: "9" })).toEqual({});
+    expect(assumptionsProblem(given, { workers: "800" })).toBe("");
+    expect(assumptionsProblem(given, { load_multiplier: "9" })).toBe(
+      "Load is 0.5 to 5.",
+    );
+    expect(assumptionsProblem(analysis(), { workers: "oops" })).toBe("");
+  });
+
+  it("write numbers as the server does", () => {
+    expect([0.5, 3, 1.5, 1000, 4000].map(numberWords)).toEqual([
+      "0.5",
+      "3",
+      "1.5",
+      "1,000",
+      "4,000",
+    ]);
+    expect(offersOf(analysis())).toEqual([]);
   });
 });
