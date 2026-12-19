@@ -1,0 +1,1 @@
+Tarragon Dispatch assigns couriers to restaurant orders in a city. Two couriers can accept the same order at the same moment, restaurants cancel an order after a courier has already been sent, and during the Friday dinner rush thousands of orders arrive within a few minutes. We would like to know what breaks first.

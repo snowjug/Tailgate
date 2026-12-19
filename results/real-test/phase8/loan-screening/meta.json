@@ -1,0 +1,55 @@
+{
+ "label": "real model, single run, not a benchmark",
+ "case": "loan-screening",
+ "provider": "gemini",
+ "code": {
+  "git_revision": "cc6e34d9b4e497e0fe597265e004fef3a6507fde"
+ },
+ "date": "2026-12-19T21:44:25.658Z",
+ "via": "a real browser (Playwright, 1280 x 720) through the public name, https://tailgate-live.centralindia.cloudapp.azure.com, to nginx and the unit tailgate-api in public mode: Home, Your own case, write, read, two answers, card, Launch (Agents = Real model, Memory ON) and the case report; the driver is frontend/scripts/live-case.mjs",
+ "analysis": {
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "requests": 2,
+  "world": "devops",
+  "fit": "weak",
+  "analyst_fit": "weak",
+  "classes": [],
+  "tests": [
+   "DO-RETRIED-JOB",
+   "DO-STALE-LEASE",
+   "DO-ENV-CLAIM",
+   "DO-ARTIFACT-NO-RECORD",
+   "DO-ROLLBACK-RACE"
+  ],
+  "covers": [],
+  "untestable": [],
+  "closest_only": true
+ },
+ "requests": 2,
+ "ledger": [
+  {
+   "at": "2026-12-19T21:44:29.398+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 503,
+   "seconds": 0.777
+  },
+  {
+   "at": "2026-12-19T21:44:31.347+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.948
+  }
+ ],
+ "quota": {
+  "used_before": 33,
+  "used_after": 35
+ },
+ "browser": {
+  "clean": true,
+  "console": 0,
+  "page_errors": 0,
+  "csp_violations": 0,
+  "failed_requests": 0
+ }
+}

@@ -1,0 +1,111 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "agents": "real",
+  "memory": null,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "startedAt": "2026-12-19T21:44:25.658Z",
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/analyze",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1094
+    },
+    {
+      "name": "write",
+      "ms": 1276
+    },
+    {
+      "name": "analyze",
+      "ms": 3068
+    },
+    {
+      "name": "questions",
+      "ms": 69
+    },
+    {
+      "name": "card",
+      "ms": 451
+    }
+  ],
+  "world": "LIVE",
+  "health": {
+    "public_mode": true,
+    "version": "cc6e34d9b4e497e0fe597265e004fef3a6507fde",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "cases": {
+      "available": true,
+      "text_min": 40,
+      "text_max": 4000,
+      "questions_max": 5,
+      "answer_max": 160,
+      "expires_minutes": 60
+    },
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 30,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 33,
+      "remaining": 367,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797716666.9384768,
+      "provider": "gemini"
+    }
+  },
+  "gates": [
+    "E-commerce, Operation Flash Sale, 3 tests",
+    "Ticket booking, The reservation dilemma, 5 tests",
+    "DevOps, The release gauntlet, 5 tests",
+    "Your own case, bring your own, read before it runs"
+  ],
+  "privacy": "The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the text.",
+  "analysisStatus": 200,
+  "card": "Your case, as we read it Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own An organization is concerned that their loan screening machine learning model may exhibit neighbourhood bias and score drift over time. PROVED What will be run DevOps, the closest of the three worlds. Fit: weak. Few or none of the failure classes named for your case have a test here. The provided simulators for e-commerce, ticketing, and devops do not cover machine learning fairness or model drift. No simulator fits well. The run attacks the closest world and proves how its failures behave there, not how your system behaves. None of your failure classes has a test in this world, so every test of the world runs. No failure class of the catalog was named for this case. DO-RETRIED-JOB A pipeline job is redelivered to its runner and resubmitted by a retry. DO-STALE-LEASE A deploy finishes after its environment lock lease expired and another pipeline took the environment. DO-ENV-CLAIM Two pipelines concurrently try to claim the same free environment. DO-ARTIFACT-NO-RECORD An artifact is published while writing its release record fails. DO-ROLLBACK-RACE A rollback, a new deploy and a delayed completion event interleave. HYPOTHETICAL Cannot be tested here Said in the model’s words; none of it was executed. How often are loan applications processed by the system? What metrics are used to measure score drift? Model fairness across different neighbourhoods Machine learning score drift over the year No answers will be added. Reading your case took 2 requests. The run takes up to about 10 more; Both costs double. Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Run the closest simulator anyway Edit my case Pick a world instead",
+  "finishedAt": "2026-12-19T21:44:31.992Z",
+  "failed": "",
+  "clean": true
+}

@@ -1,0 +1,94 @@
+{
+  "id": "3abb25ad40ac57950118eeab409bdd1e",
+  "expires_at": "2026-12-19T22:39:27+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "Two patients were assigned the same hospital bed simultaneously, a cancelled transfer remained visible, and heavy ambulance arrivals slowed the system.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Were the two bed assignments made using database transactions with row-level locking?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unknown",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "Did the delayed cancellation update depend on an asynchronous message queue?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unknown",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q3",
+      "question": "Does the system use rate limiting or connection pooling during ambulance surges?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unsure",
+        "Not sure"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "failure_class": "concurrent-allocation",
+      "reason": "Ward clerks and the emergency department assigned free beds from the same screen at the same moment, resulting in double-booked beds.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "race",
+      "reason": "A cancelled transfer kept showing as confirmed for several minutes, indicating interleaving states.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "capacity-overload",
+      "reason": "When several ambulances arrive together, the screen becomes very slow.",
+      "confidence": "medium"
+    }
+  ],
+  "unknowns": [
+    "The exact database isolation level used by the bed management system.",
+    "The queue depth and processing latency during ambulance arrivals."
+  ],
+  "cannot_test": [
+    "Physical ambulance arrival rates and staff response times.",
+    "Human visual perception of screen slowness."
+  ],
+  "plan": {
+    "world": "ticketing",
+    "world_reason": "The ticketing simulator effectively models concurrent seat allocations and race conditions similar to bed management.",
+    "fit": "partial",
+    "analyst_fit": "strong",
+    "fit_note": "The analyst called the fit strong, but 2 of 3 failure classes named for this case have a test in this world, so it is partial.",
+    "tests": [
+      {
+        "id": "TK-DUP-ALLOCATION",
+        "failure_class": "concurrent-allocation",
+        "description": "Two customers concurrently attempt to book the same available seat."
+      },
+      {
+        "id": "TK-CANCEL-BOOK-RACE",
+        "failure_class": "race",
+        "description": "Cancellation, new booking and delayed confirmation interleave."
+      }
+    ],
+    "covers": [
+      "concurrent-allocation",
+      "race"
+    ],
+    "untestable": [
+      "capacity-overload"
+    ],
+    "closest_only": false
+  }
+}

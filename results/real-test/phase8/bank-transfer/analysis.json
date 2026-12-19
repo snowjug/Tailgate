@@ -1,0 +1,79 @@
+{
+  "id": "30864ee87cf00959982b9e1bfe03eb6b",
+  "expires_at": "2026-12-19T22:40:40+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "Wexcombe Savings experiences duplicate transfers from double taps and delayed confirmations arriving after reservations expire.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "How does the system handle duplicate transfer requests?",
+      "suggestions": [
+        "Idempotency keys",
+        "Unique constraints",
+        "No protection",
+        "Not specified",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "What happens when a confirmation arrives after a reservation expires?",
+      "suggestions": [
+        "Funds are refunded",
+        "Ledger is inconsistent",
+        "Account is debited anyway",
+        "Unknown",
+        "Not sure"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "failure_class": "duplicate-event",
+      "reason": "Customers tap Send twice, causing the same transfer request to be submitted multiple times.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "async-payment-after-reservation-expiry",
+      "reason": "Reservations time out while confirmations are still in transit from the payment network.",
+      "confidence": "high"
+    }
+  ],
+  "unknowns": [
+    "The exact ledger behavior when a reservation times out.",
+    "Whether idempotency keys are used for transfer submissions."
+  ],
+  "cannot_test": [
+    "Actual mobile app user tapping behavior.",
+    "Proprietary payment network latency characteristics."
+  ],
+  "plan": {
+    "world": "ecommerce",
+    "world_reason": "The e-commerce simulator handles payment confirmations, duplicate callbacks, and reservation expirations.",
+    "fit": "strong",
+    "analyst_fit": "strong",
+    "fit_note": "",
+    "tests": [
+      {
+        "id": "EC-RESERVATION-EXPIRY",
+        "failure_class": "async-payment-after-reservation-expiry",
+        "description": "Payment confirms after an inventory hold has expired and stock is resold."
+      },
+      {
+        "id": "EC-DUPLICATE-CALLBACK",
+        "failure_class": "duplicate-event",
+        "description": "Concurrent workers receive repeated and distinct payment confirmations."
+      }
+    ],
+    "covers": [
+      "duplicate-event",
+      "async-payment-after-reservation-expiry"
+    ],
+    "untestable": [],
+    "closest_only": false
+  }
+}

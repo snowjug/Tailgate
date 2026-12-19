@@ -8,7 +8,7 @@ export const COUNTERMEASURE_WORDS: Record<string, string> = {
   payment_reconciliation:
     "Compare payments with reservations and refund a payment whose hold has expired.",
   state_transition_rules:
-    "Allow only legal changes of state, so a refunded payment cannot become paid again.",
+    "Allow only legal changes of state, so something that has ended (cancelled, refunded, rolled back) cannot come back.",
   idempotency_keys:
     "Give each operation a unique key, so a repeat is recognised and applied once.",
   dedupe_events: "Drop an event that has already been seen.",

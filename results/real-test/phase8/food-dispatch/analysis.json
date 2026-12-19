@@ -1,0 +1,85 @@
+{
+  "id": "100cf016585e743f4977b6f906744cbb",
+  "expires_at": "2026-12-19T22:41:36+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "Tarragon Dispatch experiences concurrent courier assignments, restaurant cancellations, and peak load surges during Friday dinner hours.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "How are couriers prevented from simultaneously accepting the exact same order?",
+      "suggestions": [
+        "Database locks",
+        "Optimistic concurrency",
+        "Queue ordering",
+        "First write wins",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "What happens when a restaurant cancels an order after dispatch?",
+      "suggestions": [
+        "Courier is recalled",
+        "Order is dropped",
+        "Manual intervention",
+        "State becomes invalid",
+        "Not sure"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "failure_class": "concurrent-allocation",
+      "reason": "Multiple couriers can accept the same order at the exact same moment, risking double assignment.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "capacity-overload",
+      "reason": "Thousands of orders arrive within a few minutes during the Friday dinner rush, testing system capacity.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "race",
+      "reason": "Restaurant cancellations and courier acceptance interleave, which can lead to contradictory states.",
+      "confidence": "high"
+    }
+  ],
+  "unknowns": [
+    "What database isolation level or locking mechanism is used for assignments?",
+    "How are restaurant cancellations communicated to assigned couriers?"
+  ],
+  "cannot_test": [
+    "Physical traffic conditions and courier movement speeds in the city"
+  ],
+  "plan": {
+    "world": "ticketing",
+    "world_reason": "The ticketing simulator best models concurrent resource claims and race conditions between bookings and cancellations.",
+    "fit": "partial",
+    "analyst_fit": "partial",
+    "fit_note": "",
+    "tests": [
+      {
+        "id": "TK-DUP-ALLOCATION",
+        "failure_class": "concurrent-allocation",
+        "description": "Two customers concurrently attempt to book the same available seat."
+      },
+      {
+        "id": "TK-CANCEL-BOOK-RACE",
+        "failure_class": "race",
+        "description": "Cancellation, new booking and delayed confirmation interleave."
+      }
+    ],
+    "covers": [
+      "concurrent-allocation",
+      "race"
+    ],
+    "untestable": [
+      "capacity-overload"
+    ],
+    "closest_only": false
+  }
+}

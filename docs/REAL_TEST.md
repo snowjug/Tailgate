@@ -479,3 +479,48 @@ A visitor's Memory ON run reads the curated bank without writing to it and store
 runs, which stored six lessons, the curated bank still reported 18 lessons and 28 observations. The pair is one pair of runs
 and the page says so; it is not evidence about memory. The benchmarks are in [BENCHMARK.md](BENCHMARK.md),
 [BENCHMARK_V2.md](BENCHMARK_V2.md) and [BENCHMARK_V3.md](BENCHMARK_V3.md).
+
+## Phase 8: your own case, on the public site
+
+Label: **real model, single runs, not benchmarks.** Phase 8 added the fourth gate of the Studio, "Your own case": the visitor
+writes a case in plain words, a Case Analyst reads it, the card shows the reading, the run attacks the closest world, and the
+case report says what was proved, mapped and supposed. These are four cases written for the test (the companies are
+invented), each driven from the Home of the public site in a real browser (Playwright, Chromium 1280 x 720) through
+`https://tailgate-live.centralindia.cloudapp.azure.com` to the unit `tailgate-api` running commit `cc6e34d9b4e4`, with the
+real model (`gemini-3.5-flash-lite`) and, for the three runs, Memory ON. The driver is
+[`frontend/scripts/live-case.mjs`](../frontend/scripts/live-case.mjs); it took the first suggested answer to the first two
+questions, so the answers are the test's, not an operator's. Each folder under
+[`results/real-test/phase8/`](../results/real-test/phase8/) has a `NOTE.md` that says exactly what was proved and what was not:
+
+| Folder | World, fit | Rounds | Requests | What it showed |
+|---|---|---|---|---|
+| `hospital-beds/` | ticket booking, partial | 2 | 5 (1 reading, 4 run) | Two of three failure classes tested and fixed in the simulator; capacity overload named in the report as not tested |
+| `bank-transfer/` | e-commerce, strong | 3 | 7 (1 reading, 6 run) | Both classes tested; the plan that held has six countermeasures and the run does not say which mattered |
+| `food-dispatch/` | ticket booking, partial | 1 | 3 (1 reading, 2 run) | Two classes tested; the owner's question, what breaks first under load, is not answered and the report says so |
+| `loan-screening/` | DevOps (closest), weak | none | 2 (a 503, then a 200) | A case no simulator models: the card says "No simulator fits well" and offers "Run the closest simulator anyway"; nothing was run |
+| `smoke/` | | | | `deploy/smoke.sh` on the unit alone, 36 of 36 checks, then through nginx on the public name, 54 of 54 |
+
+Run ids: `7352785e853e4007942a63d12326125e`, `78c9644568714bb283735d36c2ee984e` and `b1b1b3862cc4421787743e5706c8ce94`. In
+every run both tests of the case failed first and passed in the final check, the page showed no console message, page error,
+CSP violation or failed request, and the Gemini ledger counted exactly the requests above (`ledger.jsonl` lists the 18 counted
+requests of the phase, with the one reading made on the dev demo; the rolling count of the unit went from 18 to 35 of 400).
+
+What the three runs say about the feature, and what they do not:
+
+- **Fit is honest where it is measured.** The analyst called the hospital case's fit strong; the catalog backs two of its
+  three classes with a test, so the card said partial and the report said why. A class with no test in the closest world is
+  listed under *Not tested*, never as a pass.
+- **Mapped is not proved for the visitor's system.** Every PROVED figure is a Verifier figure of a synthetic simulator, in
+  the simulator's words (seats, stock units, orders), and the report says each time that it shows how the failure class
+  behaves there, not how the visitor's system behaves.
+- **The case text is not stored.** Each case has a rare word (`marrowby`, `wexcombe`, `tarragon`). It is in the visitor's own
+  run record, which is the visitor's, and in no lesson, retained document, reflection or memory event of the run; the
+  visitor's own Hindsight bank, read directly after each run (two documents and 12 to 14 memory units), holds it in none of
+  the three. One rare word per case is a check on the case's own words, not a proof that nothing else leaked.
+- **A one-round run proves little.** The food case converged in the first round: the first plan held in the simulator. No
+  prompt was tuned after seeing any of these results.
+- The generic sentence for *state transition rules* spoke of "a refunded payment" in cases with no payment. It was reworded
+  after these runs; the folders keep what the deployed commit exported.
+
+Reproduce one case (3 to 7 Gemini requests in these runs): `cd frontend && node scripts/live-case.mjs --base <public url>
+--text-file case.txt --canary <rare word> --agents real --answers 2 --out <folder>`; `--analysis-only` stops at the card.

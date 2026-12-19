@@ -1919,3 +1919,24 @@ trailer is added (the brief says the VM hook strips it).
   corpus texts through the analyst tests; **703** unit tests in 66 files; **52** live and **8** static browser tests; the bundle total 987.5 kB of 1000). The first
   run stopped at ruff (two comment lines of mine over 100 characters), the second at one existing test that pinned the exact `visitor.case` object and now
   expects the two new keys (a deliberate additive change); each was fixed and the whole verify run again.
+- 2026-12-19 21:35 to 21:50 UTC, **deploy 1 (of at most 3), the edge, and four real cases through the public name.** *Deploy:* `deploy/deploy.sh cc6e34d`
+  built the release `cc6e34d9b4e4-20261219T213620Z`, switched the site to it, restarted `tailgate-api` and ran `deploy/smoke.sh` on the bare unit: **36 of 36**; the
+  live version is `cc6e34d9b4e4` (previous `f9e18c259b11`). *Edge:* only then `deploy/nginx/install-edge.sh tailgate-live.centralindia.cloudapp.azure.com` (its smoke test
+  reads a case, so the unit had to run the new commit first): the old file is backed up under `~/infra-stage/10-site.20261219T213715Z.conf`, `nginx -t` passed, the reload
+  passed and the smoke test through the edge passed, **54 of 54**; `deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com` run again by hand also passed 54 of
+  54. The raw outputs are in `results/real-test/phase8/smoke/`. *Real cases* (`frontend/scripts/live-case.mjs`, a real browser, Home to report, through the public name, real
+  model `gemini-3.5-flash-lite`, Memory ON; a fresh visitor each; the driver took the first suggested answer to the first two questions, so the answers are the test's):
+  **hospital beds** (ticket booking; the analyst said strong, the catalog lowered it to partial because capacity overload has no test; two tests failed first and passed in the
+  final check after 2 rounds; run `7352785e853e4007942a63d12326125e`; 5 requests), **bank transfer** (e-commerce, strong; 3 rounds, six countermeasures; run
+  `78c9644568714bb283735d36c2ee984e`; 7 requests), **food dispatch** (ticket booking, partial; converged in 1 round; the question "what breaks first in the Friday rush" is not
+  answered and the report says capacity overload has no test; run `b1b1b3862cc4421787743e5706c8ce94`; 3 requests) and a **loan-screening** case stopped at the card (no simulator
+  models fairness or drift: no failure class, fit weak, the card says "No simulator fits well" and offers "Run the closest simulator anyway"; the reading took 2 requests because the
+  model answered 503 once, and both are counted). Each folder under `results/real-test/phase8/` has a `NOTE.md` (what was proved, mapped and supposed, and what was not shown), the
+  analysis and the run as the API returned them, the Markdown the page downloaded, what the browser saw, `meta.json` and screenshots; `docs/REAL_TEST.md` has a Phase 8 section.
+  *Memory safety, measured end to end:* the rare word of each case (`marrowby`, `wexcombe`, `tarragon`) is in no lesson, retained document, reflection or memory event of its run,
+  and the visitor's own Hindsight bank, read directly after the run (2 documents, 12 to 14 memory units), holds it in none; the word is in the visitor's own run record (the case, and
+  for the bank case the model-written plan summaries), which is the visitor's. *Cost:* this phase has counted **18 of its 40** real requests (the dev probe, 5, 7, 3 and 2), and
+  the rolling window of the unit went from 18 to 35 of 400. In every run the page showed no console message, page error, CSP violation or failed request. *Found by the runs, fixed:*
+  the report's generic sentence for state transition rules spoke of "a refunded payment" in cases with no payment (hospital, food); it now says "so something that has ended (cancelled,
+  refunded, rolled back) cannot come back". The folders keep the old wording because the deployed commit exported it. *Not done:* no prompt was tuned after reading any result, and a
+  weak fit was not run (it would only show how the closest world behaves, which the card says in advance).

@@ -1,0 +1,222 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "agents": "real",
+  "memory": null,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "startedAt": "2026-12-19T21:39:23.857Z",
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/analyze",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/{id}/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/bank",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "steps": [
+    {
+      "name": "home",
+      "ms": 659
+    },
+    {
+      "name": "write",
+      "ms": 1082
+    },
+    {
+      "name": "analyze",
+      "ms": 1817
+    },
+    {
+      "name": "questions",
+      "ms": 1051
+    },
+    {
+      "name": "card",
+      "ms": 459
+    },
+    {
+      "name": "run",
+      "ms": 30016
+    },
+    {
+      "name": "battle",
+      "ms": 868
+    },
+    {
+      "name": "report",
+      "ms": 4946
+    },
+    {
+      "name": "records",
+      "ms": 110
+    }
+  ],
+  "world": "LIVE",
+  "health": {
+    "public_mode": true,
+    "version": "cc6e34d9b4e497e0fe597265e004fef3a6507fde",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "cases": {
+      "available": true,
+      "text_min": 40,
+      "text_max": 4000,
+      "questions_max": 5,
+      "answer_max": 160,
+      "expires_minutes": 60
+    },
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 30,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 18,
+      "remaining": 382,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797716364.8714504,
+      "provider": "gemini"
+    }
+  },
+  "gates": [
+    "E-commerce, Operation Flash Sale, 3 tests",
+    "Ticket booking, The reservation dilemma, 5 tests",
+    "DevOps, The release gauntlet, 5 tests",
+    "Your own case, bring your own, read before it runs"
+  ],
+  "privacy": "The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the text.",
+  "analysisStatus": 200,
+  "questions": [
+    {
+      "question": "Were the two bed assignments made using database transactions with row-level locking?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unknown",
+        "Not sure"
+      ]
+    },
+    {
+      "question": "Did the delayed cancellation update depend on an asynchronous message queue?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unknown",
+        "Not sure"
+      ]
+    },
+    {
+      "question": "Does the system use rate limiting or connection pooling during ambulance surges?",
+      "suggestions": [
+        "Yes",
+        "No",
+        "Unsure",
+        "Not sure"
+      ]
+    }
+  ],
+  "answered": [
+    {
+      "question": "Were the two bed assignments made using database transactions with row-level locking?",
+      "answer": "Yes"
+    },
+    {
+      "question": "Did the delayed cancellation update depend on an asynchronous message queue?",
+      "answer": "Yes"
+    }
+  ],
+  "card": "Your case, as we read it Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own Two patients were assigned the same hospital bed simultaneously, a cancelled transfer remained visible, and heavy ambulance arrivals slowed the system. PROVED What will be run Ticket booking, the closest of the three worlds. Fit: partial. At least half of the failure classes named for your case have a test here. The analyst called the fit strong, but 2 of 3 failure classes named for this case have a test in this world, so it is partial. The ticketing simulator effectively models concurrent seat allocations and race conditions similar to bed management. Concurrent allocation HIGH Ward clerks and the emergency department assigned free beds from the same screen at the same moment, resulting in double-booked beds. TK-DUP-ALLOCATION Race HIGH A cancelled transfer kept showing as confirmed for several minutes, indicating interleaving states. TK-CANCEL-BOOK-RACE Capacity overload MEDIUM When several ambulances arrive together, the screen becomes very slow. no test in this world TK-DUP-ALLOCATION Two customers concurrently attempt to book the same available seat. TK-CANCEL-BOOK-RACE Cancellation, new booking and delayed confirmation interleave. HYPOTHETICAL Cannot be tested here Said in the model’s words; none of it was executed. No test of Capacity overload in this world. The exact database isolation level used by the bed management system. The queue depth and processing latency during ambulance arrivals. Physical ambulance arrival rates and staff response times. Human visual perception of screen slowness. 2 answers will be added to the case. Reading your case took 1 request. The run takes up to about 10 more; Both costs double. Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Start the run Edit my case Pick a world instead",
+  "runStatus": 202,
+  "runId": "7352785e853e4007942a63d12326125e",
+  "final": "Run complete · plan v3 passes 2 of 2 executed checks",
+  "banner": "Your own case Run in the closest world, Ticket booking. Fit: partial. Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own",
+  "report": "Case report Download Markdown Copy Markdown Your case Two patients were assigned the same hospital bed simultaneously, a cancelled transfer remained visible, and heavy ambulance arrivals slowed the system. Read by gemini-3.5-flash-lite; the model's words are labelled as its own Were the two bed assignments made using database transactions with row-level locking? Yes Did the delayed cancellation update depend on an asynchronous message queue? Yes What we tested and why Ticket booking, the closest of the three worlds. Fit: partial. At least half of the failure classes named for your case have a test here. The analyst called the fit strong, but 2 of 3 failure classes named for this case have a test in this world, so it is partial. The ticketing simulator effectively models concurrent seat allocations and race conditions similar to bed management. Concurrent allocation (high): Ward clerks and the emergency department assigned free beds from the same screen at the same moment, resulting in double-booked beds. Tested by TK-DUP-ALLOCATION. Race (high): A cancelled transfer kept showing as confirmed for several minutes, indicating interleaving states. Tested by TK-CANCEL-BOOK-RACE. Capacity overload (medium): When several ambulances arrive together, the screen becomes very slow. No test in this world. PROVED What the Verifier executed TK-DUP-ALLOCATION Two customers concurrently attempt to book the same available seat. Failed first, and passed in the final check. Before: failed with no countermeasure. After: passed with atomic seat updates, state transition rules. Bookings committed for one seat 4 → then 1 Customers competing for the seat 4 → then 4 TK-CANCEL-BOOK-RACE Cancellation, new booking and delayed confirmation interleave. Failed first, and passed in the final check. Before: failed with no countermeasure. After: passed with atomic seat updates, state transition rules. Booking A confirmed → then cancelled Seat owner nobody → then b Booking B confirmed → then confirmed MAPPED What it means for your case Proved in the Ticket booking simulator, the closest match, fit partial: this shows how those failure classes behave there, not how your system behaves. HYPOTHETICAL What the agents supposed Model sentences, not executed. Any figure in them is removed: the only numbers in this report are the Verifier’s. HYPOTHETICAL First round, the Nemesis supposed: Concurrent bed assignments bypass isolation checks when transactions lack repeatable read or serializable guarantees, while delayed asynchronous cancellation messages interleave incorrectly with new booking states. HYPOTHETICAL Second round, the Nemesis supposed: Interleaving cancellations and new bookings under asynchronous message queue delays causes state inconsistency, requiring strict state transition rules and idempotent coordination. Not tested No test of Capacity overload in this world. Tests of this world that are not part of your case did not run: TK-PAY-AFTER-EXPIRY, TK-REPEATED-CALLBACK, TK-PAID-NO-SEAT. Not known (the analyst’s words): The exact database isolation level used by the bed management system. Not known (the analyst’s words): The queue depth and processing latency during ambulance arrivals. Cannot be tested here (the analyst’s words): Physical ambulance arrival rates and staff response times. Cannot be tested here (the analyst’s words): Human visual perception of screen slowness. What to do next With the final plan, 2 of 2 executed tests passed in the final check. The Verifier ran each test against the whole plan, never one countermeasure alone, so this shows the plan holds, not which part of it mattered. atomic seat updates: Update a seat's owner in one indivisible step, so two customers cannot both book it. Added in round 1, after TK-DUP-ALLOCATION (At most one booking per seat), TK-CANCEL-BOOK-RACE (Seat ownership agrees with active bookings; no lost updates) failed. state transition rules: Allow only legal changes of state, so a refunded payment cannot become paid again. Added in round 2, after TK-CANCEL-BOOK-RACE (Seat ownership agrees with active bookings; no lost updates) failed. Synthetic deterministic system, not a production safety guarantee. Run 7352785e853e4007942a63d12326125e by gemini-3.5-flash-lite (real model; the Verifier is real), Memory ON, 2 rounds. PROVED The Verifier executed it in a simulator; the numbers come from that execution. MAPPED The case's failure class matches one proved in the closest simulator: it shows how that class behaves there, not how your system behaves. HYPOTHETICAL Model reasoning that was not executed. It carries no numbers and is never stored in memory.",
+  "download": "tailgate-case-report-7352785e.md",
+  "memorySafety": {
+    "checked": [
+      "marrowby"
+    ],
+    "foundInMemoryLines": [],
+    "lessons": 18,
+    "retained": 2,
+    "recalled": 18
+  },
+  "result": {
+    "status": "completed",
+    "source": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "world": "ticketing",
+    "rounds": 2,
+    "final_checks": 2,
+    "final_checks_passed": 2,
+    "requests": null,
+    "errors": []
+  },
+  "finishedAt": "2026-12-19T21:40:05.325Z",
+  "failed": "",
+  "clean": true
+}

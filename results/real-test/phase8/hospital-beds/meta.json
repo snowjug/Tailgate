@@ -1,0 +1,109 @@
+{
+ "label": "real model, single run, not a benchmark",
+ "case": "hospital-beds",
+ "provider": "gemini",
+ "code": {
+  "git_revision": "cc6e34d9b4e497e0fe597265e004fef3a6507fde"
+ },
+ "date": "2026-12-19T21:39:23.857Z",
+ "via": "a real browser (Playwright, 1280 x 720) through the public name, https://tailgate-live.centralindia.cloudapp.azure.com, to nginx and the unit tailgate-api in public mode: Home, Your own case, write, read, two answers, card, Launch (Agents = Real model, Memory ON) and the case report; the driver is frontend/scripts/live-case.mjs",
+ "analysis": {
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "requests": 1,
+  "world": "ticketing",
+  "fit": "partial",
+  "analyst_fit": "strong",
+  "classes": [
+   "concurrent-allocation",
+   "race",
+   "capacity-overload"
+  ],
+  "tests": [
+   "TK-DUP-ALLOCATION",
+   "TK-CANCEL-BOOK-RACE"
+  ],
+  "covers": [
+   "concurrent-allocation",
+   "race"
+  ],
+  "untestable": [
+   "capacity-overload"
+  ],
+  "closest_only": false
+ },
+ "requests": 5,
+ "ledger": [
+  {
+   "at": "2026-12-19T21:39:27.832+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 1.518
+  },
+  {
+   "at": "2026-12-19T21:39:42.072+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.936
+  },
+  {
+   "at": "2026-12-19T21:39:42.892+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.795
+  },
+  {
+   "at": "2026-12-19T21:39:43.851+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.947
+  },
+  {
+   "at": "2026-12-19T21:39:44.533+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.661
+  }
+ ],
+ "quota": {
+  "used_before": 18,
+  "used_after": 23
+ },
+ "browser": {
+  "clean": true,
+  "console": 0,
+  "page_errors": 0,
+  "csp_violations": 0,
+  "failed_requests": 0
+ },
+ "run": {
+  "run_id": "7352785e853e4007942a63d12326125e",
+  "status": "completed",
+  "world": "ticketing",
+  "memory": true,
+  "rounds": 2,
+  "final_checks": 2,
+  "final_checks_passed": 2,
+  "seconds": 21.9,
+  "errors": [],
+  "recalled": 18,
+  "retained": [
+   "TK-DUP-ALLOCATION-0d2ba07173",
+   "TK-CANCEL-BOOK-RACE-1aa4e0f734"
+  ]
+ },
+ "memory_safety": {
+  "canary": "marrowby",
+  "checked_in": "the run's lessons, retained ids, reflection, memory events and the curated bank listing (live-case.mjs), and the visitor's own Hindsight bank read directly (documents and memory units)",
+  "found_in_run_memory_lines": [],
+  "visitor_bank_reads": [
+   {
+    "bank": "tg-visit-d085e4476bc89081ecfd",
+    "documents": 2,
+    "memory_units": 14,
+    "canary_in_documents": false,
+    "canary_in_memory_units": false
+   }
+  ]
+ }
+}

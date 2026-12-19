@@ -1,0 +1,118 @@
+{
+ "label": "real model, single run, not a benchmark",
+ "case": "bank-transfer",
+ "provider": "gemini",
+ "code": {
+  "git_revision": "cc6e34d9b4e497e0fe597265e004fef3a6507fde"
+ },
+ "date": "2026-12-19T21:40:36.212Z",
+ "via": "a real browser (Playwright, 1280 x 720) through the public name, https://tailgate-live.centralindia.cloudapp.azure.com, to nginx and the unit tailgate-api in public mode: Home, Your own case, write, read, two answers, card, Launch (Agents = Real model, Memory ON) and the case report; the driver is frontend/scripts/live-case.mjs",
+ "analysis": {
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "requests": 1,
+  "world": "ecommerce",
+  "fit": "strong",
+  "analyst_fit": "strong",
+  "classes": [
+   "duplicate-event",
+   "async-payment-after-reservation-expiry"
+  ],
+  "tests": [
+   "EC-RESERVATION-EXPIRY",
+   "EC-DUPLICATE-CALLBACK"
+  ],
+  "covers": [
+   "duplicate-event",
+   "async-payment-after-reservation-expiry"
+  ],
+  "untestable": [],
+  "closest_only": false
+ },
+ "requests": 7,
+ "ledger": [
+  {
+   "at": "2026-12-19T21:40:40.325+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 1.326
+  },
+  {
+   "at": "2026-12-19T21:40:57.045+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.997
+  },
+  {
+   "at": "2026-12-19T21:40:57.864+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.786
+  },
+  {
+   "at": "2026-12-19T21:40:58.782+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.901
+  },
+  {
+   "at": "2026-12-19T21:40:59.559+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.756
+  },
+  {
+   "at": "2026-12-19T21:41:00.596+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 1.02
+  },
+  {
+   "at": "2026-12-19T21:41:01.304+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 0.686
+  }
+ ],
+ "quota": {
+  "used_before": 23,
+  "used_after": 30
+ },
+ "browser": {
+  "clean": true,
+  "console": 0,
+  "page_errors": 0,
+  "csp_violations": 0,
+  "failed_requests": 0
+ },
+ "run": {
+  "run_id": "78c9644568714bb283735d36c2ee984e",
+  "status": "completed",
+  "world": "ecommerce",
+  "memory": true,
+  "rounds": 3,
+  "final_checks": 2,
+  "final_checks_passed": 2,
+  "seconds": 27.3,
+  "errors": [],
+  "recalled": 18,
+  "retained": [
+   "EC-RESERVATION-EXPIRY-262cfd124f",
+   "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+  ]
+ },
+ "memory_safety": {
+  "canary": "wexcombe",
+  "checked_in": "the run's lessons, retained ids, reflection, memory events and the curated bank listing (live-case.mjs), and the visitor's own Hindsight bank read directly (documents and memory units)",
+  "found_in_run_memory_lines": [],
+  "visitor_bank_reads": [
+   {
+    "bank": "tg-visit-718b0af2c1e2d7c2a4ed",
+    "documents": 2,
+    "memory_units": 14,
+    "canary_in_documents": false,
+    "canary_in_memory_units": false
+   }
+  ]
+ }
+}

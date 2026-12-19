@@ -1,0 +1,57 @@
+{
+  "id": "d0fa9f8a18f901547716c53264571574",
+  "expires_at": "2026-12-19T22:44:31+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 2,
+  "restatement": "An organization is concerned that their loan screening machine learning model may exhibit neighbourhood bias and score drift over time.",
+  "questions": [],
+  "classes": [],
+  "unknowns": [
+    "How often are loan applications processed by the system?",
+    "What metrics are used to measure score drift?"
+  ],
+  "cannot_test": [
+    "Model fairness across different neighbourhoods",
+    "Machine learning score drift over the year"
+  ],
+  "plan": {
+    "world": "devops",
+    "world_reason": "The provided simulators for e-commerce, ticketing, and devops do not cover machine learning fairness or model drift.",
+    "fit": "weak",
+    "analyst_fit": "weak",
+    "fit_note": "",
+    "tests": [
+      {
+        "id": "DO-RETRIED-JOB",
+        "failure_class": "duplicate-event",
+        "description": "A pipeline job is redelivered to its runner and resubmitted by a retry."
+      },
+      {
+        "id": "DO-STALE-LEASE",
+        "failure_class": "async-payment-after-reservation-expiry",
+        "description": "A deploy finishes after its environment lock lease expired and another pipeline took the environment."
+      },
+      {
+        "id": "DO-ENV-CLAIM",
+        "failure_class": "concurrent-allocation",
+        "description": "Two pipelines concurrently try to claim the same free environment."
+      },
+      {
+        "id": "DO-ARTIFACT-NO-RECORD",
+        "failure_class": "payment-without-resource",
+        "description": "An artifact is published while writing its release record fails."
+      },
+      {
+        "id": "DO-ROLLBACK-RACE",
+        "failure_class": "race",
+        "description": "A rollback, a new deploy and a delayed completion event interleave."
+      }
+    ],
+    "covers": [],
+    "untestable": [],
+    "closest_only": true
+  }
+}

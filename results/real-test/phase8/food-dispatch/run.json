@@ -1,0 +1,1187 @@
+{
+  "id": "b1b1b3862cc4421787743e5706c8ce94",
+  "created_at": "2026-12-19T21:41:37.304777+00:00",
+  "completed_at": "2026-12-19T21:42:00.675085+00:00",
+  "request": {
+    "decision": "Tarragon Dispatch assigns couriers to restaurant orders in a city. Two couriers can accept the same order at the same moment, restaurants cancel an order after a courier has already been sent, and during the Friday dinner rush thousands of orders arrive within a few minutes. We would like to know what breaks first.\n\nAnswers to the analyst's questions:\nHow are couriers prevented from simultaneously accepting the exact same order?: Database locks\nWhat happens when a restaurant cancels an order after dispatch?: Courier is recalled",
+    "objectives": "Keep payments and resource allocations consistent.",
+    "constraints": "Use existing infrastructure where possible.",
+    "domain": "ticketing",
+    "memory": true,
+    "provider": "gemini",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": true,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": [
+      "fresh_tests",
+      "revision_repair",
+      "carry_failures"
+    ]
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "TK-DUP-ALLOCATION",
+          "TK-CANCEL-BOOK-RACE"
+        ],
+        "hypothesis": "Under high concurrency during the Friday dinner rush, database locks may fail to prevent multiple couriers from simultaneously accepting the same order, and interleaving cancellations with new dispatches will lead to race conditions.",
+        "rationale": "The analyst identified concurrent-allocation and race as the strongest failure classes. TK-DUP-ALLOCATION directly targets concurrent resource claims, while TK-CANCEL-BOOK-RACE targets the race condition between restaurant cancellations and courier dispatches."
+      },
+      "results": [
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 4,
+            "bookings": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 bookings were committed for one seat (limit 1)"
+          ],
+          "trace": [
+            "0.1113: customer 1 reads the seat as free",
+            "0.1113: customer 2 reads the seat as free",
+            "0.1113: customer 3 reads the seat as free",
+            "0.1113: customer 4 reads the seat as free",
+            "1.1113: customer 1 commits a booking for the seat",
+            "1.1113: customer 2 commits a booking for the seat",
+            "1.1113: customer 3 commits a booking for the seat",
+            "1.1113: customer 4 commits a booking for the seat"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": false,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "",
+            "booking_a": "confirmed",
+            "booking_b": "confirmed",
+            "valid": false
+          },
+          "violations": [
+            "seat ownership is 'nobody' although booking B was confirmed",
+            "cancelled booking A is 'confirmed' after a late confirmation"
+          ],
+          "trace": [
+            "0.6394: cancel A reads ownership",
+            "1.6394: cancel A commits",
+            "2.6394: book B commits",
+            "3.6394: delayed cancellation write lands",
+            "4.6394: late confirmation for the cancelled booking"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Baseline hardened against duplicate allocations and race conditions during cancellations using atomic state updates.",
+        "countermeasures": [
+          "atomic_seat_updates",
+          "state_transition_rules"
+        ],
+        "rationale": "To address the failure TK-DUP-ALLOCATION where multiple bookings occurred for a single seat, atomic_seat_updates is required. To address TK-CANCEL-BOOK-RACE where cancelled bookings and seat ownership became desynchronized due to late confirmations and lost updates, state_transition_rules is added to strictly govern valid booking and seat lifecycle transitions."
+      },
+      "regression": [
+        {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 4,
+            "bookings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: customer 1 reads the seat as free",
+            "0.1113: customer 2 reads the seat as free",
+            "0.1113: customer 3 reads the seat as free",
+            "0.1113: customer 4 reads the seat as free",
+            "1.1113: customer 1 commits a booking for the seat",
+            "1.1113: customer 2 commits a booking for the seat",
+            "1.1113: customer 3 commits a booking for the seat",
+            "1.1113: customer 4 commits a booking for the seat"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "state_transition_rules"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "b",
+            "booking_a": "cancelled",
+            "booking_b": "confirmed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.6394: cancel A reads ownership",
+            "1.6394: cancel A commits",
+            "2.6394: book B commits",
+            "3.6394: delayed cancellation write lands",
+            "4.6394: late confirmation for the cancelled booking"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_seat_updates",
+            "state_transition_rules"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-19T21:41:41.579654+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "Tarragon Dispatch assigns couriers to restaurant orders in a city. Two couriers can accept the same order at the same moment, restaurants cancel an order after a courier has already been sent, and during the Friday dinner rush thousands of orders arrive within a few minutes. We would like to know what breaks first.\n\nAnswers to the analyst's questions:\nHow are couriers prevented from simultaneously accepting the exact same order?: Database locks\nWhat happens when a restaurant cancels an order after dispatch?: Courier is recalled",
+          "objectives": "Keep payments and resource allocations consistent.",
+          "constraints": "Use existing infrastructure where possible.",
+          "domain": "ticketing",
+          "memory": true,
+          "provider": "gemini",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": true,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": [
+            "fresh_tests",
+            "revision_repair",
+            "carry_failures"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:41:52.660576+00:00",
+      "data": {
+        "op": "create_bank",
+        "source": "hindsight",
+        "bank": "tg-visit-0c141d3706c715a34a19",
+        "tags": [],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 4219,
+        "ok": true,
+        "error": null,
+        "detail": "missions, dispositions and observations configured; `verified-only` directive created",
+        "query": "",
+        "at": "2026-12-19T21:41:41.579570+00:00",
+        "link": {
+          "step": "setup"
+        }
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:41:52.674655+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tg-visit-0c141d3706c715a34a19",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [],
+        "results": 0,
+        "latency_ms": 1337,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 0 returned, 0 admitted by the verified-tag allowlist",
+        "query": "Resource ownership must be updated atomically under concurrency. Bound demand admission to sustainable processing capacity. Lifecycle transitions and ownership updates must remain consistent under int",
+        "at": "2026-12-19T21:41:42.923399+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:41:52.680187+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tailgate",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [
+          "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+          "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+          "TK-DUP-ALLOCATION-0d2ba07173",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+          "EC-LOAD-TIMEOUT-f323261338",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+          "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+          "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+          "EC-RESERVATION-EXPIRY-262cfd124f",
+          "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+          "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT"
+        ],
+        "results": 51,
+        "latency_ms": 1384,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 51 returned, 51 admitted by the verified-tag allowlist",
+        "query": "Resource ownership must be updated atomically under concurrency. Bound demand admission to sustainable processing capacity. Lifecycle transitions and ownership updates must remain consistent under int",
+        "at": "2026-12-19T21:41:44.307859+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:41:52.686870+00:00",
+      "data": {
+        "op": "reflect",
+        "source": "hindsight",
+        "bank": "tailgate",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 8353,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`",
+        "query": "Resource ownership must be updated atomically under concurrency. Bound demand admission to sustainable processing capacity. Lifecycle transitions and ownership updates must remain consistent under int",
+        "at": "2026-12-19T21:41:52.660503+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "recalled",
+      "timestamp": "2026-12-19T21:41:52.692492+00:00",
+      "data": {
+        "lessons": [
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from TK-DUP-ALLOCATION failure.",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from ticketing failure.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "TK-DUP-ALLOCATION-0d2ba07173",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+            "run_id": "7800cdca7ee749bf87678871fa1bad92",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The lesson learned from the failure is to bound demand admission to sustainable processing capacity.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-f323261338",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+            "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The lesson learned from the failure is to bound demand admission to sustainable processing capacity.",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for failure TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Countermeasure verification for duplicate events includes atomic_reservation_updates, dedupe_events, and idempotency_keys.",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+            "run_id": "7800cdca7ee749bf87678871fa1bad92",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated business effects or resource allocations from duplicate deliveries.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16 | To prevent asynchronous payment completion on expired reservations.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from EC-RESERVATION-EXPIRY failure.",
+            "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Implemented countermeasures for TK-REPEATED-CALLBACK include compensating_refund, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated deliveries from repeating business effects or resource allocations.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-REPEATED-CALLBACK"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Countermeasures for duplicate event failures include compensating refunds, event deduplication, and the use of idempotency keys. | To prevent repeated deliveries from repeating business effects or resource allocations.",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-REPEATED-CALLBACK"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "lesson": "A payment without its promised resource needs automatic compensation.",
+            "text": "Countermeasures for payment-without-resource failures include compensating_refund, dedupe_events, and idempotency_keys. | A payment without its promised resource needs automatic compensation.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-PAID-NO-SEAT"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "lesson": "A payment without its promised resource needs automatic compensation.",
+            "text": "The verifier executed test seed 42 in run d5a6a4f00c3445bcaded8816baefc691 to identify the failure. | When: 2026-12-16",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-PAID-NO-SEAT"
+          }
+        ],
+        "reflection": "Based on verified synthetic testing, the following hypotheses address core system failure domains:\n\n### Core Invariants\n*   **Atomic Updates:** Resource ownership must be updated atomically to prevent concurrent allocation failures.\n*   **Lifecycle Coordination:** Asynchronous payment completion must be strictly coordinated with resource lifecycle states to prevent invalid transitions.\n*   **Demand Admission:** Admission must be bounded to sustainable processing capacity to mitigate system overload.\n\n### Verified Countermeasures\nThese measures are effective for the identified failure domains:\n\n*   **Ticketing Domain (TK-DUP-ALLOCATION, TK-PAY-AFTER-EXPIRY):** Implement atomic seat updates, idempotent processing, and strict state transition rules to ensure reservation validity.\n*   **Ecommerce Domain (EC-LOAD-TIMEOUT):** Utilize capacity-bounded admission, queuing, and atomic reservation updates to manage processing limits.\n*   **Duplicate Event Handling (EC-DUPLICATE-CALLBACK, TK-REPEATED-CALLBACK):** Deploy idempotency keys and event deduplication to ensure repeated deliveries do not trigger redundant side effects or allocations.\n\n**Note:** As of 2026-12-17, the **EC-RESERVATION-EXPIRY** failure remains unresolved, as no countermeasure has been verified for asynchronous payments processed after reservation expiry.",
+        "fixes": {
+          "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION": [
+            "atomic_seat_updates"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION": [
+            "atomic_seat_updates"
+          ],
+          "TK-DUP-ALLOCATION-0d2ba07173": [
+            "atomic_seat_updates"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "EC-LOAD-TIMEOUT-f323261338": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "TK-PAY-AFTER-EXPIRY-d07d9d6d7c": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "EC-RESERVATION-EXPIRY-262cfd124f": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK": [
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK": [
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT": [
+            "compensating_refund"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT": [
+            "compensating_refund"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "strategy",
+      "timestamp": "2026-12-19T21:41:52.698010+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "attack",
+      "timestamp": "2026-12-19T21:41:53.810955+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "TK-DUP-ALLOCATION",
+            "TK-CANCEL-BOOK-RACE"
+          ],
+          "hypothesis": "Under high concurrency during the Friday dinner rush, database locks may fail to prevent multiple couriers from simultaneously accepting the same order, and interleaving cancellations with new dispatches will lead to race conditions.",
+          "rationale": "The analyst identified concurrent-allocation and race as the strongest failure classes. TK-DUP-ALLOCATION directly targets concurrent resource claims, while TK-CANCEL-BOOK-RACE targets the race condition between restaurant cancellations and courier dispatches."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-19T21:41:53.817235+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "TK-DUP-ALLOCATION",
+          "domain": "ticketing",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one booking per seat",
+          "evidence": {
+            "customers": 4,
+            "bookings": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 bookings were committed for one seat (limit 1)"
+          ],
+          "trace": [
+            "0.1113: customer 1 reads the seat as free",
+            "0.1113: customer 2 reads the seat as free",
+            "0.1113: customer 3 reads the seat as free",
+            "0.1113: customer 4 reads the seat as free",
+            "1.1113: customer 1 commits a booking for the seat",
+            "1.1113: customer 2 commits a booking for the seat",
+            "1.1113: customer 3 commits a booking for the seat",
+            "1.1113: customer 4 commits a booking for the seat"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "test_result",
+      "timestamp": "2026-12-19T21:41:53.823048+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "domain": "ticketing",
+          "failure_class": "race",
+          "passed": false,
+          "invariant": "Seat ownership agrees with active bookings; no lost updates",
+          "evidence": {
+            "seat": "",
+            "booking_a": "confirmed",
+            "booking_b": "confirmed",
+            "valid": false
+          },
+          "violations": [
+            "seat ownership is 'nobody' although booking B was confirmed",
+            "cancelled booking A is 'confirmed' after a late confirmation"
+          ],
+          "trace": [
+            "0.6394: cancel A reads ownership",
+            "1.6394: cancel A commits",
+            "2.6394: book B commits",
+            "3.6394: delayed cancellation write lands",
+            "4.6394: late confirmation for the cancelled booking"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "revision",
+      "timestamp": "2026-12-19T21:41:54.464263+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Baseline hardened against duplicate allocations and race conditions during cancellations using atomic state updates.",
+          "countermeasures": [
+            "atomic_seat_updates",
+            "state_transition_rules"
+          ],
+          "rationale": "To address the failure TK-DUP-ALLOCATION where multiple bookings occurred for a single seat, atomic_seat_updates is required. To address TK-CANCEL-BOOK-RACE where cancelled bookings and seat ownership became desynchronized due to late confirmations and lost updates, state_transition_rules is added to strictly govern valid booking and seat lifecycle transitions."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "regression",
+      "timestamp": "2026-12-19T21:41:54.470294+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one booking per seat",
+            "evidence": {
+              "customers": 4,
+              "bookings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: customer 1 reads the seat as free",
+              "0.1113: customer 2 reads the seat as free",
+              "0.1113: customer 3 reads the seat as free",
+              "0.1113: customer 4 reads the seat as free",
+              "1.1113: customer 1 commits a booking for the seat",
+              "1.1113: customer 2 commits a booking for the seat",
+              "1.1113: customer 3 commits a booking for the seat",
+              "1.1113: customer 4 commits a booking for the seat"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "state_transition_rules"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "TK-CANCEL-BOOK-RACE",
+            "domain": "ticketing",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "Seat ownership agrees with active bookings; no lost updates",
+            "evidence": {
+              "seat": "b",
+              "booking_a": "cancelled",
+              "booking_b": "confirmed",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.6394: cancel A reads ownership",
+              "1.6394: cancel A commits",
+              "2.6394: book B commits",
+              "3.6394: delayed cancellation write lands",
+              "4.6394: late confirmation for the cancelled booking"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_seat_updates",
+              "state_transition_rules"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "converged",
+      "timestamp": "2026-12-19T21:41:54.480060+00:00",
+      "data": {
+        "round": 1,
+        "tests": 2
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:41:57.750275+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-visit-0c141d3706c715a34a19",
+        "tags": [
+          "verified",
+          "ticketing",
+          "concurrent-allocation"
+        ],
+        "document_ids": [
+          "TK-DUP-ALLOCATION-0d2ba07173"
+        ],
+        "results": null,
+        "latency_ms": 3264,
+        "ok": true,
+        "error": null,
+        "detail": "verified TK-DUP-ALLOCATION failure, seed 42; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-19T21:41:57.750206+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "TK-DUP-ALLOCATION",
+          "experience_id": "TK-DUP-ALLOCATION-0d2ba07173"
+        }
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "retained",
+      "timestamp": "2026-12-19T21:41:57.755848+00:00",
+      "data": {
+        "experience_id": "TK-DUP-ALLOCATION-0d2ba07173",
+        "test_id": "TK-DUP-ALLOCATION"
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "memory_op",
+      "timestamp": "2026-12-19T21:42:00.660606+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-visit-0c141d3706c715a34a19",
+        "tags": [
+          "verified",
+          "ticketing",
+          "race"
+        ],
+        "document_ids": [
+          "TK-CANCEL-BOOK-RACE-1aa4e0f734"
+        ],
+        "results": null,
+        "latency_ms": 2896,
+        "ok": true,
+        "error": null,
+        "detail": "verified TK-CANCEL-BOOK-RACE failure, seed 42; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-19T21:42:00.660536+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "TK-CANCEL-BOOK-RACE",
+          "experience_id": "TK-CANCEL-BOOK-RACE-1aa4e0f734"
+        }
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "retained",
+      "timestamp": "2026-12-19T21:42:00.668030+00:00",
+      "data": {
+        "experience_id": "TK-CANCEL-BOOK-RACE-1aa4e0f734",
+        "test_id": "TK-CANCEL-BOOK-RACE"
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "completed",
+      "timestamp": "2026-12-19T21:42:00.675106+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "TK-DUP-ALLOCATION",
+            "TK-CANCEL-BOOK-RACE"
+          ],
+          "unresolved": [],
+          "untested": [
+            "TK-PAY-AFTER-EXPIRY",
+            "TK-REPEATED-CALLBACK",
+            "TK-PAID-NO-SEAT"
+          ],
+          "countermeasures": [
+            "atomic_seat_updates",
+            "state_transition_rules"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        },
+        "requests": 2
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from TK-DUP-ALLOCATION failure.",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from ticketing failure.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "TK-DUP-ALLOCATION-0d2ba07173",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+      "run_id": "7800cdca7ee749bf87678871fa1bad92",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The lesson learned from the failure is to bound demand admission to sustainable processing capacity.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-f323261338",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+      "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The lesson learned from the failure is to bound demand admission to sustainable processing capacity.",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for failure TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Countermeasure verification for duplicate events includes atomic_reservation_updates, dedupe_events, and idempotency_keys.",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+      "run_id": "7800cdca7ee749bf87678871fa1bad92",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated business effects or resource allocations from duplicate deliveries.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16 | To prevent asynchronous payment completion on expired reservations.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from EC-RESERVATION-EXPIRY failure.",
+      "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+      "domain": "ticketing",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Implemented countermeasures for TK-REPEATED-CALLBACK include compensating_refund, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated deliveries from repeating business effects or resource allocations.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-REPEATED-CALLBACK"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+      "domain": "ticketing",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Countermeasures for duplicate event failures include compensating refunds, event deduplication, and the use of idempotency keys. | To prevent repeated deliveries from repeating business effects or resource allocations.",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-REPEATED-CALLBACK"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+      "domain": "ticketing",
+      "failure_class": "payment-without-resource",
+      "lesson": "A payment without its promised resource needs automatic compensation.",
+      "text": "Countermeasures for payment-without-resource failures include compensating_refund, dedupe_events, and idempotency_keys. | A payment without its promised resource needs automatic compensation.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-PAID-NO-SEAT"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT",
+      "domain": "ticketing",
+      "failure_class": "payment-without-resource",
+      "lesson": "A payment without its promised resource needs automatic compensation.",
+      "text": "The verifier executed test seed 42 in run d5a6a4f00c3445bcaded8816baefc691 to identify the failure. | When: 2026-12-16",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-PAID-NO-SEAT"
+    }
+  ],
+  "reflection": "Based on verified synthetic testing, the following hypotheses address core system failure domains:\n\n### Core Invariants\n*   **Atomic Updates:** Resource ownership must be updated atomically to prevent concurrent allocation failures.\n*   **Lifecycle Coordination:** Asynchronous payment completion must be strictly coordinated with resource lifecycle states to prevent invalid transitions.\n*   **Demand Admission:** Admission must be bounded to sustainable processing capacity to mitigate system overload.\n\n### Verified Countermeasures\nThese measures are effective for the identified failure domains:\n\n*   **Ticketing Domain (TK-DUP-ALLOCATION, TK-PAY-AFTER-EXPIRY):** Implement atomic seat updates, idempotent processing, and strict state transition rules to ensure reservation validity.\n*   **Ecommerce Domain (EC-LOAD-TIMEOUT):** Utilize capacity-bounded admission, queuing, and atomic reservation updates to manage processing limits.\n*   **Duplicate Event Handling (EC-DUPLICATE-CALLBACK, TK-REPEATED-CALLBACK):** Deploy idempotency keys and event deduplication to ensure repeated deliveries do not trigger redundant side effects or allocations.\n\n**Note:** As of 2026-12-17, the **EC-RESERVATION-EXPIRY** failure remains unresolved, as no countermeasure has been verified for asynchronous payments processed after reservation expiry.",
+  "retained": [
+    "TK-DUP-ALLOCATION-0d2ba07173",
+    "TK-CANCEL-BOOK-RACE-1aa4e0f734"
+  ],
+  "final_regression": [
+    {
+      "test_id": "TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one booking per seat",
+      "evidence": {
+        "customers": 4,
+        "bookings": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1113: customer 1 reads the seat as free",
+        "0.1113: customer 2 reads the seat as free",
+        "0.1113: customer 3 reads the seat as free",
+        "0.1113: customer 4 reads the seat as free",
+        "1.1113: customer 1 commits a booking for the seat",
+        "1.1113: customer 2 commits a booking for the seat",
+        "1.1113: customer 3 commits a booking for the seat",
+        "1.1113: customer 4 commits a booking for the seat"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "state_transition_rules"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "TK-CANCEL-BOOK-RACE",
+      "domain": "ticketing",
+      "failure_class": "race",
+      "passed": true,
+      "invariant": "Seat ownership agrees with active bookings; no lost updates",
+      "evidence": {
+        "seat": "b",
+        "booking_a": "cancelled",
+        "booking_b": "confirmed",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.6394: cancel A reads ownership",
+        "1.6394: cancel A commits",
+        "2.6394: book B commits",
+        "3.6394: delayed cancellation write lands",
+        "4.6394: late confirmation for the cancelled booking"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_seat_updates",
+        "state_transition_rules"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Baseline hardened against duplicate allocations and race conditions during cancellations using atomic state updates.",
+    "countermeasures": [
+      "atomic_seat_updates",
+      "state_transition_rules"
+    ],
+    "rationale": "To address the failure TK-DUP-ALLOCATION where multiple bookings occurred for a single seat, atomic_seat_updates is required. To address TK-CANCEL-BOOK-RACE where cancelled bookings and seat ownership became desynchronized due to late confirmations and lost updates, state_transition_rules is added to strictly govern valid booking and seat lifecycle transitions."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "TK-DUP-ALLOCATION",
+      "TK-CANCEL-BOOK-RACE"
+    ],
+    "unresolved": [],
+    "untested": [
+      "TK-PAY-AFTER-EXPIRY",
+      "TK-REPEATED-CALLBACK",
+      "TK-PAID-NO-SEAT"
+    ],
+    "countermeasures": [
+      "atomic_seat_updates",
+      "state_transition_rules"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  },
+  "pair_id": null,
+  "case": {
+    "analysis_id": "100cf016585e743f4977b6f906744cbb",
+    "source": "model",
+    "model": "gemini-3.5-flash-lite",
+    "restatement": "Tarragon Dispatch experiences concurrent courier assignments, restaurant cancellations, and peak load surges during Friday dinner hours.",
+    "classes": [
+      {
+        "failure_class": "concurrent-allocation",
+        "reason": "Multiple couriers can accept the same order at the exact same moment, risking double assignment.",
+        "confidence": "high"
+      },
+      {
+        "failure_class": "capacity-overload",
+        "reason": "Thousands of orders arrive within a few minutes during the Friday dinner rush, testing system capacity.",
+        "confidence": "high"
+      },
+      {
+        "failure_class": "race",
+        "reason": "Restaurant cancellations and courier acceptance interleave, which can lead to contradictory states.",
+        "confidence": "high"
+      }
+    ],
+    "unknowns": [
+      "What database isolation level or locking mechanism is used for assignments?",
+      "How are restaurant cancellations communicated to assigned couriers?"
+    ],
+    "cannot_test": [
+      "Physical traffic conditions and courier movement speeds in the city"
+    ],
+    "plan": {
+      "world": "ticketing",
+      "world_reason": "The ticketing simulator best models concurrent resource claims and race conditions between bookings and cancellations.",
+      "fit": "partial",
+      "analyst_fit": "partial",
+      "fit_note": "",
+      "tests": [
+        {
+          "id": "TK-DUP-ALLOCATION",
+          "failure_class": "concurrent-allocation",
+          "description": "Two customers concurrently attempt to book the same available seat."
+        },
+        {
+          "id": "TK-CANCEL-BOOK-RACE",
+          "failure_class": "race",
+          "description": "Cancellation, new booking and delayed confirmation interleave."
+        }
+      ],
+      "covers": [
+        "concurrent-allocation",
+        "race"
+      ],
+      "untestable": [
+        "capacity-overload"
+      ],
+      "closest_only": false
+    },
+    "answers": [
+      {
+        "question": "How are couriers prevented from simultaneously accepting the exact same order?",
+        "answer": "Database locks"
+      },
+      {
+        "question": "What happens when a restaurant cancels an order after dispatch?",
+        "answer": "Courier is recalled"
+      }
+    ]
+  }
+}

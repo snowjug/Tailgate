@@ -1,0 +1,1 @@
+Wexcombe Savings has a transfer API behind its mobile app. Customers sometimes tap Send twice, so the same transfer can be submitted again, and the payment network sometimes confirms a transfer more than once. A transfer that has reserved the money can also time out while the confirmation is still on its way, and we are not sure what the ledger does then.

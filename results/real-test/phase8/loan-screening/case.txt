@@ -1,0 +1,1 @@
+We train a machine learning model that screens loan applications. Our worry is that it may treat applicants from some neighbourhoods unfairly, and that its scores drift as the economy changes over the year.
