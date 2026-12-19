@@ -1682,3 +1682,107 @@ README; they are done (commit `4ddba3a`, and the final read below).
   nsenter --mount ls /dev` to look at the unit's private `/dev`, which is not one of the `sudo` uses the brief allows (I did not repeat it). No file or
   process of the Hermes or Beekeeper projects was touched; the one nginx stand-in and the one throwaway user unit were mine and were stopped by
   name of the unit or by the PID the script recorded.
+
+## Phase 7 final summary
+
+Phase 7 (close what the security review left open; run the live site like production) is complete on `main` except **Part 3, which is not done:
+replaced by Phase 8 (bring your own case)**, as the owner decided during the phase. It started at 15:57 UTC on 2026-12-19 with `main` at `c51d67c`.
+The code is at `f9e18c2`, deployed at 17:00 UTC (`/api/health` reports `f9e18c259b11`); `2d2afc6` and the commit of this summary change
+documentation and records only. Everything below was measured or seen in this phase; what was not is listed under "Not done or not verified".
+
+**What changed**
+- **Part 1, all seven open findings of the Phase 6 security review are closed**, each with tests that fail when the fix is removed. Removing the fix
+  was tried for the surrogate handling, the resume claim, the resume budget, the access-code lock-out, the cache bound, the per-visitor search budget,
+  the code-length check and the blank-switch check (each made its tests fail), and for the event-stream limit, the watchdog's threshold and the
+  installer's restore; the tests of the unit, the nginx file, the pins and the dev-server bindings read those files as text.
+  (5) `/api/memory`: a bounded cache (the default search and the bank view apart, every other search in an LRU of 64),
+  a query that is plain printable text of at most 200 characters, and five different searches an hour per visitor or a 429 `memory_query_limit`
+  (`test_a_flood_of_different_searches_cannot_grow_the_cache_or_push_out_the_default`, `test_a_visitor_gets_a_few_different_memory_searches_an_hour_and_each_one_costs_a_recall`,
+  `test_a_memory_search_is_short_plain_text`, `test_the_cache_is_bounded_and_forgets_what_nobody_asks_for_again`). (4) wrong access codes: an address out of
+  guesses is refused before its code is compared, the right one included, counted in a bounded in-memory table with no ledger row, and a public server
+  refuses a code under 24 characters (`test_once_out_of_guesses_even_the_right_code_is_refused_unread_and_no_row_is_written`,
+  `test_ten_wrong_access_codes_an_hour_then_even_the_right_one_is_refused_unread`, `test_a_flood_of_guesses_cannot_grow_the_table_past_its_bound`,
+  `test_a_public_server_starts_only_with_a_long_access_code_or_none`); a refused startup also no longer prints the secrets it was given
+  (`test_a_refused_startup_does_not_print_the_secrets_it_was_given`). (7) resume: one compare-and-set in the store, and the shared budget for a
+  visitor (`test_concurrent_resumes_of_one_run_start_exactly_one_execution`, `test_a_resume_needs_the_shared_budget_and_a_refused_one_leaves_the_run_interrupted`,
+  `test_a_resumed_real_run_needs_the_shared_budget_like_a_new_one_except_for_the_owner`). (9) the lone surrogate: a 422 never echoes what was sent
+  (`test_a_lone_surrogate_in_a_text_field_is_the_stable_422_never_a_plain_text_500`). (8) systemd: `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1`, a blank
+  `TAILGATE_PUBLIC` in the environment refused at start, `UMask=0077`, `PrivateDevices`, `ProtectProc=invisible`, `ProcSubset=pid`,
+  `RestrictNamespaces`, an empty `CapabilityBoundingSet`, `SystemCallFilter=@system-service`, and the install pinned by `deploy/constraints.txt`
+  (`test_the_unit_sets_public_mode_by_env_so_a_blank_line_in_the_secrets_file_cannot_undo_it`, `test_the_unit_is_sandboxed`,
+  `test_a_blank_public_switch_in_the_environment_is_refused_not_read_as_off`, `test_every_runtime_dependency_is_pinned_exactly_in_the_constraints_file`,
+  `test_a_deploy_installs_through_the_constraints_file`). (6) nginx: `limit_req` on the event stream, a server-level `limit_conn`, a rate limit for
+  the checksum check (`test_the_event_stream_is_rate_limited_and_still_counts_in_the_connection_limit`,
+  `test_the_server_limits_connections_and_a_location_with_its_own_limit_repeats_it`, `test_the_server_side_checksum_check_has_its_own_rate_limit`),
+  installed only by `deploy/nginx/install-edge.sh` (`test_a_file_that_fails_any_step_is_taken_out_again_and_nginx_reloaded`, three cases). (2) the dev
+  demo listens on 127.0.0.1 only (`test_a_local_dev_server_listens_on_this_machine_only`, four files). Every refusal has the stable
+  `{"detail","code","retry_after"}` body and the page has a sentence for each new code.
+- **Part 2, run it like production.** A health watchdog (`deploy/tailgate-health.{sh,service,timer}`: every minute, 5 s, the third failure in a row
+  restarts the unit and logs it, a success never acts; four tests, and a recorded run against a throwaway port), `deploy/status.sh` and `make status`
+  (three tests), the reboot checklist in `docs/DEPLOYMENT.md` with `systemctl is-enabled nginx tailgate-api tailgate-health.timer certbot.timer`
+  saying enabled four times, the public checks recorded (below), and the docs made true: README (the owner's three fixes and a last read of the
+  whole page, in `4ddba3a` and `2d2afc6`), `docs/DEPLOYMENT.md`, `API.md`, `ARCHITECTURE.md`, and one line in `AGENTS.md` that
+  `deploy/nginx/install-edge.sh` is the only way the public nginx file changes.
+- **Part 3, a visitor's first minute: not done: replaced by Phase 8 (bring your own case).** No feature work was started.
+
+**Evidence**
+- **Tests** (`make verify` green on the tree of `2d2afc6`, exit 0): ruff clean; **664** offline Python tests (585 at the start of the phase; 9 live
+  deselected); **625** unit tests in **62** files (624 at the start); **45** live and **8** static browser tests (axe, keyboard, the phone widths,
+  the replay), unchanged in number.
+- **Deploys: two** (the limit is three), each of green tested code: `deploy/deploy.sh 4ddba3a` at 16:36 UTC and `deploy/deploy.sh f9e18c2` at 17:00 UTC,
+  27 checks each against the unit, previous releases `03bf40dcd66b` and `4ddba3abd193`; `deploy/install.sh` from the release checkout at 17:01 UTC
+  (the unit healthy at once under the new definition; its process has every capability set at 0, `NoNewPrivs: 1`, `Seccomp: 2`, and
+  `systemd-analyze security` rates it "2.0 OK").
+- **Smoke:** the exact checks on the 8443 stand-in with the new nginx file **45 of 45**; through `install-edge.sh` against the real host name
+  (`curl --resolve`) **45 of 45**; and `deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com` against the public name itself
+  (this VM reaches its own address, no `--resolve`) **45 of 45** (`results/demo/phase6-check/live-public/smoke.txt`).
+- **The edge install and its rollback:** `deploy/nginx/install-edge.sh` installed the new file on the public nginx at 17:01:53 UTC (backup
+  `~/infra-stage/10-site.20261219T170153Z.conf`, `nginx -t`, reload, page and health through the real name, smoke, exit 0). The rollback was **proven
+  on the stand-in with two files that are bad on purpose**, one that `nginx -t` rejects and one that nginx accepts but that makes `GET /` answer 500: each
+  time the installer printed why, put the backup back, reloaded, saw the site answer and exited 1, and the installed file was byte-identical to the
+  one before (`results/demo/phase7-edge/`). The third way a file can fail (the smoke test) is covered by the stub-command tests.
+- **Public records:** `results/demo/phase6-check/live-public{,-390,-360}`: the public site driven in a real browser at 1280, 390 and 360 px (scripted,
+  Memory off), each clean (0 console messages, 0 page errors, 0 CSP violations, 0 failed requests, LIVE in the rail, the stream followed).
+  `make status` on the live site: all four units active and enabled, the certificate expires 2027-03-18 (88 days), nothing needs attention
+  (`results/demo/phase7-edge/live-status.txt`). On 2026-12-19 the owner's assistant drove **one real Memory ON run through the public address**
+  ("Memory ON, recalled 18, stored 3"; plan v4 passed 2 of 3 executed checks; the What changed sheet narrated every round): it is not a benchmark and
+  has no committed record, so no number from it is used as evidence.
+- **The dev demo** in `tailgate:app` was restarted by PID: `ss -ltn` shows `127.0.0.1:5173` and `127.0.0.1:8000`, the page and `/api/health` through
+  Vite's proxy answer 200 on `localhost`, and the VM's own address refuses.
+- **No real-model request was spent by this phase** (the window read 184 of 400 at the end; the 11 requests since the start are a pair someone started
+  at 16:15 UTC); the owner's last 100 are untouched.
+- **The six gates.** (1) met: `make verify` above; CI and Pages **green on `4ddba3a`, `f9e18c2` and `2d2afc6`** on the public Actions API (the last at
+  17:28 UTC; the summary's own commit changes this file only). (2) met: every Part 1 item closed with its tests, deployed with
+  `deploy/deploy.sh`, `/api/health` reports `f9e18c259b11`, the smoke test passes against the public name (45 of 45). (3) met: the edge changed
+  only through `install-edge.sh`, and its rollback proven once on the stand-in by a deliberately broken file (twice). (4) met: the watchdog, `status.sh`
+  and the reboot checklist are done and tested, and the records are under `results/demo/phase6-check/live-public`. (5) met: the dev demo answers on
+  127.0.0.1:5173 and :8000 only and its page works. (6) met: the diff of each commit and the new records were scanned for key shapes and for the
+  owner's access code (compared through a process substitution, never in an argument list or a file) before every push, and found none.
+
+**Not done or not verified**
+- **Part 3 is not done: replaced by Phase 8 (bring your own case).**
+- **The capability and mount-namespace directives were not tried before the live install** (a user manager cannot drop capabilities, `status=218`):
+  `CapabilityBoundingSet=`, `PrivateDevices`, `ProtectProc` and `ProcSubset` were proven by the live install itself, whose installer restores the old
+  unit file when the new one does not answer; it did answer. The seccomp-type directives were tried first on a throwaway user unit.
+- **The VM was not rebooted** (two other projects live on it). `systemctl is-enabled` says enabled for the four units and the checklist says what each
+  needs at boot, which is what can be shown without a reboot; a reboot at a quiet moment is the proof.
+- **The server-level `limit_conn` of 100 was not exercised by holding a hundred requests open** (an unkind test of a shared machine); its presence, and
+  that the stream location repeats it, is checked in the file's text, and the two new rate limits were shown at work on the stand-in.
+- **`sudo certbot renew --dry-run` was not run** (the brief forbids touching certbot); `make status` reads the certificate's expiry date instead.
+- **The unit still runs as the login user.** Finding 8 also proposed a dedicated user; the brief says to keep the same user (the 600 secrets file is in
+  its home), so the hardening above is what was done.
+- **The watchdog restarts the unit, it cannot repair what the unit depends on**: a Hindsight or Gemini outage that leaves `/api/health` answering is
+  not a failed check, and a deploy that is slower than three minutes would be restarted by it.
+- **A frontend sentence for `memory_query_limit` can reach a user only through a caller of `GET /api/memory?query=`**: the page itself never sends
+  a custom search (the Vault reads `/api/memory/bank`), so the sentence is covered by a unit test and not by a browser test.
+- **Process slips** (all in the log above): one early rewrite of `TTLCache` through a Python script instead of the edit tool, one read-only
+  `sudo -n nsenter --mount ls /dev` that the brief's list of `sudo` uses does not allow, and one nginx edit that dropped four lines for about two
+  minutes during a mutation check (never run, deployed or committed). Repository memories could not be stored (the memory service did not find the repository).
+
+**What the owner must still do**
+- **Rotate the Hindsight, Groq and Gemini keys**, choose a **LICENSE**, and have the explainer video re-rendered from the final UI (it still shows the
+  placeholder metrics; `docs/video/**` is protected, and the owner's assistant will do it).
+- Run `sudo certbot renew --dry-run` once, and, at a quiet moment, reboot the VM and run `make status` (the reboot checklist is in
+  `docs/DEPLOYMENT.md`).
+- Decide the design question left open in Phase 5 (Google's quotas are per model, but a daily-quota 429 pauses the shared limiter for every model),
+  and whether the unit should get a user of its own.
