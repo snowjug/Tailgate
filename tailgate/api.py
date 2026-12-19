@@ -16,7 +16,27 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 from tailgate import logs
+from tailgate.agents.analyst import WAS_SLOW, Outcome, analyse
 from tailgate.benchmark import BenchmarkRequest, run_benchmark
+from tailgate.cases.context import compose_decision
+from tailgate.cases.intake import (
+    GONE,
+    CaseStart,
+    CaseText,
+    answers_for,
+    context_of,
+    decision_for,
+    view_of,
+)
+from tailgate.cases.keywords import keyword_analysis
+from tailgate.cases.models import (
+    ANSWER_LIMIT,
+    QUESTIONS_MAX,
+    AnalysisView,
+    CaseContext,
+)
+from tailgate.cases.store import TTL_SECONDS, AnalysisStore, StoredAnalysis, new_id
+from tailgate.cases.text import CASE_MAX, CASE_MIN, clean
 from tailgate.config import Settings
 from tailgate.edge import SCOPE_KEY, Edge, install_error_shape
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
@@ -59,6 +79,7 @@ from tailgate.store import Store
 from tailgate.version import deployed_version
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
+ANALYSIS_ID = RUN_ID
 # The API's round budget; protocol v3's benchmark alone runs five (tailgate/protocol.py).
 MAX_API_ROUNDS = 3
 JOB_ID = re.compile(r"[a-z0-9_-]{1,80}")
@@ -91,6 +112,10 @@ class Counted:
 
     def __getattr__(self, name: str) -> object:
         return getattr(self.shared, name)
+
+
+def no_requests() -> int:
+    return 0
 
 
 def kind_of(provider: str) -> RunKind:
@@ -139,6 +164,7 @@ def create_app(
     pacing: dict[str, Pacing] = {"groq": pacer, "gemini": limiter}
     ledger = Ledger(store.connect)
     banks = VisitorBanks(store.connect)
+    analyses = AnalysisStore(store.connect)
     salt = load_salt(config) if public else ""
     cache_seconds = config.tailgate_memory_cache_seconds if public else 0
     # The default search and the bank view are kept apart from the other searches, so that no flood
@@ -170,11 +196,14 @@ def create_app(
         scripted_queue=config.tailgate_scripted_queue,
         reserve=config.tailgate_public_reserve,
         budget=budget,
+        case_per_hour=config.tailgate_case_per_hour,
+        case_running=config.tailgate_case_running,
     )
     janitor = Janitor(
         store=store,
         ledger=ledger,
         banks=banks,
+        analyses=analyses,
         bank_idle_hours=config.tailgate_visitor_bank_hours,
         retention_days=config.tailgate_prune_days,
         open_bank=lambda bank: HindsightMemory(bank, config),
@@ -214,6 +243,7 @@ def create_app(
     app.state.store = store
     app.state.gate = gate
     app.state.janitor = janitor
+    app.state.analyses = analyses
     app.state.visitor_banks = banks
     app.state.search_cache = search_cache
     if public:
@@ -329,6 +359,7 @@ def create_app(
             run_id=record.id,
             provider=record.source,
             memory=record.request.memory,
+            custom=True if record.case is not None else None,
             mode=memory_mode(client) if record.request.memory else None,
             client=fingerprint(salt, client.ip),
         )
@@ -396,6 +427,20 @@ def create_app(
             "memory_queries_per_hour": config.tailgate_memory_queries_per_hour,
             "retention_days": config.tailgate_prune_days,
             "visitor_bank_idle_hours": config.tailgate_visitor_bank_hours,
+            "case_per_hour": config.tailgate_case_per_hour,
+            "case_running": config.tailgate_case_running,
+            "case_seconds": config.tailgate_case_seconds,
+        }
+
+    def cases_of(client: Client) -> dict[str, object]:
+        """Whether a visitor's own case can be analysed here, and the shape it must have."""
+        return {
+            "available": not public or client.owner or config.tailgate_case_per_hour > 0,
+            "text_min": CASE_MIN,
+            "text_max": CASE_MAX,
+            "questions_max": QUESTIONS_MAX,
+            "answer_max": ANSWER_LIMIT,
+            "expires_minutes": round(TTL_SECONDS / 60),
         }
 
     @app.get("/api/health")
@@ -429,6 +474,7 @@ def create_app(
             # curated bank (per-visitor adds a bank of their own); curated-write: the owner's.
             "memory_mode": mode,
             "limits": limits_of() if public else None,
+            "cases": cases_of(client),
             "access": {"enabled": bool(access_code), "valid": client.owner and public},
             "visitor": gate.usage(client) if public else None,
             "can": {
@@ -440,7 +486,9 @@ def create_app(
             },
         }
 
-    def new_run(decision: Decision, pair_id: str | None = None) -> Run:
+    def new_run(
+        decision: Decision, pair_id: str | None = None, case: CaseContext | None = None
+    ) -> Run:
         if decision.max_rounds > MAX_API_ROUNDS:
             raise HTTPException(
                 422, f"max_rounds is at most {MAX_API_ROUNDS}; five-round runs are benchmark-only."
@@ -454,12 +502,14 @@ def create_app(
             if decision.provider in REAL_PROVIDERS
             else "scripted",
             pair_id=pair_id,
+            case=case,
         )
 
-    @app.post("/api/runs", status_code=202, response_model=Run)
-    def create_run(decision: Decision, request: Request, client: Who) -> Run:
+    def begin_run(
+        decision: Decision, request: Request, client: Client, case: CaseContext | None = None
+    ) -> Run:
         validate_provider(decision.provider, decision.memory, client)
-        record = new_run(decision)
+        record = new_run(decision, case=case)
         kind = kind_of(decision.provider)
         if public:
             gate.admit(client, kind, [record.id])
@@ -469,14 +519,13 @@ def create_app(
         )
         return record
 
-    @app.post("/api/pairs", status_code=202, response_model=Pair)
-    def create_pair(decision: Decision, request: Request, client: Who) -> Pair:
-        """The same decision twice, Memory OFF and Memory ON, started together ("Both" on the
-        Home). One admission for both, so the pair is refused whole or runs whole."""
+    def begin_pair(
+        decision: Decision, request: Request, client: Client, case: CaseContext | None = None
+    ) -> Pair:
         validate_provider(decision.provider, True, client)
         pair_id = uuid4().hex
-        off = new_run(decision.model_copy(update={"memory": False}), pair_id)
-        on = new_run(decision.model_copy(update={"memory": True}), pair_id)
+        off = new_run(decision.model_copy(update={"memory": False}), pair_id, case)
+        on = new_run(decision.model_copy(update={"memory": True}), pair_id, case)
         kind = kind_of(decision.provider)
         if public:
             gate.admit(client, kind, [off.id, on.id])
@@ -486,6 +535,112 @@ def create_app(
                 execute_run, record.model_copy(deep=True), client, kind
             )
         return Pair(pair_id=pair_id, off=off, on=on)
+
+    @app.post("/api/runs", status_code=202, response_model=Run)
+    def create_run(decision: Decision, request: Request, client: Who) -> Run:
+        return begin_run(decision, request, client)
+
+    @app.post("/api/pairs", status_code=202, response_model=Pair)
+    def create_pair(decision: Decision, request: Request, client: Who) -> Pair:
+        """The same decision twice, Memory OFF and Memory ON, started together ("Both" on the
+        Home). One admission for both, so the pair is refused whole or runs whole."""
+        return begin_pair(decision, request, client)
+
+    def analysis_llm(provider: str) -> tuple[LLM, Callable[[], int]]:
+        """The model that reads one case, and how many requests it has asked of the shared limiter
+        (a labelled stand-in or the scripted agents ask none)."""
+        probe = new_run(Decision(decision="Analyse a visitor's own case", provider=provider))  # type: ignore[arg-type]
+        llm = make_llm(probe)
+        counter = counters.pop(probe.id, None)
+        return llm, (lambda: 0 if counter is None else counter.spent)
+
+    @app.post("/api/cases/analyze", response_model=AnalysisView)
+    def analyze_case(body: CaseText, client: Who) -> AnalysisView:
+        """Read a visitor's own case once: restate it, ask what would change the answer, name the
+        failure classes and the closest world, and say what cannot be tested here. The analysis
+        is stored for an hour, for this visitor only, and a run is started from it."""
+        text = clean(body.text)
+        if not CASE_MIN <= len(text) <= CASE_MAX:
+            raise HTTPException(
+                422,
+                f"A case is {CASE_MIN} to {CASE_MAX} characters once control and hidden "
+                "characters are removed.",
+            )
+        validate_provider(body.provider, False, client)
+        if public:
+            gate.admit_analysis(client, kind_of(body.provider))
+        started = time.monotonic()
+        spent: Callable[[], int] = no_requests
+        llm: LLM | None = None
+        try:
+            try:
+                llm, spent = analysis_llm(body.provider)
+                outcome = analyse(llm, text, deadline=started + config.tailgate_case_seconds)
+            except Exception as exc:
+                # A case is never left without an answer: the keyword table gives one, labelled.
+                log_event("case_failed", code=type(exc).__name__)
+                outcome = Outcome(keyword_analysis(text), "fallback", "keyword table", WAS_SLOW)
+        finally:
+            if llm:
+                llm.close()
+            if public:
+                gate.release_analysis()
+        expires = analyses.expiry()
+        view = view_of(
+            outcome,
+            analysis_id=new_id(),
+            expires_at=expires,
+            provider=body.provider,
+            requests=spent(),
+        )
+        analyses.save(client.visitor, StoredAnalysis(view=view, text=text), expires)
+        log_event(
+            "case_analyzed",
+            client=fingerprint(salt, client.ip),
+            case=fingerprint(salt, "case", text),
+            chars=len(text),
+            provider=body.provider,
+            source=outcome.source,
+            requests=view.requests,
+            seconds=round(time.monotonic() - started, 1),
+        )
+        return view
+
+    def case_of(analysis_id: str, client: Client) -> StoredAnalysis:
+        """The analysis a run starts from: this visitor's, within its hour. An id that is unknown,
+        expired or somebody else's is the same refusal, so none of them can be told from another."""
+        found = None
+        if ANALYSIS_ID.fullmatch(analysis_id):
+            found = analyses.get(analysis_id, client.visitor)
+        if found is None:
+            raise Refusal(410, "case_gone", GONE)
+        return found
+
+    def case_decision(
+        analysis_id: str, body: CaseStart, client: Client, *, memory: bool
+    ) -> tuple[Decision, CaseContext]:
+        stored = case_of(analysis_id, client)
+        try:
+            answers = answers_for(stored.view, body.answers)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        return (
+            decision_for(stored, compose_decision(stored.text, answers), memory=memory),
+            context_of(stored.view, answers),
+        )
+
+    @app.post("/api/cases/{analysis_id}/runs", status_code=202, response_model=Run)
+    def create_case_run(analysis_id: str, body: CaseStart, request: Request, client: Who) -> Run:
+        """One run of an analysed case, in the closest world, attacking the tests its analysis
+        matched. The world, the tests and the provider come from the stored analysis."""
+        decision, context = case_decision(analysis_id, body, client, memory=body.memory)
+        return begin_run(decision, request, client, context)
+
+    @app.post("/api/cases/{analysis_id}/pairs", status_code=202, response_model=Pair)
+    def create_case_pair(analysis_id: str, body: CaseStart, request: Request, client: Who) -> Pair:
+        """The same case twice after one analysis, Memory OFF and Memory ON, started together."""
+        decision, context = case_decision(analysis_id, body, client, memory=True)
+        return begin_pair(decision, request, client, context)
 
     def load_run(run_id: str) -> Run:
         record = store.get(run_id) if RUN_ID.fullmatch(run_id) else None

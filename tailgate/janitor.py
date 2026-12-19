@@ -1,9 +1,9 @@
-"""Housekeeping for a public server: idle visitor banks, old runs, old limit records.
+"""Housekeeping for a public server: idle visitor banks, old runs, old limit records, old analyses.
 
 It runs once at start and then every half hour, on a daemon thread that only ever deletes things
 this server itself made: banks named `tg-visit-...` that its own registry holds, runs older than
-the retention, and the counters of the limits. The curated bank and the committed recordings are
-never touched.
+the retention, the counters of the limits and the analyses past their hour. The curated bank and
+the committed recordings are never touched.
 """
 
 import threading
@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from tailgate.cases.store import AnalysisStore
 from tailgate.logs import log_event
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.visitors import VisitorBanks
@@ -30,11 +31,13 @@ class Janitor:
         bank_idle_hours: int,
         retention_days: int,
         open_bank: Callable[[str], HindsightMemory],
+        analyses: AnalysisStore | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.store = store
         self.ledger = ledger
         self.banks = banks
+        self.analyses = analyses
         self.bank_idle_seconds = bank_idle_hours * 3_600.0
         self.retention_days = retention_days
         self.open_bank = open_bank
@@ -67,6 +70,8 @@ class Janitor:
             cutoff = datetime.fromtimestamp(now - self.retention_days * DAY, UTC).isoformat()
             pruned = self.store.prune(cutoff)
         self.ledger.forget_before(now - 2 * DAY)
+        if self.analyses is not None:
+            self.analyses.forget_expired()
         log_event("janitor", swept=swept, pruned=pruned)
         return swept, pruned
 

@@ -48,6 +48,10 @@ MEMORY_QUERY_LENGTH = 200
 TRACKED_CLIENTS = 10_000
 
 RunKind = Literal["real", "scripted"]
+# What the ledger counts: runs of either kind, and the analyses of a visitor's own case.
+LedgerKind = Literal["real", "scripted", "case"]
+# What an analysis may spend of the shared Gemini cap: its one request and at most one repair.
+INTAKE_REQUESTS = 2
 
 STATUS_CODES = {
     400: "bad_request",
@@ -65,6 +69,7 @@ REFUSAL_CODES = {
     "real_hourly_limit": 429,
     "real_daily_limit": 429,
     "scripted_hourly_limit": 429,
+    "case_hourly_limit": 429,
     "too_many_attempts": 429,
     "memory_query_limit": 429,
     "provider_paused": 429,
@@ -75,6 +80,7 @@ REFUSAL_CODES = {
     "benchmark_disabled": 403,
     "provider_disabled": 403,
     "not_your_run": 403,
+    "case_gone": 410,
     "body_too_large": 413,
 }
 
@@ -359,7 +365,7 @@ class Ledger:
 @dataclass(frozen=True)
 class Rule:
     scope: Literal["visitor", "ip"]
-    kind: RunKind
+    kind: LedgerKind
     limit: int
     window: float
     code: str
@@ -389,6 +395,8 @@ class Gate:
         scripted_queue: int,
         reserve: int,
         budget: Budget | None,
+        case_per_hour: int = 10,
+        case_running: int = 4,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.ledger = ledger
@@ -398,6 +406,9 @@ class Gate:
         self.lock = threading.Lock()
         self.queue_limit = {"real": real_running + real_waiting, "scripted": scripted_queue}
         self.in_flight: dict[str, int] = {"real": 0, "scripted": 0}
+        # Analyses of a visitor's own case being read at this moment, and how many may be.
+        self.reading = 0
+        self.reading_limit = case_running
         self.rules: list[Rule] = []
         for scope, factor in (("visitor", 1), ("ip", ip_factor)):
             self.rules += [
@@ -425,9 +436,17 @@ class Gate:
                     "scripted_hourly_limit",
                     "scripted runs in the last hour",
                 ),
+                Rule(
+                    scope,
+                    "case",
+                    case_per_hour * factor,
+                    HOUR,
+                    "case_hourly_limit",
+                    "case analyses in the last hour",
+                ),
             ]
 
-    def over_rate(self, client: Client, kind: RunKind, runs: int, now: float) -> Refusal | None:
+    def over_rate(self, client: Client, kind: LedgerKind, runs: int, now: float) -> Refusal | None:
         for rule in (r for r in self.rules if r.kind == kind):
             who = client.visitor if rule.scope == "visitor" else client.ip
             times = self.ledger.times(kind, rule.scope, who, now - rule.window)
@@ -453,6 +472,16 @@ class Gate:
             )
         return None
 
+    @staticmethod
+    def budget_used(wait: float) -> Refusal:
+        return Refusal(
+            503,
+            "real_budget_used",
+            "The shared real-model budget is used up for now. It frees up again in "
+            f"{waiting(wait)}. The recording of a real run is available meanwhile.",
+            wait,
+        )
+
     def over_budget(self, client: Client, runs: int) -> Refusal | None:
         if self.budget is None:
             return None
@@ -466,13 +495,22 @@ class Gate:
         remaining, wait = self.budget(need)
         if remaining >= need:
             return None
-        return Refusal(
-            503,
-            "real_budget_used",
-            "The shared real-model budget is used up for now. It frees up again in "
-            f"{waiting(wait)}. The recording of a real run is available meanwhile.",
-            wait,
-        )
+        return self.budget_used(wait)
+
+    def over_intake_budget(self, client: Client) -> Refusal | None:
+        """The same rule for one analysis by a real model: admitted runs and analyses still going
+        count at their full price, and only the owner may spend into the reserve."""
+        if self.budget is None:
+            return None
+        need = INTAKE_REQUESTS
+        if not client.owner:
+            need = (
+                self.in_flight["real"] * REAL_RUN_REQUESTS
+                + (self.reading + 1) * INTAKE_REQUESTS
+                + self.reserve
+            )
+        remaining, wait = self.budget(need)
+        return None if remaining >= need else self.budget_used(wait)
 
     def make_room(self, kind: RunKind, runs: int) -> None:
         """Take `runs` places in the queue, or say that it is full. The caller holds the lock."""
@@ -496,6 +534,27 @@ class Gate:
             for run_id in run_ids:
                 self.ledger.record(kind, client, run_id, now)
 
+    def admit_analysis(self, client: Client, kind: RunKind) -> None:
+        """Count one analysis of a visitor's own case (its own hourly limit, a place among the
+        analyses being read, and for a real model the shared budget), or raise why not. The caller
+        gives the place back with `release_analysis()` when the analysis is over."""
+        with self.lock:
+            now = self.clock()
+            if not client.owner and (refusal := self.over_rate(client, "case", 1, now)):
+                raise refusal
+            if kind == "real" and (refusal := self.over_intake_budget(client)):
+                raise refusal
+            if self.reading + 1 > self.reading_limit:
+                raise Refusal(
+                    503, "busy", "Many cases are being read right now. Try again in a minute.", 30
+                )
+            self.reading += 1
+            self.ledger.record("case", client, None, now)
+
+    def release_analysis(self) -> None:
+        with self.lock:
+            self.reading = max(0, self.reading - 1)
+
     def take_slot(self, client: Client, kind: RunKind) -> None:
         """A resumed run is not a new run (the limits count it once), but it queues, and a real one
         spends requests again, so it needs the shared budget like any other."""
@@ -511,7 +570,7 @@ class Gate:
     def usage(self, client: Client) -> dict[str, dict[str, int | None]]:
         """What a visitor has left: runs per window, and seconds until a slot opens when none do."""
         now = self.clock()
-        report: dict[str, dict[str, int | None]] = {"real": {}, "scripted": {}}
+        report: dict[str, dict[str, int | None]] = {"real": {}, "scripted": {}, "case": {}}
         for rule in (r for r in self.rules if r.scope == "visitor"):
             times = self.ledger.times(rule.kind, "visitor", client.visitor, now - rule.window)
             window = "hour" if rule.window == HOUR else "day"

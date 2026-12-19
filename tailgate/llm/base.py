@@ -105,11 +105,16 @@ def ask[T: BaseModel](
     normalize: Callable[[dict[str, object]], list[str]] | None = None,
     notes: list[str] | None = None,
     guidance: str = "",
+    *,
+    max_repairs: int = MAX_REPAIRS,
+    stop_on_invalid: bool = False,
 ) -> tuple[T, str]:
     """Run one role: validate, repair with the error, then fall back through the model chain.
 
     `normalize` applies deterministic clean-ups to the parsed JSON (and reports them in `notes`)
-    so that a fixable slip costs no extra provider request.
+    so that a fixable slip costs no extra provider request. `max_repairs` is how many times a model
+    is shown its validation error; `stop_on_invalid` ends the whole step when a model's answer is
+    still invalid after them (the next model is tried only after a provider failure).
     """
     messages = [
         {
@@ -133,7 +138,7 @@ def ask[T: BaseModel](
     for provider in providers:
         conversation = list(messages)
         repairs: list[str] = []
-        for _ in range(MAX_REPAIRS + 1):
+        for _ in range(max_repairs + 1):
             text = "{}"
             try:
                 text = provider.complete(conversation, response.model_json_schema())
@@ -157,7 +162,8 @@ def ask[T: BaseModel](
             except InvalidCompletion as exc:
                 text, detail = exc.text or text, str(exc)
             except ValidationError as exc:
-                detail = json.dumps(exc.errors(include_input=False, include_url=False))
+                # A check written as a validator carries its own exception in `ctx`: print it.
+                detail = json.dumps(exc.errors(include_input=False, include_url=False), default=str)
             except ValueError as exc:
                 detail = str(exc)
             except QuotaExhausted as exc:
@@ -180,4 +186,7 @@ def ask[T: BaseModel](
                 {"role": "assistant", "content": text},
                 {"role": "user", "content": f"Repair the JSON. Validation error: {detail}"},
             ]
+        else:
+            if stop_on_invalid:
+                break
     raise StepError("; ".join(errors))

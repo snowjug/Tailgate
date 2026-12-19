@@ -1,5 +1,6 @@
 import json
 
+from tailgate.cases.keywords import keyword_analysis
 from tailgate.llm.base import Message
 from tailgate.verifier.catalog import catalog
 
@@ -86,6 +87,9 @@ class ScriptedLLM:
                         "label": "hypothetical",
                     }
                 )
+            case "Analyst":
+                # The keyword table, labelled scripted: no model reads the case.
+                return keyword_analysis(data["case"]).model_dump_json()
             case _:
                 raise ValueError("Unknown scripted role")
 

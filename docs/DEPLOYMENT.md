@@ -81,6 +81,8 @@ editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Envi
 | `TAILGATE_MEMORY_QUERIES_PER_HOUR` | 5 | different memory searches (not the default one) a visitor may make an hour; a network gets `TAILGATE_IP_FACTOR` times that |
 | `TAILGATE_VISITOR_BANKS_MAX`, `_BANK_HOURS` | 200, 24 | per-visitor banks: how many, idle hours before deletion (`0` banks: read-only recall) |
 | `TAILGATE_PRUNE_DAYS` | 14 | saved runs older than this are deleted |
+| `TAILGATE_CASE_PER_HOUR` | 10 | analyses of a visitor's own case per visitor and hour (`0` closes it to visitors; a network gets `TAILGATE_IP_FACTOR` times that) |
+| `TAILGATE_CASE_RUNNING`, `_SECONDS` | 4, 45 | analyses being read at once, and the seconds one may take before the keyword table answers instead |
 | `TAILGATE_LOG_SALT`, `TAILGATE_VERSION` | random, git | the log hash salt; the commit `/api/health` reports |
 | `GEMINI_RPM`, `GEMINI_DAILY_CAP` | 20, 400 | the app's own caps on the key (a rolling 24 hours) |
 | `RUNS_DIR`, `GEMINI_STATE_DIR`, `RESULTS_DIR` | set by the unit | data and the published evidence |
@@ -206,8 +208,11 @@ One JSON line per request and per run event on stdout (journald: `journalctl -u 
 the text of a decision (the fields are an allowlist in `tailgate/logs.py`):
 `{"ts","event":"request","client","visitor","method","route","status","ms"}` with `route` the template
 (`/api/runs/{run_id}`), and `run_started` / `run_finished` with `run_id, provider, memory, mode, outcome, seconds,
-rounds, requests` (the Gemini requests that run spent). `client` and `visitor` are 12-character salted hashes of the
-address and of the cookie; the salt is `TAILGATE_LOG_SALT`, or a random one kept in `/var/lib/tailgate/state/log-salt`.
+rounds, requests` (the Gemini requests that run spent; `run_started` adds `custom` for a run of a visitor's own case).
+A case analysis leaves `case_analyzed` with `client`, `case` (a 12-character salted hash of the cleaned text),
+`chars` (its length), `provider`, `source`, `requests` and `seconds`, and a failure that was turned into the keyword
+table leaves `case_failed` with the exception's type only. `client` and `visitor` are 12-character salted hashes of
+the address and of the cookie; the salt is `TAILGATE_LOG_SALT`, or a random one kept in `/var/lib/tailgate/state/log-salt`.
 uvicorn's own access log is off (it would print addresses). **nginx's access log** (`/var/log/nginx/access.log`) does
 hold addresses, paths and status codes, as any web server's does; it is rotated daily and kept 14 days.
 
@@ -219,8 +224,12 @@ hold addresses, paths and status codes, as any web server's does; it is rotated 
 | Who started which run, when (hashes only) and the counters of the limits | SQLite `admissions` | 2 days |
 | Which visitor owns which memory bank (a hash, the bank name, the lessons stored) | SQLite `visitor_banks` | until the bank is swept (24 h idle) |
 | A visitor's Hindsight bank: only lessons the Verifier proved, in the Verifier's own words, never the decision text | Hindsight | deleted after 24 h idle |
+| A visitor's own case, as analysed: the cleaned text and the analysis, bound to the visit | SQLite `analyses` | 1 hour, then deleted (the janitor sweeps every half hour; an expired one is refused at once) |
 | Gemini requests: time, model, status, latency, never a body or a key | `gemini-quota.jsonl` | kept (it is the ledger of the budget) |
 | The text of a decision | sent to Google Gemini (a real run) and to Hindsight as the recall query (Memory ON) | the providers' own terms |
+| The text of a visitor's own case | sent to Google Gemini (to read it and to plan the run); never to Hindsight, which is asked in the authored words of the failure classes' lessons | the provider's own terms; on this server as part of the run's decision for 14 days |
 
-The page says so next to Launch ("Your text is sent to Google Gemini and kept 14 days."), by what is about to run.
+The page says so next to Launch ("Your text is sent to Google Gemini and kept 14 days.") and next to **Analyze my
+case** ("The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the
+text."), by what is about to run. A case is logged only as a salted hash and its length.
 Nothing in the committed recordings or `results/` is ever pruned.

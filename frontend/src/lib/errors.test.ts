@@ -63,6 +63,24 @@ describe("a refusal's code becomes this interface's own sentence", () => {
     expect(codes.message).not.toContain("SERVER SENTENCE");
   });
 
+  it("says when the next reading of a case opens, and what to do when a reading is gone", () => {
+    const limit = describeError(
+      new ApiError(429, "SERVER SENTENCE", "case_hourly_limit", 1_800),
+      "run",
+    );
+    expect(limit.title).toBe("That is this hour's limit for reading cases");
+    expect(limit.message).toContain("The next one opens in about 30 minutes");
+    expect(limit.hint).toContain("three worlds need no reading");
+    const gone = describeError(
+      new ApiError(410, "SERVER SENTENCE", "case_gone"),
+      "run",
+    );
+    expect(gone.title).toBe("That reading of your case is no longer available");
+    expect(gone.message).toContain("lasts an hour");
+    expect(gone.hint).toContain("Read the case again");
+    expect(gone.message).not.toContain("SERVER SENTENCE");
+  });
+
   it("says when the next real-model run opens, in words", () => {
     const hourly = describeError(
       new ApiError(429, "x", "real_hourly_limit", 720),

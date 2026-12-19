@@ -3,11 +3,13 @@ import { accessHeaders } from "./lib/access";
 import type {
   BankResponse,
   BenchmarkEntry,
+  CaseAnalysis,
   Decision,
   Evidence,
   Experience,
   Health,
   Pair,
+  Provider,
   RunRecord,
   Verification,
 } from "./types";
@@ -164,16 +166,43 @@ const evidencePath = (id: string, name: string) =>
 export const api = {
   health: () => request<Health>("/health"),
   run: (id: string) => request<RunRecord>(`/runs/${encodeURIComponent(id)}`),
+  // A run of the visitor's own case starts from its stored analysis and the answers given: the
+  // server takes the world, the tests and the provider from the analysis, so only these are sent.
   createRun: (decision: Decision) =>
-    request<RunRecord>("/runs", {
-      method: "POST",
-      body: JSON.stringify(decision),
-    }),
+    decision.case
+      ? request<RunRecord>(
+          `/cases/${encodeURIComponent(decision.case.analysis_id)}/runs`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              answers: decision.case.answers,
+              memory: decision.memory,
+            }),
+          },
+        )
+      : request<RunRecord>("/runs", {
+          method: "POST",
+          body: JSON.stringify(decision),
+        }),
   // The same decision twice, Memory OFF and Memory ON, admitted together.
   createPair: (decision: Decision) =>
-    request<Pair>("/pairs", {
+    decision.case
+      ? request<Pair>(
+          `/cases/${encodeURIComponent(decision.case.analysis_id)}/pairs`,
+          {
+            method: "POST",
+            body: JSON.stringify({ answers: decision.case.answers }),
+          },
+        )
+      : request<Pair>("/pairs", {
+          method: "POST",
+          body: JSON.stringify(decision),
+        }),
+  // Reads a visitor's own case once. The analysis is kept on the server for an hour, for this visit.
+  analyzeCase: (text: string, provider: Provider) =>
+    request<CaseAnalysis>("/cases/analyze", {
       method: "POST",
-      body: JSON.stringify(decision),
+      body: JSON.stringify({ text, provider }),
     }),
   // Continues an interrupted run (a limit pause or a restart) from its saved record.
   resumeRun: (id: string) =>

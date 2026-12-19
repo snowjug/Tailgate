@@ -20,6 +20,87 @@ export interface Decision {
   initial_plan?: "baseline" | "strategist";
   // The live-profile levers of a real-provider run (empty is the standard orchestration).
   live?: string[];
+  // Only ever set by this page, never by a record: a run of the visitor's own case starts from a
+  // stored analysis, and the server builds the real decision (tailgate/cases).
+  case?: CaseStart;
+}
+
+// Your own case (tailgate/cases). The analysis lives on the server for an hour, for one visit; a
+// run names it and the answers given, and nothing else about the case.
+export type Fit = "strong" | "partial" | "weak";
+export type Confidence = "low" | "medium" | "high";
+// Who wrote the analysis: a model, the keyword table because no model could, or the scripted agents.
+export type AnalysisSource = "model" | "fallback" | "scripted";
+
+export interface CaseQuestion {
+  id: string;
+  question: string;
+  // At most four, then "Not sure".
+  suggestions: string[];
+}
+
+export interface CaseClass {
+  failure_class: string;
+  reason: string;
+  confidence: Confidence;
+}
+
+export interface CaseTest {
+  id: string;
+  failure_class: string;
+  description: string;
+}
+
+// What the run will prove: computed by the server from the catalog, never written by a model.
+export interface CasePlan {
+  world: Domain;
+  world_reason: string;
+  fit: Fit;
+  analyst_fit: Fit;
+  fit_note: string;
+  tests: CaseTest[];
+  covers: string[];
+  untestable: string[];
+  closest_only: boolean;
+}
+
+export interface CaseAnalysis {
+  id: string;
+  expires_at: string;
+  provider: Provider;
+  source: AnalysisSource;
+  model: string;
+  note: string;
+  requests: number;
+  restatement: string;
+  questions: CaseQuestion[];
+  classes: CaseClass[];
+  unknowns: string[];
+  cannot_test: string[];
+  plan: CasePlan;
+}
+
+export interface CaseAnswer {
+  question: string;
+  answer: string;
+}
+
+export interface CaseStart {
+  analysis_id: string;
+  answers: { id: string; answer: string }[];
+}
+
+// What a custom run carries: the analysis it started from, frozen, and the answers given.
+export interface CaseContext {
+  analysis_id: string;
+  source: AnalysisSource;
+  model: string;
+  restatement: string;
+  classes: CaseClass[];
+  unknowns: string[];
+  cannot_test: string[];
+  plan: CasePlan;
+  answers: CaseAnswer[];
 }
 
 export interface Strategy {
@@ -89,6 +170,8 @@ export interface RunRecord {
   status: "queued" | "running" | "completed" | "failed" | "interrupted";
   // Set when this run is one half of a pair (Memory OFF and ON of one decision).
   pair_id?: string | null;
+  // Set when this is a run of the visitor's own case (older records have none).
+  case?: CaseContext | null;
   rounds: Round[];
   events: RunEvent[];
   errors: string[];
@@ -154,6 +237,8 @@ export interface Limits {
   real_reserve_requests?: number;
   retention_days: number;
   visitor_bank_idle_hours: number;
+  // Your own case (absent on an older server): analyses a visitor may ask for an hour.
+  case_per_hour?: number;
 }
 
 // What this visitor has left, per window; `*_next` is the seconds until a slot opens when none does.
@@ -165,6 +250,17 @@ export interface VisitorUsage {
     day_next: number | null;
   };
   scripted: { hour_left: number; hour_next: number | null };
+  case?: { hour_left: number; hour_next: number | null };
+}
+
+// Whether the visitor's own case can be analysed here, and the shape it must have.
+export interface CasesHealth {
+  available: boolean;
+  text_min: number;
+  text_max: number;
+  questions_max: number;
+  answer_max: number;
+  expires_minutes: number;
 }
 
 export interface Health {
@@ -185,6 +281,8 @@ export interface Health {
   memory_mode?: MemoryMode;
   limits?: Limits | null;
   visitor?: VisitorUsage | null;
+  // Absent on a server that predates your own case: then there is no such gate.
+  cases?: CasesHealth;
   access?: { enabled: boolean; valid: boolean };
 }
 

@@ -120,6 +120,19 @@ const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
     hint: "Start a run of your own from the Home.",
     offline: false,
   }),
+  case_hourly_limit: (retry) => ({
+    title: "That is this hour's limit for reading cases",
+    message: `You have had as many cases read this hour as this site gives a visitor. The next one opens in ${waitWords(retry)}.`,
+    hint: "A case already read can still be run, and the three worlds need no reading.",
+    offline: false,
+  }),
+  case_gone: () => ({
+    title: "That reading of your case is no longer available",
+    message:
+      "A reading lasts an hour and belongs to the visit that asked for it.",
+    hint: "Read the case again: your text is still in the box.",
+    offline: false,
+  }),
 };
 
 // Backend details are shown as plain, actionable sentences; raw text never reaches the page.

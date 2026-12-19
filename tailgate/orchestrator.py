@@ -3,6 +3,7 @@ from collections.abc import Callable
 
 from tailgate.agents import nemesis, strategist, swarm
 from tailgate.agents.historian import Historian
+from tailgate.cases.context import recall_query
 from tailgate.llm.base import LLM, ProviderError, QuotaPaused, RunTimeLimit, StepError
 from tailgate.llm.providers import WAIT_REASONS
 from tailgate.memory.base import Memory
@@ -88,6 +89,7 @@ class Orchestrator:
     ) -> Run:
         """Run up to `max_rounds` rounds; a partly recorded run resumes where it stopped."""
         record = run or Run(request=decision, source=self.llm.source, model=self.llm.model)
+        case = record.case
         active_memory = self.memory if decision.memory else NullMemory()
         historian = Historian(active_memory)
         resumed = bool(record.events)
@@ -133,8 +135,12 @@ class Orchestrator:
         try:
             if decision.memory and not any(e.kind == "recalled" for e in record.events):
                 try:
+                    # A custom case asks Hindsight about the failure classes its analysis named
+                    # (the lessons' own words), never with what the visitor wrote.
                     lessons, reflection = historian.lessons_for(
-                        decision.decision, decision.domain, reflect=decision.reflect
+                        recall_query(case) if case else decision.decision,
+                        decision.domain,
+                        reflect=decision.reflect,
                     )
                     flush()
                     record.lessons = [lesson.model_dump() for lesson in lessons]
@@ -171,7 +177,10 @@ class Orchestrator:
                     error("Strategist", exc)
                     current, model = DEGRADED_PLAN, "degraded"
                 emit("strategy", plan=current.model_dump(), model=model, adjustments=notes)
-            supported = {spec.id for spec in catalog(decision.domain)}
+            # A custom case attacks only the tests its analysis matched; any other run, all of them.
+            supported = (
+                set(case.test_ids) if case else {spec.id for spec in catalog(decision.domain)}
+            )
             first = record.rounds[-1].number + 1 if record.rounds else 1
             for number in range(first, decision.max_rounds + 1):
                 self.check_time()
@@ -185,6 +194,7 @@ class Orchestrator:
                         record.lessons,
                         record.reflection,
                         notes,
+                        case,
                     )
                 except QuotaPaused:
                     raise

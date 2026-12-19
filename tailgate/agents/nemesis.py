@@ -1,5 +1,7 @@
 from tailgate.agents.compact import history_view, lessons_view
 from tailgate.agents.strategist import slug
+from tailgate.cases.context import nemesis_hint
+from tailgate.cases.models import CaseContext
 from tailgate.llm.base import LLM, ask
 from tailgate.models import Attack, Decision, Strategy
 from tailgate.protocol import NEMESIS_V2, PROTOCOLS
@@ -48,9 +50,18 @@ def attack(
     lessons: list[dict[str, object]],
     reflection: str,
     notes: list[str] | None = None,
+    case: CaseContext | None = None,
 ) -> tuple[Attack, str]:
-    entries = catalog(decision.domain)
+    """The Nemesis's choice of tests. For a visitor's own case (`case`, and only then) the catalog
+    holds just the tests its analysis matched, and the guidance names the failure classes it read.
+    """
+    entries = [
+        entry for entry in catalog(decision.domain) if case is None or entry.id in case.test_ids
+    ]
     allowed = [entry.id for entry in entries]
+    guidance = guidance_for(decision)
+    if case is not None:
+        guidance = f"{guidance} {nemesis_hint(case)}".strip()
 
     def validate(proposal: Attack) -> None:
         if (
@@ -79,5 +90,5 @@ def attack(
         validate,
         normalizer(allowed, decision.tests_per_round),
         notes,
-        guidance_for(decision),
+        guidance,
     )

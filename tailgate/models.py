@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from tailgate.cases.models import CaseContext
 from tailgate.live import LiveLever
 from tailgate.llm.providers import Provider
 from tailgate.protocol import ProtocolVersion
@@ -109,3 +110,6 @@ class Run(BaseModel):
     # Memory OFF and Memory ON runs of one decision, started together from the Home ("Both"):
     # the two records share this id. It is not part of the Decision, so no protocol sees it.
     pair_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    # A run of the visitor's own case: the analysis it was started from. Like `pair_id` it is not
+    # part of the Decision, so no protocol, golden request or benchmark record carries it.
+    case: CaseContext | None = None

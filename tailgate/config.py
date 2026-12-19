@@ -32,6 +32,11 @@ PUBLIC_DEFAULTS: dict[str, int | bool] = {
     "tailgate_visitor_banks_max": 200,
     "tailgate_visitor_bank_hours": 24,
     "tailgate_prune_days": 14,
+    # Your own case: analyses a visitor may ask for an hour, how many are read at once, and how long
+    # one may take before the keyword table answers instead.
+    "tailgate_case_per_hour": 10,
+    "tailgate_case_running": 4,
+    "tailgate_case_seconds": 45,
 }
 AT_LEAST_ONE = {
     "tailgate_ip_factor",
@@ -39,6 +44,8 @@ AT_LEAST_ONE = {
     "tailgate_body_bytes",
     "tailgate_memory_queries_per_hour",
     "tailgate_visitor_bank_hours",
+    "tailgate_case_running",
+    "tailgate_case_seconds",
 }
 
 
@@ -89,6 +96,11 @@ class Settings(BaseSettings):
     tailgate_visitor_bank_hours: int = 24
     # Public mode only: saved runs older than this are deleted (0 keeps them for ever).
     tailgate_prune_days: int = 14
+    # Your own case (tailgate/cases): a visitor's analyses an hour (0 closes it to visitors), the
+    # analyses read at once, and the seconds one may take before the keyword table answers.
+    tailgate_case_per_hour: int = 10
+    tailgate_case_running: int = 4
+    tailgate_case_seconds: int = 45
     # Hashes client addresses in logs. Empty: a random salt kept in the state folder.
     tailgate_log_salt: SecretStr = SecretStr("")
     # The deployed commit, for /api/health. Empty: read it from git.

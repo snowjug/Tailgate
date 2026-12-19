@@ -1786,3 +1786,53 @@ documentation and records only. Everything below was measured or seen in this ph
   `docs/DEPLOYMENT.md`).
 - Decide the design question left open in Phase 5 (Google's quotas are per model, but a daily-quota 429 pauses the shared limiter for every model),
   and whether the unit should get a user of its own.
+
+## Phase 8: bring your own case
+
+Mission (`phase8-brief.md`): the owner asked "why there is no option for custom like if we type a case on our own why limit to ecom or devops or
+other / it should gather the information and then show result?". Part 0, say on the page what the text of a decision does and does not do; Part 1,
+**Your own case**: intake by a Case Analyst, a questions screen, a case card before any run, a run in the closest world, a Case report (PROVED, MAPPED,
+HYPOTHETICAL) with a Markdown export, memory that never sees the visitor's words, limits and refusals, a scripted analyst; Part 2, what-if knobs so a
+visitor's numbers matter; Part 3, two more worlds. `main` was `a1d25ba` and clean, in step with `origin/main`. **Phase 7's gates all held at the start**
+(`deploy/status.sh`: four units active and enabled, version `f9e18c259b11`, the certificate 88 days from expiry, nothing needs attention), so there was
+nothing to fix first. The Gemini window read 184 of 400; this phase may spend at most 40 real requests and never the last 100. No `Co-authored-by`
+trailer is added (the brief says the VM hook strips it).
+
+### Log
+
+- 2026-12-19 17:35 to 18:30 UTC, **Part 0, and the backend of Part 1.** Baseline first: `make verify` green on `a1d25ba` (664 offline Python tests, 625
+  unit tests in 62 files, 45 live and 8 static browser tests; about 12 minutes on this shared machine). *Part 0:* under the Decision field of the
+  Customize sheet one line says "The wording changes the plan the agents write, not what is proved: the proof runs in the world you picked." (it is
+  the field's accessible description; a unit test and the static page's browser test both fail when it is gone). *Backend of Part 1:* `tailgate/cases/`
+  (the text rules, the closed sets and the validated analysis, the keyword table, the plan, the analysis store, the two requests), the Case Analyst
+  (`tailgate/agents/analyst.py`), `POST /api/cases/analyze`, `POST /api/cases/{id}/runs` and `.../pairs`, the gate's accounting for an intake, two new
+  refusal codes (`case_hourly_limit` 429, `case_gone` 410), `GET /api/health` `cases`, and `Run.case` (outside the `Decision`, as `pair_id` is).
+  *Decisions where the brief left room:* (a) **the Nemesis of a custom run is shown only the tests the analysis matched**, as well as the class hints
+  the brief asks for: the card says which catalog tests "will run", and a Nemesis free to range over the whole world would make that sentence false
+  and would let a test of a class nobody named be reported next to the visitor's case; when no named class has a test in the closest world, every test
+  of that world runs and the card says so ("closest simulator"). (b) **The fit is lowered to what the catalog backs** (strong only when every named
+  class has a test in the world, partial when at least half do, weak otherwise; a more cautious claim by the analyst stands), with the reason in
+  `fit_note`: a model's "strong" is a claim, the catalog's coverage is a count. (c) **Hindsight is asked, for a custom case, in the authored words of
+  the lessons of the named classes** (`recall_query`), not in the visitor's words: the standard path sends the decision text as the recall query and
+  that stays unchanged for the three worlds, but a case is free text from a stranger and the brief says Hindsight never receives it. (d) The analysis
+  makes **one request and at most one repair** (`ask(..., max_repairs=1, stop_on_invalid=True)`): an invalid answer is repaired once and then the
+  keyword table answers, while a provider failure still moves down the model chain (Gemini's "high demand" is per model); a wall-clock deadline
+  (`TAILGATE_CASE_SECONDS`, 45) and an answer-size cap sit in front of the chain. (e) The run takes its world, tests and provider from the stored
+  analysis and reads only the answers and the Memory choice from the client. (f) `Gate.in_flight` keeps its two keys; analyses being read are a
+  separate counter (`reading`), so the three tests that compare the whole dictionary stay as they were. *A latent bug found and fixed:* when a check is
+  written as a pydantic validator, `ValidationError.errors()` carries the `ValueError` in `ctx`, and `ask()` did `json.dumps` of it, which raised
+  `TypeError` out of the repair path; it now prints with `default=str` (the repair prompt gets the validator's sentence). *Tests* (new, 128 in five
+  files): the text rules, the keyword table (every class recognised from its own words, three realistic cases, a case that matches nothing), the
+  analyst (closed sets, one repair, no second model after an invalid answer, the chain after a provider failure, the deadline, the size cap), an
+  **injection corpus** (`tests/fixtures/case_injections.json`, ten texts that try to change the world list, state a verdict, leak the prompt, put
+  markup or links in, make the output enormous, name classes outside the set, change the role, hide behind control characters and make the system
+  fetch an address) against the keyword table and against a model that obeys each, the plan and the fit, and the API (the analysis kept an hour for one
+  visit and refused identically whether unknown, expired, malformed or another visitor's; the limits and every new refusal; a canary in the case and
+  in an answer that reaches no Hindsight call and no log line). *Mutations caught:* the recall query set back to the decision text (the canary test
+  fails), the visitor binding removed from the store's query (202 instead of 410), the Nemesis catalog unrestricted (two tests fail), the fit never
+  lowered (four fail), the log carrying the text instead of its hash (fails). Process slip: one file (`tailgate/cases/models.py`) was rewritten through
+  a Python script instead of the edit tool, early in the phase; everything after used the edit tool. *Verification:* `make verify` green on the tree
+  (ruff clean, **792** offline Python tests, 9 live deselected; **627** unit tests in 62 files; **45** live and **8** static browser tests); the first
+  run failed only on a strict-mode locator in my own static-page assertion (`getByLabel("Decision")` also matches the dock), fixed and `make
+  static-check` run again. The frozen evidence and the golden and wire tests (`tests/test_wire_golden.py`, `tests/test_verifier_golden.py`) were run
+  untouched and pass; `ask()` gained two keyword-only parameters whose defaults are the old behaviour, so the pinned request bytes did not move.

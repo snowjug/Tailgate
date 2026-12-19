@@ -20,9 +20,10 @@ With `TAILGATE_PUBLIC=1`:
   matching status and, when there is a wait, a `Retry-After` header. The generic codes follow the status
   (`bad_request` 400, `forbidden` 403, `not_found` 404, `conflict` 409, `body_too_large` 413, `invalid_request`
   422, `rate_limited` 429, `unavailable` 503). The specific ones, each with its status:
-  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `too_many_attempts`, `memory_query_limit` and
-  `provider_paused` (429), `real_budget_used`, `busy`, `provider_unconfigured` and `memory_unconfigured` (503),
-  `benchmark_disabled`, `provider_disabled` and `not_your_run` (403). The page words each of them
+  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `case_hourly_limit`, `too_many_attempts`,
+  `memory_query_limit` and `provider_paused` (429), `real_budget_used`, `busy`, `provider_unconfigured` and
+  `memory_unconfigured` (503), `benchmark_disabled`, `provider_disabled` and `not_your_run` (403), and `case_gone`
+  (410). The page words each of them
   (`frontend/src/lib/errors.ts`), and a test fails for a code it has no words for. The waits are rolling windows,
   so `retry_after` is "about N hours", not a clock time. A 422 carries only `type`, `loc` and `msg` of each
   problem, never what was sent (a lone surrogate in a text field used to make the body un-encodable).
@@ -138,6 +139,72 @@ the call and never reconstructed: `op` (`create_bank`, `retain`, `recall`, `refl
 `ok` and `error` (only the error type and HTTP status), a short `detail`, the `query`, and a `link` to the step
 the call fed: `{"step": "recalled"}`, `{"step": "retained", "test_id": ..., "experience_id": ...}` or
 `{"step": "setup"}`. A Memory OFF run has none.
+
+## Your own case
+
+A visitor who types a case that none of the worlds fits is not sent to a world blindly: the case is read once, the
+visitor sees what would be proved and what cannot be, and only then does a run start. Three evidence levels are
+used everywhere (the page, the report, these docs): **PROVED** (the Verifier executed it in a simulator; the numbers
+come from that execution), **MAPPED** (the case's failure class matches one proved in the closest simulator: it
+shows how that class behaves there, not how the visitor's system behaves) and **HYPOTHETICAL** (model reasoning
+that was not executed: no numbers, never stored in memory). A model never writes a verdict: the analysis below can
+name only things of the catalog's closed sets, and the Verifier does not know that the text exists.
+
+`POST /api/cases/analyze` takes `{"text": <40 to 4000 characters once control and hidden characters are removed>,
+"provider": "scripted" | "gemini" | "groq"}` and answers 200 with the analysis, which the server keeps for an
+hour for this visitor only (`id`, `expires_at`):
+
+* `source` and `model`: who read the case. `model` is a real model (its words are labelled as its own), `scripted`
+  is the keyword table chosen with the scripted agents (no model reads anything), and `fallback` is the same table
+  answering because no model answer could be used (`note` says why). One request and at most one repair go to the
+  model; an answer that is still invalid after the repair, a model that cannot be reached within
+  `TAILGATE_CASE_SECONDS`, or a reached request limit all end in the labelled table, never in an error. `requests`
+  is how many model requests the analysis spent.
+* `restatement` (at most 240 characters), `questions` (at most five, each at most 160 characters, numbered `q1` to
+  `q5`, with at most four short suggested answers and always "Not sure" last), `classes` (candidate failure
+  classes, only the six of the catalog, each with a reason of at most 200 characters and a confidence of `low`,
+  `medium` or `high`), `unknowns` and `cannot_test` (at most five lines each: what the model cannot know, and what
+  the simulators cannot test here, both model-written and labelled as such by the page). Every string is plain
+  words on one line: no markup, link, code or entity, and a longer or invalid answer is repaired once and then
+  replaced by the table.
+* `plan`: computed by the server from the catalog and `classes`, never by a model. `world` is the closest world
+  (and `world_reason`), `tests` are the catalog tests of the named classes that will run (id, failure class and
+  the catalog's one-line description, strongest class first), `covers` and `untestable` split the named classes into
+  those with a test in that world and those without, and `fit` is `strong` (every named class has a test there),
+  `partial` (at least half do) or `weak`. `analyst_fit` is what the model claimed; a fit it claimed above what the
+  catalog backs is lowered and `fit_note` says why. When no named class has a test in the world, `closest_only` is
+  true and every test of the world runs, as the closest simulator.
+
+`POST /api/cases/{id}/runs` (HTTP 202, a run) and `POST /api/cases/{id}/pairs` (HTTP 202, a pair: the same case
+twice after one analysis, Memory OFF and ON) start a run from a stored analysis. The body is
+`{"answers": [{"id": "q1", "answer": "..."}], "memory": false}` and nothing else is read: the world, the tests, the
+provider and the rounds come from the stored analysis, so a client cannot invent an analysis, name tests the analyst
+did not, choose a dearer provider than the one the analysis was paid for, or start a custom run without the intake
+having been counted. An answer must belong to a question the analysis asked, at most once, in at most 160
+characters (a 422 says which rule, and never what was sent); "Not sure" and an empty answer are no answer. The
+answers follow the case in the run's decision as `question: answer` lines, within the decision's 4,000 characters
+(a longer case is cut at a word, never the answers). The run record carries `case`: the analysis as it was when the
+run started (restatement, classes, unknowns, `cannot_test`, `plan`, answers), which is what the page's Case report
+is built from. `case` is not part of the `Decision`, exactly as `pair_id` is not, so no protocol, golden request
+or benchmark record carries it. The Nemesis of a custom run sees only the tests of the plan, and is told which
+failure classes the analysis read, strongest first, as hypotheses; no other run gets that sentence. Hindsight is
+asked, for recall and reflection, in the authored words of the lessons of the named classes: no word of the case
+is sent to it, and a lesson is stored only for a failure the Verifier executed, in the Verifier's own words. The
+run's limits are those of any run (`/api/runs`).
+
+An analysis that is unknown, expired (an hour), malformed or another visitor's is refused identically, with HTTP
+410 and the code `case_gone` ("Analyze the case again"), so none of them can be told from another; the owner's code
+does not lift this, because an analysis is bound to the visit that asked for it. Each analysis counts against its
+own hourly limit per visitor (`TAILGATE_CASE_PER_HOUR`, 10; a network gets `TAILGATE_IP_FACTOR` times that; 429
+`case_hourly_limit`), against the shared Gemini cap like any request (a real analysis needs room for its two
+requests beyond the reserve of 100, or 503 `real_budget_used`; the owner may spend the reserve), and takes one of
+`TAILGATE_CASE_RUNNING` (4) places while it is read (503 `busy`). The text of a case is logged only as a salted hash
+and its length (`case_analyzed`), never as words.
+
+`/api/health` says whether cases are available and their shape: `cases` has `available`, `text_min`, `text_max`,
+`questions_max`, `answer_max` and `expires_minutes`; in public mode `limits` adds `case_per_hour`, `case_running`
+and `case_seconds`, and `visitor.case` is what the visitor has left an hour (`hour_left`, `hour_next`).
+`available` is false for a visitor when `TAILGATE_CASE_PER_HOUR` is 0.
 
 ## Memory
 
