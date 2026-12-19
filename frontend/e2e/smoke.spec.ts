@@ -70,7 +70,13 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
 
   await expect(
     page.getByRole("radiogroup", { name: "Choose a world" }).getByRole("radio"),
-  ).toHaveCount(3);
+  ).toHaveCount(4);
+  // The fourth gate needs a server to read the case: without one it is closed, and says why.
+  const own = page.getByRole("radio", { name: /^Your own case/ });
+  await expect(own).toHaveAttribute("aria-disabled", "true");
+  await expect(own).toHaveAccessibleDescription(
+    /Needs the backend, which is not reached\./,
+  );
   // Without a backend the recording is the way in, and everything live says why it is off.
   await expect(
     page.getByRole("radio", { name: "Recording", exact: true }),

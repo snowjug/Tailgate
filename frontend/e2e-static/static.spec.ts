@@ -146,6 +146,15 @@ test("every screen opens with no backend, and the published evidence verifies in
   await page.getByRole("radio", { name: "Run", exact: true }).check();
   await expect(page.getByText("Static demo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
+  // The fourth gate is shown, closed: the replay has no model to read a case, and says so.
+  const own = page.getByRole("radio", { name: /^Your own case/ });
+  await expect(own).toHaveAttribute("aria-disabled", "true");
+  await expect(own).toHaveAccessibleDescription(
+    /Needs the live site: the replay has no model to read it\./,
+  );
+  await own.click({ force: true });
+  await expect(own).not.toBeChecked();
+  await expect(page.getByLabel(/Describe your system/)).toHaveCount(0);
   await page.getByRole("button", { name: /Customize/ }).click();
   // The sheet says what the wording changes (the plan) and what it does not (what is proved).
   const sheet = page.getByRole("dialog", { name: "Customize the run" });

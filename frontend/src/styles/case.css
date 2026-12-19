@@ -1,0 +1,460 @@
+/* Your own case: the composer, the questions, the card before any run, and the Case report.
+   PROVED is emerald (the Verifier), MAPPED cyan (the plan), HYPOTHETICAL amber (not measured). */
+
+/* Questions and the card need the width: the gates step aside and the title is smaller. */
+.home:has(.case-questions, .case-card) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "hero"
+    "launch";
+  align-content: start;
+  min-height: 0;
+}
+.home:has(.case-questions, .case-card) .portals-cell {
+  display: none;
+}
+.home:has(.case-questions, .case-card) .hero-title {
+  font-size: clamp(30px, 3.6vw, 48px);
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 0.3em;
+}
+
+.case-composer,
+.case-questions,
+.case-card {
+  grid-area: launch;
+  display: grid;
+  align-content: end;
+  gap: var(--space-3);
+}
+.case-questions,
+.case-card {
+  align-content: start;
+  max-width: 1040px;
+  padding: var(--space-5);
+  border: 1px solid var(--hud-line);
+  border-radius: 28px;
+  background: var(--hud);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: var(--glass-shadow);
+}
+.case-label {
+  font-size: var(--fs-3);
+  font-weight: 650;
+  color: var(--text-2);
+}
+.case-text {
+  display: block;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+  resize: vertical;
+  min-height: calc(6lh + 2 * var(--space-3) + 2px);
+}
+.case-text::placeholder {
+  color: var(--muted);
+}
+.case-text:focus-visible,
+.case-answer:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+.case-count {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--muted);
+}
+.case-count[data-problem="true"] {
+  color: var(--text-2);
+}
+.case-actions {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.case-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.case-head h2 {
+  margin: 0;
+  font-size: var(--fs-6);
+}
+.case-head h2:focus {
+  outline: none;
+}
+.case-note {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--muted);
+}
+.case-restatement {
+  margin: 0;
+  padding-left: var(--space-4);
+  border-left: 3px solid var(--cyan);
+  font-size: var(--fs-5);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* The card: what will be run on the left, what cannot be tested and the way to start on the right. */
+.case-card {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  column-gap: var(--space-6);
+}
+.case-card > .case-head,
+.case-card > .case-restatement,
+.case-card > .case-note {
+  grid-column: 1 / -1;
+}
+.case-level {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--inset);
+}
+.case-level[data-level="proved"] {
+  grid-column: 1;
+  grid-row: span 4;
+}
+.case-level[data-level="hypothetical"] {
+  grid-column: 2;
+}
+.case-card > .case-cost,
+.case-card > .segmented,
+.case-card > .memory-line,
+.case-card > .case-buttons {
+  grid-column: 2;
+}
+.case-level h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-4);
+}
+.case-level p {
+  margin: 0;
+}
+.case-world {
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.case-world [data-fit="strong"] {
+  color: var(--emerald-text);
+}
+.case-world [data-fit="partial"] {
+  color: var(--cyan);
+}
+.case-world [data-fit="weak"] {
+  color: var(--amber);
+}
+.case-weak {
+  padding: var(--space-3);
+  border: 1px solid var(--amber);
+  border-radius: 12px;
+  font-size: var(--fs-3);
+  color: var(--text);
+}
+.case-classes,
+.case-lines,
+.case-tests-list,
+.case-proved {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-3);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.case-classes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+}
+.case-class {
+  color: var(--text);
+  font-weight: 650;
+}
+.case-confidence {
+  font-size: var(--fs-1);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.case-reason,
+.case-tests {
+  grid-column: 1 / -1;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+.case-tests {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--emerald-text);
+}
+.case-tests-list li {
+  display: grid;
+  gap: 2px;
+}
+.case-tests-list code,
+.case-proved code {
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.case-lines li {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--line);
+}
+/* Amber is "not measured": only the lines that were not executed wear it. */
+.case-lines.unexecuted li {
+  border-left-color: rgba(245, 158, 11, 0.5);
+}
+.case-cost {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.case-buttons {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.level {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--fs-1);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.level[data-level="proved"] {
+  color: var(--emerald-text);
+}
+.level[data-level="mapped"] {
+  color: var(--cyan);
+}
+.level[data-level="hypothetical"] {
+  color: var(--amber);
+}
+
+/* The questions: chips to pick, a line to write in, every one optional. */
+.case-question {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.case-question legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-4);
+  font-weight: 650;
+  color: var(--text);
+}
+.case-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.case-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: var(--hud);
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+.case-chip:hover {
+  color: var(--text);
+  border-color: var(--control);
+}
+.case-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.case-chip[data-checked="true"] {
+  background: rgba(34, 211, 238, 0.15);
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.5);
+  color: var(--cyan);
+}
+.case-chip:has(input:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.case-answer {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: var(--fs-4);
+}
+.case-answer::placeholder {
+  color: var(--muted);
+}
+
+/* The Battle Room's header says this was a case of the visitor's own. */
+.case-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--hud-line);
+  border-radius: 20px;
+  background: var(--hud);
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.case-banner strong {
+  color: var(--text);
+}
+
+/* The Case report sheet. */
+.case-sheet {
+  width: min(720px, 100vw);
+}
+.case-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.case-report {
+  display: grid;
+  gap: var(--space-5);
+}
+.case-report section {
+  display: grid;
+  gap: var(--space-3);
+}
+.case-report h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-4);
+}
+.case-report p {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.case-report [data-fit="strong"] {
+  color: var(--emerald-text);
+}
+.case-report [data-fit="partial"] {
+  color: var(--cyan);
+}
+.case-report [data-fit="weak"] {
+  color: var(--amber);
+}
+.case-proved > li {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 2px solid rgba(16, 185, 129, 0.5);
+}
+.case-proved > li[data-outcome="unresolved"] {
+  border-left-color: rgba(244, 63, 94, 0.6);
+}
+.case-proved > li[data-outcome="not-run"] {
+  border-left-color: var(--line);
+}
+.case-outcome {
+  color: var(--text);
+  font-weight: 650;
+}
+.case-stats {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.case-stats div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--fs-3);
+}
+.case-stats dt {
+  color: var(--text-2);
+}
+.case-stats dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+.case-mapped {
+  padding: var(--space-3);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  border-radius: 12px;
+  color: var(--text);
+}
+.case-foot {
+  display: grid;
+  gap: var(--space-1);
+}
+
+@media (max-width: 1000px) {
+  .case-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .case-level[data-level="proved"],
+  .case-level[data-level="hypothetical"],
+  .case-card > .case-cost,
+  .case-card > .segmented,
+  .case-card > .memory-line,
+  .case-card > .case-buttons {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .home:has(.case-questions, .case-card) .hero-title {
+    grid-auto-flow: row;
+  }
+}
+@media (max-width: 640px) {
+  .case-questions,
+  .case-card {
+    padding: var(--space-3);
+    border-radius: 22px;
+  }
+  .case-restatement {
+    font-size: var(--fs-4);
+  }
+}

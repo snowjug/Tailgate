@@ -9,7 +9,8 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { caseBlock } from "../../lib/cases";
 import {
   configuredProviders,
   modelLabel,
@@ -48,8 +49,29 @@ import {
 import { LIVE_URL } from "../../static";
 import { useModal } from "../../session/useModal";
 import { AccessCode } from "./AccessCode";
+import type { Agents } from "./CaseComposer";
 import { MemoryControl } from "./MemoryControl";
-import { Portals } from "./Portals";
+import { Portals, type Gate } from "./Portals";
+
+// The flow of your own case is its own chunk: it is opened by one of four gates, and the replay
+// never opens it. It is fetched as soon as the gate can be chosen, so a keyboard user who arrows
+// onto the gate and presses Tab finds the text box there.
+const loadCaseFlow = () => import("./CaseFlow");
+const CaseFlow = lazy(() =>
+  loadCaseFlow().then((module) => ({ default: module.CaseFlow })),
+);
+
+const CASE_OPENING = (
+  <section
+    className="case-composer"
+    aria-label="Your own case"
+    aria-busy="true"
+  >
+    <p className="launch-note" role="status">
+      Opening your own case…
+    </p>
+  </section>
+);
 
 interface Props {
   health: Health | null;
@@ -80,7 +102,6 @@ const DECISION_SCOPE =
   "The wording changes the plan the agents write, not what is proved: the proof runs in the world you picked.";
 
 type Mode = "run" | "story" | "recording";
-type Agents = "real" | "scripted";
 
 const MODES: { id: Mode; label: string; icon: typeof Play }[] = [
   { id: "run", label: "Run", icon: Play },
@@ -103,8 +124,9 @@ function caption(mode: Mode, agents: Agents): string {
 
 const STORY_WORLDS: Domain[] = ["ecommerce", "ticketing"];
 
-// The way in: one headline, three worlds, one launch. Every choice that changes who plays is a
-// control at the launch bar; every field of the decision is one tap away in the sheet.
+// The way in: one headline, four gates (three worlds and your own case), one launch. Every choice
+// that changes who plays is a control at the launch bar; every field of the decision is one tap
+// away in the sheet.
 export function Studio({
   health,
   connection,
@@ -120,6 +142,7 @@ export function Studio({
 }: Props) {
   const ids = useId();
   const sheet = useRef<HTMLDialogElement>(null);
+  const home = useRef<HTMLDivElement>(null);
   const [domain, setDomain] = useState<Domain>("ecommerce");
   const [decision, setDecision] = useState(SCENARIOS.ecommerce);
   const [objectives, setObjectives] = useState(DEFAULT_OBJECTIVES.ecommerce);
@@ -128,6 +151,9 @@ export function Studio({
   const [chosenAgents, setChosenAgents] = useState<Agents | null>(null);
   const [choice, setChoice] = useState<RealProvider | null>(null);
   const [chosenMemory, setChosenMemory] = useState<MemoryChoice | null>(null);
+  // Your own case: the gate is chosen here, the text stays when a world is picked and chosen back.
+  const [custom, setCustom] = useState(false);
+  const [caseText, setCaseText] = useState("");
   const online = connection === "ready" && health !== null;
   const staticPage = connection === "static";
   const available = configuredProviders(health);
@@ -181,6 +207,14 @@ export function Studio({
     real !== null &&
     lowQuota(realQuota);
   const inert = mode !== "run";
+  // Your own case is a live run of the Run mode: the replay has no model to read it, and the story
+  // and the recording fix their own worlds.
+  const customWhy = caseBlock(health, connection);
+  const customOn = custom && mode === "run" && customWhy === "";
+  const gate: Gate = customOn ? "custom" : domain;
+  useEffect(() => {
+    if (customWhy === "") void loadCaseFlow();
+  }, [customWhy]);
 
   // Memory is a choice only for a single live run. The story and a recording decide it themselves
   // (both are Memory ON), and without a backend there is nothing to choose.
@@ -229,6 +263,28 @@ export function Studio({
     if (untouchedObjectives) setObjectives(DEFAULT_OBJECTIVES[value]);
   }
 
+  function chooseGate(value: Gate) {
+    if (value === "custom") {
+      setCustom(true);
+      return;
+    }
+    setCustom(false);
+    chooseDomain(value);
+  }
+
+  // "Pick a world instead": the button pressed goes away with the case flow, so the chosen world's
+  // gate takes the focus.
+  function leaveCase() {
+    setCustom(false);
+    requestAnimationFrame(() =>
+      home.current
+        ?.querySelector<HTMLElement>(
+          '.portals [role="radio"][aria-checked="true"]',
+        )
+        ?.focus(),
+    );
+  }
+
   function launch() {
     if (reason || busy) return;
     if (mode === "recording") {
@@ -273,161 +329,184 @@ export function Studio({
         });
 
   return (
-    <div className="home" data-testid="studio" data-mode={mode}>
+    <div className="home" data-testid="studio" data-mode={mode} ref={home}>
       <h1 className="hero-title" tabIndex={-1} data-page-title>
         <span>Fail in simulation.</span>
         <span>Win in reality.</span>
       </h1>
 
       <Portals
-        value={domain}
-        onChange={chooseDomain}
+        value={gate}
+        onChange={chooseGate}
         disabled={inert}
-        lit={mode === "story" ? STORY_WORLDS : mode === "run" ? [domain] : []}
+        customBlocked={customWhy}
+        reasonId={`${ids}-case-why`}
+        lit={mode === "story" ? STORY_WORLDS : mode === "run" ? [gate] : []}
       />
 
-      <form
-        className="launchbar"
-        aria-label="Launch"
-        onSubmit={(event) => {
-          event.preventDefault();
-          launch();
-        }}
-      >
-        <div className="segmented" role="radiogroup" aria-label="Mode">
-          {MODES.map(({ id, label, icon: Icon }) => (
-            <label key={id} data-checked={mode === id}>
+      {customOn ? (
+        <Suspense fallback={CASE_OPENING}>
+          <CaseFlow
+            health={health}
+            text={caseText}
+            onText={setCaseText}
+            agents={agents}
+            onAgents={setChosenAgents}
+            real={real}
+            realModels={realModels}
+            realDisabled={realDisabled}
+            realTitle={realTitle}
+            busy={busy}
+            onStart={(request, pair) =>
+              pair ? onLaunchPair(request) : onLaunch(request)
+            }
+            onPickWorld={leaveCase}
+          />
+        </Suspense>
+      ) : (
+        <form
+          className="launchbar"
+          aria-label="Launch"
+          onSubmit={(event) => {
+            event.preventDefault();
+            launch();
+          }}
+        >
+          <div className="segmented" role="radiogroup" aria-label="Mode">
+            {MODES.map(({ id, label, icon: Icon }) => (
+              <label key={id} data-checked={mode === id}>
+                <input
+                  type="radio"
+                  name={`${ids}-mode`}
+                  checked={mode === id}
+                  onChange={() => setChosenMode(id)}
+                />
+                <Icon size={18} aria-hidden="true" />
+                {label}
+              </label>
+            ))}
+          </div>
+
+          <div className="segmented" role="radiogroup" aria-label="Agents">
+            <label data-checked={agents === "scripted"}>
               <input
                 type="radio"
-                name={`${ids}-mode`}
-                checked={mode === id}
-                onChange={() => setChosenMode(id)}
+                name={`${ids}-agents`}
+                checked={agents === "scripted"}
+                onChange={() => setChosenAgents("scripted")}
               />
-              <Icon size={18} aria-hidden="true" />
-              {label}
+              <Bot size={18} aria-hidden="true" />
+              Scripted
             </label>
-          ))}
-        </div>
+            <label
+              data-checked={realChosen}
+              data-disabled={realDisabled}
+              title={realTitle}
+            >
+              <input
+                type="radio"
+                name={`${ids}-agents`}
+                checked={realChosen}
+                disabled={realDisabled}
+                onChange={() => setChosenAgents("real")}
+              />
+              <BrainCircuit size={18} aria-hidden="true" />
+              {staticPage || mode === "recording"
+                ? "Recorded real model"
+                : "Real model"}
+              {online && real && mode !== "recording" && (
+                <small className="mono">
+                  {modelLabel(real, realModels.slice(0, 1))}
+                </small>
+              )}
+            </label>
+          </div>
 
-        <div className="segmented" role="radiogroup" aria-label="Agents">
-          <label data-checked={agents === "scripted"}>
-            <input
-              type="radio"
-              name={`${ids}-agents`}
-              checked={agents === "scripted"}
-              onChange={() => setChosenAgents("scripted")}
-            />
-            <Bot size={18} aria-hidden="true" />
-            Scripted
-          </label>
-          <label
-            data-checked={realChosen}
-            data-disabled={realDisabled}
-            title={realTitle}
+          <MemoryControl
+            name={`${ids}-memory`}
+            value={memoryShown}
+            reasons={{
+              on: memoryWhy,
+              both: memoryWhy || pairWhy || undefined,
+            }}
+            locked={memoryLocked}
+            caption={memoryCopy}
+            bothCost={provider === "gemini" ? PAIR_COST : undefined}
+            onChange={setChosenMemory}
+          />
+
+          <button
+            className="launch"
+            type="submit"
+            disabled={busy || Boolean(reason)}
+            aria-describedby={`${ids}-why`}
           >
-            <input
-              type="radio"
-              name={`${ids}-agents`}
-              checked={realChosen}
-              disabled={realDisabled}
-              onChange={() => setChosenAgents("real")}
-            />
-            <BrainCircuit size={18} aria-hidden="true" />
-            {staticPage || mode === "recording"
-              ? "Recorded real model"
-              : "Real model"}
-            {online && real && mode !== "recording" && (
-              <small className="mono">
-                {modelLabel(real, realModels.slice(0, 1))}
-              </small>
+            {busy ? (
+              <Loader size={26} className="spin" aria-hidden="true" />
+            ) : (
+              <Play size={26} aria-hidden="true" />
             )}
-          </label>
-        </div>
+            <span>{busy ? "Running" : "Launch"}</span>
+          </button>
 
-        <MemoryControl
-          name={`${ids}-memory`}
-          value={memoryShown}
-          reasons={{
-            on: memoryWhy,
-            both: memoryWhy || pairWhy || undefined,
-          }}
-          locked={memoryLocked}
-          caption={memoryCopy}
-          bothCost={provider === "gemini" ? PAIR_COST : undefined}
-          onChange={setChosenMemory}
-        />
+          <button
+            type="button"
+            className="customize"
+            aria-haspopup="dialog"
+            onClick={() => setCustomizing(true)}
+          >
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            Customize
+          </button>
 
-        <button
-          className="launch"
-          type="submit"
-          disabled={busy || Boolean(reason)}
-          aria-describedby={`${ids}-why`}
-        >
-          {busy ? (
-            <Loader size={26} className="spin" aria-hidden="true" />
-          ) : (
-            <Play size={26} aria-hidden="true" />
-          )}
-          <span>{busy ? "Running" : "Launch"}</span>
-        </button>
-
-        <button
-          type="button"
-          className="customize"
-          aria-haspopup="dialog"
-          onClick={() => setCustomizing(true)}
-        >
-          <SlidersHorizontal size={18} aria-hidden="true" />
-          Customize
-        </button>
-
-        <p className="launch-line" id={`${ids}-why`}>
-          {reason ? (
-            <span
-              className="launch-why"
-              data-tone={
-                connection === "static" || connection === "checking"
-                  ? "info"
-                  : "error"
-              }
-              title={reason}
-            >
-              <span aria-hidden="true">{reasonShort}</span>
-              <span className="sr-only">{reason}</span>
-            </span>
-          ) : (
-            caption(mode, agents)
-          )}
-          {low && realQuota && (
-            <span className="chip rose" title={lowQuotaCopy(realQuota).title}>
-              <TriangleAlert size={14} aria-hidden="true" />
-              {Math.round(realQuota.remaining)} left
-              <span className="sr-only">
-                . {lowQuotaCopy(realQuota).speech}
+          <p className="launch-line" id={`${ids}-why`}>
+            {reason ? (
+              <span
+                className="launch-why"
+                data-tone={
+                  connection === "static" || connection === "checking"
+                    ? "info"
+                    : "error"
+                }
+                title={reason}
+              >
+                <span aria-hidden="true">{reasonShort}</span>
+                <span className="sr-only">{reason}</span>
               </span>
-            </span>
-          )}
-          {connection === "offline" && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={onRetryConnection}
-            >
-              Try again
-            </button>
-          )}
-        </p>
-        {privacy && <p className="launch-note">{privacy}</p>}
-        {staticPage && liveUrl && (
-          <p className="launch-note replay-note">
-            An offline replay of recorded runs.{" "}
-            <a href={liveUrl} target="_blank" rel="noopener noreferrer">
-              Open the live site
-            </a>{" "}
-            to run a real model with memory.
+            ) : (
+              caption(mode, agents)
+            )}
+            {low && realQuota && (
+              <span className="chip rose" title={lowQuotaCopy(realQuota).title}>
+                <TriangleAlert size={14} aria-hidden="true" />
+                {Math.round(realQuota.remaining)} left
+                <span className="sr-only">
+                  . {lowQuotaCopy(realQuota).speech}
+                </span>
+              </span>
+            )}
+            {connection === "offline" && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={onRetryConnection}
+              >
+                Try again
+              </button>
+            )}
           </p>
-        )}
-      </form>
+          {privacy && <p className="launch-note">{privacy}</p>}
+          {staticPage && liveUrl && (
+            <p className="launch-note replay-note">
+              An offline replay of recorded runs.{" "}
+              <a href={liveUrl} target="_blank" rel="noopener noreferrer">
+                Open the live site
+              </a>{" "}
+              to run a real model with memory.
+            </p>
+          )}
+        </form>
+      )}
 
       <dialog
         ref={sheet}

@@ -18,6 +18,7 @@ import "./styles/lab.css";
 import "./styles/hero.css";
 import "./styles/stage.css";
 import "./styles/presenter.css";
+import "./styles/case.css";
 import App from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

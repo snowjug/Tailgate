@@ -73,11 +73,10 @@ export function textProblem(text: string, limits: CasesHealth): string {
 // scripted agents), and Hindsight only ever stores what the Verifier proved.
 export function casePrivacy(health: Health | null, provider: Provider): string {
   const days = health?.limits?.retention_days;
-  const kept = days ? ` and kept ${days} days` : "";
   const sentTo =
     provider === "scripted"
-      ? `The case stays on this server${kept}`
-      : `The case is sent to ${provider === "gemini" ? "Google Gemini" : "Groq"}${kept}`;
+      ? `The case stays on this server${days ? ` and is kept ${days} days` : ""}`
+      : `The case is sent to ${provider === "gemini" ? "Google Gemini" : "Groq"}${days ? ` and kept ${days} days` : ""}`;
   return `${sentTo}, and Hindsight stores only verified lessons, never the text.`;
 }
 
@@ -144,3 +143,15 @@ export function decisionForCase(
 
 // "Not sure" is a chip of its own and the same as no answer.
 export const NOT_SURE = "Not sure";
+
+// What one question has so far: the chip picked and what was typed. A typed answer wins.
+export interface Given {
+  chip: string;
+  typed: string;
+}
+
+export function answerOf(given: Given | undefined): string {
+  const typed = given?.typed.trim() ?? "";
+  const chip = given?.chip ?? "";
+  return typed || (chip === NOT_SURE ? "" : chip);
+}

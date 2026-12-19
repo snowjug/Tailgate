@@ -1,4 +1,5 @@
 import type {
+  CaseContext,
   Consequence,
   Decision,
   Experience,
@@ -57,6 +58,8 @@ export type RunPhase =
 export interface RunView {
   id: string;
   request: Decision;
+  // Your own case: what was read, and the world it was run in. Null for a world picked at the gate.
+  case: CaseContext | null;
   source: Provider;
   model: string;
   phase: RunPhase;
@@ -277,6 +280,7 @@ export function deriveRun(
   return {
     id: record.id,
     request: record.request,
+    case: record.case ?? null,
     source: record.source,
     model: record.model,
     phase: phaseOf(record, revealed, completion),

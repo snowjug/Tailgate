@@ -2,6 +2,7 @@ import { Swords } from "lucide-react";
 import type { RunSession } from "../session/useRunSession";
 import { Booth } from "./battle/Booth";
 import { Scoreboard } from "./battle/Scoreboard";
+import { CaseBanner } from "./case/CaseBanner";
 import { MemoryBlockLazy, PairCompareLazy } from "./memory/lazy";
 import { PairTabs } from "./memory/PairTabs";
 import { StateCard } from "./StateCard";
@@ -50,6 +51,7 @@ export function Battle({
   return (
     <div className="battle">
       {session.pair && <PairTabs run={run} />}
+      {view.case && <CaseBanner context={view.case} />}
       {session.pair && (
         <PairCompareLazy off={run.views[0]} on={run.views[1]} onLab={onLab} />
       )}

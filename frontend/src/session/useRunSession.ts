@@ -172,7 +172,13 @@ export function useRunSession() {
         origin: "live",
         story: false,
         chapters: [
-          newChapter("run", domainLabel(decision.domain), { decision }),
+          newChapter(
+            "run",
+            decision.case ? "Your case" : domainLabel(decision.domain),
+            {
+              decision,
+            },
+          ),
         ],
       });
       void launch(0, decision);

@@ -1,6 +1,13 @@
-import { GitBranch, ListChecks, Presentation, ScanSearch } from "lucide-react";
+import {
+  FileText,
+  GitBranch,
+  ListChecks,
+  Presentation,
+  ScanSearch,
+} from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import type { RunSession } from "../session/useRunSession";
+import { CaseReportSheetLazy } from "./case/lazy";
 import { ArenaHead } from "./hero/ArenaHead";
 import { ArenaHero } from "./hero/ArenaHero";
 import { ChangesSheetLazy } from "./memory/lazy";
@@ -35,8 +42,27 @@ export function ArenaScreen({
   const [changes, setChanges] = useState(false);
   // The sheet is fetched the first time it is asked for, and then stays.
   const [opened, setOpened] = useState(false);
+  // The Case report of a run of the visitor's own case.
+  const [report, setReport] = useState(false);
+  const [reportOpened, setReportOpened] = useState(false);
   const actions = (
     <div className="head-actions">
+      {run.view?.case && (
+        <button
+          type="button"
+          className="secondary compact changes-button"
+          aria-haspopup="dialog"
+          aria-label="Case report"
+          title="Case report"
+          onClick={() => {
+            setReportOpened(true);
+            setReport(true);
+          }}
+        >
+          <FileText size={16} aria-hidden="true" />
+          <span>Case report</span>
+        </button>
+      )}
       {run.view && (
         <button
           type="button"
@@ -107,6 +133,13 @@ export function ArenaScreen({
           open={changes}
           onClose={() => setChanges(false)}
           onLab={onLab}
+        />
+      )}
+      {reportOpened && (
+        <CaseReportSheetLazy
+          run={run}
+          open={report}
+          onClose={() => setReport(false)}
         />
       )}
     </div>

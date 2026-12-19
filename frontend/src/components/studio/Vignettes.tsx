@@ -1,10 +1,11 @@
-import { Rocket, ShoppingCart, Ticket } from "lucide-react";
+import { PenLine, Rocket, ShoppingCart, Ticket } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { Domain } from "../../types";
+import type { Gate } from "./Portals";
 
-// Three small, looping scenes, one per world. They are illustrations of the kind of failure each
-// world attacks (a demand spike, two holds on one seat, a lease that expires): they show no data
-// and no result. All motion is CSS and stops under prefers-reduced-motion.
+// Four small, looping scenes, one per gate. They are illustrations of the kind of failure each
+// world attacks (a demand spike, two holds on one seat, a lease that expires) and of what the gate
+// of your own case does (a case is written, and mapped onto the worlds): they show no data and no
+// result. All motion is CSS and stops under prefers-reduced-motion.
 
 const LANES = [38, 75, 112];
 
@@ -89,7 +90,36 @@ function Pipeline() {
   );
 }
 
-export function Vignette({ domain }: { domain: Domain }) {
+const NOTES = [50, 72, 94];
+
+function Notebook() {
+  return (
+    <svg viewBox="0 0 240 150" className="vignette" aria-hidden="true">
+      <rect className="v-page" x="48" y="20" width="112" height="110" rx="12" />
+      {NOTES.map((y, index) => (
+        <path
+          key={y}
+          className="v-line"
+          style={{ animationDelay: `${index * -0.6}s` }}
+          d={`M68 ${y} H ${index === 2 ? 116 : 140}`}
+        />
+      ))}
+      <path
+        className="v-map"
+        d="M160 52 C 180 52, 186 40, 206 40 M160 75 H 206 M160 98 C 180 98, 186 110, 206 110"
+      />
+      <circle className="v-mark" cx="212" cy="40" r="7" />
+      <circle className="v-mark b" cx="212" cy="75" r="7" />
+      <circle className="v-mark c" cx="212" cy="110" r="7" />
+      <g className="v-pen">
+        <PenLine x={112} y={90} width={26} height={26} />
+      </g>
+    </svg>
+  );
+}
+
+export function Vignette({ domain }: { domain: Gate }) {
+  if (domain === "custom") return <Notebook />;
   if (domain === "ticketing") return <Seats />;
   if (domain === "devops") return <Pipeline />;
   return <Commerce />;

@@ -13,7 +13,12 @@ const budget = {
   // REPLAY badge, and the words that replace the Lab's placeholder (a repetition that never finished,
   // a p-value that cannot be computed) took the total from 947.1 kB to 951.8 kB. The first screen's
   // own budget above did not move.
-  totalRaw: 960 * KB,
+  // Phase 8 raised it from 960: your own case (the composer, the questions, the card, and the Case
+  // report with its Markdown builder) took the total from 953.2 kB to 987.1 kB. 26.3 kB of that is
+  // in chunks that load only when the gate or the report is opened (CaseFlow 9.2, CaseReportSheet
+  // 16.9, LevelTag 0.2); the entry grew 7.4 kB raw and 2.6 kB gzip, inside its own budget above,
+  // which did not move.
+  totalRaw: 1000 * KB,
 };
 
 const dir = new URL("../dist/assets/", import.meta.url).pathname;

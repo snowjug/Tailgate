@@ -1,4 +1,4 @@
-/* Home: a headline, three gates, one launch. */
+/* Home: a headline, four gates (three worlds and your own case), one launch. */
 
 .home {
   display: grid;
@@ -27,12 +27,23 @@
 }
 
 /* ---- The gates ---- */
-.portals {
+.portals-cell {
   grid-area: portals;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-content: end;
+}
+.portals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
   align-items: end;
+}
+/* One line under the gates: why your own case cannot be chosen now (the replay has no model). */
+.portal-note {
+  margin: 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
 }
 .portal {
   position: relative;
@@ -453,6 +464,39 @@
   stroke-width: 2;
   opacity: 0;
 }
+.v-page {
+  fill: rgba(148, 163, 184, 0.1);
+  stroke: rgba(148, 163, 184, 0.45);
+  stroke-width: 1.5;
+}
+.v-line {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.7);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.v-map {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.5);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 6;
+}
+.v-mark {
+  fill: rgba(34, 211, 238, 0.16);
+  stroke: var(--cyan);
+  stroke-width: 2;
+}
+.v-mark.b {
+  stroke: var(--violet-text);
+  fill: rgba(139, 92, 246, 0.16);
+}
+.v-mark.c {
+  stroke: var(--emerald-text);
+  fill: rgba(16, 185, 129, 0.16);
+}
+.v-pen {
+  color: var(--cyan);
+}
 
 .portal[data-selected="true"] .v-lane,
 .portal:hover .v-lane {
@@ -623,6 +667,48 @@
   }
 }
 
+.portal[data-selected="true"] .v-line,
+.portal:hover .v-line {
+  stroke-dasharray: 80;
+  animation: v-write 3.2s var(--ease-in-out) infinite;
+}
+@keyframes v-write {
+  0% {
+    stroke-dashoffset: 80;
+  }
+  40%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.portal[data-selected="true"] .v-map,
+.portal:hover .v-map {
+  animation: v-flow 1.6s linear infinite;
+}
+.portal[data-selected="true"] .v-pen,
+.portal:hover .v-pen {
+  animation: v-pen 3.2s var(--ease-in-out) infinite;
+}
+@keyframes v-pen {
+  0%,
+  100% {
+    transform: translate(-4px, -34px);
+  }
+  20% {
+    transform: translate(26px, -34px);
+  }
+  34% {
+    transform: translate(-4px, -12px);
+  }
+  54% {
+    transform: translate(24px, -12px);
+  }
+  68%,
+  90% {
+    transform: translate(-4px, 10px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .portal[data-selected="true"] *,
   .portal:hover * {
@@ -630,7 +716,7 @@
   }
 }
 
-/* ---- Narrow: one column, the gates as three compact stones ---- */
+/* ---- Narrow: one column, the gates as compact stones ---- */
 @media (max-width: 1000px) {
   .home {
     grid-template-columns: minmax(0, 1fr);
@@ -653,12 +739,19 @@
     font-size: clamp(38px, 11.5vw, 52px);
   }
   .portals {
-    gap: var(--space-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-2);
+  }
+  .portal[data-selected="true"] {
+    transform: translateY(-4px);
   }
   .portal {
-    min-height: 168px;
-    padding: var(--space-3) var(--space-1);
-    border-radius: 50% 50% 16px 16px / 70px 70px 16px 16px;
+    min-height: 0;
+    padding: var(--space-3) var(--space-1) var(--space-2);
+    border-radius: 50% 50% 16px 16px / 44px 44px 16px 16px;
+  }
+  .portal-art .vignette {
+    max-height: 60px;
   }
   .portal-name {
     font-size: var(--fs-3);

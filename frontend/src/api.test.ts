@@ -180,3 +180,109 @@ describe("the server's error shape and the owner's access code", () => {
     window.localStorage.clear();
   });
 });
+
+describe("your own case", () => {
+  async function liveApi() {
+    vi.resetModules();
+    vi.stubEnv("VITE_STATIC", "");
+    return import("./api");
+  }
+  const answering = () =>
+    vi.fn<
+      (
+        url: string,
+        init: RequestInit,
+      ) => Promise<{
+        ok: boolean;
+        status: number;
+        json: () => Promise<unknown>;
+      }>
+    >(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({}),
+    }));
+  const lastCall = (fetchMock: ReturnType<typeof answering>) => {
+    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    return { url, body: JSON.parse(String(init.body)) as unknown };
+  };
+
+  it("reads the text once, with the provider chosen", async () => {
+    const { api } = await liveApi();
+    const fetchMock = answering();
+    vi.stubGlobal("fetch", fetchMock);
+    await api.analyzeCase("A system that books beds.", "gemini");
+    expect(lastCall(fetchMock)).toEqual({
+      url: "/api/cases/analyze",
+      body: { text: "A system that books beds.", provider: "gemini" },
+    });
+  });
+
+  it("starts a run from the stored reading: only the answers and the memory choice are sent", async () => {
+    const { api } = await liveApi();
+    const fetchMock = answering();
+    vi.stubGlobal("fetch", fetchMock);
+    await api.createRun({
+      domain: "ticketing",
+      decision: "A restatement the page labelled the chapter with",
+      provider: "gemini",
+      memory: false,
+      case: {
+        analysis_id: "a".repeat(32),
+        answers: [{ id: "q1", answer: "Two" }],
+      },
+    } as never);
+    expect(lastCall(fetchMock)).toEqual({
+      url: `/api/cases/${"a".repeat(32)}/runs`,
+      body: { answers: [{ id: "q1", answer: "Two" }], memory: false },
+    });
+  });
+
+  it("starts a pair from the same reading, with the answers only (a pair is Off and On)", async () => {
+    const { api } = await liveApi();
+    const fetchMock = answering();
+    vi.stubGlobal("fetch", fetchMock);
+    await api.createPair({
+      domain: "ticketing",
+      decision: "x",
+      case: { analysis_id: "b".repeat(32), answers: [] },
+    } as never);
+    expect(lastCall(fetchMock)).toEqual({
+      url: `/api/cases/${"b".repeat(32)}/pairs`,
+      body: { answers: [] },
+    });
+  });
+
+  it("sends a world picked at the gate to the old routes, with the whole decision", async () => {
+    const { api } = await liveApi();
+    const fetchMock = answering();
+    vi.stubGlobal("fetch", fetchMock);
+    const decision = { domain: "ticketing", decision: "Sell seats." };
+    await api.createRun(decision as never);
+    expect(lastCall(fetchMock)).toEqual({ url: "/api/runs", body: decision });
+    await api.createPair(decision as never);
+    expect(lastCall(fetchMock)).toEqual({ url: "/api/pairs", body: decision });
+  });
+
+  it("keeps the code and the wait of a refusal of a gone reading", async () => {
+    const { api, ApiError } = await liveApi();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 410,
+        json: async () => ({
+          detail: "That reading is no longer available",
+          code: "case_gone",
+        }),
+      })),
+    );
+    const error = await api
+      .createRun({
+        case: { analysis_id: "c".repeat(32), answers: [] },
+      } as never)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 410, code: "case_gone" });
+  });
+});
