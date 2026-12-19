@@ -754,6 +754,22 @@ main[data-status="true"] .arena-hero[data-view="inspect"] {
   .world-badge {
     padding: 0 var(--space-2);
   }
+  /* A phone cannot hold the world badge, the words of two provenance badges and the lamps: with a
+     real-model recording the lamps were pushed off the screen. The rail's badges keep their icon and
+     colour and the words stay for screen readers; the Arena's control line, the Battle Room's
+     scoreboard and the Vault's header say them again in the content. */
+  .rail-right .provenance {
+    padding: var(--space-2);
+  }
+  .rail-right .provenance-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
   .rail-key {
     display: none;
   }
@@ -814,10 +830,22 @@ main[data-status="true"] .arena-hero[data-view="inspect"] {
     white-space: nowrap;
   }
 }
-/* The smallest phones: the badge keeps its word and drops its dot and arrow to leave room. */
+/* The smallest phones: the badge keeps its word and drops its dot and arrow to leave room, and the
+   lamps are a compact button, so that even the widest rail (REPLAY, the sandbox tag and the lamps)
+   fits at 360 px. */
 @media (max-width: 420px) {
   .world-dot,
   .world-badge svg {
+    display: none;
+  }
+  .rail {
+    padding-inline: var(--space-3);
+  }
+  .lamps-button {
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+  .lamps-button svg {
     display: none;
   }
 }

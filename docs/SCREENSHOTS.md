@@ -178,9 +178,12 @@ records, not pictures: they are under `results/real-test/phase6/` and described 
 
 ## Mobile
 
-On phones the dock becomes a bottom tab bar, the wordmark shrinks to its mark and the sandbox tag to "Sandbox" so that
-**LIVE** and the four lamps still fit the rail, and the Arena's control line wraps to rows above the scene (the Memory state
-and **What changed** included). Nothing scrolls sideways down to 360 px (a test checks it on every screen).
+On phones the dock becomes a bottom tab bar, the wordmark shrinks to its mark, the sandbox tag to "Sandbox", the rail's provenance
+badges to their icons (their words stay for screen readers and are said again in the Arena's control line, the Battle Room's
+scoreboard and the Vault's header) and the lamps to a compact button, so that **LIVE** or **REPLAY** and the four lamps fit the
+rail at 360 px even with the recorded real-model run (a test checks it on every place). The Arena's control line wraps to rows
+above the scene (the Memory state and **What changed** included). Nothing scrolls sideways down to 360 px (a test checks it on
+every screen).
 
 ![Mobile Decision Studio](screenshots/mobile-studio.png)
 ![Mobile Simulation Arena, mid-run](screenshots/mobile-arena.png)

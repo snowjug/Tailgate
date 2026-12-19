@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectLampsOnScreen,
   HERO_STATUS,
   offline,
   place,
@@ -269,6 +270,7 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
         : page.getByRole("heading", { name, level: 1 }),
     ).toBeVisible();
     expect(await fits(), name).toBe(true);
+    await expectLampsOnScreen(page, name);
   }
   const bar = await page
     .getByRole("navigation", { name: "Main navigation" })
@@ -282,6 +284,36 @@ test("phone width: every screen fits without sideways scrolling and the tab bar 
   await expect(page.locator("#node-test-1-TK-PAY-AFTER-EXPIRY")).toBeVisible();
   expect(await fits(), "inspect").toBe(true);
 });
+
+// With the recorded real-model run the rail holds the world badge, two provenance badges and the
+// lamps; the words of the badges used to push the lamps off the screen on a phone.
+for (const width of [390, 360]) {
+  test(`phone width ${width}: a real-model recording leaves the lamps on screen on every place`, async ({
+    page,
+  }) => {
+    await offline(page);
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expectLampsOnScreen(page, "Home");
+    await playRealRecording(page);
+    await page.getByRole("button", { name: "Skip to result" }).click();
+    for (const name of [
+      "Simulation Arena",
+      "Battle Room",
+      "Memory Vault",
+      "Intelligence Lab",
+      "Decision Studio",
+    ]) {
+      await place(page, name).click();
+      await expect(
+        name === "Decision Studio"
+          ? page.getByRole("heading", { name: /Fail in simulation/, level: 1 })
+          : page.getByRole("heading", { name, level: 1 }),
+      ).toBeVisible();
+      await expectLampsOnScreen(page, name);
+    }
+  });
+}
 
 test("the recorded real-model run is labelled as both, keeps its unresolved failure and logs nothing", async ({
   page,

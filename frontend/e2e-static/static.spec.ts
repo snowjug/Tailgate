@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectLampsOnScreen,
   expectNoTbd,
   openData,
   playRealRecording,
@@ -370,8 +371,35 @@ test.describe("on a phone", () => {
           : heading(page, name),
       ).toBeVisible();
       expect(await fits(), name).toBe(true);
+      await expectLampsOnScreen(page, name);
       expect(await liveOnlyWording(page), name).toEqual([]);
     }
     expectNothingBut(seen, origin);
+  });
+
+  // The replay's rail holds the REPLAY link, two provenance badges and the lamps with the recorded
+  // real-model run; the words of the badges used to push the lamps off the screen.
+  test("a recorded real model leaves the lamps on screen at 390 and 360 px", async ({
+    page,
+  }) => {
+    const seen = watch(page);
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("./");
+      await expectLampsOnScreen(page, `Home at ${width}`);
+      await playRealRecording(page);
+      await page.getByRole("button", { name: "Skip to result" }).click();
+      for (const name of [
+        "Simulation Arena",
+        "Battle Room",
+        "Memory Vault",
+        "Intelligence Lab",
+        "Decision Studio",
+      ]) {
+        await open(page, name);
+        await expectLampsOnScreen(page, `${name} at ${width}`);
+      }
+    }
+    expectNothingBut(seen, new URL(page.url()).origin);
   });
 });

@@ -76,6 +76,24 @@ export async function crawlLab(
 export const place = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
+// The lamps are the way to the system status and its "Try again". The badges beside them must
+// never push them off the screen: the button's whole box has to sit inside the viewport.
+export async function expectLampsOnScreen(page: Page, where: string) {
+  const box = await page
+    .getByRole("button", { name: /^System status/ })
+    .boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box, `${where}: the lamps are on the page`).not.toBeNull();
+  if (!box) return;
+  expect(box.x, `${where}: the lamps start on screen`).toBeGreaterThanOrEqual(
+    0,
+  );
+  expect(
+    box.x + box.width,
+    `${where}: the lamps end on screen`,
+  ).toBeLessThanOrEqual(width);
+}
+
 // The Home's launch bar: choose the recording and launch it. Without a backend this is the
 // default, so checking it again changes nothing.
 export async function playRecorded(page: Page) {

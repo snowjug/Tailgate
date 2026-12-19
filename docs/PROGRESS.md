@@ -1336,6 +1336,30 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   the live address, v3 verified in the browser) and this machine's production stack through nginx at 1280 and 390 px (`live-check.mjs`: clean,
   LIVE, `public_mode: true` at `fb72090`, the Lab's three verdicts, no placeholder on any screen). `~/PUBLIC_READY` now holds `fb72090...`. The public
   address still showed the owner's "coming online" page at 22:50 UTC and `~/PUBLIC_STATUS` did not exist.
+- 2026-12-19 00:00 to 00:50 UTC, **An independent review of Parts 3 and 4 found a phone layout defect; fixed, with a test that fails without the fix.**
+  I asked the code-review agent to read `git diff e246787 fb72090` (the production frontend code only, read-only) and to report only what it could
+  back with an input and a wrong output. Two findings stood. (1) *The rail pushed the lamps off the screen on phones* (medium). With the recorded
+  real-model run the rail holds the world badge, two provenance badges with their words ("Recorded" 109 px, "Real model" 116 px) and the lamps: at
+  390 px the lamps button began at 363 px (27 px of it visible) and at 360 px none of it was on screen, so the system status and its "Try again"
+  could not be reached on the Battle Room, the Vault or the Lab. I reproduced it in a real browser on the dev demo, and then measured the same
+  family of defect in two more states that no check had covered: with no backend (the OFFLINE badge) the lamps ended 2 px past the edge at 360 px,
+  and on the Pages replay (REPLAY, whose lamps button carries an extra icon) they ended 22 px past it, at the most common Android width. The fix:
+  `Badge` wraps its label in `.provenance-label`; on phones the rail's provenance badges keep their icon and colour and their words stay for
+  screen readers (the Arena's control line, the Battle Room's scoreboard and the Vault's header say them again in the content); and at 420 px
+  and below the rail takes 12 px of side padding and the lamps become a compact button without the replay icon. Measured afterwards on the Home in
+  LIVE, OFFLINE and REPLAY, and with the real recording on the Battle Room, Vault and Lab, the lamps end 12 px inside the viewport at 412, 390, 375
+  and 360 px (320 px, below the supported minimum, still overflows by 14 px in REPLAY and 18 px in OFFLINE). The gap was in the tests: they
+  checked that nothing scrolls sideways, which a clipped fixed rail never causes. `expectLampsOnScreen` (the lamps' whole box inside the viewport)
+  now runs on every place of the existing phone specs, live and static, and two new specs play the recorded real-model run on every place at 390
+  and 360 px (live) and one at both widths (static). With the label rule disabled the live spec failed on the Battle Room (the lamps ending at 461
+  px of a 390 px viewport) and with the fix it passes; the first run of the new spec also failed on the Home at 360 px with no backend, which
+  is how the second and third states were found. The phone screenshots were regenerated and the Mobile paragraph of `SCREENSHOTS.md` says what the
+  rail does. (2) *The LIVE badge does not go back to OFFLINE when the backend dies mid-session* (low). `refreshHealth`, which runs when the Studio
+  opens, is silent on failure by design (it only refreshes the quota estimates), so the badge and the lamps keep the last answer. Marking the page
+  offline on one failed refresh would turn a transient blip into an offline page that needs "Try again", so I left it and listed it under "Not
+  done or not verified". The reviewer also checked and found no defect in `lib/lab/censoring.ts` against `tailgate/censoring.py` (0 differences over
+  20,000 random inputs; they differ only for values a round count cannot take), the Lab's handling of Gemini evidence, the memory grouping, the
+  link to the live site and the janitor test change.
 
 ## Phase 6 final summary
 
@@ -1369,6 +1393,8 @@ seen in this phase; what was not is listed under "Not done or not verified".
   the Pages workflow), says it is an offline replay and offers "Recorded real model"; README opens on the live address with Pages as the offline
   replay and tells the truth about both ("Where it runs"); AGENTS.md has the machine size and a line about `deploy/`; the screenshots (20, with
   `what-changed.png`), SCREENSHOTS, DEMO_SCRIPT (a walk of the live site), ARCHITECTURE, API, DEPLOYMENT and REAL_TEST describe the product as built.
+  An independent review of the diff then found the phone rail pushing the lamps off the screen (with the recorded real-model run, with no backend,
+  and on the replay); it is fixed, and the phone specs now fail without the fix (see the log).
 - **Part 5, a pre-registered benchmark on the real model.** `docs/BENCHMARK_V3.md` was committed alone (`a548558`) before any code or request existed
   for it; protocol v3 is Gemini `gemini-3.5-flash-lite`, five rounds, the three live levers in both arms, five paired repetitions, a reserve of 100
   requests, and a rule for a repetition that did not finish. It ran from a clean worktree pinned at `e246787`: benchmark
@@ -1383,6 +1409,10 @@ seen in this phase; what was not is listed under "Not done or not verified".
   browser tests (axe at 1280, 768, 390 and 360 px, keyboard, focus, resume, Vault, presenter, the Lab, Memory Off, On and Both); **7** static-page
   tests. At the start of the phase these were 438, 494 in 51 files, 39 and 6. After the verify I changed one test (`tests/test_api_public.py`, the
   janitor race above) and this file; I ran `make lint test` again (583 passed) and the tests that read the docs.
+- After the review's phone-rail fix, `make verify` again on the tree that became the commit "The phone rail keeps the lamps on screen", 00:34 UTC,
+  exit 0: ruff clean; **583** offline Python tests; **624** unit tests in **62** files; build and bundle budget (**951.8 kB** of 960 kB); **45** live
+  browser tests (two new: the recorded real-model run on every place at 390 and 360 px, and the lamps check added to the phone spec) and **8**
+  static-page tests (one new, at both widths).
 - **Word budgets** (`scripts/word-count.mjs`, 1280 x 720, none raised): Home 67 of 100, Arena 38 of 50, Battle Room 144 of 220, Vault 61 of 90, Lab 67 of 80.
 - **Real Gemini runs through the production stack** (`results/real-test/phase6/`, each with its ledger lines): Memory **Off** `03c82f3950bd42bf838826f5dc49d7b5`
   (6 requests), **On** `fcc6b50b650446ed9516a9d5c7924193` (5 requests, "recalled 18, stored 3"), **Both** `884776e241384d5ea536523eecc113d0` and
@@ -1420,6 +1450,9 @@ seen in this phase; what was not is listed under "Not done or not verified".
   key's own Google quota is unknown.
 - **No Memory ON or Both run was made through the public address** (it is not switched, and a real run costs 5 to 10 of the 10 requests that are free
   above the owner's reserve). Those runs were made through the same stack on this machine.
+- **The badge and the lamps show the last health answer, not a poll** (found by the review above). They refresh when the Studio opens, and a failed
+  refresh is silent, so a server that dies mid-session keeps reading LIVE until the page next checks. Left as it is on purpose: one failed refresh
+  turning the whole page offline would make a transient blip look like an outage; a threshold of consecutive failures would be the way.
 - **The dev demo is not public mode**: a Home launch there with the default Memory ON writes the lessons the Verifier proves into the **curated**
   bank, which is what On means on a local server. `capture.mjs` and `live-check.mjs` select Off explicitly.
 - **A flaky test of mine reached CI**: `test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay` raced the janitor's start-up sweep (CI

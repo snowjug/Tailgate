@@ -51,7 +51,7 @@ export function Badge({
       ) : (
         <span className="live-dot" aria-hidden="true" />
       )}
-      {label ?? word}
+      <span className="provenance-label">{label ?? word}</span>
     </span>
   );
 }
