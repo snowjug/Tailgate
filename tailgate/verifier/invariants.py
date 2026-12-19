@@ -27,6 +27,9 @@ def load_timeout(observed: Observation) -> list[str]:
 
 
 def late_payment(observed: Observation, words: Vocabulary) -> list[str]:
+    if observed.get("in_time"):
+        # The confirmation came before the hold expired: there was no late payment to mishandle.
+        return []
     violations = []
     if observed["holders"] > 1:
         violations.append(f"{observed['holders']} customers hold the same {words.unit} (limit 1)")

@@ -136,7 +136,10 @@ def countermeasures(domain: Domain) -> list[str]:
     return shared + ["atomic_seat_updates", "compensating_refund"]
 
 
-# Verifier documentation, never supplied to LLM roles. Each set is minimal, not a verdict.
+# Verifier documentation, never supplied to LLM roles. Each set is minimal, not a verdict. They
+# describe the simulators at their own defaults: with the assumptions a visitor may state
+# (tailgate/verifier/knobs.py) a test can need fewer countermeasures than this, or more than the
+# vocabulary has, and the Verifier says which by executing it.
 REQUIRED_FIXES: dict[str, frozenset[str]] = {
     "EC-LOAD-TIMEOUT": frozenset({"waiting_queue", "capacity_increase"}),
     "EC-RESERVATION-EXPIRY": frozenset(

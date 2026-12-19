@@ -83,6 +83,7 @@ editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Envi
 | `TAILGATE_PRUNE_DAYS` | 14 | saved runs older than this are deleted |
 | `TAILGATE_CASE_PER_HOUR` | 10 | analyses of a visitor's own case per visitor and hour (`0` closes it to visitors; a network gets `TAILGATE_IP_FACTOR` times that) |
 | `TAILGATE_CASE_RUNNING`, `_SECONDS` | 4, 45 | analyses being read at once, and the seconds one may take before the keyword table answers instead |
+| *(code constants)* `MAX_EVENTS`, `MAX_SECONDS` in `tailgate/sim/events.py` | 250,000, 20 | the steps and seconds one simulation may spend; the assumptions a visitor may state keep the largest case (five times the load) at about 100,000 steps and well under the time, and a simulation that passed either would end the run in an error, never in a result |
 | `TAILGATE_LOG_SALT`, `TAILGATE_VERSION` | random, git | the log hash salt; the commit `/api/health` reports |
 | `GEMINI_RPM`, `GEMINI_DAILY_CAP` | 20, 400 | the app's own caps on the key (a rolling 24 hours) |
 | `RUNS_DIR`, `GEMINI_STATE_DIR`, `RESULTS_DIR` | set by the unit | data and the published evidence |

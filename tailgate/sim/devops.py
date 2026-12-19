@@ -54,12 +54,15 @@ class EnvironmentRecord:
         return True
 
 
-def retried_job(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
+def retried_job(
+    fixes: set[str], seed: int, *, redeliveries: int | None = None
+) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
     guard = DeliveryGuard(fixes)
     deployments: list[str] = []
-    redeliveries = 1 + rng.randrange(3)
+    drawn = 1 + rng.randrange(3)
+    redeliveries = drawn if redeliveries is None else redeliveries
     retries = 1 + rng.randrange(2)
 
     def deliver(message: str) -> None:
@@ -153,11 +156,14 @@ def stale_lease(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
     }, timeline.trace
 
 
-def environment_claim(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
+def environment_claim(
+    fixes: set[str], seed: int, *, concurrency: int | None = None
+) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
     lock = EnvironmentRecord(atomic="atomic_environment_lock" in fixes)
-    pipelines = 2 + rng.randrange(3)
+    drawn = 2 + rng.randrange(3)
+    pipelines = drawn if concurrency is None else concurrency
     reads: dict[int, int] = {}
     holders: list[int] = []
 

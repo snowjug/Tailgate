@@ -68,6 +68,10 @@ class VerifiedExperience(BaseModel):
     def require_executed_proof(self) -> "VerifiedExperience":
         if not self.failure.executed or self.failure.passed:
             raise ValueError("A retained failure must have executed and failed")
+        if self.failure.assumptions or (self.resolution and self.resolution.assumptions):
+            # The proof below is recomputed at the simulators' defaults, so only a result at the
+            # defaults can be reproduced; a visitor's assumptions are not a lesson.
+            raise ValueError("A result run under assumptions is not stored")
         if (
             execute(self.failure.test_id, self.failure.countermeasures, self.failure.seed)
             != self.failure

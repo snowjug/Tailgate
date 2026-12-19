@@ -132,6 +132,12 @@ if [ "$code" = "200" ]; then
   expect "the reading has a 32-character id and says the keyword table read it" jq -e '(.id | test("^[0-9a-f]{32}$")) and .source == "scripted"' "$work/case.json"
   expect "it names one of the three worlds, and tests that will run" jq -e '(.plan.world | IN("ecommerce", "ticketing", "devops")) and (.plan.tests | length >= 1)' "$work/case.json"
   expect "it asks at most five questions, each ending with Not sure" jq -e '(.questions | length <= 5) and (.questions | all(.suggestions[-1] == "Not sure"))' "$work/case.json"
+  expect "it offers assumptions the visitor may change, each with a range and the tests it changes" jq -e '(.assumptions | length >= 1) and (.assumptions | all((.knob | type == "string") and (.minimum < .maximum) and (.applies_to | length >= 1)))' "$work/case.json"
+  case_id="$(jq -r '.id' "$work/case.json")"
+  jq -c '{answers: [], memory: false, assumptions: {(.assumptions[0].knob): (.assumptions[0].maximum + 1000000)}}' "$work/case.json" > "$work/assume.json"
+  http -D "$work/c.head" -o "$work/case.json" -H 'Content-Type: application/json' --data-binary "@$work/assume.json" "$base/api/cases/$case_id/runs"
+  [ "$(status_of "$work/c.head")" = "422" ] && pass "a run with a number outside its range is refused (422)" || fail "a run with a number outside its range is refused (422)" "got '$(status_of "$work/c.head")'"
+  expect "in words that name the range and never repeat the number" jq -e '.code == "invalid_request" and (.detail | test(" to ")) and (.detail | contains("1000") | not)' "$work/case.json"
 else
   fail "POST /api/cases/analyze reads a case (200)" "status '$code', body: $(head -c 200 "$work/case.json")"
 fi

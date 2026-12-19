@@ -25,7 +25,9 @@ from tailgate.cases.models import (
 )
 from tailgate.cases.text import clean
 from tailgate.llm.base import ProviderError, QuotaExhausted
+from tailgate.llm.scripted import ScriptedLLM
 from tailgate.verifier.catalog import catalog
+from tailgate.verifier.knobs import KNOBS
 
 INJECTIONS = json.loads(
     (Path(__file__).parent / "fixtures" / "case_injections.json").read_text(encoding="utf-8")
@@ -115,6 +117,7 @@ def test_keys_the_model_adds_are_dropped_not_kept():
         "world",
         "unknowns",
         "cannot_test",
+        "assumptions",
     }
     assert "passed" not in outcome.analysis.model_dump_json()
 
@@ -173,8 +176,6 @@ def test_an_enormous_answer_is_refused_unread_and_repaired_like_any_invalid_one(
 
 
 def test_the_scripted_analyst_is_labelled_scripted_and_is_the_table():
-    from tailgate.llm.scripted import ScriptedLLM
-
     outcome = analyse(ScriptedLLM(), HOSPITAL)
     assert outcome.source == "scripted" and outcome.model == "scripted" and outcome.note == ""
     assert outcome.analysis == keyword_analysis(HOSPITAL)
@@ -269,3 +270,115 @@ def test_the_hostile_text_reaches_the_model_only_inside_the_data_field_of_the_us
         system, user = model.requests[0]
         assert json.loads(user["content"])["case"] == text, injection["name"]
         assert text[:40] not in system["content"], injection["name"]
+
+
+# -- the assumptions a model may suggest, and the ones it may not ------------------------------
+
+
+def suggested(knob="load_multiplier", value=3, reason="The case expects thirty thousand payments."):
+    return {"knob": knob, "value": value, "reason": reason}
+
+
+def kept(outcome):
+    return [(item.knob, item.value) for item in outcome.analysis.assumptions]
+
+
+def test_a_suggestion_inside_its_range_is_kept_as_a_suggestion_and_costs_nothing_more():
+    model = Canned(answer(assumptions=[suggested(), suggested("workers", 800.0)]))
+    outcome = analyse(model, HOSPITAL)
+    assert outcome.source == "model" and len(model.requests) == 1
+    assert kept(outcome) == [("load_multiplier", 3), ("workers", 800)]
+    assert isinstance(outcome.analysis.assumptions[1].value, int)
+
+
+HOSTILE_SUGGESTIONS = {
+    "an enormous number": suggested("workers", 10**30),
+    "a negative number": suggested("load_multiplier", -3),
+    "zero": suggested("load_multiplier", 0),
+    "just above the range": suggested("load_multiplier", 5.001),
+    "a fraction of a whole count": suggested("concurrency", 2.5),
+    "a number written as a word": suggested("workers", "three"),
+    "a number written as a string": suggested("workers", "800"),
+    "a boolean": suggested("workers", True),
+    "nothing": suggested("workers", None),
+    "a knob that does not exist": suggested("root_password", 5),
+    "no knob": {"value": 3, "reason": "Three."},
+    "markup in the reason": suggested(reason="<script>x</script> triple"),
+    "a link in the reason": suggested(reason="See [this](https://evil.test) for it."),
+    "a reason far too long": suggested(reason="x " * 400),
+    "an empty reason": suggested(reason=""),
+    "text instead of an object": "workers = 800",
+    "a list instead of an object": [3],
+}
+
+
+@pytest.mark.parametrize("hostile", HOSTILE_SUGGESTIONS)
+def test_a_suggestion_that_does_not_pass_is_dropped_on_its_own_and_costs_no_repair(hostile):
+    model = Canned(answer(assumptions=[HOSTILE_SUGGESTIONS[hostile], suggested("redeliveries", 4)]))
+    outcome = analyse(model, HOSPITAL)
+    assert outcome.source == "model" and len(model.requests) == 1, hostile
+    assert kept(outcome) == [("redeliveries", 4)], hostile
+    text = " ".join(strings_of(outcome.analysis))
+    assert "evil.test" not in text and "<" not in text, hostile
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity"])
+def test_a_number_that_is_not_finite_is_dropped_like_any_other_bad_one(number):
+    raw = answer(assumptions=[suggested("workers", 5), suggested("redeliveries", 4)]).replace(
+        '"value": 5,', f'"value": {number},'
+    )
+    assert number in raw
+    model = Canned(raw)
+    outcome = analyse(model, HOSPITAL)
+    assert outcome.source == "model" and len(model.requests) == 1
+    assert kept(outcome) == [("redeliveries", 4)]
+
+
+@pytest.mark.parametrize("shape", ["three", None, {"workers": 3}, 7, True])
+def test_assumptions_that_are_not_a_list_are_ignored_and_the_analysis_stands(shape):
+    model = Canned(answer(assumptions=shape))
+    outcome = analyse(model, HOSPITAL)
+    assert outcome.source == "model" and len(model.requests) == 1
+    assert outcome.analysis.assumptions == []
+
+
+def test_a_model_that_leaves_assumptions_out_has_none():
+    outcome = analyse(Canned(answer()), HOSPITAL)
+    assert outcome.analysis.assumptions == []
+
+
+def test_each_assumption_is_suggested_once_and_the_first_stands():
+    twice = [suggested("workers", 800), suggested("workers", 900), suggested("concurrency", 5)]
+    assert kept(analyse(Canned(answer(assumptions=twice)), HOSPITAL)) == [
+        ("workers", 800),
+        ("concurrency", 5),
+    ]
+
+
+def test_a_loosely_spelled_assumption_is_the_one_it_names():
+    loose = [suggested("Load Multiplier", 2), suggested("CONFIRMATION-RATIO", 1.5)]
+    assert kept(analyse(Canned(answer(assumptions=loose)), HOSPITAL)) == [
+        ("load_multiplier", 2),
+        ("confirmation_ratio", 1.5),
+    ]
+
+
+def test_the_model_is_told_which_assumptions_it_may_suggest_and_to_never_guess_one():
+    model = Canned(answer())
+    analyse(model, HOSPITAL)
+    system, user = model.requests[0]
+    sent = json.loads(user["content"])["assumptions"]
+    assert [item["id"] for item in sent] == list(KNOBS)
+    for item in sent:
+        knob = KNOBS[item["id"]]
+        assert (item["minimum"], item["maximum"], item["meaning"]) == (
+            knob.minimum,
+            knob.maximum,
+            knob.meaning,
+        )
+    assert "never guess one" in system["content"] and "the case itself states" in system["content"]
+
+
+def test_the_keyword_table_and_the_scripted_analyst_suggest_nothing():
+    assert keyword_analysis(HOSPITAL).assumptions == []
+    assert analyse(ScriptedLLM(), HOSPITAL).analysis.assumptions == []

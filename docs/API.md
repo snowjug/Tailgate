@@ -127,7 +127,8 @@ limits, "Groq free-tier limits" or "Gemini request limits"),
 `recalled` carries the `lessons`, the `reflection` and `fixes`: for each recalled lesson id, the countermeasures the
 Verifier's catalog says fix that lesson's test, so the page can say a lesson "matches" a plan (an overlap, never a
 cause). `fixes` is for the page only: no model is ever sent it. `memory_readonly` (`discovered`) replaces `retained`
-for a Memory ON run that was allowed to recall but not to store (public mode, no bank of its own). `completed`
+for a Memory ON run that was allowed to recall but not to store (public mode, no bank of its own; or a run of a
+visitor's own case with assumptions, which says `reason: "assumptions"`). `completed`
 carries `requests`, the model requests the run spent (null for a run with no model; a resumed run counts only
 its last segment).
 Existing runs
@@ -177,23 +178,53 @@ hour for this visitor only (`id`, `expires_at`):
   `partial` (at least half do) or `weak`. `analyst_fit` is what the model claimed; a fit it claimed above what the
   catalog backs is lowered and `fit_note` says why. When no named class has a test in the world, `closest_only` is
   true and every test of the world runs, as the closest simulator.
+* `assumptions`: the numbers the visitor may state before the run, one entry for each knob of
+  `tailgate/verifier/knobs.py` that changes at least one test of the plan: `knob`, `label`, `meaning`, `default`
+  (the simulator's own constant, or null when the simulator draws it from the seed, said in `default_words`),
+  `minimum`, `maximum`, `integer`, `applies_to` (the plan's tests it changes) and, when the analyst proposed a value
+  from a number the case itself states, `suggested` and its `reason` (the analyst's words). A suggestion is only a
+  suggestion: it was dropped, on its own and at no cost, if it was not a number of the knob's range, and the visitor
+  sees it and may change it. Five knobs exist: `load_multiplier` (0.5 to 5, times the default 10,000 payments of the
+  burst) and `workers` (250 to 4,000, payments served at once) for `EC-LOAD-TIMEOUT`; `confirmation_ratio` (0.1 to
+  10, how long the payment takes to confirm as a multiple of how long the hold lasts: below 1 it confirms in time and
+  the failure cannot happen) for `EC-RESERVATION-EXPIRY` and `TK-PAY-AFTER-EXPIRY`; `redeliveries` (1 to 50) for
+  `EC-DUPLICATE-CALLBACK`, `TK-REPEATED-CALLBACK` and `DO-RETRIED-JOB`; and `concurrency` (2 to 100, the actors that
+  act on one resource at once) for `TK-DUP-ALLOCATION`, `EC-DUPLICATE-CALLBACK` and `DO-ENV-CLAIM`. The tests of
+  the other failure classes (a payment without its resource, a race) have no quantity a case can change, and a
+  knob that none of the plan's tests uses is not offered.
 
 `POST /api/cases/{id}/runs` (HTTP 202, a run) and `POST /api/cases/{id}/pairs` (HTTP 202, a pair: the same case
 twice after one analysis, Memory OFF and ON) start a run from a stored analysis. The body is
-`{"answers": [{"id": "q1", "answer": "..."}], "memory": false}` and nothing else is read: the world, the tests, the
-provider and the rounds come from the stored analysis, so a client cannot invent an analysis, name tests the analyst
+`{"answers": [{"id": "q1", "answer": "..."}], "memory": false, "assumptions": {"load_multiplier": 3}}` and nothing
+else is read: the world, the tests, the provider and the rounds come from the stored analysis, so a client cannot
+invent an analysis, name tests the analyst
 did not, choose a dearer provider than the one the analysis was paid for, or start a custom run without the intake
 having been counted. An answer must belong to a question the analysis asked, at most once, in at most 160
 characters (a 422 says which rule, and never what was sent); "Not sure" and an empty answer are no answer. The
 answers follow the case in the run's decision as `question: answer` lines, within the decision's 4,000 characters
-(a longer case is cut at a word, never the answers). The run record carries `case`: the analysis as it was when the
-run started (restatement, classes, unknowns, `cannot_test`, `plan`, answers), which is what the page's Case report
-is built from. `case` is not part of the `Decision`, exactly as `pair_id` is not, so no protocol, golden request
+(a longer case is cut at a word, never the answers). `assumptions` maps a knob offered by the analysis to a number:
+anything else (a knob the plan does not use, a string, a boolean, a value that is not finite, a fraction for a whole
+count, a value outside the range) is a 422 `invalid_request` whose words name the knob and its range and never
+repeat what was sent, and a refused request costs the visitor no run. The ranges are enforced here and again by the
+engine for every execution, so a value that did not pass them cannot reach a simulator. A knob that is not stated
+keeps the simulator's own default, and a pair runs both of its runs with the same values.
+The run record carries `case`: the analysis as it was when the
+run started (restatement, classes, unknowns, `cannot_test`, `plan`, answers) and `assumptions` (for each value
+the run used: `knob`, `label`, `value`, `phrase`, the words a result names it by, such as "3x load", and `source`,
+`suggested` when the value is the one the analyst proposed and `visitor` when it is any other), which is what the
+page's Case report is built from. Every `TestResult` of such a run carries `assumptions` as well, the values of the
+knobs that changed that test: a result at the simulators' defaults has no `assumptions` key at all, so every
+recorded run, golden file and request that holds one is byte-identical to what it was before assumptions existed. A
+run with assumptions recalls from memory but stores no lesson (`memory_readonly` with `reason: "assumptions"`): the
+memory boundary re-executes a failure at the simulators' defaults before it keeps it, and a visitor's numbers are not
+a lesson. `case` is not part of the `Decision`, exactly as `pair_id` is not, so no protocol, golden request
 or benchmark record carries it. The Nemesis of a custom run sees only the tests of the plan, and is told which
 failure classes the analysis read, strongest first, as hypotheses; no other run gets that sentence. Hindsight is
 asked, for recall and reflection, in the authored words of the lessons of the named classes: no word of the case
 is sent to it, and a lesson is stored only for a failure the Verifier executed, in the Verifier's own words. The
-run's limits are those of any run (`/api/runs`).
+run's limits are those of any run (`/api/runs`). A simulation is held to 250,000 steps and 20 seconds of its own; the
+largest case a visitor may state (five times the load, no countermeasure) takes about 100,000 steps, and one that
+passed either limit would end the run with an error rather than a result.
 
 An analysis that is unknown, expired (an hour), malformed or another visitor's is refused identically, with HTTP
 410 and the code `case_gone` ("Analyze the case again"), so none of them can be told from another; the owner's code

@@ -29,6 +29,7 @@ from tailgate.llm.base import (
     ask,
 )
 from tailgate.verifier.catalog import catalog
+from tailgate.verifier.knobs import KNOBS
 
 # An analysis is a few hundred words of JSON; an answer far beyond that is refused unread.
 FIELD_SIZE_LIMIT = 20_000
@@ -47,8 +48,12 @@ GUIDANCE = (
     "at most 200 characters and a `fit` of strong, partial or weak (how well that simulator can "
     "test this case). unknowns: at most 5 things you cannot know from the text, each at most 160 "
     "characters. cannot_test: at most 5 things these simulators cannot test for this case, each "
-    "at most 160 characters. Write plain sentences only: no markup, no links, no code, no "
-    "numbers that the case did not give."
+    "at most 160 characters. assumptions: at most 5, and only for a number or a clear ratio that "
+    "the case itself states for one of the `assumptions` listed: each has `knob` (an id from "
+    "`assumptions`), `value` (a number between that assumption's minimum and maximum, converted "
+    "to its meaning) and a `reason` of at most 200 characters saying what the case states. Leave "
+    "`assumptions` empty when the case states no such number: never guess one. Write plain "
+    "sentences only: no markup, no links, no code, no numbers that the case did not give."
 )
 WAS_INVALID = (
     "The model's answer did not pass the checks after one repair, so the keyword table answered."
@@ -99,6 +104,16 @@ def payload(text: str) -> dict[str, object]:
         "case": text,
         "failure_classes": [
             {"id": name, "meaning": CLASS_MEANINGS[name]} for name in FAILURE_CLASSES
+        ],
+        "assumptions": [
+            {
+                "id": knob.id,
+                "meaning": knob.meaning,
+                "default": knob.default if knob.default is not None else knob.default_words,
+                "minimum": knob.minimum,
+                "maximum": knob.maximum,
+            }
+            for knob in KNOBS.values()
         ],
         "worlds": [
             {

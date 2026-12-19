@@ -1940,3 +1940,42 @@ trailer is added (the brief says the VM hook strips it).
   the report's generic sentence for state transition rules spoke of "a refunded payment" in cases with no payment (hospital, food); it now says "so something that has ended (cancelled,
   refunded, rolled back) cannot come back". The folders keep the old wording because the deployed commit exported it. *Not done:* no prompt was tuned after reading any result, and a
   weak fit was not run (it would only show how the closest world behaves, which the card says in advance).
+- 2026-12-19 22:05 to 23:20 UTC, **Part 2, the engine: what-if assumptions (backend).** A visitor's "thirty thousand payments at the peak" changed nothing in a
+  proof, because the simulators used fixed constants. Five bounded **knobs** now replace a constant for the tests that use it and nowhere else
+  (`tailgate/verifier/knobs.py`): `load_multiplier` (0.5 to 5, times the default 10,000 payments) and `workers` (250 to 4,000) for `EC-LOAD-TIMEOUT`;
+  `confirmation_ratio` (0.1 to 10) for `EC-RESERVATION-EXPIRY` and `TK-PAY-AFTER-EXPIRY`; `redeliveries` (1 to 50) for `EC-DUPLICATE-CALLBACK`,
+  `TK-REPEATED-CALLBACK` and `DO-RETRIED-JOB`; `concurrency` (2 to 100) for `TK-DUP-ALLOCATION`, `EC-DUPLICATE-CALLBACK` and `DO-ENV-CLAIM`.
+  *Decisions where the brief left room:* (a) **one knob where the brief named two for the late payment.** The simulation has no unit of time, so the hold
+  time and the confirmation delay matter only as a ratio; a single `confirmation_ratio` says exactly that and cannot be flipped by changing the other one
+  (a confirmation below 1 times the hold arrives in time, the test then returns `in_time` and passes with no countermeasure: under that assumption the
+  failure cannot happen, which is a finding, not an error). (b) **No knob for a payment without its resource or for a race**: their tests are one effect and
+  an order of events, not a quantity, so any number would be cosmetic; the analysis offers a knob only for the tests that will run. (c) **Defaults are exactly
+  today's**: where a scenario drew a count from the seed (1 to 3 redeliveries, 2 to 4 actors) the draw still happens and a stated value replaces it, so the
+  rest of the draw stays the seed's and only the stated number moves; `TestResult` gained `assumptions`, written only when it is not empty (a pydantic
+  wrap serializer), so every golden file, wire digest, recorded run and frozen record is byte-identical: `tests/test_verifier_golden.py` and
+  `tests/test_wire_golden.py` pass untouched and `python -m tailgate.benchmark --evidence <id> --validate` printed `validated:` for the frozen v1
+  (`groq-675a…`), v2 (`groq-ffcf…`) and v3 (`gemini-95b5…`) folders. (d) **The ranges are the server's**, checked in `checked()` for what a client sends
+  (`assumptions_for`: a finite number in range, whole for a count, the words name the knob and its range and never repeat the value, a refusal costs no run) and
+  again for every execution in the engine (`for_test`), so a value that did not pass cannot reach a simulator; a model's suggestion (`SuggestedAssumption`,
+  a new `assumptions` list in the analyst's answer, told to suggest only from a number the case states) passes the same check or is dropped on its own at no
+  repair, and the visitor sees and may change it; the run records each value with its words ("3x load") and whether it is the analyst's (`suggested`, the value
+  is equal to the proposal) or the visitor's. (e) **A simulation is held to 250,000 steps and 20 seconds** (`Timeline`); the largest case the ranges allow (five
+  times the load, no countermeasure: every payment rejected and retried) takes about 100,000 steps, shown by lowering the limit to 110,000 in a test. (f) **A run
+  with assumptions recalls from memory and stores nothing** (`memory_readonly`, `reason: "assumptions"`): the memory boundary re-executes a failure at the
+  defaults before it keeps it, `VerifiedExperience` now refuses a result run under assumptions, and the orchestrator does not try. *What the numbers do, measured:* the
+  capacity test follows plain arithmetic, a payment is served in time if a worker is free for it or, with the waiting queue, if it is in the first three waves, and
+  `REQUIRED_FIXES` describes the defaults only (at 4,000 workers one countermeasure is enough; at twice the load and 1,000 workers nothing in the vocabulary holds
+  and the run ends with the failure standing, which the report will say). CPU: one execution at five times the load costs about 1 to 2 seconds on this loaded machine
+  (the default 0.1 to 0.2), so a run at the largest load costs a few times what a default run does. *Tests* (152 new: 92 in `tests/test_knobs.py`, 29 in
+  `tests/test_api_assumptions.py`, 31 in `tests/test_cases_analyst.py`): every knob changes what it says; the edges of each range; the capacity test at the
+  edges of its arithmetic against an independent closed form; a knob a test does not use is not applied or recorded; hostile suggestions (seventeen shapes, NaN
+  and infinity as JSON); the refusals in words; sources; a pair with the same numbers; memory. *Mutations caught* (each reverted, in a scratch copy): the range
+  check removed (18 tests fail), the serializer writing an empty `assumptions` (23, the goldens and the wire digests among them), the orchestrator ignoring
+  them (4), the memory branch removed (2), knobs applied to every test (1), the in-time branch removed (2), every value marked the visitor's (1), the API ignoring
+  what was sent (21), the step limit removed (1). *Smoke:* `deploy/smoke.sh` gained three checks (the reading offers assumptions with a range, a run with a number
+  outside its range is a 422 in words that name the range and not the number); 39 checks against a throwaway public-mode API on port 8199 with every key blank.
+  *Docs:* API.md (the offer, the body, the record, the limits), ARCHITECTURE.md ("Assumptions you can change"), DEPLOYMENT.md (the two code constants).
+  *Process slips:* in the scratch copy where this was developed while another verify ran, the first edit of `ecommerce.py` went through a Python script, and
+  the analyst's tests were appended with a heredoc and one import line changed with a script, instead of the edit tool; everything else used the edit tool, and
+  the files reached the tree by `cp`. *Verification:* `make verify` green on the tree (ruff clean, **971** offline Python tests with 9 live deselected, **703**
+  unit tests in 66 files, **52** live and **8** static browser tests); the frontend of this part follows in its own commit.

@@ -16,12 +16,17 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StrictFloat,
+    StrictInt,
+    ValidationError,
     field_validator,
+    model_validator,
 )
 
 from tailgate.cases.text import plain
 from tailgate.llm.providers import Provider
 from tailgate.verifier.catalog import Domain
+from tailgate.verifier.knobs import KNOBS, KnobValue, checked
 
 FailureClass = Literal[
     "capacity-overload",
@@ -39,6 +44,7 @@ FAILURE_CLASSES: tuple[str, ...] = get_args(FailureClass)
 WORLDS: tuple[str, ...] = get_args(Domain)
 CONFIDENCES: tuple[str, ...] = get_args(Confidence)
 FITS: tuple[str, ...] = get_args(Fit)
+KNOB_IDS: tuple[str, ...] = tuple(KNOBS)
 FIT_RANK = {"weak": 0, "partial": 1, "strong": 2}
 CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
 
@@ -181,6 +187,23 @@ class WorldChoice(FromAModel):
     fit: Annotated[Fit, BeforeValidator(closed(FITS))]
 
 
+class SuggestedAssumption(FromAModel):
+    """A value the analyst proposes for one assumption, from a number the case states. It is a
+    suggestion: it has to pass the range every value passes before the Verifier uses it, and the
+    visitor sees it and may change it."""
+
+    knob: Annotated[str, BeforeValidator(closed(KNOB_IDS))]
+    value: StrictInt | StrictFloat
+    reason: Reason
+
+    @model_validator(mode="after")
+    def within_its_range(self) -> "SuggestedAssumption":
+        if self.knob not in KNOBS:
+            raise ValueError("The knob is not one of the catalog's assumptions.")
+        self.value = checked(KNOBS[self.knob], self.value)
+        return self
+
+
 class CaseAnalysis(FromAModel):
     """What the Case Analyst returns, once validated. Keys it adds beyond these are dropped."""
 
@@ -190,6 +213,23 @@ class CaseAnalysis(FromAModel):
     world: WorldChoice
     unknowns: list[Statement] = Field(default_factory=list, max_length=LISTED_MAX)
     cannot_test: list[Statement] = Field(default_factory=list, max_length=LISTED_MAX)
+    assumptions: list[SuggestedAssumption] = Field(default_factory=list, max_length=len(KNOBS))
+
+    @field_validator("assumptions", mode="before")
+    @classmethod
+    def keep_the_valid_ones(cls, value: object) -> object:
+        """A suggestion that is not an assumption of the catalog, not a number, or outside its range
+        is dropped on its own: it never costs the analysis a repair. Each knob is suggested once."""
+        if not isinstance(value, list):
+            return []
+        first: dict[str, SuggestedAssumption] = {}
+        for item in value:
+            try:
+                suggestion = SuggestedAssumption.model_validate(item)
+            except ValidationError:
+                continue
+            first.setdefault(suggestion.knob, suggestion)
+        return list(first.values())
 
     @field_validator("classes", mode="after")
     @classmethod
@@ -233,6 +273,25 @@ class CasePlan(BaseModel):
     closest_only: bool = False
 
 
+class AssumptionView(BaseModel):
+    """One assumption the visitor may change before the run, as the card shows it: what it is, the
+    simulator's own default, the range the server enforces, which of the plan's tests it changes
+    and, when the analyst proposed a value from the case, that value and its reason (the
+    analyst's words)."""
+
+    knob: str
+    label: str
+    meaning: str
+    default: KnobValue | None
+    default_words: str
+    minimum: KnobValue
+    maximum: KnobValue
+    integer: bool
+    applies_to: list[str]
+    suggested: KnobValue | None = None
+    reason: str = ""
+
+
 class AnalysisView(BaseModel):
     """A stored analysis as the visitor reads it (the text they wrote stays on the server)."""
 
@@ -250,11 +309,23 @@ class AnalysisView(BaseModel):
     unknowns: list[str]
     cannot_test: list[str]
     plan: CasePlan
+    assumptions: list[AssumptionView] = Field(default_factory=list)
 
 
 class CaseAnswer(BaseModel):
     question: str
     answer: str
+
+
+class CaseAssumption(BaseModel):
+    """A value a run was started with, after the range check: from the analyst's suggestion, kept
+    as it was, or the visitor's own. `phrase` is how a result names it ("3x load")."""
+
+    knob: str
+    label: str
+    value: KnobValue
+    phrase: str
+    source: Literal["suggested", "visitor"]
 
 
 class CaseContext(BaseModel):
@@ -271,7 +342,14 @@ class CaseContext(BaseModel):
     cannot_test: list[str]
     plan: CasePlan
     answers: list[CaseAnswer] = Field(default_factory=list)
+    assumptions: list[CaseAssumption] = Field(default_factory=list)
 
     @property
     def test_ids(self) -> list[str]:
         return [test.id for test in self.plan.tests]
+
+    @property
+    def assumed(self) -> dict[str, KnobValue]:
+        """The values the Verifier runs this case's tests with (the simulators' own defaults for
+        every knob that is not here)."""
+        return {item.knob: item.value for item in self.assumptions}

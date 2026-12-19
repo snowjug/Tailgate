@@ -90,6 +90,8 @@ class Orchestrator:
         """Run up to `max_rounds` rounds; a partly recorded run resumes where it stopped."""
         record = run or Run(request=decision, source=self.llm.source, model=self.llm.model)
         case = record.case
+        # What the visitor assumed, when it is a case of their own; the simulators' defaults if not.
+        assumed = case.assumed if case else {}
         active_memory = self.memory if decision.memory else NullMemory()
         historian = Historian(active_memory)
         resumed = bool(record.events)
@@ -209,7 +211,7 @@ class Orchestrator:
                     adjustments=notes,
                 )
                 results = [
-                    execute(test, current.countermeasures, decision.seed)
+                    execute(test, current.countermeasures, decision.seed, assumed)
                     for test in proposal.test_ids
                 ]
                 history.extend(results)
@@ -252,7 +254,7 @@ class Orchestrator:
                         raise
                     except StepError as exc:
                         error("Strategist revision", exc)
-                regression = run_regression(revised.countermeasures, seen, decision.seed)
+                regression = run_regression(revised.countermeasures, seen, decision.seed, assumed)
                 record.rounds.append(
                     Round(
                         number=number,
@@ -271,8 +273,15 @@ class Orchestrator:
                     break
             # Final coverage executes only selected tests. Unselected catalog tests remain unknown.
             record.final_strategy = current
-            record.final_regression = run_regression(current.countermeasures, seen, decision.seed)
-            if decision.memory and getattr(active_memory, "writable", True):
+            record.final_regression = run_regression(
+                current.countermeasures, seen, decision.seed, assumed
+            )
+            if decision.memory and assumed:
+                # A lesson is stored only from a failure the Verifier reproduces at its own
+                # defaults (the memory boundary re-executes it), so a run with assumptions of the
+                # visitor's recalls and stores nothing.
+                emit("memory_readonly", discovered=len(discovered), reason="assumptions")
+            elif decision.memory and getattr(active_memory, "writable", True):
                 retain_verified(record, historian, discovered, emit, error, flush, self.check_time)
             elif decision.memory:
                 # A visitor without a bank of their own: recall worked, nothing may be stored.

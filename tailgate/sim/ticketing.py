@@ -4,11 +4,14 @@ from tailgate.sim.events import Timeline
 from tailgate.sim.observation import Observation
 
 
-def concurrent_allocation(fixes: set[str], seed: int) -> tuple[Observation, list[str]]:
+def concurrent_allocation(
+    fixes: set[str], seed: int, *, concurrency: int | None = None
+) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
     bookings: list[int] = []
-    customers = 2 + rng.randrange(3)
+    drawn = 2 + rng.randrange(3)
+    customers = drawn if concurrency is None else concurrency
 
     def commit(customer: int) -> None:
         # Without an atomic update every customer commits against the snapshot they read.

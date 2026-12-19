@@ -21,6 +21,8 @@ class Vocabulary:
 
 STOCK = Vocabulary(unit="stock unit", claim="order", hold="inventory hold")
 SEAT = Vocabulary(unit="seat", claim="booking", hold="seat hold")
+# How long a hold lasts, in the scenario's own time unit: a confirmation ratio is a multiple of it.
+HOLD_TIME = 1
 
 
 class DeliveryGuard:
@@ -45,11 +47,19 @@ class DeliveryGuard:
         return True
 
 
-def late_payment(fixes: set[str], seed: int, words: Vocabulary) -> tuple[Observation, list[str]]:
+def late_payment(
+    fixes: set[str],
+    seed: int,
+    words: Vocabulary,
+    *,
+    confirmation_ratio: float | None = None,
+) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
     holders = ["payer"]
     payment = {"state": "pending", "hold": True, "refunded": False}
+    # Without an assumption the confirmation arrives two to three time units after the hold expired.
+    arrives = 3 + rng.random() if confirmation_ratio is None else confirmation_ratio * HOLD_TIME
 
     def expire() -> None:
         holders.remove("payer")
@@ -60,7 +70,7 @@ def late_payment(fixes: set[str], seed: int, words: Vocabulary) -> tuple[Observa
 
     def confirm() -> None:
         stale = not payment["hold"]
-        if not ("reservation_validation" in fixes and stale):
+        if stale and "reservation_validation" not in fixes:
             holders.append("payer")
         if stale and "payment_reconciliation" in fixes:
             payment["refunded"] = True
@@ -68,9 +78,24 @@ def late_payment(fixes: set[str], seed: int, words: Vocabulary) -> tuple[Observa
         if "state_transition_rules" not in fixes or payment["state"] != "refunded":
             payment["state"] = "paid"
 
-    timeline.at(1, f"{words.hold} expires and the {words.unit} returns to sale", expire)
-    timeline.at(2, f"another customer takes the returned {words.unit}", resell)
-    timeline.at(3 + rng.random(), "the payer's payment confirmation arrives late", confirm)
+    if arrives < HOLD_TIME:
+        # The confirmation is in time: the payer still holds the unit and nothing goes wrong.
+        timeline.at(
+            arrives,
+            f"the payer's payment confirmation arrives while the {words.hold} is still valid",
+            confirm,
+        )
+        timeline.run()
+        return {
+            "holders": len(holders),
+            "expired_payer_holds_unit": False,
+            "refunded": False,
+            "payment_state": str(payment["state"]),
+            "in_time": True,
+        }, timeline.trace
+    timeline.at(HOLD_TIME, f"{words.hold} expires and the {words.unit} returns to sale", expire)
+    timeline.at(HOLD_TIME + 1, f"another customer takes the returned {words.unit}", resell)
+    timeline.at(arrives, "the payer's payment confirmation arrives late", confirm)
     timeline.run()
     return {
         "holders": len(holders),
@@ -81,14 +106,21 @@ def late_payment(fixes: set[str], seed: int, words: Vocabulary) -> tuple[Observa
 
 
 def duplicate_deliveries(
-    fixes: set[str], seed: int, words: Vocabulary, *, allocates: bool
+    fixes: set[str],
+    seed: int,
+    words: Vocabulary,
+    *,
+    allocates: bool,
+    redeliveries: int | None = None,
+    concurrency: int | None = None,
 ) -> tuple[Observation, list[str]]:
     rng = random.Random(seed)
     timeline = Timeline()
     guard = DeliveryGuard(fixes)
     claims: list[str] = []
     holders: list[str] = []
-    resends = 1 + rng.randrange(3)
+    drawn = 1 + rng.randrange(3)
+    resends = drawn if redeliveries is None else redeliveries
     variants = 1 + rng.randrange(2)
 
     def deliver(event_id: str) -> None:
@@ -114,7 +146,8 @@ def duplicate_deliveries(
             f"provider sends a new event id for the same payment ({index + 1})",
             lambda index=index: deliver(f"event-{index + 1}"),
         )
-    workers = 2 + rng.randrange(2) if allocates else 0
+    drawn_workers = 2 + rng.randrange(2) if allocates else 0
+    workers = drawn_workers if concurrency is None or not allocates else concurrency
     for worker in range(workers):
         timeline.at(
             start + 1,

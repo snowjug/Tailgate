@@ -1,8 +1,9 @@
 """The two requests of a visitor's own case, and what the server builds from them.
 
 `analyze` takes the text and returns an analysis, stored for an hour. A run then names that analysis
-and nothing else about the case but the answers given to its questions, so the world, the failure
-classes and the tests it attacks are always what the analysis (and the catalog) say.
+and nothing else about the case but the answers given to its questions and the assumptions the
+visitor chose, so the world, the failure classes and the tests it attacks are always what the
+analysis (and the catalog) say, and every number the Verifier runs with has passed its range.
 """
 
 from pydantic import BaseModel, Field
@@ -15,8 +16,12 @@ from tailgate.cases.models import (
     QUESTIONS_MAX,
     AnalysisView,
     AskedQuestion,
+    AssumptionView,
+    CaseAnalysis,
     CaseAnswer,
+    CaseAssumption,
     CaseContext,
+    CasePlan,
     Question,
     squash,
 )
@@ -24,6 +29,7 @@ from tailgate.cases.store import StoredAnalysis, iso
 from tailgate.cases.text import CASE_MAX, clean
 from tailgate.llm.providers import Provider
 from tailgate.models import Decision
+from tailgate.verifier.knobs import KNOBS, KnobError, applicable, checked, knobs_for
 
 # More than the text may hold, so that control and hidden characters do not count against it.
 RAW_TEXT_LIMIT = 2 * CASE_MAX
@@ -47,6 +53,9 @@ class CaseStart(BaseModel):
     answers: list[AnswerIn] = Field(default_factory=list, max_length=QUESTIONS_MAX)
     # A single run reads it; a pair is always one of each.
     memory: bool = False
+    # Assumption id -> value. Anything that is not a number inside its range is refused (see
+    # `assumptions_for`), so the type is left open here and the check says why.
+    assumptions: dict[str, object] = Field(default_factory=dict, max_length=len(KNOBS))
 
 
 def asked(questions: list[Question]) -> list[AskedQuestion]:
@@ -61,10 +70,37 @@ def asked(questions: list[Question]) -> list[AskedQuestion]:
     ]
 
 
+def assumption_views(analysis: CaseAnalysis, plan: CasePlan) -> list[AssumptionView]:
+    """The assumptions a visitor may change for this plan, from the registry: the knobs of the
+    tests that will run, each with the analyst's suggestion when it made one that applies."""
+    test_ids = [test.id for test in plan.tests]
+    proposed = {item.knob: item for item in analysis.assumptions}
+    views: list[AssumptionView] = []
+    for knob in knobs_for(test_ids):
+        suggestion = proposed.get(knob.id)
+        views.append(
+            AssumptionView(
+                knob=knob.id,
+                label=knob.label,
+                meaning=knob.meaning,
+                default=knob.default,
+                default_words=knob.default_words,
+                minimum=knob.minimum,
+                maximum=knob.maximum,
+                integer=knob.integer,
+                applies_to=applicable(knob, test_ids),
+                suggested=suggestion.value if suggestion else None,
+                reason=suggestion.reason if suggestion else "",
+            )
+        )
+    return views
+
+
 def view_of(
     outcome: Outcome, *, analysis_id: str, expires_at: float, provider: Provider, requests: int
 ) -> AnalysisView:
     analysis = outcome.analysis
+    plan = plan_for(analysis)
     return AnalysisView(
         id=analysis_id,
         expires_at=iso(expires_at),
@@ -78,7 +114,8 @@ def view_of(
         classes=analysis.classes,
         unknowns=analysis.unknowns,
         cannot_test=analysis.cannot_test,
-        plan=plan_for(analysis),
+        plan=plan,
+        assumptions=assumption_views(analysis, plan),
     )
 
 
@@ -103,7 +140,34 @@ def answers_for(view: AnalysisView, given: list[AnswerIn]) -> list[CaseAnswer]:
     return answers
 
 
-def context_of(view: AnalysisView, answers: list[CaseAnswer]) -> CaseContext:
+def assumptions_for(view: AnalysisView, given: dict[str, object]) -> list[CaseAssumption]:
+    """The assumptions a run starts with: each one this analysis offers, once, a number inside its
+    range. A `KnobError` says what is wrong, never what was sent. A value equal to the one the
+    analyst suggested is the suggestion; any other is the visitor's own."""
+    offered = {item.knob: item for item in view.assumptions}
+    chosen: list[CaseAssumption] = []
+    for name, raw in given.items():
+        entry = offered.get(name)
+        if entry is None:
+            raise KnobError("An assumption names something this case's tests do not use.")
+        knob = KNOBS[name]
+        value = checked(knob, raw)
+        suggested = entry.suggested is not None and value == entry.suggested
+        chosen.append(
+            CaseAssumption(
+                knob=name,
+                label=knob.label,
+                value=value,
+                phrase=knob.say(value),
+                source="suggested" if suggested else "visitor",
+            )
+        )
+    return sorted(chosen, key=lambda item: list(KNOBS).index(item.knob))
+
+
+def context_of(
+    view: AnalysisView, answers: list[CaseAnswer], assumptions: list[CaseAssumption] | None = None
+) -> CaseContext:
     return CaseContext(
         analysis_id=view.id,
         source=view.source,
@@ -114,6 +178,7 @@ def context_of(view: AnalysisView, answers: list[CaseAnswer]) -> CaseContext:
         cannot_test=view.cannot_test,
         plan=view.plan,
         answers=answers,
+        assumptions=assumptions or [],
     )
 
 

@@ -240,6 +240,36 @@ from the same data. Every number in it is the Verifier's; a model's sentence has
 level has no digit at all; and no sentence claims which countermeasure mattered, because the Verifier ran each test
 against the whole plan.
 
+### Assumptions you can change
+
+The simulators keep their constants as defaults, so a visitor's "thirty thousand payments at the peak" would change
+nothing in a proof. Five bounded knobs (`tailgate/verifier/knobs.py`) replace a constant for the tests that use it and
+nowhere else: the load and the workers of the payment burst, how long a payment takes to confirm compared with the
+hold, the identical redeliveries of a confirmation, and how many actors act on one resource at once. The tests of the
+other two failure classes (a payment without its resource, a race) are an order of events, not a quantity, so they have
+none, and the analysis says which tests each knob changes.
+
+- **A default is exactly what it was.** A simulator takes each knob as an optional argument; when it is absent the
+  scenario draws the same random numbers in the same order, so every recorded run, every golden file and the frozen v1,
+  v2 and v3 evidence are byte-identical. A result at the defaults is written without an `assumptions` key
+  (`TestResult` drops it when empty), so no request a protocol sends moves either.
+- **The ranges are the server's.** A value is a finite number inside its knob's range, a whole number for a count, or
+  a 422 in words that never repeat what was sent (`assumptions_for`, `checked`); the engine checks them again for every
+  execution. A model may suggest a value from a number the case states (`SuggestedAssumption`), but a suggestion that
+  is not a number of the range is dropped on its own, and what reaches the Verifier is what the visitor sent. The
+  analysis carries the default, the range and the suggestion of each knob, and the run records where each value came
+  from (the analyst's suggestion, kept as it was, or the visitor's own).
+- **The proof says under what.** Each result carries the values it was executed with. A simulation is held to 250,000
+  steps and 20 seconds, the largest case allowed takes about 100,000 steps, and the one that passed a limit would end
+  the run in an error, never in a result.
+- **The numbers can break the plan, and that is a finding.** `REQUIRED_FIXES` describes the defaults. At twice the load
+  and the default thousand workers no combination of the vocabulary serves the burst in time, and the run ends with the
+  failure standing and says so; with a confirmation that arrives before the hold expires the late-payment test passes
+  with no countermeasure.
+- **Memory does not learn from a visitor's numbers.** The memory boundary re-executes a failure at the defaults before
+  it keeps it (`VerifiedExperience`), so a run with assumptions recalls and stores nothing, and says so
+  (`memory_readonly`, `reason: "assumptions"`).
+
 ## Replay and evidence
 
 The recorded demo replays `results/story/` (written by `python -m tailgate.story`): the

@@ -24,6 +24,7 @@ from tailgate.cases.intake import (
     CaseStart,
     CaseText,
     answers_for,
+    assumptions_for,
     context_of,
     decision_for,
     view_of,
@@ -659,11 +660,14 @@ def create_app(
         stored = case_of(analysis_id, client)
         try:
             answers = answers_for(stored.view, body.answers)
+            assumptions = assumptions_for(stored.view, body.assumptions)
         except ValueError as exc:
+            # A KnobError is a ValueError: its words name the assumption and its range, never the
+            # value that was sent.
             raise HTTPException(422, str(exc)) from None
         return (
             decision_for(stored, compose_decision(stored.text, answers), memory=memory),
-            context_of(stored.view, answers),
+            context_of(stored.view, answers, assumptions),
         )
 
     @app.post("/api/cases/{analysis_id}/runs", status_code=202, response_model=Run)

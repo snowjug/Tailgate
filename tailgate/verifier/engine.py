@@ -1,14 +1,16 @@
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import partial
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from tailgate.sim import devops, ecommerce, lifecycle, ticketing
 from tailgate.sim.observation import Observation
 from tailgate.verifier.catalog import Domain, catalog, countermeasures
 from tailgate.verifier.invariants import INVARIANTS
+from tailgate.verifier.knobs import KnobValue, for_test
 
-Simulator = Callable[[set[str], int], tuple[Observation, list[str]]]
+Simulator = Callable[..., tuple[Observation, list[str]]]
 
 SIMULATORS: dict[str, Simulator] = {
     "EC-LOAD-TIMEOUT": ecommerce.payment_burst,
@@ -44,16 +46,35 @@ class TestResult(BaseModel):
     seed: int
     countermeasures: list[str]
     executed: bool = True
+    # The assumptions this result was executed under (tailgate/verifier/knobs.py): only those that
+    # changed this test, and none for a result at the simulator's own defaults.
+    assumptions: dict[str, KnobValue] = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def without_empty_assumptions(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """A result at the defaults is written exactly as it was before assumptions existed, so
+        every recorded run, golden file and request that holds one is unchanged."""
+        data: dict[str, Any] = handler(self)
+        if not data.get("assumptions"):
+            data.pop("assumptions", None)
+        return data
 
 
-def execute(test_id: str, strategy: list[str], seed: int = 0) -> TestResult:
+def execute(
+    test_id: str,
+    strategy: list[str],
+    seed: int = 0,
+    assumptions: Mapping[str, KnobValue] | None = None,
+) -> TestResult:
     spec = next((entry for entry in catalog() if entry.id == test_id), None)
     if spec is None:
         raise ValueError(f"Unknown executable test: {test_id}")
     if unknown := set(strategy) - set(countermeasures(spec.domain)):
         raise ValueError(f"Unknown countermeasures: {sorted(unknown)}")
     fixes = set(strategy)
-    observed, trace = SIMULATORS[test_id](fixes, seed)
+    # Only the assumptions that change this test reach its simulator, each checked on its range.
+    applied = for_test(assumptions or {}, test_id)
+    observed, trace = SIMULATORS[test_id](fixes, seed, **applied)
     violations = INVARIANTS[test_id](observed)
     return TestResult(
         test_id=test_id,
@@ -66,8 +87,14 @@ def execute(test_id: str, strategy: list[str], seed: int = 0) -> TestResult:
         trace=trace,
         seed=seed,
         countermeasures=sorted(fixes),
+        assumptions=applied,
     )
 
 
-def run_regression(strategy: list[str], tests: list[str], seed: int = 0) -> list[TestResult]:
-    return [execute(test_id, strategy, seed) for test_id in dict.fromkeys(tests)]
+def run_regression(
+    strategy: list[str],
+    tests: list[str],
+    seed: int = 0,
+    assumptions: Mapping[str, KnobValue] | None = None,
+) -> list[TestResult]:
+    return [execute(test_id, strategy, seed, assumptions) for test_id in dict.fromkeys(tests)]
