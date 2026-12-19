@@ -22,3 +22,23 @@ cd frontend
 node scripts/live-check.mjs --base https://tailgate-live.centralindia.cloudapp.azure.com --agents scripted --memory off --out ../results/demo/phase6-check/live-public
 ../deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com
 ```
+
+## Phase 7 (2026-12-19, 17:02 to 17:10 UTC): the public address itself
+
+The address was switched at 15:46 UTC by the owner's assistant, so the paragraph above was true when it was written and is not now.
+These records are of **<https://tailgate-live.centralindia.cloudapp.azure.com/>** (this VM reaches its own public address, so no `--resolve`
+was needed: the requests leave the machine and come back through the Internet to nginx), after Phase 7 deployed `f9e18c2` (the unit reports
+`f9e18c259b11`, sandboxed) and installed the new nginx file with `deploy/nginx/install-edge.sh`. Scripted agents, Memory off: no Gemini request
+was spent. They are checks of the interface and the deployment, not a benchmark.
+
+| Folder | What was driven | Found |
+|---|---|---|
+| `live-public/` | the public site at 1280 x 720, E-commerce; `smoke.txt` is `deploy/smoke.sh` against the same name | clean (0 console messages, 0 page errors, 0 CSP violations, 0 failed requests), LIVE in the rail, the event stream followed, "Run complete · plan v4 passes 3 of 3 executed checks"; the smoke test: **45 of 45** |
+| `live-public-390/` | 390 x 844, Ticket booking | clean, LIVE, "plan v3 passes 5 of 5 executed checks" |
+| `live-public-360/` | 360 x 740, DevOps | clean, LIVE, "plan v3 passes 5 of 5 executed checks" |
+
+Not a record in this repository: on 2026-12-19 the owner's assistant drove one **real Memory ON run** through the public address (the page said
+"Memory ON, recalled 18, stored 3"; plan v4 passed 2 of 3 executed checks; the What changed sheet narrated every round). It is not a benchmark and
+no raw record of it was committed: those numbers are the owner's assistant's report, said here and in `docs/PROGRESS.md` so that it is known, and
+they are not used as evidence anywhere.
+

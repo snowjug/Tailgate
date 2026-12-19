@@ -301,7 +301,7 @@ flowchart TD
 | | 🟢 Live site | 🟣 Offline replay | 💻 Your machine |
 |---|---|---|---|
 | **Badge** | LIVE | REPLAY | LIVE |
-| **Served by** | nginx in front of a systemd unit in public mode ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), `deploy/`) | GitHub Pages, built by CI from the same source | `make demo` |
+| **Served by** | nginx in front of a sandboxed systemd unit in public mode, watched by a health check that restarts it ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), `deploy/`); the nginx file is installed by a script that puts the old one back if any check fails | GitHub Pages, built by CI from the same source | `make demo`, listening on `127.0.0.1` only |
 | **Agents** | a real Gemini model, or labelled scripted agents | recorded runs only, nothing is computed | whichever keys you configure |
 | **Memory** | Hindsight: the curated bank read-only plus a bank of your own | the recorded story | your own bank |
 | **Limits** | per visitor, with a sentence for every refusal | none needed | none |
@@ -696,6 +696,7 @@ Real screenshots of the running app. The live parts use the labelled scripted ag
 | **[Hindsight Cloud](https://ui.hindsight.ai)** | Persistent experiential memory |
 | **Python test harness** | Deterministic scenario verification |
 | **SQLite / JSON** | Simulation and benchmark records |
+| **nginx · systemd · Let's Encrypt** | The public deployment: TLS, per-address rate limits, a sandboxed unit with a health watchdog |
 | **GitHub Copilot** | Development assistance |
 | **[Band AI Desktop](https://www.band.ai)** | Hackathon-required tooling |
 
@@ -730,7 +731,7 @@ The three domains built so far are **e-commerce**, **ticket booking** and **DevO
 - [x] E-commerce, ticket-booking and DevOps scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [x] A public static demo on GitHub Pages, checked in a real browser before every deploy: the offline replay
-- [x] A production deployment (nginx, a systemd unit in public mode, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
+- [x] A production deployment (nginx installed by a script that rolls back, a sandboxed systemd unit in public mode with a health watchdog, pinned Python packages, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
 - [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
 - [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
 

@@ -1,0 +1,43 @@
+# make status on the live site, 2026-12-19 17:03:58 UTC, after the Phase 7 deploy, install and edge install
+
+Tailgate: tailgate-live.centralindia.cloudapp.azure.com (2026-12-19 17:03:58 UTC)
+
+Services, and whether they come back after a reboot
+  nginx                  active, enabled
+  tailgate-api           active, enabled
+  tailgate-health.timer  active, enabled
+  certbot.timer          active, enabled
+
+The API unit
+  version                f9e18c259b11
+  public mode            on
+  memory                 per-visitor, real model: gemini
+  Gemini window          184 of 400 used in the last 24 h, 216 left, next request in 0 s
+  limits                 real runs 3/h and 8/day per visitor, scripted 30/h, queue 2+4, reserve 100 requests, run cap 900 s, memory searches 5/h
+  owner code             set (the owner features are on)
+  restarts               0 since the unit last started
+  watchdog               0 failed checks in a row (the third restarts the unit)
+
+nginx and the certificate
+  nginx -t               configuration file /etc/nginx/nginx.conf test is successful
+  certificate            expires 2027-03-18, in 88 days
+
+The machine
+  disk                   /: 22G used of 61G, 40G free (36%)
+  memory                 5449 MB used of 32086 MB, 26637 MB available
+  load                   1.44 2.29 2.82 on 8 cores
+
+Warnings in the last 24 hours (the unit, then the watchdog)
+  ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+  ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+  ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+  ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+
+Nothing needs attention.
+(exit status 0)
+
+$ systemctl is-enabled nginx tailgate-api tailgate-health.timer certbot.timer
+enabled
+enabled
+enabled
+enabled

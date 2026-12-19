@@ -91,7 +91,7 @@ found="$(journalctl -u "$unit" --since '24 hours ago' -o cat --no-pager 2>/dev/n
   | grep -E 'WARNING|ERROR|Traceback|"status":5[0-9][0-9]|sweep_failed' | tail -n 6 | cut -c1-200 | mask)"
 [ -n "$found" ] && sed 's/^/  /' <<<"$found" || echo "  none"
 found="$(journalctl -u tailgate-health --since '24 hours ago' -o cat --no-pager 2>/dev/null \
-  | grep -E 'failed|restart' | tail -n 4 | cut -c1-200 | mask)"
+  | grep -E '^tailgate-health: ' | tail -n 4 | cut -c1-200 | mask)"
 [ -n "$found" ] && sed 's/^/  /' <<<"$found"
 
 echo

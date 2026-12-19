@@ -77,8 +77,9 @@ flowchart LR
 | `protocol.py` | The benchmark protocols (v1, v2, v3): every difference between two protocols is declared here, once, with the pinned registration text |
 | `evidence.py`, `report.py`, `censoring.py` | What is published from validated evidence: the analysis and verdict, the README and docs blocks, and the words for a repetition that did not finish |
 | `api.py` | The API with bounded workers and persisted resumable SSE; public mode (`TAILGATE_PUBLIC=1`) makes it safe to expose |
-| `public.py`, `edge.py`, `janitor.py`, `memory/visitors.py` | Public mode: per-visitor limits and refusals with a stable shape, the owner's access code, the one error shape and the hashed request log, the sweep of idle banks and old runs, and the per-visitor disposable memory banks (the curated bank is read-only for a visitor) |
-| `demo.py` | Owns demo child processes; readiness and graceful shutdown |
+| `public.py`, `edge.py`, `janitor.py`, `memory/visitors.py` | Public mode: per-visitor limits and refusals with a stable shape, the owner's access code (its wrong guesses counted in a bounded table, refused before any comparison), the bounded memory-search cache and its per-visitor budget, the one error shape (never echoing what was sent) and the hashed request log, the sweep of idle banks and old runs, and the per-visitor disposable memory banks (the curated bank is read-only for a visitor) |
+| `demo.py` | Owns demo child processes (both listen on 127.0.0.1 only); readiness and graceful shutdown |
+| `deploy/` | The public site's files ([DEPLOYMENT.md](DEPLOYMENT.md)): the sandboxed systemd unit, the health watchdog, `deploy.sh` (pinned install, smoke test, rollback), `nginx/install-edge.sh` (backup, checks, rollback), `status.sh`, `smoke.sh` |
 | `realtest.py` | The real end-to-end test and its summary tables; spends real requests, so it is not part of `make verify` |
 | `frontend/` | The interface ([below](#the-interface)): one world with five places, typed views, React Flow graphs, bundled recorded replay |
 

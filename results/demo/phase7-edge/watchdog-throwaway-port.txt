@@ -1,0 +1,14 @@
+# deploy/tailgate-health.sh against a throwaway port (51479, nothing listens), 2026-12-19 17:01:47 UTC. The restart command is replaced by an echo: the live unit is not touched.
+## run 1
+tailgate-health: health check failed (1 of 3): curl: (7) Failed to connect to 127.0.0.1 port 51479 after 0 ms: Couldn't connect to server
+exit 0, count file: 1
+## run 2
+tailgate-health: health check failed (2 of 3): curl: (7) Failed to connect to 127.0.0.1 port 51479 after 0 ms: Couldn't connect to server
+exit 0, count file: 2
+## run 3
+tailgate-health: 3 health checks failed in a row (curl: (7) Failed to connect to 127.0.0.1 port 51479 after 0 ms: Couldn't connect to server): restarting tailgate-api
+(the real command is: sudo -n systemctl restart tailgate-api)
+tailgate-health: tailgate-api restarted
+exit 0, count file: 0
+## then a healthy answer (the live unit's own /api/health), count was 0 after the restart
+exit 0, output above is empty: a healthy check says nothing, count file: 0

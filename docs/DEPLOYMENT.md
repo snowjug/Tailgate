@@ -185,7 +185,9 @@ The VM was not rebooted to prove this (two other projects live on it); the check
 ## Certificates, keys, the access code
 
 * **Certificate renewal** is certbot's timer (`systemctl list-timers certbot.timer`); it reloads nginx through its
-  deploy hook. Check with `sudo certbot renew --dry-run`. The files under `/etc/letsencrypt` are not touched by
+  deploy hook. The check that needs no privilege: `make status` reads the expiry date of the certificate nginx is
+  serving for the host (`openssl s_client` against 127.0.0.1:443) and flags it under 21 days; `sudo certbot renew
+  --dry-run` is the owner's own test of the renewal itself. The files under `/etc/letsencrypt` are not touched by
   anything in this repository.
 * **Rotating a key** (Gemini, Hindsight, Groq): edit `~/.tailgate/secrets.env`, `sudo systemctl restart tailgate-api`.
   Gemini's budget is counted by the app, not by the key, so a new key keeps the same counter (`gemini-quota.json`);

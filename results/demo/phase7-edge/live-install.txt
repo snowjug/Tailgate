@@ -1,0 +1,9 @@
+==> backup of the installed file: /home/tgdev/infra-stage/10-site.20261219T170153Z.conf
+==> installed /etc/nginx/conf.d/10-site.conf
+==> nginx -t: configuration file /etc/nginx/nginx.conf test is successful
+==> reloaded
+==> GET / answers with the page and GET /api/health says ok, through tailgate-live.centralindia.cloudapp.azure.com
+==> deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com
+All 45 checks passed.
+==> installed and checked. To go back to the previous file: sudo -n install -m 644 /home/tgdev/infra-stage/10-site.20261219T170153Z.conf /etc/nginx/conf.d/10-site.conf && sudo -n nginx -t && sudo -n systemctl reload nginx
+exit status: 0
