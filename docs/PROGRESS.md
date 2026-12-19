@@ -1411,13 +1411,23 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   The proof scripts live under `/tmp/poc` and are not committed. *Checks*: `make lint test` on the tree with the two fixes: ruff clean and **585** offline Python tests passed (the 583 and the two new ones; 9 live
   deselected). The frontend
   phases were not re-run: no frontend file changed, and the page never opens another visitor's run.
+- 2026-12-19 01:50 to 02:10 UTC, **The security fixes pushed, deployed and driven.** Commit **`03bf40d`** (full
+  `03bf40dcd66b721a5ed16e019a1e58dcfc1cf67d`) was pushed after a clean `git pull --rebase` and deployed with `deploy/deploy.sh 03bf40d` (the unit reports
+  `03bf40dcd66b`, 27 checks passed, previous release `3b0596df5491`). *Proof on the live unit* (`curl` against 127.0.0.1:8100 with a scripted run, no
+  quota): the visitor who started a run reads it (200); a stranger with a fresh cookie and another address gets 404 for the run and for its `/events`,
+  the same answer an unknown id gets, and `/api/memory/bank` still answers 200. Then the edge checks again on the fixed deploy: `deploy/smoke.sh`
+  through nginx on 8443 passed **45 of 45**, and `live-check.mjs` drove that stack in a real browser at 1280, 390 and 360 px (scripted, Memory OFF):
+  all clean, the event stream followed and the run completed, which shows that the page's own reads work with the owner check. The records in
+  `results/demo/phase6-check/live-local-nginx*` were replaced by these. The nginx stand-in was started for the checks and stopped again.
+  `~/PUBLIC_READY` now holds `03bf40dcd66b721a5ed16e019a1e58dcfc1cf67d`: the commit before it has the leak, so the owner's assistant should deploy from
+  this one. The Pages bundle is unchanged (`index-BxcQ_G1b.js`).
 
 ## Phase 6 final summary
 
 Phase 6 (the live product, public and real; memory you can see; no placeholder) is complete on `main` except for the one step the brief gives to
 the owner's assistant: switching the public address to the application. It started at 16:54 UTC on 2026-12-18 with `main` at `35e0818` and is
-at `3b0596d` for the code (the first deploy of Parts 3 and 4 was `fb72090`; the commits after `3b0596d` change documentation and the check records
-only). Everything below was measured or seen in this phase; what was not is listed under "Not done or not verified".
+at `03bf40d` for the code (the first deploy of Parts 3 and 4 was `fb72090`, the phone-rail fix `3b0596d`; the commits after `03bf40d` change documentation and
+the check records only). Everything below was measured or seen in this phase; what was not is listed under "Not done or not verified".
 
 **What changed**
 - **Part 1, a backend that is safe to expose, and how it is deployed.** Public mode (`TAILGATE_PUBLIC=1`, off by default): per-visitor limits keyed
@@ -1477,11 +1487,12 @@ only). Everything below was measured or seen in this phase; what was not is list
   `cf44c918a5214021b07fa1442d376d87`. The curated bank still reports 18 lessons and 28 observations after them. Benchmarks: v1
   `groq-ffcfecf0cc12480eb84dc225eb0179c9`, v2 `groq-675a440fb8114180843473ca8ffc316b` (both untouched) and v3 `gemini-95b590af0e8a4b5dba9f50e226c28e58`.
   The Gemini window reads **290 of 400** used, so the owner's last 100 requests were not spent.
-- **Smoke**: `deploy/smoke.sh` 27 of 27 against the unit and **45 of 45** through nginx on 8443, at `3b0596d`. **CI and Pages** green on `3b0596d` on the
-  public Actions API. **Both sites driven in a real browser** after the last deploy (`results/demo/phase6-check/`): Pages (REPLAY) at 1280 px and at
-  360 px with the recorded real-model run, and the local production stack through nginx (LIVE) at 1280, 390 and 360 px, each clean, with the lamps
-  wholly on screen on every screen of the Pages drives.
-- **The seven gates.** (1) met: `make verify` above and, on the public Actions API, CI and Pages at `3b0596d`. (2) Part 1's gates are met (the 45
+- **Smoke**: `deploy/smoke.sh` 27 of 27 against the unit and **45 of 45** through nginx on 8443, at `03bf40d`. **CI and Pages** were green on `3b0596d` and
+  on `6cda813` on the public Actions API. **Both sites driven in a real browser** after the last deploy (`results/demo/phase6-check/`): the local
+  production stack through nginx (LIVE) at 1280, 390 and 360 px at `03bf40d`, each clean; and Pages (REPLAY) at 1280 px and at 360 px with the
+  recorded real-model run after the Pages deploy of `3b0596d` (its published bundle, `index-BxcQ_G1b.js`, has not changed since: later commits touch
+  no frontend file), with the lamps wholly on screen on every screen of those drives.
+- **The seven gates.** (1) met: `make verify` above and, on the public Actions API, CI and Pages at `3b0596d` and `6cda813`. (2) Part 1's gates are met (the 45
   checks, a scripted run and a real one in a browser through the edge, the restart survived, the dev demo down only for restarts of a few seconds);
   the switch of the public address is **not** done, see below. (3) met. (4) met, with the one deviation below. (5) met: axe zero serious or critical at 1280, 768, 390
   and 360 px live and 1280, 768 and 390 px static, focus visible, no console message, no sideways scroll, reduced motion honoured, word and bundle
@@ -1490,7 +1501,7 @@ only). Everything below was measured or seen in this phase; what was not is list
 **Not done or not verified**
 - **The public address is not switched.** <https://tailgate-live.centralindia.cloudapp.azure.com/> still served the owner's "coming online" page
   at 00:45 UTC on 2026-12-19 (the last look) and `~/PUBLIC_STATUS` did not exist, so gate 2's second half is open: `deploy/smoke.sh` has not run against the public URL and no
-  browser has driven it. The application is ready (`~/PUBLIC_READY` holds `3b0596df5491ac34866262dd677e3886281f539e`, the unit on 8100 serves that
+  browser has driven it. The application is ready (`~/PUBLIC_READY` holds `03bf40dcd66b721a5ed16e019a1e58dcfc1cf67d`, the unit on 8100 serves that
   commit, the 45 checks pass through the same nginx file). README, DEMO_SCRIPT and the Pages badge point at that address, so until it is switched they
   lead to the "coming online" page, which itself links to the offline replay.
 - **The `TBD` grep gate is not literally empty.** `grep -rniw TBD README.md docs/*.md frontend/src tailgate` still finds the word three times in the

@@ -56,7 +56,7 @@
     }
   ],
   "runIds": [
-    "eeb6ecf5742048f09b565c7fb468aa83"
+    "9a267e43aa42496bb75d15a91b4e1556"
   ],
   "document": {
     "status": 200,
@@ -71,27 +71,27 @@
   "steps": [
     {
       "name": "home",
-      "ms": 836
+      "ms": 746
     },
     {
       "name": "choose",
-      "ms": 371
+      "ms": 870
     },
     {
       "name": "launch",
-      "ms": 206
+      "ms": 183
     },
     {
       "name": "finish",
-      "ms": 16224
+      "ms": 16218
     },
     {
       "name": "what-changed",
-      "ms": 1149
+      "ms": 911
     },
     {
       "name": "lab",
-      "ms": 4890
+      "ms": 5651
     }
   ],
   "world": {
@@ -101,7 +101,7 @@
   "home": {
     "health": {
       "public_mode": true,
-      "version": "3b0596df5491ac34866262dd677e3886281f539e",
+      "version": "03bf40dcd66b721a5ed16e019a1e58dcfc1cf67d",
       "memory_mode": "per-visitor",
       "real_provider": "gemini",
       "visitor": {

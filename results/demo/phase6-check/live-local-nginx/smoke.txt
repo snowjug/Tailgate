@@ -8,7 +8,7 @@ Health
   PASS  memory mode is one of the three a visitor can have
   PASS  a visitor cannot run benchmarks or Groq or write the curated bank
   PASS  health prints no key
-        version 3b0596df5491ac34866262dd677e3886281f539e, memory mode per-visitor, real model gemini
+        version 03bf40dcd66b721a5ed16e019a1e58dcfc1cf67d, memory mode per-visitor, real model gemini
   PASS  the visitor cookie is opaque, HttpOnly and SameSite=Lax, Secure
 Edge: headers and the built page
   PASS  GET / answers 200
