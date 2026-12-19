@@ -1,0 +1,151 @@
+{
+  "base": "https://snowjug.github.io/Tailgate/",
+  "live": "https://tailgate-live.centralindia.cloudapp.azure.com/",
+  "viewport": {
+    "width": 360,
+    "height": 740
+  },
+  "console": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "apiRequests": [],
+  "screens": {
+    "home": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "arena": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "what changed": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "battle room": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "vault": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v3 gemini-3.5-flash-lite": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v2 gpt-oss-120b": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v1 gpt-oss-120b": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab data drawer": {
+      "sideways": false,
+      "lampsHidden": false
+    }
+  },
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1084
+    },
+    {
+      "name": "play the recording",
+      "ms": 1190
+    },
+    {
+      "name": "what changed",
+      "ms": 793
+    },
+    {
+      "name": "battle room",
+      "ms": 263
+    },
+    {
+      "name": "vault",
+      "ms": 1471
+    },
+    {
+      "name": "lab",
+      "ms": 5935
+    }
+  ],
+  "world": {
+    "name": "REPLAY. An offline replay of recorded runs and the published benchmarks: nothing runs here and no model is called. The live site runs a real model with memory. Open the live site.",
+    "text": "REPLAY",
+    "href": "https://tailgate-live.centralindia.cloudapp.azure.com/",
+    "target": "_blank",
+    "rel": "noopener noreferrer"
+  },
+  "homeNote": "An offline replay of recorded runs. Open the live site to run a real model with memory.",
+  "homeChoices": {
+    "Mode": [
+      {
+        "choice": "Run",
+        "checked": false,
+        "disabled": false
+      },
+      {
+        "choice": "Story",
+        "checked": false,
+        "disabled": false
+      },
+      {
+        "choice": "Recording",
+        "checked": true,
+        "disabled": false
+      }
+    ],
+    "Agents": [
+      {
+        "choice": "Scripted",
+        "checked": true,
+        "disabled": false
+      },
+      {
+        "choice": "Recorded real model",
+        "checked": false,
+        "disabled": false
+      }
+    ],
+    "Memory": [
+      {
+        "choice": "Off",
+        "checked": false,
+        "disabled": true
+      },
+      {
+        "choice": "On",
+        "checked": true,
+        "disabled": true
+      },
+      {
+        "choice": "Both",
+        "checked": false,
+        "disabled": true
+      }
+    ]
+  },
+  "final": "Run complete · plan v3 passes 2 of 2 executed checks",
+  "memoryState": "Recorded with Memory ON, recalled 2, stored 2",
+  "changes": "What changed Memory Recorded with Memory ON, recalled 2, stored 2 Recalled before round 1 · 2 Bound demand admission to sustainable processing capacity. E-commerce · reused by 1 run No test of this failure class ran in this run. Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. E-commerce · reused by 1 run The Verifier ran TK-PAY-AFTER-EXPIRY, TK-PAY-AFTER-EXPIRY and TK-PAY-AFTER-EXPIRY, a test of the same failure class. Stored by this run · 2 Async payment after reservation expiry TK-PAY-AFTER-EXPIRY · stored with a verified fix Concurrent allocation TK-DUP-ALLOCATION · stored with a verified fix Round 1 Attack: Attacked TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION. Verdict: TK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 2) and still fails (1). Verdict: TK-DUP-ALLOCATION failed (bookings committed for one seat: 4) and now passes (1). Plan: Added reservation_validation, payment_reconciliation, idempotency_keys, atomic_seat_updates and compensating_refund. Round 2 Attack: Attacked TK-PAY-AFTER-EXPIRY. Verdict: TK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 1) and now passes. Plan: Added state_transition_rules. Round 3 Attack: Attacked TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION. Verdict: Nothing broke: every attacked test held.",
+  "lab": {
+    "chips": [
+      "v3 gemini-3.5-flash-lite",
+      "v2 gpt-oss-120b",
+      "v1 gpt-oss-120b"
+    ],
+    "verdicts": {
+      "v3 gemini-3.5-flash-lite": "Memory ON was not better on 5 of 7 metrics",
+      "v2 gpt-oss-120b": "Memory ON was not better on 4 of 7 metrics",
+      "v1 gpt-oss-120b": "Memory ON was not better on 5 of 7 metrics"
+    }
+  },
+  "verify": "All 15 records match the manifest",
+  "failed": "",
+  "placeholder": [],
+  "clean": true
+}

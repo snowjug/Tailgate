@@ -12,9 +12,11 @@ import { resolve } from "node:path";
 //   node scripts/pages-check.mjs --base https://snowjug.github.io/Tailgate/ --out ../results/demo/phase6-check/pages
 //   --live https://tailgate-live.centralindia.cloudapp.azure.com/   where the REPLAY badge must link
 //   --timeout 90                                                     seconds to wait for a step
+//   --width 1280 --height 720                                        the viewport (a phone: 360 and 740)
+//   --agents scripted|real                                           which recording to play (real: "Recorded real model")
 // Exit status 1 when a step failed, the page logged an error or a warning, a request failed, any
-// /api request was made, a screen scrolled sideways, or the placeholder the owner retired was on
-// a screen.
+// /api request was made, a screen scrolled sideways or hid the lamps, or the placeholder the owner
+// retired was on a screen.
 const args = new Map();
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i += 1) {
@@ -38,10 +40,14 @@ const live =
   args.get("live") ?? "https://tailgate-live.centralindia.cloudapp.azure.com/";
 const out = resolve(args.get("out") ?? "/tmp/tailgate-pages-check");
 const timeout = Number(args.get("timeout") ?? 90) * 1000;
+const real = args.get("agents") === "real";
 await mkdir(out, { recursive: true });
 
 const browser = await chromium.launch();
-const viewport = { width: 1280, height: 720 };
+const viewport = {
+  width: Number(args.get("width") ?? 1280),
+  height: Number(args.get("height") ?? 720),
+};
 const context = await browser.newContext({ viewport });
 const page = await context.newPage();
 const seen = {
@@ -93,11 +99,18 @@ const readable = () =>
 const placeholder = [];
 const audit = async (screen) => {
   if (/\bTBD\b/i.test(await readable())) placeholder.push(screen);
-  seen.screens[screen] = {
-    sideways: await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    ),
-  };
+  seen.screens[screen] = await page.evaluate(() => {
+    const lamps = document
+      .querySelector(".lamps-button")
+      ?.getBoundingClientRect();
+    return {
+      sideways: document.documentElement.scrollWidth > window.innerWidth,
+      // The lamps are the way to the system status: their whole box must be on the screen.
+      lampsHidden: lamps
+        ? lamps.left < 0 || lamps.right > window.innerWidth
+        : true,
+    };
+  });
 };
 const squash = (text) => text.replace(/\s+/g, " ").trim();
 const nav = (name) =>
@@ -140,7 +153,12 @@ try {
 
   await step("play the recording", async () => {
     await page.getByRole("radio", { name: "Recording", exact: true }).check();
-    await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+    await page
+      .getByRole("radio", {
+        name: real ? "Recorded real model" : "Scripted",
+        exact: true,
+      })
+      .check();
     await page.getByRole("button", { name: /^Launch/ }).click();
     await page.getByRole("button", { name: "Skip to result" }).click();
     await page
@@ -235,7 +253,9 @@ seen.clean =
   seen.failedRequests.length === 0 &&
   seen.apiRequests.length === 0 &&
   placeholder.length === 0 &&
-  Object.values(seen.screens).every((screen) => !screen.sideways);
+  Object.values(seen.screens).every(
+    (screen) => !screen.sideways && !screen.lampsHidden,
+  );
 await writeFile(
   resolve(out, "seen.json"),
   `${JSON.stringify(seen, null, 2)}\n`,

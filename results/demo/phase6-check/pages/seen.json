@@ -11,57 +11,66 @@
   "apiRequests": [],
   "screens": {
     "home": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "arena": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "what changed": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "battle room": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "vault": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "lab v3 gemini-3.5-flash-lite": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "lab v2 gpt-oss-120b": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "lab v1 gpt-oss-120b": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     },
     "lab data drawer": {
-      "sideways": false
+      "sideways": false,
+      "lampsHidden": false
     }
   },
   "steps": [
     {
       "name": "home",
-      "ms": 2125
+      "ms": 1522
     },
     {
       "name": "play the recording",
-      "ms": 2105
+      "ms": 2301
     },
     {
       "name": "what changed",
-      "ms": 1373
+      "ms": 1221
     },
     {
       "name": "battle room",
-      "ms": 542
+      "ms": 476
     },
     {
       "name": "vault",
-      "ms": 1675
+      "ms": 1941
     },
     {
       "name": "lab",
-      "ms": 9133
+      "ms": 8707
     }
   ],
   "world": {

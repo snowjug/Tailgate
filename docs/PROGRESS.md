@@ -1360,13 +1360,23 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   done or not verified". The reviewer also checked and found no defect in `lib/lab/censoring.ts` against `tailgate/censoring.py` (0 differences over
   20,000 random inputs; they differ only for values a round count cannot take), the Lab's handling of Gemini evidence, the memory grouping, the
   link to the live site and the janitor test change.
+- 2026-12-19 00:34 to 00:47 UTC, **The phone-rail fix pushed, deployed and driven again.** `make verify` was green on the tree (45 live and 8 static
+  browser tests among its phases), and commit **`3b0596d`** (full `3b0596df5491ac34866262dd677e3886281f539e`) was pushed after a clean `git pull
+  --rebase`. CI and Pages were both green on it on the public Actions API (00:44 UTC). Deployed with `deploy/deploy.sh 3b0596d` (the unit reports that
+  version, 27 checks passed, previous release `fb72090dc958`); `deploy/smoke.sh` through nginx on 8443 passed **45 of 45** again, and
+  `live-check.mjs` drove that stack at 1280, 390 and 360 px (scripted, Memory OFF: all clean, LIVE, `public_mode: true`, `version` `3b0596df5491...`).
+  The Pages site was driven again after its deploy (the published bundle is the one the local static build made, `index-BxcQ_G1b.js`): at 1280 px
+  and at 360 px with the recorded real-model run, both clean, the lamps wholly on screen on all nine screens. For that, `pages-check.mjs` got
+  `--width`, `--height` and `--agents real` and now audits that the lamps' whole box is on screen (the same rule as the specs); the records in
+  `results/demo/phase6-check/` were replaced by these (`NOTE.md` lists them). The nginx stand-in was started for the checks and stopped again;
+  `~/PUBLIC_READY` now holds `3b0596df5491ac34866262dd677e3886281f539e`. The public address still showed the owner's "coming online" page.
 
 ## Phase 6 final summary
 
 Phase 6 (the live product, public and real; memory you can see; no placeholder) is complete on `main` except for the one step the brief gives to
 the owner's assistant: switching the public address to the application. It started at 16:54 UTC on 2026-12-18 with `main` at `35e0818` and is
-at `fb72090` for the code (the commit that adds this section changes documentation and the check records only). Everything below was measured or
-seen in this phase; what was not is listed under "Not done or not verified".
+at `3b0596d` for the code (the first deploy of Parts 3 and 4 was `fb72090`; the commits after `3b0596d` change documentation and the check records
+only). Everything below was measured or seen in this phase; what was not is listed under "Not done or not verified".
 
 **What changed**
 - **Part 1, a backend that is safe to expose, and how it is deployed.** Public mode (`TAILGATE_PUBLIC=1`, off by default): per-visitor limits keyed
@@ -1421,10 +1431,11 @@ seen in this phase; what was not is listed under "Not done or not verified".
   `cf44c918a5214021b07fa1442d376d87`. The curated bank still reports 18 lessons and 28 observations after them. Benchmarks: v1
   `groq-ffcfecf0cc12480eb84dc225eb0179c9`, v2 `groq-675a440fb8114180843473ca8ffc316b` (both untouched) and v3 `gemini-95b590af0e8a4b5dba9f50e226c28e58`.
   The Gemini window reads **290 of 400** used, so the owner's last 100 requests were not spent.
-- **Smoke**: `deploy/smoke.sh` 27 of 27 against the unit and **45 of 45** through nginx on 8443, at `fb72090`. **CI and Pages** green on `fb72090` on the
-  public Actions API. **Both sites driven in a real browser** after the last deploy (`results/demo/phase6-check/`): Pages (REPLAY) and the local
-  production stack through nginx (LIVE) at 1280 and 390 px, each clean.
-- **The seven gates.** (1) met: `make verify` above and, on the public Actions API, CI and Pages at `fb72090`. (2) Part 1's gates are met (the 45
+- **Smoke**: `deploy/smoke.sh` 27 of 27 against the unit and **45 of 45** through nginx on 8443, at `3b0596d`. **CI and Pages** green on `3b0596d` on the
+  public Actions API. **Both sites driven in a real browser** after the last deploy (`results/demo/phase6-check/`): Pages (REPLAY) at 1280 px and at
+  360 px with the recorded real-model run, and the local production stack through nginx (LIVE) at 1280, 390 and 360 px, each clean, with the lamps
+  wholly on screen on every screen of the Pages drives.
+- **The seven gates.** (1) met: `make verify` above and, on the public Actions API, CI and Pages at `3b0596d`. (2) Part 1's gates are met (the 45
   checks, a scripted run and a real one in a browser through the edge, the restart survived, the dev demo down only for restarts of a few seconds);
   the switch of the public address is **not** done, see below. (3) met. (4) met, with the one deviation below. (5) met: axe zero serious or critical at 1280, 768, 390
   and 360 px live and 1280, 768 and 390 px static, focus visible, no console message, no sideways scroll, reduced motion honoured, word and bundle
@@ -1432,8 +1443,8 @@ seen in this phase; what was not is listed under "Not done or not verified".
 
 **Not done or not verified**
 - **The public address is not switched.** <https://tailgate-live.centralindia.cloudapp.azure.com/> still served the owner's "coming online" page
-  at 22:50 UTC and `~/PUBLIC_STATUS` did not exist, so gate 2's second half is open: `deploy/smoke.sh` has not run against the public URL and no
-  browser has driven it. The application is ready (`~/PUBLIC_READY` holds `fb72090dc9589f9070f1e828fbcaefac2794ae85`, the unit on 8100 serves that
+  at 00:45 UTC on 2026-12-19 (the last look) and `~/PUBLIC_STATUS` did not exist, so gate 2's second half is open: `deploy/smoke.sh` has not run against the public URL and no
+  browser has driven it. The application is ready (`~/PUBLIC_READY` holds `3b0596df5491ac34866262dd677e3886281f539e`, the unit on 8100 serves that
   commit, the 45 checks pass through the same nginx file). README, DEMO_SCRIPT and the Pages badge point at that address, so until it is switched they
   lead to the "coming online" page, which itself links to the offline replay.
 - **The `TBD` grep gate is not literally empty.** `grep -rniw TBD README.md docs/*.md frontend/src tailgate` still finds the word three times in the
