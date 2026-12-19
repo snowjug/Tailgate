@@ -620,6 +620,9 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 | 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
 |:---:|:---:|:---:|:---:|:---:|
 | Enter a business decision, objectives and constraints, and pick a world to attack it in | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
+
+**Memory is a control you can see.** On the Home, **Memory** is **Off | On | Both**. **Off** runs with no memory. **On** recalls the lessons the Verifier proved earlier, before round 1, and stores the new ones it proves. **Both** plays the same decision twice, once each way, and shows the two side by side as numbers only, labelled "One pair of runs, not a benchmark", and it says plainly when Memory ON did worse. In the Arena, **What changed** is the account of what memory did in the run on screen: the lessons recalled before round 1 (where each was learned, how many runs reused it, and whether the Verifier ran a test of the same failure class in this run), the lessons the run stored with the test whose verified fix each one keeps, and what changed round by round. Every line is derived from the run's own events and the Verifier's numbers, never written by hand, and a Memory OFF run says that nothing was recalled.
+
 <div align="center">
 
 <a href="https://tailgate-live.centralindia.cloudapp.azure.com/"><img src="docs/screenshots/arena-attack.png" alt="Simulation Arena: the plan cracks under Nemesis' attack while the Strategist prepares a revision" width="100%"></a>
@@ -632,7 +635,7 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <tr>
 <td width="50%" align="center" valign="top">
 <a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from, who plays, and a Launch button" width="100%"></a>
-<br><sub><b>Decision Studio.</b> Pick a world, choose who plays, launch.</sub>
+<br><sub><b>Decision Studio.</b> Pick a world, choose who plays and whether memory is Off, On or Both, launch.</sub>
 </td>
 <td width="50%" align="center" valign="top">
 <a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: one card per round, each with the Verifier's before and after numbers" width="100%"></a>
@@ -647,6 +650,12 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <td width="50%" align="center" valign="top">
 <a href="docs/screenshots/intelligence-lab.png"><img src="docs/screenshots/intelligence-lab.png" alt="Intelligence Lab: Memory OFF against Memory ON, round by round" width="100%"></a>
 <br><sub><b>Intelligence Lab.</b> Memory OFF against Memory ON, drawn from the raw records.</sub>
+</td>
+</tr>
+<tr>
+<td colspan="2" align="center" valign="top">
+<a href="docs/screenshots/what-changed.png"><img src="docs/screenshots/what-changed.png" alt="What changed: the lessons the recorded ticket-booking run recalled before round 1 and the ones it stored" width="100%"></a>
+<br><sub><b>What changed.</b> What memory did in a run: the lessons recalled before round 1, the lessons the run stored, then round by round. This picture is the <b>recorded</b> ticket-booking run (scripted agents, with Hindsight calls that were real when it was recorded), not a run of a real model.</sub>
 </td>
 </tr>
 </table>
@@ -764,7 +773,10 @@ including a check the model never passed: one run, not a benchmark (`results/sto
 **Launch** runs the real
 deterministic Verifier through the local API. When the server has a model key the Home opens on **Real model**, and a
 real provider plays the agents (one run is about 5 to 10 Gemini requests); choose **Scripted** for clearly labelled
-scripted agents that cost nothing. A Gemini run uses
+scripted agents that cost nothing. The **Memory** control beside them is **Off**, **On** or **Both**: Off runs without
+memory, On recalls and stores verified lessons, and Both runs the same decision twice, once each way, and costs about
+10 to 20 Gemini requests (the one pair measured through the production stack spent 7 and 10:
+[`results/real-test/phase6/memory-both/`](results/real-test/phase6/memory-both/)). A Gemini run uses
 the *live profile*, three orchestration levers that, in a small measurement of single runs
 ([docs/REAL_TEST.md](docs/REAL_TEST.md#phase-5-real-runs-that-resolve-what-they-find); not a benchmark), made real runs test
 more of the catalog and fix more of the failures they found.
@@ -798,7 +810,12 @@ creating any file, when one is missing. It writes raw evidence and SHA-256 check
 recorded in the manifest), re-validates the evidence, and only then publishes mean/range
 results. Mock-transport or scripted output is refused at that last step. Without a provider key
 the README and Lab show no numbers for that benchmark and say it was not run.
-The local demo is not an authenticated public deployment.
+
+The local demo is the owner-level API on your own machine: it listens on `127.0.0.1` only, has no access code and no
+per-visitor limits, and a Memory ON launch writes the lessons the Verifier proves into the bank you configured. The
+public site runs the same code in public mode (`TAILGATE_PUBLIC=1`): per-visitor limits with a sentence for every
+refusal, the curated memory bank read-only plus a bank of the visitor's own, and benchmarks, Groq and writes to the
+curated bank only with the owner's access code ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 See [progress and blockers](docs/PROGRESS.md), [benchmark results and analysis](docs/BENCHMARK.md),
 [the real Gemini test](docs/REAL_TEST.md), [how Hindsight is used](docs/HINDSIGHT.md),
