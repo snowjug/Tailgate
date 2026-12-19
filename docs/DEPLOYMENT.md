@@ -30,7 +30,8 @@ backend ([README](../README.md)).
   executor are single-process by design), `Restart=always`, enabled at boot, so the site survives a reboot with no tmux.
 * **Production runs from a release checkout**, `~/tailgate-release` (a clone at a chosen commit, its own `.venv` and
   `frontend/node_modules`), never from the working tree anyone is editing.
-* **The dev demo** (`make demo`: API on 8000, Vite on 5173, tmux window `app`) is the owner's workbench, not public.
+* **The dev demo** (`make demo`: API on 8000, Vite on 5173, tmux window `app`) is the owner's workbench, not public. Both
+  listen on 127.0.0.1 only (a tunnel to `localhost`, `ssh -L 5173:localhost:5173 -L 18000:localhost:8000`, reaches them).
   It counts Gemini requests in the same place as the unit (`GEMINI_STATE_DIR=/var/lib/tailgate/state` in `.env`).
 
 | Port | What | Public |
@@ -63,7 +64,7 @@ editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Envi
 | Variable | Default | What |
 |---|---|---|
 | `TAILGATE_PUBLIC` | off | `1` turns on everything on this page; off, the API is the trusted local one |
-| `TAILGATE_ACCESS_CODE` | none | the owner's code (header `X-Tailgate-Access`); a secret |
+| `TAILGATE_ACCESS_CODE` | none | the owner's code (header `X-Tailgate-Access`); a secret; a public server refuses to start with one shorter than 24 characters (none turns the owner's features off) |
 | `TAILGATE_REAL_PER_HOUR`, `_PER_DAY` | 3, 8 | real-model runs per visitor |
 | `TAILGATE_SCRIPTED_PER_HOUR` | 30 | scripted runs per visitor |
 | `TAILGATE_IP_FACTOR` | 3 | a whole network gets this many times the visitor limits |
@@ -72,7 +73,8 @@ editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Envi
 | `TAILGATE_RUN_SECONDS` | 900 | wall-clock cap of one run |
 | `TAILGATE_BODY_BYTES` | 65536 | request body cap (nginx has the same 64 KB) |
 | `TAILGATE_PUBLIC_RESERVE` | 100 | Gemini requests of the daily cap only the access code may spend |
-| `TAILGATE_MEMORY_CACHE_SECONDS` | 60 | how long `GET /api/memory*` answers are reused |
+| `TAILGATE_MEMORY_CACHE_SECONDS` | 60 | how long `GET /api/memory*` answers are reused (the default search and the bank view; the other searches share a cache of 64 keys) |
+| `TAILGATE_MEMORY_QUERIES_PER_HOUR` | 5 | different memory searches (not the default one) a visitor may make an hour; a network gets `TAILGATE_IP_FACTOR` times that |
 | `TAILGATE_VISITOR_BANKS_MAX`, `_BANK_HOURS` | 200, 24 | per-visitor banks: how many, idle hours before deletion (`0` banks: read-only recall) |
 | `TAILGATE_PRUNE_DAYS` | 14 | saved runs older than this are deleted |
 | `TAILGATE_LOG_SALT`, `TAILGATE_VERSION` | random, git | the log hash salt; the commit `/api/health` reports |
@@ -139,7 +141,10 @@ Home to a finished run in a real browser and records every console message and C
   delete nothing there unless the new key really has a new budget. Hindsight: the curated bank and the visitors' banks
   live in one account, so a key for another account would orphan them (they are swept after 24 hours idle either way).
 * **Rotating the access code:** change `TAILGATE_ACCESS_CODE` in the same file and restart; the Customize field keeps a
-  code in the browser's `localStorage` only. Ten wrong guesses an hour from one address are refused (429).
+  code in the browser's `localStorage` only. Ten wrong guesses an hour from one address are allowed, counted in memory;
+  after that the address is refused (429 `too_many_attempts`) before any code is compared, the right one included,
+  until the oldest guess is an hour old. A blank `TAILGATE_PUBLIC=` in an environment file is refused at start (it
+  would read as "off"), and the code must be 24 characters or more.
 * The only way to use the owner's powers from a script: `curl -H "X-Tailgate-Access: $TAILGATE_ACCESS_CODE" ...`.
 
 ## What is logged

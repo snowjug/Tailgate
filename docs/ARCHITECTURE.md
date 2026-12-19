@@ -87,8 +87,8 @@ application, run or provider instance. This MVP runs one API worker. Startup mar
 queued/running work interrupted rather than pretending it can resume an in-flight
 model call; `POST /api/runs/{id}/resume` continues such a run from its saved record: finished rounds are
 kept and the interrupted round is played again. SSE can reconnect or replay independently of the original worker.
-The local demo API is not authenticated: use it locally. A public server runs the same API in public mode behind nginx
-([DEPLOYMENT.md](DEPLOYMENT.md)).
+The local demo API is not authenticated: it listens on 127.0.0.1 only and is for one person's machine. A public server
+runs the same API in public mode behind nginx ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Providers
 

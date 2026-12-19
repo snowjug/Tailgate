@@ -9,6 +9,7 @@ import re
 import threading
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -20,7 +21,7 @@ from hindsight_fake import FakeHindsight
 from pydantic import ValidationError
 
 from tailgate import logs
-from tailgate.api import create_app
+from tailgate.api import create_app, kind_of
 from tailgate.config import Settings
 from tailgate.llm.limiter import RequestLimiter
 from tailgate.llm.scripted import ScriptedLLM
@@ -30,7 +31,7 @@ from tailgate.models import Decision, Run
 from tailgate.public import visitor_key
 from tailgate.verifier.engine import execute
 
-CODE = "an-owner-code-for-tests"
+CODE = "a-made-up-owner-code-for-tests"
 CURATED = "tg-test-curated"
 DECISION = "Launch a festival flash sale with limited stock and a payment processor."
 BODY = {"decision": DECISION}
@@ -357,6 +358,107 @@ def test_wrong_access_codes_are_counted_and_stop_after_ten_an_hour(tmp_path, mon
     assert fine.status_code == 200, "an address with no code header is not punished"
 
 
+def test_once_out_of_guesses_even_the_right_code_is_refused_unread_and_no_row_is_written(
+    tmp_path, monkeypatch
+):
+    owner = {"X-Tailgate-Access": CODE}
+    with app_for(tmp_path, monkeypatch) as client:
+        for _ in range(10):
+            client.get("/api/health", headers={"X-Tailgate-Access": "nope"})
+        refused = client.get("/api/health", headers=owner)
+        started = launch(client, BODY, owner)
+        elsewhere = another_visitor(client).get("/api/health", headers=owner)
+        rows = client.app.state.gate.ledger.times("guess", "ip", "203.0.113.5", 0)
+        for _ in range(500):
+            client.get("/api/health", headers={"X-Tailgate-Access": "nope"})
+        rows_after_a_flood = client.app.state.gate.ledger.times("guess", "ip", "203.0.113.5", 0)
+    assert refused.status_code == 429 and refused.json()["code"] == "too_many_attempts"
+    assert refused.json()["retry_after"] > 0 and "minutes" in refused.json()["detail"]
+    assert started.status_code == 429, "and so is a launch that carries the right code"
+    assert elsewhere.status_code == 200 and elsewhere.json()["access"]["valid"] is True
+    assert rows == rows_after_a_flood == [], "guesses are counted in memory, not in the ledger"
+
+
+def test_a_public_server_does_not_start_with_a_short_access_code(tmp_path):
+    for short in ("owner", "x" * 23):
+        with pytest.raises(ValidationError, match="at least 24 characters"):
+            settings_for(tmp_path, tailgate_access_code=short)
+    assert settings_for(tmp_path, tailgate_access_code="x" * 24)
+    assert settings_for(tmp_path, tailgate_access_code="")
+
+
+# -- the memory search: bounded, and each different one counted --------------------------------
+
+
+def searches(client, *queries, headers=None):
+    return [client.get("/api/memory", params={"query": q}, headers=headers) for q in queries]
+
+
+def same_address_fresh_cookie(client):
+    """Cookies cleared, same network: the address the default test client comes from."""
+    return TestClient(client.app, base_url="https://testserver", client=("203.0.113.5", 50000))
+
+
+def test_a_visitor_gets_a_few_different_memory_searches_an_hour_and_each_one_costs_a_recall(
+    tmp_path, monkeypatch
+):
+    banks = Banks()
+    seed_curated(banks)
+    options = {"tailgate_memory_queries_per_hour": 2, "tailgate_ip_factor": 1}
+    with app_for(tmp_path, monkeypatch, banks=banks, **options) as client:
+        first, second, third = searches(client, "alpha", "beta", "gamma")
+        again = searches(client, "  ALPHA ")[0]
+        default = [client.get("/api/memory") for _ in range(3)]
+        owner = searches(client, "delta", "epsilon", "zeta", headers={"X-Tailgate-Access": CODE})
+        cleared = searches(same_address_fresh_cookie(client), "gamma")[0]
+        elsewhere = searches(another_visitor(client), "gamma")[0]
+        recalls = banks[CURATED].calls.count("recall")
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert third.status_code == 429 and third.json()["code"] == "memory_query_limit"
+    assert third.json()["retry_after"] > 0 and third.headers["retry-after"]
+    assert set(third.json()) == {"detail", "code", "retry_after"}
+    assert again.status_code == 200, "the same search with other spacing and case is free"
+    assert [r.status_code for r in default] == [200] * 3, "the default search is never refused"
+    assert [r.status_code for r in owner] == [200] * 3, "the owner is not limited"
+    assert cleared.status_code == 429, "clearing cookies does not give the network more searches"
+    assert elsewhere.status_code == 200, "another network has its own"
+    # alpha and beta, the default one once (cached), the owner's three and the other network's one:
+    # the refused searches never reached Hindsight.
+    assert recalls == 2 + 1 + 3 + 1
+
+
+def test_a_flood_of_different_searches_cannot_grow_the_cache_or_push_out_the_default(
+    tmp_path, monkeypatch
+):
+    banks = Banks()
+    seed_curated(banks)
+    owner = {"X-Tailgate-Access": CODE}
+    with app_for(tmp_path, monkeypatch, banks=banks) as client:
+        client.get("/api/memory")
+        for number in range(300):
+            sent = client.get("/api/memory", params={"query": f"q {number}"}, headers=owner)
+            assert sent.status_code == 200
+        client.get("/api/memory")
+        client.get("/api/memory/bank")
+        cached = len(client.app.state.search_cache.entries)
+        locks = len(client.app.state.search_cache.flights)
+        recalls = banks[CURATED].calls.count("recall")
+    assert cached == 64 and locks == 0
+    assert recalls == 300 + 1, "the default search stayed cached through the flood"
+
+
+def test_a_memory_search_is_short_plain_text(tmp_path, monkeypatch):
+    banks = Banks()
+    seed_curated(banks)
+    with app_for(tmp_path, monkeypatch, banks=banks) as client:
+        refused = searches(client, "x" * 201, "bell\x07", "   ", "zero\u200bwidth")
+        fine = searches(client, "x" * 200)[0]
+        recalls = banks[CURATED].calls.count("recall")
+    assert [r.status_code for r in refused] == [422] * 4
+    assert all(r.json()["code"] == "invalid_request" for r in refused)
+    assert fine.status_code == 200 and recalls == 1, "nothing refused reached Hindsight"
+
+
 # -- what the public may not do ---------------------------------------------------------------
 
 
@@ -494,6 +596,90 @@ def test_a_stranger_cannot_resume_somebody_elses_run_but_the_owner_can(tmp_path,
         store.save(record)
         assert mine.post(f"/api/runs/{created}/resume").status_code == 202
         wait_for(mine, created)
+
+
+def interrupt(client, run_id, source=None):
+    """Put a finished run back in the state a restart or a quota pause leaves it in."""
+    store = client.app.state.store
+    record = store.get(run_id)
+    record.status = "interrupted"
+    record.source = source or record.source
+    store.save(record)
+
+
+def test_concurrent_resumes_of_one_run_start_exactly_one_execution(tmp_path, monkeypatch):
+    started: list[str] = []
+
+    def counting(record):
+        started.append(record.id)
+        return ScriptedLLM()
+
+    with app_for(tmp_path, monkeypatch, factory=counting) as client:
+        created = launch(client, BODY).json()["id"]
+        wait_for(client, created)
+        interrupt(client, created)
+        started.clear()
+        real_kind_of = kind_of
+
+        def slow_kind_of(provider):
+            time.sleep(0.3)  # keeps every resume between its status check and its claim at once
+            return real_kind_of(provider)
+
+        monkeypatch.setattr("tailgate.api.kind_of", slow_kind_of)
+        barrier = threading.Barrier(8)
+
+        def resume(_):
+            barrier.wait(10)
+            return client.post(f"/api/runs/{created}/resume")
+
+        with ThreadPoolExecutor(8) as pool:
+            answers = list(pool.map(resume, range(8)))
+        wait_for(client, created)
+        in_flight = dict(client.app.state.gate.in_flight)
+    assert sorted(answer.status_code for answer in answers) == [202] + [409] * 7
+    assert len(started) == 1, "one execution for one resume"
+    assert in_flight == {"real": 0, "scripted": 0}, "the losers held no place in the queue"
+
+
+def test_a_resume_needs_the_shared_budget_and_a_refused_one_leaves_the_run_interrupted(
+    tmp_path, monkeypatch
+):
+    clock = FakeClock()
+    limiter = RequestLimiter(
+        daily_cap=105, clock=clock.time, sleep=clock.sleep, state_path=tmp_path / "state" / "q.json"
+    )
+    with app_for(tmp_path, monkeypatch, limiter=limiter) as client:
+        created = launch(client, BODY).json()["id"]
+        wait_for(client, created)
+        interrupt(client, created, source="gemini")
+        refused = client.post(f"/api/runs/{created}/resume")
+        after = client.app.state.store.get(created).status
+        by_owner = client.post(f"/api/runs/{created}/resume", headers={"X-Tailgate-Access": CODE})
+        wait_for(client, created)
+    assert refused.status_code == 503 and refused.json()["code"] == "real_budget_used"
+    assert after == "interrupted", "a refusal does not use up the run's chance to be resumed"
+    assert by_owner.status_code == 202, "the owner may spend what is held in reserve"
+
+
+@pytest.mark.parametrize("public", [True, False], ids=["public", "local"])
+def test_a_lone_surrogate_in_a_text_field_is_the_stable_422_never_a_plain_text_500(
+    tmp_path, monkeypatch, public
+):
+    raw = b'{"decision": "\\ud800\\ud800 launch a flash sale with limited stock"}'
+    if public:
+        app = app_for(tmp_path, monkeypatch)
+    else:
+        settings = Settings(runs_dir=tmp_path / "runs", results_dir=tmp_path / "results")
+        app = TestClient(create_app(settings))
+    with app as client:
+        response = client.post(
+            "/api/runs", content=raw, headers={"Content-Type": "application/json"}
+        )
+    assert response.status_code == 422
+    body = response.json()
+    assert body["code"] == "invalid_request" and body["retry_after"] is None
+    assert body["detail"] and all(set(item) <= {"type", "loc", "msg"} for item in body["detail"])
+    assert "flash sale" not in response.text, "what was sent is not echoed back"
 
 
 def test_the_interactive_docs_exist_locally_and_are_not_served_in_public_mode(

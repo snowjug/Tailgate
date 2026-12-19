@@ -34,6 +34,17 @@ class Store:
             row = db.execute("SELECT record FROM runs WHERE id = ?", (run_id,)).fetchone()
         return Run.model_validate_json(row[0]) if row else None
 
+    def transition(self, run_id: str, expected: str, new: str) -> bool:
+        """Change a run's status only if it still is `expected`, in one statement: of several
+        callers racing for the same change exactly one gets True."""
+        with self.connect() as db:
+            changed = db.execute(
+                "UPDATE runs SET record = json_set(record, '$.status', ?) "
+                "WHERE id = ? AND json_extract(record, '$.status') = ?",
+                (new, run_id, expected),
+            ).rowcount
+        return changed == 1
+
     def memory_runs(self, limit: int = 200) -> list[Run]:
         """The newest runs that had Memory ON, for reuse statistics."""
         with self.connect() as db:

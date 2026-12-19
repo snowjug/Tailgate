@@ -105,17 +105,63 @@ def test_public_mode_is_off_by_default_and_its_limits_are_the_documented_numbers
 
 
 def test_public_settings_come_from_the_environment_and_never_show_the_access_code(tmp_path):
+    code = "open-sesame-and-then-some-more"
     env = tmp_path / ".env"
     env.write_text(
-        "TAILGATE_PUBLIC=1\nTAILGATE_ACCESS_CODE=open-sesame\nTAILGATE_REAL_PER_HOUR=5\n"
+        f"TAILGATE_PUBLIC=1\nTAILGATE_ACCESS_CODE={code}\nTAILGATE_REAL_PER_HOUR=5\n"
         "TAILGATE_RUN_SECONDS=120\nTAILGATE_LOG_SALT=pepper\nTAILGATE_VERSION=abc\n"
     )
     settings = Settings(_env_file=env)
     assert settings.tailgate_public is True and settings.tailgate_real_per_hour == 5
     assert settings.tailgate_run_seconds == 120 and settings.tailgate_version == "abc"
-    assert settings.tailgate_access_code.get_secret_value() == "open-sesame"
-    for secret in ("open-sesame", "pepper"):
+    assert settings.tailgate_access_code.get_secret_value() == code
+    for secret in (code, "pepper"):
         assert secret not in repr(settings) and secret not in str(settings)
+
+
+@pytest.mark.parametrize(
+    "code,public,starts",
+    [
+        ("", True, True),
+        ("x" * 23, True, False),
+        ("x" * 24, True, True),
+        ("   ", True, False),
+        ("short", False, True),
+    ],
+    ids=["none", "23 characters", "24 characters", "blanks", "local server"],
+)
+def test_a_public_server_starts_only_with_a_long_access_code_or_none(code, public, starts):
+    if starts:
+        assert Settings(tailgate_public=public, tailgate_access_code=code)
+        return
+    with pytest.raises(ValidationError, match="at least 24 characters"):
+        Settings(tailgate_public=public, tailgate_access_code=code)
+
+
+def test_a_refused_startup_does_not_print_the_secrets_it_was_given():
+    secrets = ("too-short-code", "hindsight-value-for-the-test", "gemini-value-for-the-test")
+    with pytest.raises(ValidationError) as refused:
+        Settings(
+            tailgate_public=True,
+            tailgate_access_code=secrets[0],
+            hindsight_api_key=secrets[1],
+            gemini_api_key=secrets[2],
+        )
+    shown = str(refused.value)
+    assert "at least 24 characters" in shown
+    for secret in secrets:
+        assert secret not in shown
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_a_blank_public_switch_in_the_environment_is_refused_not_read_as_off(monkeypatch, blank):
+    monkeypatch.setenv("TAILGATE_PUBLIC", blank)
+    with pytest.raises(ValidationError, match="TAILGATE_PUBLIC is set but empty"):
+        Settings()
+    monkeypatch.setenv("TAILGATE_PUBLIC", "1")
+    assert Settings().tailgate_public is True
+    monkeypatch.delenv("TAILGATE_PUBLIC")
+    assert Settings().tailgate_public is False
 
 
 def test_blank_public_settings_mean_their_defaults_so_the_example_file_just_works():
@@ -131,6 +177,7 @@ def test_blank_public_settings_mean_their_defaults_so_the_example_file_just_work
         ("tailgate_body_bytes", 0),
         ("tailgate_run_seconds", 0),
         ("tailgate_ip_factor", 0),
+        ("tailgate_memory_queries_per_hour", 0),
         ("tailgate_visitor_bank_hours", 0),
         ("tailgate_public_reserve", -5),
         ("tailgate_real_per_day", "lots"),

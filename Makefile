@@ -27,7 +27,7 @@ static-check:
 verify: lint test frontend-check static-check
 
 dev:
-	$(PYTHON) -m uvicorn tailgate.api:app --host 0.0.0.0 --port 8000 --reload
+	$(PYTHON) -m uvicorn tailgate.api:app --host 127.0.0.1 --port 8000 --reload
 
 browser:
 	cd frontend && npx playwright install --with-deps chromium

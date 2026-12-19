@@ -90,5 +90,11 @@ def install_error_shape(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
-        body = refusal_body(422, jsonable_encoder(exc.errors()), "invalid_request")
+        # What the visitor sent is never echoed back: it can hold what no JSON body can carry (a
+        # lone surrogate in a text field made the old body un-encodable, a plain-text 500).
+        errors = [
+            {key: error[key] for key in ("type", "loc", "msg") if key in error}
+            for error in exc.errors()
+        ]
+        body = refusal_body(422, jsonable_encoder(errors), "invalid_request")
         return JSONResponse(body, status_code=422)

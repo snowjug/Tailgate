@@ -39,17 +39,21 @@ from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import PROTOCOLS
 from tailgate.public import (
-    ACCESS_HEADER,
+    MEMORY_QUERY_LENGTH,
     REAL_RUN_REQUESTS,
     BodyLimit,
     Client,
     Gate,
+    GuessLimiter,
     Ledger,
+    QueryBudget,
     Refusal,
     RunKind,
     TTLCache,
     fingerprint,
     identify,
+    normalise_query,
+    waiting,
 )
 from tailgate.store import Store
 from tailgate.version import deployed_version
@@ -60,6 +64,10 @@ MAX_API_ROUNDS = 3
 JOB_ID = re.compile(r"[a-z0-9_-]{1,80}")
 EVIDENCE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}")
 LOCAL = Client(ip="local", visitor="", owner=True)
+DEFAULT_MEMORY_QUERY = "Verified failures, countermeasures, and transferable lessons."
+# The answers kept for the default search and the bank view; every other search shares a small LRU.
+FIXED_ANSWERS = 4
+OTHER_SEARCHES_KEPT = 64
 
 
 class Pair(BaseModel):
@@ -132,7 +140,14 @@ def create_app(
     ledger = Ledger(store.connect)
     banks = VisitorBanks(store.connect)
     salt = load_salt(config) if public else ""
-    memory_cache = TTLCache(config.tailgate_memory_cache_seconds if public else 0)
+    cache_seconds = config.tailgate_memory_cache_seconds if public else 0
+    # The default search and the bank view are kept apart from the other searches, so that no flood
+    # of different searches can push them out; the others share a small least-recently-used cache.
+    memory_cache = TTLCache(cache_seconds, max_entries=FIXED_ANSWERS)
+    search_cache = TTLCache(cache_seconds, max_entries=OTHER_SEARCHES_KEPT)
+    guesses = GuessLimiter()
+    searches = QueryBudget(config.tailgate_memory_queries_per_hour, config.tailgate_ip_factor)
+    default_search = normalise_query(DEFAULT_MEMORY_QUERY)
     version = deployed_version(config.tailgate_version)
     counters: dict[str, Counted] = {}
     access_code = config.tailgate_access_code.get_secret_value()
@@ -200,12 +215,13 @@ def create_app(
     app.state.gate = gate
     app.state.janitor = janitor
     app.state.visitor_banks = banks
+    app.state.search_cache = search_cache
     if public:
         logs.configure()
         app.add_middleware(BodyLimit, limit=config.tailgate_body_bytes)
         app.add_middleware(
             Edge,
-            identify=lambda request: identify(request, access_code)[0],
+            identify=lambda request: identify(request, access_code, guesses),
             salt=salt,
         )
     else:
@@ -217,15 +233,21 @@ def create_app(
         )
 
     def who(request: Request) -> Client:
-        """Who is asking. Locally everybody is the owner; in public mode a wrong access code is
-        counted, so it cannot be guessed."""
+        """Who is asking. Locally everybody is the owner. In public mode an address that has used up
+        its guesses at the access code is refused here, before anything of its request is done."""
         if not public:
             return LOCAL
         client: Client | None = request.scope.get(SCOPE_KEY)
         if client is None:
-            client = identify(request, access_code)[0]
-        if request.headers.get(ACCESS_HEADER) and not client.owner:
-            gate.guess(client.ip)
+            client = identify(request, access_code, guesses)
+        if client.locked_for:
+            raise Refusal(
+                429,
+                "too_many_attempts",
+                "Too many access codes were tried from this network. Try again in "
+                f"{waiting(client.locked_for)}.",
+                client.locked_for,
+            )
         return client
 
     Who = Annotated[Client, Depends(who)]
@@ -371,6 +393,7 @@ def create_app(
             "body_bytes": config.tailgate_body_bytes,
             "real_run_requests": REAL_RUN_REQUESTS,
             "real_reserve_requests": config.tailgate_public_reserve,
+            "memory_queries_per_hour": config.tailgate_memory_queries_per_hour,
             "retention_days": config.tailgate_prune_days,
             "visitor_bank_idle_hours": config.tailgate_visitor_bank_hours,
         }
@@ -502,10 +525,17 @@ def create_app(
                 wait,
             )
         kind = kind_of(record.source)
+        # Several resumes of one run can arrive together (a double click, a script): the store lets
+        # exactly one of them change `interrupted` to `queued`, and the others are told it is taken.
+        if not store.transition(run_id, "interrupted", "queued"):
+            raise HTTPException(409, "Only an interrupted run can be resumed.")
         if public:
-            gate.take_slot(kind)
-        record.status = "queued"
-        store.save(record)
+            try:
+                gate.take_slot(client, kind)
+            except Refusal:
+                store.transition(run_id, "queued", "interrupted")
+                raise
+        record = load_run(run_id)
         request.app.state.pools[kind].submit(
             execute_run, record.model_copy(deep=True), client, kind
         )
@@ -548,20 +578,31 @@ def create_app(
 
     @app.get("/api/memory")
     def get_memory(
+        client: Who,
         query: str = Query(
-            default="Verified failures, countermeasures, and transferable lessons.",
-            min_length=1,
-            max_length=2000,
+            default=DEFAULT_MEMORY_QUERY, min_length=1, max_length=MEMORY_QUERY_LENGTH
         ),
     ) -> dict[str, object]:
+        asked = normalise_query(query)
+        if asked is None:
+            raise HTTPException(
+                422,
+                f"A memory search is plain text of at most {MEMORY_QUERY_LENGTH} characters "
+                "(letters, digits and punctuation).",
+            )
         if not config.hindsight_api_key.get_secret_value():
             return {"available": False, "experiences": [], "reason": "HINDSIGHT_API_KEY is absent."}
+        is_default = asked == default_search
+        # Every search but the default one is a Hindsight recall somebody pays for.
+        if public and not client.owner and not is_default:
+            if refusal := searches.spend(client, asked):
+                raise refusal
 
         def read() -> dict[str, object]:
             memory = HindsightMemory(config.hindsight_bank, config)
             bank = {"bank": config.hindsight_bank, "source": "hindsight"}
             try:
-                lessons = memory.recall(query)
+                lessons = memory.recall(DEFAULT_MEMORY_QUERY if is_default else asked)
                 return {"available": True, **bank, "experiences": [x.model_dump() for x in lessons]}
             except Exception as exc:
                 if getattr(exc, "status", None) == 404:
@@ -573,7 +614,8 @@ def create_app(
             finally:
                 memory.close()
 
-        result: dict[str, object] = memory_cache.get(("recall", query), read)
+        cache = memory_cache if is_default else search_cache
+        result: dict[str, object] = cache.get(("recall", asked), read)
         return result
 
     @app.get("/api/memory/bank")

@@ -21,6 +21,8 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -40,6 +42,10 @@ HOUR, DAY = 3_600.0, 86_400.0
 REAL_RUN_REQUESTS = 10
 # Wrong access codes, per address and hour, before the address is told to stop guessing.
 CODE_GUESSES_PER_HOUR = 10
+# A memory search is a short sentence; anything longer is not a search.
+MEMORY_QUERY_LENGTH = 200
+# Addresses and visitors the in-memory counters remember: the least recently seen go first.
+TRACKED_CLIENTS = 10_000
 
 RunKind = Literal["real", "scripted"]
 
@@ -60,6 +66,7 @@ REFUSAL_CODES = {
     "real_daily_limit": 429,
     "scripted_hourly_limit": 429,
     "too_many_attempts": 429,
+    "memory_query_limit": 429,
     "provider_paused": 429,
     "real_budget_used": 503,
     "busy": 503,
@@ -146,6 +153,9 @@ class Client:
     owner: bool
     # A cookie to send back: the request had none (or a malformed one).
     new_cookie: str = ""
+    # Seconds until this address may present an access code again, when it has used its guesses:
+    # nothing was compared, so it is not the owner whatever it sent.
+    locked_for: float = 0.0
 
 
 def visitor_key(cookie: str) -> str:
@@ -160,19 +170,144 @@ def access_valid(configured: str, presented: str) -> bool:
     return hmac.compare_digest(configured.encode(), presented.encode())
 
 
-def identify(request: Request, access_code: str) -> tuple[Client, bool]:
-    """Who is asking, and whether they presented a wrong access code (to count the guess)."""
+class Recent:
+    """What each key did in the last `window` seconds, as `{what: when}`, in a table that cannot
+    grow past `max_keys`: expired entries leave as they are met and from the oldest end, and when
+    the table is full the key seen longest ago goes first. The caller holds the lock."""
+
+    def __init__(self, window: float, max_keys: int) -> None:
+        self.window = window
+        self.max_keys = max_keys
+        self.table: OrderedDict[str, dict[str, float]] = OrderedDict()
+
+    def live(self, key: str, now: float) -> dict[str, float]:
+        entries = self.table.get(key, {})
+        for what in [what for what, when in entries.items() if when <= now - self.window]:
+            del entries[what]
+        if key in self.table and not entries:
+            del self.table[key]
+        return entries
+
+    def add(self, key: str, what: str, now: float) -> None:
+        self.table.setdefault(key, {}).setdefault(what, now)
+        self.table.move_to_end(key)
+        while len(self.table) > self.max_keys:
+            self.table.popitem(last=False)
+        while self.table:
+            oldest = next(iter(self.table))
+            if max(self.table[oldest].values()) > now - self.window:
+                break
+            del self.table[oldest]
+
+
+class GuessLimiter:
+    """Wrong access codes, counted per address in memory. An address that has used its guesses is
+    refused before anything is compared, so nothing it sends can tell it whether a code was right,
+    and the right code is accepted only within the budget. A guess is an entry in a bounded table,
+    never a database row, so no flood of guesses can grow what is stored."""
+
+    def __init__(
+        self,
+        limit: int = CODE_GUESSES_PER_HOUR,
+        window: float = HOUR,
+        max_addresses: int = TRACKED_CLIENTS,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.limit = limit
+        self.clock = clock
+        self.recent = Recent(window, max_addresses)
+        self.lock = threading.Lock()
+        self.count = 0
+
+    def present(self, ip: str, valid: Callable[[], bool]) -> tuple[bool, float]:
+        """Compare a presented code within the address's budget: `(True, 0)` when it is right,
+        `(False, 0)` when it is wrong (and counted), `(False, seconds)` when the address is out of
+        guesses and nothing was compared. Check, compare and count are one step under the lock."""
+        with self.lock:
+            now = self.clock()
+            live = self.recent.live(ip, now)
+            if len(live) >= self.limit:
+                return False, min(live.values()) + self.recent.window - now
+            if valid():
+                return True, 0.0
+            self.count += 1
+            self.recent.add(ip, str(self.count), now)
+            return False, 0.0
+
+
+def identify(request: Request, access_code: str, guesses: GuessLimiter) -> Client:
+    """Who is asking. A presented access code is compared only while the address has guesses."""
     cookie = request.cookies.get(COOKIE, "")
     minted = "" if VISITOR_COOKIE.fullmatch(cookie) else secrets.token_urlsafe(24)
     presented = request.headers.get(ACCESS_HEADER, "")
-    owner = access_valid(access_code, presented)
-    client = Client(
-        ip=client_ip(request),
+    ip = client_ip(request)
+    owner, locked_for = (
+        guesses.present(ip, lambda: access_valid(access_code, presented))
+        if presented
+        else (False, 0.0)
+    )
+    return Client(
+        ip=ip,
         visitor=visitor_key(minted or cookie),
         owner=owner,
         new_cookie=minted,
+        locked_for=locked_for,
     )
-    return client, bool(presented) and not owner
+
+
+def normalise_query(text: str) -> str | None:
+    """A memory search as one key: NFKC, lower case, one space between words. `None` when it is not
+    plain text (a control character, a lone surrogate, a private-use character), is empty, or is
+    longer than a search should be."""
+    folded = " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    if not folded or len(folded) > MEMORY_QUERY_LENGTH or not folded.isprintable():
+        return None
+    return folded
+
+
+class QueryBudget:
+    """How many different memory searches a client may make in an hour. Every search that is not
+    the default one is a Hindsight recall somebody pays for, so a visitor gets a few and a network
+    three times as many (as for runs); a search already made this hour is free (the cache answers
+    it)."""
+
+    def __init__(
+        self,
+        per_visitor: int,
+        ip_factor: int,
+        window: float = HOUR,
+        max_clients: int = TRACKED_CLIENTS,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.limits = {"visitor": per_visitor, "ip": per_visitor * ip_factor}
+        self.clock = clock
+        self.recent = Recent(window, max_clients)
+        self.lock = threading.Lock()
+
+    def spend(self, client: Client, query: str) -> Refusal | None:
+        """Count a search against the visitor and the network, or say when the next one is free."""
+        keys = {"visitor": f"visitor:{client.visitor}", "ip": f"ip:{client.ip}"}
+        with self.lock:
+            now = self.clock()
+            for scope, key in keys.items():
+                live = self.recent.live(key, now)
+                limit = self.limits[scope]
+                if query in live or len(live) < limit:
+                    continue
+                wait = min(live.values()) + self.recent.window - now
+                subject = "You have" if scope == "visitor" else "This network has"
+                allowed = "this site allows" if scope == "visitor" else "one network may"
+                return Refusal(
+                    429,
+                    "memory_query_limit",
+                    f"{subject} tried {limit} different memory searches in the last hour, the most "
+                    f"{allowed}. The next one opens in {waiting(wait)}. The Memory Vault shows the "
+                    "whole bank without a search.",
+                    wait,
+                )
+            for key in keys.values():
+                self.recent.add(key, query, now)
+        return None
 
 
 class Ledger:
@@ -361,27 +496,17 @@ class Gate:
             for run_id in run_ids:
                 self.ledger.record(kind, client, run_id, now)
 
-    def take_slot(self, kind: RunKind) -> None:
-        """A resumed run is not a new run (the limits count it once), but it does queue."""
+    def take_slot(self, client: Client, kind: RunKind) -> None:
+        """A resumed run is not a new run (the limits count it once), but it queues, and a real one
+        spends requests again, so it needs the shared budget like any other."""
         with self.lock:
+            if kind == "real" and not client.owner and (refusal := self.over_budget(client, 1)):
+                raise refusal
             self.make_room(kind, 1)
 
     def release(self, kind: str) -> None:
         with self.lock:
             self.in_flight[kind] = max(0, self.in_flight[kind] - 1)
-
-    def guess(self, ip: str) -> None:
-        """Count a wrong access code from this address; too many and it is told to stop."""
-        with self.lock:
-            now = self.clock()
-            self.ledger.record("guess", Client(ip=ip, visitor="", owner=False), None, now)
-            if len(self.ledger.times("guess", "ip", ip, now - HOUR)) > CODE_GUESSES_PER_HOUR:
-                raise Refusal(
-                    429,
-                    "too_many_attempts",
-                    "Too many access codes were tried from this network. Try again later.",
-                    HOUR,
-                )
 
     def usage(self, client: Client) -> dict[str, dict[str, int | None]]:
         """What a visitor has left: runs per window, and seconds until a slot opens when none do."""
@@ -401,32 +526,59 @@ class Gate:
 
 
 class TTLCache:
-    """Reuse a successful answer for `seconds`. One computation per key at a time, so a crowd
-    asking for the same slow thing at the same moment costs one call, not a hundred."""
+    """Reuse a successful answer for `seconds`, for at most `max_entries` keys (the one used longest
+    ago goes first). One computation per key at a time, so a crowd asking for the same slow thing at
+    the same moment costs one call, not a hundred. Answers that have expired and the locks of keys
+    nobody is waiting on are dropped as the cache is used, so it cannot grow."""
 
-    def __init__(self, seconds: float, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        seconds: float,
+        max_entries: int = 64,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.seconds = seconds
+        self.max_entries = max_entries
         self.clock = clock
-        self.entries: dict[Any, tuple[float, Any]] = {}
+        self.entries: OrderedDict[Any, tuple[float, Any]] = OrderedDict()
         self.guard = threading.Lock()
-        self.keyed: dict[Any, threading.Lock] = {}
+        self.flights: dict[Any, list[Any]] = {}
+
+    def fresh(self, key: Any) -> tuple[float, Any] | None:
+        """A live answer for the key, expired ones dropped. The caller holds the guard."""
+        now = self.clock()
+        for stale in [k for k, (at, _) in self.entries.items() if now - at >= self.seconds]:
+            del self.entries[stale]
+        found = self.entries.get(key)
+        if found:
+            self.entries.move_to_end(key)
+        return found
 
     def get(self, key: Any, compute: Callable[[], Any]) -> Any:
         if self.seconds <= 0:
             return compute()
         with self.guard:
-            lock = self.keyed.setdefault(key, threading.Lock())
-        with lock:
-            found = self.entries.get(key)
-            if found and self.clock() - found[0] < self.seconds:
+            if found := self.fresh(key):
                 return found[1]
-            value = compute()
-            self.entries[key] = (self.clock(), value)
-            return value
-
-    def clear(self) -> None:
-        with self.guard:
-            self.entries.clear()
+            flight = self.flights.setdefault(key, [threading.Lock(), 0])
+            flight[1] += 1
+        try:
+            with flight[0]:
+                with self.guard:
+                    found = self.fresh(key)
+                if found:
+                    return found[1]
+                value = compute()
+                with self.guard:
+                    self.entries[key] = (self.clock(), value)
+                    while len(self.entries) > self.max_entries:
+                        self.entries.popitem(last=False)
+                return value
+        finally:
+            with self.guard:
+                flight[1] -= 1
+                if flight[1] == 0:
+                    del self.flights[key]
 
 
 class BodyLimit:

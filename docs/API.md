@@ -20,11 +20,12 @@ With `TAILGATE_PUBLIC=1`:
   matching status and, when there is a wait, a `Retry-After` header. The generic codes follow the status
   (`bad_request` 400, `forbidden` 403, `not_found` 404, `conflict` 409, `body_too_large` 413, `invalid_request`
   422, `rate_limited` 429, `unavailable` 503). The specific ones, each with its status:
-  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `too_many_attempts` and `provider_paused`
-  (429), `real_budget_used`, `busy`, `provider_unconfigured` and `memory_unconfigured` (503),
+  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `too_many_attempts`, `memory_query_limit` and
+  `provider_paused` (429), `real_budget_used`, `busy`, `provider_unconfigured` and `memory_unconfigured` (503),
   `benchmark_disabled`, `provider_disabled` and `not_your_run` (403). The page words each of them
   (`frontend/src/lib/errors.ts`), and a test fails for a code it has no words for. The waits are rolling windows,
-  so `retry_after` is "about N hours", not a clock time.
+  so `retry_after` is "about N hours", not a clock time. A 422 carries only `type`, `loc` and `msg` of each
+  problem, never what was sent (a lone surrogate in a text field used to make the body un-encodable).
 * **Refused without the owner's code:** `POST /api/benchmark` and `GET /api/benchmark/{id}`, the Groq provider, and
   any write to the curated bank. `/docs`, `/openapi.json` and CORS are off. A real run is admitted only while the
   shared Gemini daily cap has 10 requests free (`limits.real_run_requests`) per run beyond a reserve of 100
@@ -35,8 +36,12 @@ With `TAILGATE_PUBLIC=1`:
   the 404 an unknown id gets, because the public memory overview lists the ids of the runs that reused a lesson.
 * **The owner's code** is the secret `TAILGATE_ACCESS_CODE`, sent as the header `X-Tailgate-Access` (the Customize
   sheet keeps it in `localStorage`). It lifts the per-client limits (never the shared Gemini cap), allows Groq, the
-  benchmark and writes to the curated bank, and may spend the reserve. Ten wrong codes an hour from one address are
-  answered 429 `too_many_attempts`. It is compared in constant time and never echoed.
+  benchmark and writes to the curated bank, and may spend the reserve. It is compared in constant time and never
+  echoed. An address gets ten wrong codes an hour, counted in memory (no database row per guess); after that every
+  request from it that carries the header is answered 429 `too_many_attempts` **before any comparison**, the right
+  code included, until the oldest wrong guess is an hour old. Requests without the header are not affected. A public
+  server refuses to start when the code is set and shorter than 24 characters (an unset code turns the owner's
+  features off).
 * **Memory** is isolated: a visitor's Memory ON run recalls from the curated bank **read-only** and from a disposable
   bank of their own (`tg-visit-<random>`, deleted after 24 idle hours, at most 200 exist) and stores only there. With
   no bank of their own (the cap, or `TAILGATE_VISITOR_BANKS_MAX=0`) it recalls and stores nothing, and the run
@@ -102,7 +107,10 @@ executed are kept and the run emits `resumed`. It returns HTTP 202 and the queue
 404, a run that is not `interrupted` returns 409, missing provider credentials return 503, and when the
 run's provider cannot serve the next request within the API's wait limit (90 s) it returns 429 with a
 `Retry-After` (seconds) and the wait in plain words ("The Groq free tier needs about ..." or "The Gemini
-request limit needs about ..."), so an early resume loses nothing.
+request limit needs about ..."), so an early resume loses nothing. The change from `interrupted` to `queued` is
+one compare-and-set in the store: of several resumes of one run that arrive together (a double click, a script)
+exactly one is accepted and starts one execution, and the others get 409. In public mode a resumed real run needs
+the shared budget like a new one (503 `real_budget_used`, the run stays `interrupted`), except for the owner.
 
 `GET /api/runs/{id}/events` streams SSE. Each data frame contains the persisted
 `Event` JSON and a monotonic `id`. Reconnect with `Last-Event-ID` or `?after=...`;
@@ -138,7 +146,13 @@ persistent `HINDSIGHT_BANK`. It returns `available`, `source`, `bank`, and
 `experiences`. Without credentials it returns an explicit unavailable state and
 an empty list. Before the first Memory ON run creates the bank it returns
 `available: true`, `bank_exists: false` and no experiences. A configured but unreachable
-Hindsight service returns HTTP 503.
+Hindsight service returns HTTP 503. A `query` is plain text of at most 200 printable characters, folded to one key
+(Unicode NFKC, lower case, one space between words); anything else is a 422 `invalid_request`. Every search but the
+default one is a Hindsight recall somebody pays for, so in public mode the default search and the bank view are
+cached for `TAILGATE_MEMORY_CACHE_SECONDS` apart from the others, which share a cache of 64 keys (least recently used
+first, expired answers dropped as it is used), and a visitor may make `TAILGATE_MEMORY_QUERIES_PER_HOUR` different
+searches an hour (5; a network three times as many; the owner is not limited): one more is a 429
+`memory_query_limit` with the wait. A search made again within the hour is free.
 There is deliberately no endpoint for retaining arbitrary hypothetical material.
 
 `GET /api/memory/bank` is the read-only picture of the persistent bank behind the Memory Vault: no call

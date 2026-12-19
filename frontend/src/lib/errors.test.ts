@@ -45,6 +45,24 @@ describe("a refusal's code becomes this interface's own sentence", () => {
     }
   });
 
+  it("says when the memory searches and the access-code tries open up again", () => {
+    const searches = describeError(
+      new ApiError(429, "SERVER SENTENCE", "memory_query_limit", 1_800),
+      "memory",
+    );
+    expect(searches.title).toBe("That is a lot of different memory searches");
+    expect(searches.message).toContain(
+      "The next one opens in about 30 minutes",
+    );
+    expect(searches.hint).toContain("Memory Vault");
+    const codes = describeError(
+      new ApiError(429, "SERVER SENTENCE", "too_many_attempts", 3_600),
+      "run",
+    );
+    expect(codes.message).toContain("can try again in about 60 minutes");
+    expect(codes.message).not.toContain("SERVER SENTENCE");
+  });
+
   it("says when the next real-model run opens, in words", () => {
     const hourly = describeError(
       new ApiError(429, "x", "real_hourly_limit", 720),

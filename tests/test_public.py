@@ -15,12 +15,16 @@ from tailgate.public import (
     CODE_GUESSES_PER_HOUR,
     DAY,
     HOUR,
+    MEMORY_QUERY_LENGTH,
     REAL_RUN_REQUESTS,
     REFUSAL_CODES,
     BodyLimit,
     Client,
     Gate,
+    GuessLimiter,
     Ledger,
+    QueryBudget,
+    Recent,
     Refusal,
     TTLCache,
     access_valid,
@@ -28,6 +32,7 @@ from tailgate.public import (
     fingerprint,
     identify,
     normalise_ip,
+    normalise_query,
     refusal_body,
     visitor_key,
     waiting,
@@ -212,19 +217,151 @@ def test_a_resumed_run_queues_but_is_not_counted_again(tmp_path):
     me = visitor("me")
     gate.admit(me, "real", ["a"])
     gate.release("real")
-    gate.take_slot("real")
+    gate.take_slot(me, "real")
     assert gate.in_flight["real"] == 1
     assert len(gate.ledger.times("real", "visitor", me.visitor, 0)) == 1
 
 
-def test_wrong_access_codes_are_counted_and_the_guesser_is_stopped(tmp_path):
-    gate = make_gate(tmp_path, FakeClock())
-    for _ in range(CODE_GUESSES_PER_HOUR):
-        gate.guess("203.0.113.9")
+def test_a_resumed_real_run_needs_the_shared_budget_like_a_new_one_except_for_the_owner(tmp_path):
+    gate = make_gate(tmp_path, FakeClock(), remaining=RESERVE + REAL_RUN_REQUESTS - 1)
     with pytest.raises(Refusal) as raised:
-        gate.guess("203.0.113.9")
-    assert (raised.value.status_code, raised.value.code) == (429, "too_many_attempts")
-    gate.guess("203.0.113.10")
+        gate.take_slot(visitor("me"), "real")
+    assert (raised.value.status_code, raised.value.code) == (503, "real_budget_used")
+    assert gate.in_flight["real"] == 0, "a refused resume holds no place in the queue"
+    gate.take_slot(visitor("boss", owner=True), "real")
+    gate.take_slot(visitor("me"), "scripted")
+    assert gate.in_flight == {"real": 1, "scripted": 1}
+
+
+def guesser(clock, **options):
+    return GuessLimiter(clock=clock.time, **options)
+
+
+def test_ten_wrong_access_codes_an_hour_then_even_the_right_one_is_refused_unread():
+    clock = FakeClock()
+    guesses = guesser(clock)
+    compared: list[str] = []
+
+    def check(code):
+        def valid():
+            compared.append(code)
+            return code == "right"
+
+        return valid
+
+    for index in range(CODE_GUESSES_PER_HOUR):
+        assert guesses.present("203.0.113.9", check(f"wrong{index}")) == (False, 0.0)
+    assert guesses.present("203.0.113.9", check("right")) == (False, 3600.0)
+    assert guesses.present("203.0.113.9", check("wrong")) == (False, 3600.0)
+    assert len(compared) == CODE_GUESSES_PER_HOUR, "an address out of guesses is never compared"
+    clock.sleep(1200)
+    assert guesses.present("203.0.113.9", check("right")) == (False, 2400.0)
+    assert guesses.present("203.0.113.10", check("right")) == (True, 0.0), "per address"
+    clock.sleep(2401)
+    assert guesses.present("203.0.113.9", check("right")) == (True, 0.0)
+
+
+def test_a_right_code_is_accepted_within_the_budget_and_is_not_a_guess():
+    guesses = guesser(FakeClock())
+    for _ in range(3 * CODE_GUESSES_PER_HOUR):
+        assert guesses.present("203.0.113.9", lambda: True) == (True, 0.0)
+    assert guesses.recent.table == {}, "only wrong codes are remembered"
+
+
+def test_a_flood_of_guesses_cannot_grow_the_table_past_its_bound():
+    clock = FakeClock()
+    guesses = guesser(clock, max_addresses=50)
+    for number in range(5000):
+        guesses.present(f"10.{number // 250}.{number % 250}.1", lambda: False)
+    assert len(guesses.recent.table) <= 50
+    assert all(len(live) <= CODE_GUESSES_PER_HOUR for live in guesses.recent.table.values())
+    clock.sleep(HOUR + 1)
+    guesses.present("192.0.2.1", lambda: False)
+    assert list(guesses.recent.table) == ["192.0.2.1"], "expired guesses are dropped"
+
+
+def test_the_oldest_keys_leave_a_full_table_first_and_expired_entries_leave_as_they_are_met():
+    recent = Recent(60, 3)
+    for second, key in enumerate("abcd"):
+        recent.add(key, "x", float(second))
+    assert list(recent.table) == ["b", "c", "d"]
+    assert recent.live("b", 61.5) == {} and "b" not in recent.table
+    assert recent.live("c", 61.5) == {"x": 2.0}
+    assert recent.live("never-seen", 0.0) == {} and "never-seen" not in recent.table
+
+
+def test_the_default_search_is_free_and_other_searches_are_counted_per_visitor_and_network():
+    clock = FakeClock()
+    budget = QueryBudget(2, 3, clock=clock.time)
+    me = visitor("me", ip="198.51.100.1")
+    assert budget.spend(me, "one") is None and budget.spend(me, "two") is None
+    assert budget.spend(me, "one") is None, "a search already made this hour is free"
+    refusal = budget.spend(me, "three")
+    assert (refusal.status_code, refusal.code) == (429, "memory_query_limit")
+    assert refusal.retry_after == HOUR and refusal.headers == {"Retry-After": "3600"}
+    assert "tried 2 different memory searches" in refusal.detail
+    assert "about 60 minutes" in refusal.detail
+    clock.sleep(HOUR + 1)
+    assert budget.spend(me, "three") is None, "an hour later the slots are free again"
+    # Clearing cookies does not help: the network has three times the visitor's number.
+    for index in range(6):
+        fresh = visitor(f"fresh{index}", ip="198.51.100.2")
+        assert budget.spend(fresh, f"q{index}") is None
+    refusal = budget.spend(visitor("one-more", ip="198.51.100.2"), "q6")
+    assert refusal.code == "memory_query_limit" and refusal.detail.startswith("This network has")
+    assert budget.spend(visitor("elsewhere", ip="198.51.100.3"), "q6") is None
+
+
+def test_the_search_budget_remembers_a_bounded_number_of_clients():
+    budget = QueryBudget(1, 1, max_clients=20, clock=FakeClock().time)
+    for number in range(2000):
+        budget.spend(visitor(f"v{number}", ip=f"10.0.{number // 250}.{number % 250}"), "q")
+    assert len(budget.recent.table) <= 20
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("  Verified   FAILURES,\tand lessons \n", "verified failures, and lessons"),
+        ("ＦＵＬＬ width", "full width"),
+        ("x" * MEMORY_QUERY_LENGTH, "x" * MEMORY_QUERY_LENGTH),
+        ("x" * (MEMORY_QUERY_LENGTH + 1), None),
+        ("", None),
+        (" \t\n ", None),
+        ("bell\x07", None),
+        ("zero\u200bwidth", None),
+        ("lone \ud800 surrogate", None),
+        ("private \ue000 use", None),
+    ],
+)
+def test_a_memory_search_is_one_plain_printable_key(text, expected):
+    assert normalise_query(text) == expected
+
+
+def test_the_cache_is_bounded_and_forgets_what_nobody_asks_for_again():
+    clock = FakeClock()
+    cache = TTLCache(60, max_entries=5, clock=clock.time)
+    for number in range(500):
+        assert cache.get(("q", number), lambda number=number: number) == number
+    assert len(cache.entries) == 5 and cache.flights == {}, "no entry and no lock is left over"
+    assert list(cache.entries) == [("q", number) for number in range(495, 500)]
+    cache.get(("q", 495), lambda: "recomputed")
+    cache.get(("new", 0), lambda: "new")
+    assert ("q", 495) in cache.entries and ("q", 496) not in cache.entries, "least recently used"
+    clock.sleep(61)
+    cache.get(("late", 0), lambda: "late")
+    assert list(cache.entries) == [("late", 0)], "expired answers are purged when the cache is used"
+
+
+def test_a_failing_computation_leaves_no_lock_behind():
+    cache = TTLCache(60)
+
+    def fails():
+        raise RuntimeError("down")
+
+    with pytest.raises(RuntimeError):
+        cache.get("k", fails)
+    assert cache.flights == {} and cache.entries == {}
 
 
 def test_the_usage_report_says_what_is_left_and_when_the_next_slot_opens(tmp_path):
@@ -318,14 +455,15 @@ def test_an_ipv6_user_is_one_client_for_the_whole_64():
 
 
 def test_a_visitor_cookie_is_kept_or_replaced_and_never_stored_raw():
+    guesses = GuessLimiter()
     cookie = "A" * 32
-    known, wrong_code = identify(request_from("203.0.113.5", cookies={"tg_visitor": cookie}), "")
-    assert known.new_cookie == "" and known.visitor == visitor_key(cookie) and not wrong_code
+    known = identify(request_from("203.0.113.5", cookies={"tg_visitor": cookie}), "", guesses)
+    assert known.new_cookie == "" and known.visitor == visitor_key(cookie) and not known.locked_for
     assert cookie not in known.visitor
     for bad in ("short", "has spaces in it......................", "<script>" * 5):
-        fresh, _ = identify(request_from("203.0.113.5", cookies={"tg_visitor": bad}), "")
+        fresh = identify(request_from("203.0.113.5", cookies={"tg_visitor": bad}), "", guesses)
         assert fresh.new_cookie and fresh.new_cookie != bad
-    created, _ = identify(request_from("203.0.113.5"), "")
+    created = identify(request_from("203.0.113.5"), "", guesses)
     assert len(created.new_cookie) >= 22 and created.visitor == visitor_key(created.new_cookie)
 
 
@@ -333,10 +471,26 @@ def test_the_access_code_is_compared_exactly_and_nothing_matches_when_none_is_se
     assert access_valid("s3cret", "s3cret")
     assert not access_valid("s3cret", "s3cre") and not access_valid("s3cret", "")
     assert not access_valid("", "") and not access_valid("", "anything")
-    owner, wrong = identify(request_from("1.1.1.1", {"X-Tailgate-Access": "s3cret"}), "s3cret")
-    assert owner.owner and not wrong
-    guess, wrong = identify(request_from("1.1.1.1", {"X-Tailgate-Access": "nope"}), "s3cret")
-    assert not guess.owner and wrong
+    guesses = GuessLimiter()
+    owner = identify(request_from("1.1.1.1", {"X-Tailgate-Access": "s3cret"}), "s3cret", guesses)
+    assert owner.owner and not owner.locked_for
+    guess = identify(request_from("1.1.1.1", {"X-Tailgate-Access": "nope"}), "s3cret", guesses)
+    assert not guess.owner and not guess.locked_for and len(guesses.recent.table["1.1.1.1"]) == 1
+    # Presenting no code is not guessing.
+    identify(request_from("1.1.1.1"), "s3cret", guesses)
+    assert len(guesses.recent.table["1.1.1.1"]) == 1
+
+
+def test_an_address_out_of_guesses_is_locked_out_before_its_code_is_compared():
+    guesses = GuessLimiter()
+    for _ in range(CODE_GUESSES_PER_HOUR):
+        identify(request_from("1.1.1.1", {"X-Tailgate-Access": "nope"}), "s3cret", guesses)
+    right = identify(request_from("1.1.1.1", {"X-Tailgate-Access": "s3cret"}), "s3cret", guesses)
+    assert not right.owner and right.locked_for > 0, "the right code is refused once out of budget"
+    other = identify(request_from("1.1.1.2", {"X-Tailgate-Access": "s3cret"}), "s3cret", guesses)
+    assert other.owner and not other.locked_for
+    plain = identify(request_from("1.1.1.1"), "s3cret", guesses)
+    assert not plain.owner and not plain.locked_for, "a visitor with no code header is unaffected"
 
 
 def test_a_client_is_logged_only_as_a_salted_hash():

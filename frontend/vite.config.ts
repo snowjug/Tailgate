@@ -3,13 +3,15 @@ import react from "@vitejs/plugin-react";
 
 // The owner's demo uses the defaults (5173 and the API on 8000). Another checkout can run beside it
 // by setting TAILGATE_PORT and TAILGATE_API. TAILGATE_BASE serves the build under a sub-path.
+// The dev server answers this machine only: it fronts the owner-level API, which has no access
+// control. A tunnel to localhost (ssh -L 5173:localhost:5173) still reaches it.
 const api = process.env.TAILGATE_API ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
   base: process.env.TAILGATE_BASE ?? "/",
   plugins: [react()],
   server: {
-    host: "0.0.0.0",
+    host: "127.0.0.1",
     port: Number(process.env.TAILGATE_PORT ?? 5173),
     proxy: { "/api": api },
   },

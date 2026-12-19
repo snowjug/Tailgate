@@ -102,10 +102,16 @@ const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
     hint: "A run that was going is saved: reload to find it.",
     offline: false,
   }),
-  too_many_attempts: () => ({
+  too_many_attempts: (retry) => ({
     title: "Too many access codes were tried",
-    message: "This network tried several codes that did not match.",
-    hint: "Try again later.",
+    message: `This network tried several codes that did not match. It can try again in ${waitWords(retry)}.`,
+    hint: "Everything that needs no code still works.",
+    offline: false,
+  }),
+  memory_query_limit: (retry) => ({
+    title: "That is a lot of different memory searches",
+    message: `This site lets a visitor try a few different memory searches an hour, and they are used. The next one opens in ${waitWords(retry)}.`,
+    hint: "The Memory Vault shows the whole bank without a search.",
     offline: false,
   }),
   not_your_run: () => ({

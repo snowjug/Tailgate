@@ -1,6 +1,7 @@
+import os
 from pathlib import Path
 
-from pydantic import SecretStr, ValidationInfo, field_validator
+from pydantic import SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from tailgate.llm.providers import REAL_PROVIDERS, RealProvider
@@ -8,6 +9,9 @@ from tailgate.llm.providers import REAL_PROVIDERS, RealProvider
 DEFAULT_GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest"
 DEFAULT_GEMINI_RPM = 20
 DEFAULT_GEMINI_DAILY_CAP = 400
+# A public server starts only with an owner's access code this long (or none at all, which turns the
+# owner's features off): a code of 24 random characters cannot be guessed at ten tries an hour.
+MIN_ACCESS_CODE_LENGTH = 24
 # Public mode (tailgate/public.py). Every number can be overridden by the environment.
 PUBLIC_DEFAULTS: dict[str, int | bool] = {
     "tailgate_public": False,
@@ -21,6 +25,8 @@ PUBLIC_DEFAULTS: dict[str, int | bool] = {
     "tailgate_run_seconds": 900,
     "tailgate_body_bytes": 65_536,
     "tailgate_memory_cache_seconds": 60,
+    # Different memory searches (not the default one) a visitor may make an hour.
+    "tailgate_memory_queries_per_hour": 5,
     # Gemini requests of the shared daily cap that only the owner's access code may spend.
     "tailgate_public_reserve": 100,
     "tailgate_visitor_banks_max": 200,
@@ -31,12 +37,14 @@ AT_LEAST_ONE = {
     "tailgate_ip_factor",
     "tailgate_run_seconds",
     "tailgate_body_bytes",
+    "tailgate_memory_queries_per_hour",
     "tailgate_visitor_bank_hours",
 }
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # A refused startup must not print what it was given: the values are keys and the owner's code.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     hindsight_api_url: str = "https://api.hindsight.ai"
     hindsight_api_key: SecretStr = SecretStr("")
@@ -75,6 +83,7 @@ class Settings(BaseSettings):
     tailgate_body_bytes: int = 65_536
     # Public mode only: how long `GET /api/memory*` answers are reused (0 caches nothing).
     tailgate_memory_cache_seconds: int = 60
+    tailgate_memory_queries_per_hour: int = 5
     tailgate_public_reserve: int = 100
     tailgate_visitor_banks_max: int = 200
     tailgate_visitor_bank_hours: int = 24
@@ -84,6 +93,29 @@ class Settings(BaseSettings):
     tailgate_log_salt: SecretStr = SecretStr("")
     # The deployed commit, for /api/health. Empty: read it from git.
     tailgate_version: str = ""
+
+    @model_validator(mode="before")
+    @classmethod
+    def a_blank_public_switch_in_the_environment_is_refused(cls, data: object) -> object:
+        # The unit's own line cannot be blanked (ExecStart sets it), but a blank `TAILGATE_PUBLIC=`
+        # in an environment file would read as "off" and quietly turn the public API into the
+        # owner's. In a `.env` file a blank value stays the documented "use the default".
+        if "TAILGATE_PUBLIC" in os.environ and not os.environ["TAILGATE_PUBLIC"].strip():
+            raise ValueError(
+                "TAILGATE_PUBLIC is set but empty: set it to 1 (public) or 0 (local), or remove "
+                "the line. An empty value would switch public mode off without saying so."
+            )
+        return data
+
+    @model_validator(mode="after")
+    def a_public_server_needs_a_long_access_code_or_none(self) -> "Settings":
+        code = self.tailgate_access_code.get_secret_value()
+        if self.tailgate_public and code and len(code) < MIN_ACCESS_CODE_LENGTH:
+            raise ValueError(
+                f"TAILGATE_ACCESS_CODE must be at least {MIN_ACCESS_CODE_LENGTH} characters when "
+                "TAILGATE_PUBLIC is on (leave it empty to turn the owner's features off)"
+            )
+        return self
 
     @field_validator("gemini_state_dir", mode="before")
     @classmethod
