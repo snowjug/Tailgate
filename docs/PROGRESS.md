@@ -1370,6 +1370,47 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   `--width`, `--height` and `--agents real` and now audits that the lamps' whole box is on screen (the same rule as the specs); the records in
   `results/demo/phase6-check/` were replaced by these (`NOTE.md` lists them). The nginx stand-in was started for the checks and stopped again;
   `~/PUBLIC_READY` now holds `3b0596df5491ac34866262dd677e3886281f539e`. The public address still showed the owner's "coming online" page.
+- 2026-12-19 01:05 to 02:00 UTC, **An independent security review of the public-mode surface: nine findings, two fixed now, the rest listed with their
+  fixes.** I ran the security-review agent (read-only; its proofs are throwaway `TestClient` scripts under `/tmp/poc`, no network, no model or Hindsight
+  call) over `tailgate/public.py`, `edge.py`, `api.py`, `janitor.py`, `memory/visitors.py`, `store.py`, `evidence.py`, the nginx server block, the
+  systemd unit and the deploy scripts. It found nothing in: the `X-Forwarded-For` overwrite and cookie rotation, the owner-code header (no query or
+  cookie fallback, constant-time compare, no CORS), evidence path traversal, writes to the curated bank, the janitor's delete prefixes, disclosure in
+  logs and errors, and the cookie, CSP and HSTS headers. Its findings, and what I did about each:
+  (1) **High, 9/10: any visitor could read another visitor's run.** `GET /api/memory/bank` lists the ids of the runs that reused a curated lesson,
+  whoever started them, and `GET /api/runs/{id}` and `/events` checked no owner. I reproduced it with the agent's proof: a stranger on another address
+  with a fresh cookie read the victim's decision text, its events and the name of its disposable bank. **Fixed:** in public mode those two routes
+  answer only the visitor who started the run or the owner, and anybody else gets the 404 an unknown id gets; resume keeps its own 403. Test
+  `test_a_stranger_cannot_read_somebody_elses_run_even_with_its_id`, which fails with the check disabled (200 instead of 404). The Vault only shows
+  short ids of other runs and never opens them, so the page loses nothing. A consequence I met: the read route now counts a wrong access code as a
+  guess, like every other route, so a test that polled with a deliberately wrong code got 429 after ten polls; it sends the wrong code once now, and
+  two retention tests that put runs straight into the store (no visitor owns them) read them as the owner.
+  (2) **High, 7/10 and latent: the dev demo listens on `0.0.0.0:5173` and fronts the owner-level API** (`make demo` runs Vite with `--host 0.0.0.0`).
+  The brief says the firewall opens only 22, 80 and 443 and I cannot see the NSG from the VM. **Not changed:** binding to 127.0.0.1 would break any
+  tunnel aimed at the VM's address instead of localhost, and the owner is watching that demo. The owner decides (`--host 127.0.0.1` in
+  `tailgate/demo.py`, `frontend/vite.config.ts` and `make dev`).
+  (3) **Medium, 8/10: the reserve was checked only at admission.** A burst admitted while the window looked full all ran (6 runs from two cookies,
+  about 60 requests, 55 left of the 100 promised, in the proof). **Fixed:** a run that is admitted and has not spent its requests counts at the full
+  10 until it ends (`Gate.over_budget`). Test `test_a_burst_cannot_spend_the_reserve_while_admitted_runs_have_not_spent_yet`, which fails with the
+  accounting disabled (the second run is admitted, 202 instead of 503). With the window at 290 of 400 this means one visitor run at a time.
+  (4) **Medium, 8/10: wrong access codes.** Past ten wrong guesses an hour only wrong codes get 429 and the right one is still accepted, there is no
+  minimum length, and every guess inserts a ledger row (1.7 M rows from one address in 24 hours made admission take 656 ms instead of 24).
+  **Not changed** in the time left. Fix: refuse an over-budget address before comparing, count in memory past the limit, and refuse to start public
+  mode with a code under 24 characters. A long random code, which is the owner's to choose, makes guessing infeasible meanwhile.
+  (5) **Medium, 9/10: the `/api/memory` cache has no bound, and each distinct `query` is a billed Hindsight recall** (3000 distinct queries made 3000
+  calls and grew the process by 9.7 MB; about 139 MB a day from one address at nginx's 30 requests a minute; the unit's `MemoryMax` is 2 G). **Not
+  changed.** Fix: cache only the default query or an LRU of 64 keys, purge expired entries and locks, and allow-list or normalise `query`.
+  (6) **Low: nginx.** The SSE location has no `limit_req` and there is no server-level `limit_conn`; `evidence/{id}/verify` is uncached (20 to 25 ms of
+  CPU a call). **Not changed:** the owner's assistant renders that file for the public nginx, so a change needs its own run through the stand-in.
+  (7) **Low: resume is check-then-act and skips the budget check** (6 concurrent resumes started 4 executions for one charge). **Not changed.** Fix: a
+  compare-and-set of the status, and `over_budget` for non-owners.
+  (8) **Low: systemd.** A blank `TAILGATE_PUBLIC=` in `secrets.env` overrides the unit's `Environment=` and silently makes the API the trusted owner
+  API (public mode fails open; the live unit reports `public_mode: true`); the unit runs as the login user without `UMask`, `PrivateDevices` or a
+  syscall filter; installs are unpinned. **Not changed.** Fix: `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1 ...`, a dedicated user, `UMask=0077`.
+  (9) **Low: a lone surrogate in a text field** makes the 422 body un-encodable, so the client gets a plain-text 500 and the journal a traceback
+  instead of the stable JSON (`tailgate/edge.py`). **Not changed.** Fix: `exc.errors(include_input=False)`.
+  The proof scripts live under `/tmp/poc` and are not committed. *Checks*: `make lint test` on the tree with the two fixes: ruff clean and **585** offline Python tests passed (the 583 and the two new ones; 9 live
+  deselected). The frontend
+  phases were not re-run: no frontend file changed, and the page never opens another visitor's run.
 
 ## Phase 6 final summary
 
@@ -1388,7 +1429,9 @@ only). Everything below was measured or seen in this phase; what was not is list
   with the mode, the limits and the commit. `deploy/` holds the systemd unit (`tailgate-api` on 8100 from a release checkout), the nginx server block
   (CSP, HSTS, SSE settings, rate limits, tested on 8443 with the exact file), `deploy.sh` with rollback and `smoke.sh`; `docs/DEPLOYMENT.md` is the
   runbook. The restart-mid-run gate **failed its first attempt** (the page gave up on the first stream nginx cut); the page now re-asks for the
-  stream and offers Resume, and the second attempt passed.
+  stream and offers Resume, and the second attempt passed. A security review by an independent agent before the launch found nine issues; the two
+  that mattered most (another visitor's run readable by its id, and the reserve spendable by a burst of admissions) are fixed with tests that fail
+  without the fix, and the other seven are listed with their fixes (see the log and "Not done or not verified").
 - **Part 2, memory as a control and a UI that says what changed.** A **Memory: Off | On | Both** control in the Home launch bar (default On when the
   server has memory, the cost of Both shown, disabled with a reason when the quota cannot cover it, removed from Customize); the state in words on
   every screen that shows a run ("Memory ON, recalled 3, stored 4", "Memory OFF, nothing recalled", "Recorded with Memory ON"); a **What changed**
@@ -1423,6 +1466,9 @@ only). Everything below was measured or seen in this phase; what was not is list
   exit 0: ruff clean; **583** offline Python tests; **624** unit tests in **62** files; build and bundle budget (**951.8 kB** of 960 kB); **45** live
   browser tests (two new: the recorded real-model run on every place at 390 and 360 px, and the lamps check added to the phone spec) and **8**
   static-page tests (one new, at both widths).
+- After the security review's two fixes (the log entry above), `make lint test` on the tree that became the commit "Public mode: a run is private to its
+  visitor, and the reserve counts admitted runs": ruff clean; **585** offline Python tests (two new). No frontend file changed, so the browser phases
+  were not re-run for it; CI runs all of them.
 - **Word budgets** (`scripts/word-count.mjs`, 1280 x 720, none raised): Home 67 of 100, Arena 38 of 50, Battle Room 144 of 220, Vault 61 of 90, Lab 67 of 80.
 - **Real Gemini runs through the production stack** (`results/real-test/phase6/`, each with its ledger lines): Memory **Off** `03c82f3950bd42bf838826f5dc49d7b5`
   (6 requests), **On** `fcc6b50b650446ed9516a9d5c7924193` (5 requests, "recalled 18, stored 3"), **Both** `884776e241384d5ea536523eecc113d0` and
@@ -1464,6 +1510,13 @@ only). Everything below was measured or seen in this phase; what was not is list
 - **The badge and the lamps show the last health answer, not a poll** (found by the review above). They refresh when the Studio opens, and a failed
   refresh is silent, so a server that dies mid-session keeps reading LIVE until the page next checks. Left as it is on purpose: one failed refresh
   turning the whole page offline would make a transient blip look like an outage; a threshold of consecutive failures would be the way.
+- **Seven findings of the security review are open** (the log entry above has each with its fix): the dev demo listening on `0.0.0.0:5173` in front of
+  the owner-level API (latent while the firewall keeps 5173 closed; the owner decides to bind it to 127.0.0.1), the access-code guessing limits and
+  the unbounded ledger rows behind them, the unbounded `/api/memory` cache whose misses are billed Hindsight recalls, nginx's missing `limit_req` on the
+  SSE path, resume being check-then-act without a budget check, public mode failing open when `TAILGATE_PUBLIC` is blank in `secrets.env` (plus the
+  unit's hardening gaps), and a 500 instead of the stable JSON for a lone surrogate. The two that cost the owner something with no secret needed (the
+  cache and the ledger rows) are the first to fix if the site gets traffic. Until the access-code limits are fixed, a long random owner code is the
+  mitigation for guessing, and `deploy/smoke.sh` plus `/api/health` (`public_mode: true`) are the check that public mode is on.
 - **The dev demo is not public mode**: a Home launch there with the default Memory ON writes the lessons the Verifier proves into the **curated**
   bank, which is what On means on a local server. `capture.mjs` and `live-check.mjs` select Off explicitly.
 - **A flaky test of mine reached CI**: `test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay` raced the janitor's start-up sweep (CI

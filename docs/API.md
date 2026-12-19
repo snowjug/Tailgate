@@ -27,8 +27,12 @@ With `TAILGATE_PUBLIC=1`:
   so `retry_after` is "about N hours", not a clock time.
 * **Refused without the owner's code:** `POST /api/benchmark` and `GET /api/benchmark/{id}`, the Groq provider, and
   any write to the curated bank. `/docs`, `/openapi.json` and CORS are off. A real run is admitted only while the
-  shared Gemini daily cap has 10 requests free (`limits.real_run_requests`) beyond a reserve of 100
-  (`limits.real_reserve_requests`) that only the owner's code may spend.
+  shared Gemini daily cap has 10 requests free (`limits.real_run_requests`) per run beyond a reserve of 100
+  (`limits.real_reserve_requests`) that only the owner's code may spend; runs already admitted and still
+  waiting or running count at that full price, so a burst cannot spend the reserve between two admissions.
+* **A run is private to its visitor.** `GET /api/runs/{id}` and `GET /api/runs/{id}/events` answer only the
+  visitor who started the run (the same `tg_visitor` cookie) or a caller with the owner's code; anybody else gets
+  the 404 an unknown id gets, because the public memory overview lists the ids of the runs that reused a lesson.
 * **The owner's code** is the secret `TAILGATE_ACCESS_CODE`, sent as the header `X-Tailgate-Access` (the Customize
   sheet keeps it in `localStorage`). It lifts the per-client limits (never the shared Gemini cap), allows Groq, the
   benchmark and writes to the curated bank, and may spend the reserve. Ten wrong codes an hour from one address are
@@ -79,7 +83,8 @@ variable to check, instead of retrying every model.
 
 `GET /api/runs/{id}` returns status, provider/source, actual executed evidence and
 traces, plans, hypothetical stakeholder consequences, regressions, recalled
-lessons, retained IDs, errors, and the final report. Unknown IDs return HTTP 404.
+lessons, retained IDs, errors, and the final report. Unknown IDs return HTTP 404 (in public mode so does
+another visitor's run).
 Completion is not a production safety guarantee: inspect `report.unresolved` and
 `report.untested`. Restarted jobs are marked `interrupted`, never left running, and can be resumed too.
 A run that is one half of a pair carries `pair_id`.

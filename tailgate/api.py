@@ -464,9 +464,18 @@ def create_app(
             )
         return Pair(pair_id=pair_id, off=off, on=on)
 
-    def get_run(run_id: str) -> Run:
+    def load_run(run_id: str) -> Run:
         record = store.get(run_id) if RUN_ID.fullmatch(run_id) else None
         if record is None:
+            raise HTTPException(404, "Run not found")
+        return record
+
+    def get_run(run_id: str, client: Who) -> Run:
+        """A run's record. In public mode its id is not a secret (the memory overview lists the
+        ids of every visitor's runs), so only the visitor who started it, or the owner, can read
+        it; anybody else gets the answer an unknown id gets."""
+        record = load_run(run_id)
+        if public and not client.owner and ledger.owner_of(run_id) != client.visitor:
             raise HTTPException(404, "Run not found")
         return record
 
@@ -475,7 +484,7 @@ def create_app(
     @app.post("/api/runs/{run_id}/resume", status_code=202, response_model=Run)
     def resume_run(run_id: str, request: Request, client: Who) -> Run:
         """Continue an interrupted run from its saved record: a quota pause or a restart."""
-        record = get_run(run_id)
+        record = load_run(run_id)
         if record.status != "interrupted":
             raise HTTPException(409, "Only an interrupted run can be resumed.")
         if public and not client.owner and ledger.owner_of(run_id) != client.visitor:
@@ -506,10 +515,11 @@ def create_app(
     def events(
         run_id: str,
         request: Request,
+        client: Who,
         after: int = Query(default=-1, ge=-1),
         last_event_id: str | None = Header(default=None),
     ) -> StreamingResponse:
-        get_run(run_id)
+        get_run(run_id, client)
         try:
             cursor = max(after, int(last_event_id)) if last_event_id else after
         except ValueError:

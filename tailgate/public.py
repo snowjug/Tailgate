@@ -321,8 +321,13 @@ class Gate:
     def over_budget(self, client: Client, runs: int) -> Refusal | None:
         if self.budget is None:
             return None
-        # The owner may spend into the reserve, down to a single request per run.
-        need = runs if client.owner else runs * REAL_RUN_REQUESTS + self.reserve
+        # The owner may spend into the reserve, down to a single request per run. For anybody else
+        # a run that was admitted but has not spent its requests yet still counts at full price:
+        # without that, a burst admitted while the window looks full would spend the reserve.
+        if client.owner:
+            need = runs
+        else:
+            need = (self.in_flight["real"] + runs) * REAL_RUN_REQUESTS + self.reserve
         remaining, wait = self.budget(need)
         if remaining >= need:
             return None

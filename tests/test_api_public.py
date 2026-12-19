@@ -202,6 +202,37 @@ def test_the_shared_budget_keeps_a_reserve_for_the_owner(tmp_path, monkeypatch):
     assert owner.status_code == 202, "the owner may spend what is held in reserve"
 
 
+def test_a_burst_cannot_spend_the_reserve_while_admitted_runs_have_not_spent_yet(
+    tmp_path, monkeypatch
+):
+    release = threading.Event()
+
+    class Stuck(ScriptedLLM):
+        def complete(self, messages, json_schema=None):
+            release.wait(10)
+            return super().complete(messages, json_schema)
+
+    clock = FakeClock()
+    # Exactly one run's worth above the reserve: a second run admitted while the first has spent
+    # nothing yet would be paid for out of the owner's last 100 requests.
+    limiter = RequestLimiter(
+        daily_cap=110, clock=clock.time, sleep=clock.sleep, state_path=tmp_path / "state" / "q.json"
+    )
+    with app_for(tmp_path, monkeypatch, factory=lambda r: Stuck(), limiter=limiter) as client:
+        first = launch(client, REAL)
+        second = launch(another_visitor(client), REAL)
+        assert first.status_code == 202
+        assert second.status_code == 503 and second.json()["code"] == "real_budget_used"
+        release.set()
+        wait_for(client, first.json()["id"])
+        for _ in range(100):
+            if launch(client, REAL).status_code == 202:
+                break
+            time.sleep(0.05)
+        else:
+            pytest.fail("the budget never freed up when the first run ended")
+
+
 def test_a_full_queue_says_busy_and_frees_up_when_a_run_ends(tmp_path, monkeypatch):
     release = threading.Event()
 
@@ -428,6 +459,20 @@ def test_evidence_files_cannot_be_walked_out_of_their_folder(tmp_path, monkeypat
 def another_visitor(client):
     """A second browser on the same running app: its own cookie jar, no second startup."""
     return TestClient(client.app, base_url="https://testserver", client=("203.0.113.6", 50000))
+
+
+def test_a_stranger_cannot_read_somebody_elses_run_even_with_its_id(tmp_path, monkeypatch):
+    private = "A private plan nobody else may read"
+    with app_for(tmp_path, monkeypatch) as mine:
+        created = launch(mine, {**BODY, "decision": private}).json()["id"]
+        wait_for(mine, created)
+        stranger = another_visitor(mine)
+        for path in (f"/api/runs/{created}", f"/api/runs/{created}/events"):
+            refused = stranger.get(path)
+            assert refused.status_code == 404 and private not in refused.text, path
+            assert refused.json() == mine.get("/api/runs/unknown").json(), "as an unknown id"
+            assert private in mine.get(path).text, path
+            assert private in stranger.get(path, headers={"X-Tailgate-Access": CODE}).text, path
 
 
 def test_a_stranger_cannot_resume_somebody_elses_run_but_the_owner_can(tmp_path, monkeypatch):
@@ -821,8 +866,10 @@ def test_runs_older_than_the_retention_are_pruned_and_the_recent_ones_stay(tmp_p
         store.save(recent)
         pruned = janitor.sweep_once()[1]
         assert pruned == 1
-        assert client.get(f"/api/runs/{old.id}").status_code == 404
-        assert client.get(f"/api/runs/{recent.id}").status_code == 200
+        # Runs put in the store directly belong to no visitor, so only the owner can read them.
+        owner = {"X-Tailgate-Access": CODE}
+        assert client.get(f"/api/runs/{old.id}", headers=owner).status_code == 404
+        assert client.get(f"/api/runs/{recent.id}", headers=owner).status_code == 200
 
 
 def test_a_retention_of_zero_keeps_every_run(tmp_path, monkeypatch):
@@ -830,7 +877,8 @@ def test_a_retention_of_zero_keeps_every_run(tmp_path, monkeypatch):
     with app_for(tmp_path, monkeypatch, tailgate_prune_days=0) as client:
         client.app.state.store.save(old)
         assert client.app.state.janitor.sweep_once()[1] == 0
-        assert client.get(f"/api/runs/{old.id}").status_code == 200
+        kept = client.get(f"/api/runs/{old.id}", headers={"X-Tailgate-Access": CODE})
+        assert kept.status_code == 200
 
 
 class Captured(logging.Handler):
@@ -858,7 +906,10 @@ def test_every_request_and_run_leaves_one_structured_line_without_secrets_or_tex
         options = {"peer": ("127.0.0.1", 40000)}
         with app_for(tmp_path, monkeypatch, factory=None, banks=Banks(), **options) as client:
             headers = {"X-Forwarded-For": "198.51.100.77", "X-Tailgate-Access": "wrong"}
-            record = finished(client, {**REAL, "decision": private, "swarm": False}, headers)
+            # The wrong code is sent once: every request that carries one is counted as a guess.
+            created = launch(client, {**REAL, "decision": private, "swarm": False}, headers)
+            assert created.status_code == 202, created.text
+            record = wait_for(client, created.json()["id"], {"X-Forwarded-For": "198.51.100.77"})
     finally:
         logs.LOGGER.removeHandler(capture)
     text = json.dumps(capture.lines)
