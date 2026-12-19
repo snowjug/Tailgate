@@ -359,6 +359,10 @@
   font-size: var(--fs-3);
   color: var(--muted);
 }
+/* The note that explains the field above it sits close to it. */
+.sheet-note.under-field {
+  margin-top: var(--space-2);
+}
 /* The line under the Memory control: it changes with the choice, so it keeps its height. */
 .memory-line {
   margin: calc(-1 * var(--space-1)) 0 0;

@@ -73,6 +73,12 @@ interface Props {
 // The one reason every live-only control gives on the static page.
 const LIVE_ONLY = "Live runs need the backend.";
 
+// What the words of the decision do: they reach the prompts of the Strategist and the Nemesis, so
+// they change the plan the agents write. The Verifier never sees them: what can be proved is fixed
+// by the world that was picked. Said once, under the field that invites typing.
+const DECISION_SCOPE =
+  "The wording changes the plan the agents write, not what is proved: the proof runs in the world you picked.";
+
 type Mode = "run" | "story" | "recording";
 type Agents = "real" | "scripted";
 
@@ -447,6 +453,7 @@ export function Studio({
         </label>
         <textarea
           id={`${ids}-decision`}
+          aria-describedby={`${ids}-decision-scope`}
           value={decision}
           minLength={8}
           maxLength={4000}
@@ -454,6 +461,9 @@ export function Studio({
           rows={4}
           onChange={(event) => setDecision(event.target.value)}
         />
+        <p className="sheet-note under-field" id={`${ids}-decision-scope`}>
+          {DECISION_SCOPE}
+        </p>
         <label className="sheet-field" htmlFor={`${ids}-objectives`}>
           Success
         </label>

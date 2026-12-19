@@ -199,6 +199,16 @@ describe("Studio launches", () => {
     closeSheet();
     expect(sheet).not.toHaveAttribute("open");
   });
+
+  it("says under the Decision what the wording changes and what it does not", () => {
+    renderStudio(health(78));
+    openSheet();
+    const sheet = screen.getByRole("dialog", { name: "Customize the run" });
+    const line = within(sheet).getByText(
+      "The wording changes the plan the agents write, not what is proved: the proof runs in the world you picked.",
+    );
+    expect(decisionBox()).toHaveAccessibleDescription(line.textContent ?? "");
+  });
 });
 
 describe("Studio with Gemini", () => {

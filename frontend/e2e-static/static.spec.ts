@@ -147,6 +147,16 @@ test("every screen opens with no backend, and the published evidence verifies in
   await expect(page.getByText("Static demo", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Launch/ })).toBeDisabled();
   await page.getByRole("button", { name: /Customize/ }).click();
+  // The sheet says what the wording changes (the plan) and what it does not (what is proved).
+  const sheet = page.getByRole("dialog", { name: "Customize the run" });
+  await expect(
+    sheet.getByText(
+      "The wording changes the plan the agents write, not what is proved: the proof runs in the world you picked.",
+    ),
+  ).toBeVisible();
+  await expect(
+    sheet.getByLabel("Decision", { exact: true }),
+  ).toHaveAccessibleDescription(/not what is proved/);
   await expect(
     page.getByRole("radio", { name: "Recorded real model" }),
   ).toBeDisabled();
