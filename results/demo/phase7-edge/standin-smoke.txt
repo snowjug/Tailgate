@@ -1,0 +1,55 @@
+Smoke test of https://localhost:8443 (through the edge)
+Health
+  PASS  GET /api/health answers 200
+  PASS  health says ok
+  PASS  the server is in public mode
+  PASS  it reports the deployed commit
+  PASS  it reports its limits
+  PASS  memory mode is one of the three a visitor can have
+  PASS  a visitor cannot run benchmarks or Groq or write the curated bank
+  PASS  health prints no key
+        version 4ddba3abd193b70b7f2a944662d3ca2ba5ce3927, memory mode per-visitor, real model gemini
+  PASS  the visitor cookie is opaque, HttpOnly and SameSite=Lax, Secure
+Edge: headers and the built page
+  PASS  GET / answers 200
+  PASS  the page is HTML with a root element
+  PASS  index.html is never cached
+  PASS  header strict-transport-security
+  PASS  header x-content-type-options
+  PASS  header x-frame-options
+  PASS  header referrer-policy
+  PASS  header permissions-policy
+  PASS  header cross-origin-opener-policy
+  PASS  header content-security-policy
+  PASS  scripts are allowed from this origin only
+  PASS  the built script /assets/index-ChKjky1z.js is served
+  PASS  hashed assets are cached for a year
+  PASS  /openapi.json is not served
+  PASS  /docs is not served
+A scripted run, streamed
+  PASS  POST /api/runs accepts a scripted run (202)
+  PASS  the event stream answers 200
+  PASS  it is text/event-stream
+  PASS  the stream runs from 'started' to 'completed' (16 events)
+  PASS  event ids are increasing
+  PASS  the run completed, every final check passing
+  PASS  it is labelled scripted
+Refusals
+  PASS  POST /api/benchmark is refused (403)
+  PASS  with the code benchmark_disabled
+  PASS  GET /api/benchmark/{id} is refused (403)
+  PASS  a 70 KB body is refused (413)
+  PASS  with the code body_too_large and the stable shape
+  PASS  an unknown run is a 404
+  PASS  every error is {detail, code, retry_after}
+  PASS  invalid input is a 422 with the code invalid_request
+Reads
+  PASS  the published benchmarks are listed
+  PASS  the memory bank answers 200
+  PASS  and says whether it is available
+The edge's own rate limit
+  PASS  a flood of requests is answered 429
+  PASS  with a Retry-After header
+  PASS  and the same JSON as the application: a sentence, a code and retry_after
+
+All 45 checks passed.

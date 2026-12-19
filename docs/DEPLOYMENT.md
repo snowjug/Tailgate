@@ -45,8 +45,11 @@ backend ([README](../README.md)).
 
 | Where | What | Owner |
 |---|---|---|
-| `deploy/tailgate-api.service` → `/etc/systemd/system/` | the unit | `deploy/install.sh` |
-| `deploy/nginx/tailgate.conf` → `/etc/nginx/conf.d/10-site.conf` | the zones, the catch-all and the site | rendered by `deploy/nginx/render.sh <host>` |
+| `deploy/tailgate-api.service` → `/etc/systemd/system/` | the unit (sandboxed, see "The unit") | `deploy/install.sh` |
+| `deploy/tailgate-health.service`, `.timer` → `/etc/systemd/system/` | the health watchdog, every minute | `deploy/install.sh` |
+| `deploy/nginx/tailgate.conf` → `/etc/nginx/conf.d/10-site.conf` | the zones, the catch-all and the site | **only** `deploy/nginx/install-edge.sh <host>` |
+| `~/infra-stage/` | timestamped backups of every nginx file and unit file that was replaced | the two installers |
+| `deploy/constraints.txt` | the exact Python packages (`pip freeze` of the release venv) every deploy installs | `deploy/freeze-constraints.sh` |
 | `/etc/nginx/conf.d/00-edge-80.conf` | port 80: ACME challenge, redirect to HTTPS | the owner's assistant |
 | `/etc/letsencrypt/live/<host>/` | the certificate; renewed by certbot's timer | certbot (not this repository) |
 | `~/.tailgate/secrets.env` | `HINDSIGHT_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `TAILGATE_ACCESS_CODE`; mode 600, never committed | the owner |
@@ -54,6 +57,7 @@ backend ([README](../README.md)).
 | `/var/www/tailgate` → `/var/www/tailgate-releases/current` → `<commit>-<time>/` | the built site; the last three builds are kept | `deploy/deploy.sh` |
 | `/var/lib/tailgate/runs/tailgate.sqlite3` | saved runs, the limits ledger, the visitor-bank registry | the unit |
 | `/var/lib/tailgate/state/` | `gemini-quota.json` (the budget), `gemini-quota.jsonl` (the request ledger), `log-salt` | the unit |
+| `/var/lib/tailgate/health-failures` | the watchdog's count of failed checks in a row | `deploy/tailgate-health.sh` |
 
 ## Environment
 
@@ -106,27 +110,74 @@ recalls and nothing is stored, and the run says so (`memory_readonly`).
 ## Deploy, check, roll back
 
 ```
-deploy/install.sh                       # once: data folders, web root, the unit (sudo)
+deploy/install.sh                       # data folders, web root, the units; again after a deploy that changed one
 deploy/deploy.sh <commit>               # or: make deploy COMMIT=<commit>
 deploy/smoke.sh https://<host>          # or: make smoke   (45 checks; one scripted run, nothing else is written)
 deploy/deploy.sh --rollback             # the release that was live before the last deploy
+deploy/nginx/install-edge.sh <host>     # the public nginx file: the ONLY way it changes
+make status                             # one screen: services, version, limits, Gemini window, nginx, certificate
 sudo systemctl status tailgate-api      sudo journalctl -u tailgate-api -f
 ```
 
-`deploy.sh` fetches the commit into `~/tailgate-release`, installs the package into its `.venv`, builds the
+`deploy.sh` fetches the commit into `~/tailgate-release`, installs the package into its `.venv` pinned by that
+commit's `deploy/constraints.txt` (`pip install -c`, so a deploy cannot pull in a newer release of anything; `npm ci`
+is locked by `package-lock.json`), builds the
 frontend (`npm ci` only when the lock file changed, then `npm run build`, no `VITE_STATIC`), copies the build to a new
 folder and swaps the `current` link atomically, restarts the unit, waits until `/api/health` reports that commit and
 runs `deploy/smoke.sh` against the unit. If the unit does not come up or the smoke test fails, the previous release is
 put back and the script exits 1. A run that is still going when the unit stops gets 10 s, then it is cut off; the next
-start saves it as `interrupted` and the page offers **Resume** (its rounds so far are kept and never repeated).
+start saves it as `interrupted` and the page offers **Resume** (its rounds so far are kept and never repeated). It says
+so when a unit file of the commit differs from the installed one: run `deploy/install.sh` from that checkout.
 
-`deploy/nginx/local-test.sh start` runs the exact `tailgate.conf` on a private nginx (port 8443, a throwaway
-certificate, no sudo) in front of the unit; it prints the four binding lines (port, two certificate paths, web root)
-that differ from the template. `frontend/scripts/live-check.mjs --base https://localhost:8443 --insecure` drives the
-Home to a finished run in a real browser and records every console message and CSP violation.
+**The unit** (`deploy/tailgate-api.service`) runs as the login user with `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1 ...`,
+so that no line of `secrets.env` can switch public mode off (an environment file overrides an `Environment=` line of the
+unit, and a blank `TAILGATE_PUBLIC=` reads as "off"; the app also refuses to start when the variable is set and blank).
+It is sandboxed: `ProtectSystem=strict`, `ProtectHome=read-only`, `PrivateTmp`, `PrivateDevices`, `ProtectProc=invisible`,
+`ProcSubset=pid`, `NoNewPrivileges`, `RestrictNamespaces`, `RestrictAddressFamilies`, `CapabilityBoundingSet=` (none),
+`SystemCallFilter=@system-service` (a blocked call fails with EPERM, it does not kill the unit), `UMask=0077` (the
+database, the quota counter and the log salt are for the unit's user alone), `MemoryMax=2G`. `deploy/install.sh`
+installs a unit file that changed after copying the old one to `~/infra-stage/`, restarts the unit and waits a minute for
+`/api/health`; if it does not answer it puts the old file back and restarts again, so a directive the machine refuses
+cannot keep the site down.
 
-**Installing the edge (needs sudo):** `deploy/nginx/render.sh <host> > /tmp/10-site.conf`, copy it over
-`/etc/nginx/conf.d/10-site.conf`, `sudo nginx -t && sudo systemctl reload nginx`, then `make smoke`.
+**The edge.** `deploy/nginx/install-edge.sh <host>` renders `deploy/nginx/tailgate.conf` into a temporary file, copies
+the installed `/etc/nginx/conf.d/10-site.conf` to `~/infra-stage/10-site.<UTC time>.conf`, installs the new file, runs
+`sudo nginx -t`, reloads, checks `GET /` and `GET /api/health` through the real host name with
+`curl --resolve <host>:443:127.0.0.1` (so the check goes through the certificate and the virtual host) and runs
+`deploy/smoke.sh` the same way. **If any step fails it puts the backup back, reloads nginx again and prints why**
+(exit 1). To go back by hand to any earlier file: `sudo install -m 644 ~/infra-stage/10-site.<time>.conf
+/etc/nginx/conf.d/10-site.conf && sudo nginx -t && sudo systemctl reload nginx`. Nothing else under `/etc/nginx` is
+touched, and nothing under `/etc/letsencrypt`. Try a change first on the stand-in: `deploy/nginx/local-test.sh start`
+runs the exact `tailgate.conf` on a private nginx (port 8443, a throwaway certificate, no sudo) in front of the unit and
+prints the four binding lines (port, two certificate paths, web root) that differ from the template;
+`SMOKE_CURL_OPTS="--cacert /tmp/tailgate-nginx-test/cert.pem" deploy/smoke.sh https://localhost:8443` runs the same
+45 checks on it; `deploy/nginx/local-test.sh install` runs the installer on it, and
+`TAILGATE_NGINX_TEST_BREAK=syntax` (or `site`) makes the file bad on purpose, to see the installer put the old one back.
+`frontend/scripts/live-check.mjs --base https://localhost:8443 --insecure` drives the Home to a finished run in a real
+browser and records every console message and CSP violation. The edge's own limits, per address, in front of the
+application's: static files 60 a second, the API 20 a second, run starts 20 a minute, memory reads 30 a minute, event
+streams 120 a minute (and 8 open at once), the server-side checksum check 12 a minute, and 100 requests in flight.
+
+**The watchdog.** `deploy/tailgate-health.timer` runs `deploy/tailgate-health.service` every minute (from two minutes
+after boot): `GET http://127.0.0.1:8100/api/health` with a 5 s timeout. A success does nothing to the unit and only
+forgets earlier failures; the third failure in a row restarts `tailgate-api` and writes a line to the journal
+(`journalctl -u tailgate-health`); the count is one number in `/var/lib/tailgate/health-failures`.
+
+**Reboot checklist.** The VM must come back with no one at the keyboard. Each of these must say `enabled`, and
+`make status` flags any that does not:
+
+```
+systemctl is-enabled nginx tailgate-api tailgate-health.timer certbot.timer
+```
+
+| Unit | What it needs at boot |
+|---|---|
+| `nginx` | `/etc/nginx/conf.d/10-site.conf` (this repository's file, by `install-edge.sh`), `/etc/nginx/conf.d/00-edge-80.conf`, the certificate under `/etc/letsencrypt/live/<host>/`, and `/var/www/tailgate` → `/var/www/tailgate-releases/current` |
+| `tailgate-api` | `~/.tailgate/secrets.env`, the release checkout `~/tailgate-release` with its `.venv`, `/var/lib/tailgate` (created by `deploy/install.sh`), nginx in front (the unit listens on 127.0.0.1:8100 only) |
+| `tailgate-health.timer` | the release checkout's `deploy/tailgate-health.sh` and `sudo -n systemctl` for the login user |
+| `certbot.timer` | the owner's certbot setup; it renews and reloads nginx through its deploy hook |
+
+The VM was not rebooted to prove this (two other projects live on it); the checks above are what can be proven without.
 
 **Closing the real model** (for example when the key's budget must be saved): `sudo systemctl edit tailgate-api`,
 `Environment=TAILGATE_REAL_PER_HOUR=0`, restart. Visitors keep the scripted agents and the recordings.

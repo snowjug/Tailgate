@@ -1,0 +1,25 @@
+# The new limits of deploy/nginx/tailgate.conf, on the stand-in (https://localhost:8443), 2026-12-19 16:42:26 UTC
+
+## GET /api/evidence/<benchmark>/verify, 16 requests in a row (zone tg_verify: 12 a minute, burst 6)
+200 200 200 200 200 200 200 429 429 429 429 429 429 429 429 429 
+a refused one: {"detail":"Too many requests from this network. Wait a few seconds and try again.","code":"rate_limited","retry_after":5}
+
+## GET /api/runs/<id>/events, 60 requests in a row for an unknown run (zone tg_events: 120 a minute, burst 40)
+404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 404 429 429 429 404 429 429 429 429 429 429 429 429 429 429 429 429 429 429 429 
+a refused one: HTTP/2 429 
+
+## the connection limits in the file nginx is running (server level, and repeated where a location sets its own)
+22:limit_conn_zone $binary_remote_addr zone=tg_stream:10m;
+23:limit_conn_zone $binary_remote_addr zone=tg_conn:10m;
+25:limit_conn_status 429;
+58:    # most. A location that sets its own limit_conn does not inherit this one, so it repeats it.
+59:    limit_conn tg_conn 100;
+109:        limit_req zone=tg_static burst=200 nodelay;
+116:        limit_req zone=tg_static burst=200 nodelay;
+123:        limit_req zone=tg_api burst=60 nodelay;
+136:        limit_req zone=tg_run burst=8 nodelay;
+148:        limit_req zone=tg_memory burst=10 nodelay;
+161:        limit_req zone=tg_verify burst=6 nodelay;
+174:        limit_req zone=tg_events burst=40 nodelay;
+175:        limit_conn tg_conn 100;
+176:        limit_conn tg_stream 8;

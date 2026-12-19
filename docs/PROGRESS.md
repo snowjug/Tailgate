@@ -1388,6 +1388,9 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   The brief says the firewall opens only 22, 80 and 443 and I cannot see the NSG from the VM. **Not changed:** binding to 127.0.0.1 would break any
   tunnel aimed at the VM's address instead of localhost, and the owner is watching that demo. The owner decides (`--host 127.0.0.1` in
   `tailgate/demo.py`, `frontend/vite.config.ts` and `make dev`).
+  *Closed in `3bf2388`, 2026-12-19 (Phase 7): `make demo`, `make dev` and `npm run dev` listen on 127.0.0.1 only; the demo was restarted by PID
+  and `ss -ltn` shows 127.0.0.1:5173 and 127.0.0.1:8000, the page and `/api/health` through Vite's proxy answer 200 on `localhost`, and the
+  VM's own address refuses. Test: `tests/test_deploy.py::test_a_local_dev_server_listens_on_this_machine_only`.*
   (3) **Medium, 8/10: the reserve was checked only at admission.** A burst admitted while the window looked full all ran (6 runs from two cookies,
   about 60 requests, 55 left of the 100 promised, in the proof). **Fixed:** a run that is admitted and has not spent its requests counts at the full
   10 until it ends (`Gate.over_budget`). Test `test_a_burst_cannot_spend_the_reserve_while_admitted_runs_have_not_spent_yet`, which fails with the
@@ -1396,18 +1399,35 @@ Co-authored-by trailers are not added (the brief says the VM hook strips them).
   minimum length, and every guess inserts a ledger row (1.7 M rows from one address in 24 hours made admission take 656 ms instead of 24).
   **Not changed** in the time left. Fix: refuse an over-budget address before comparing, count in memory past the limit, and refuse to start public
   mode with a code under 24 characters. A long random code, which is the owner's to choose, makes guessing infeasible meanwhile.
+  *Closed in `3bf2388`, deployed 2026-12-19 16:36 UTC (Phase 7): an address out of guesses is refused before its code is compared (the right
+  one included), guesses are counted in a bounded in-memory table (no ledger row), and a public server refuses to start with a code under 24
+  characters (and a refused startup no longer prints its values). Tests: `test_once_out_of_guesses_even_the_right_code_is_refused_unread_and_no_row_is_written`,
+  `test_ten_wrong_access_codes_an_hour_then_even_the_right_one_is_refused_unread`, `test_a_public_server_starts_only_with_a_long_access_code_or_none`.*
   (5) **Medium, 9/10: the `/api/memory` cache has no bound, and each distinct `query` is a billed Hindsight recall** (3000 distinct queries made 3000
   calls and grew the process by 9.7 MB; about 139 MB a day from one address at nginx's 30 requests a minute; the unit's `MemoryMax` is 2 G). **Not
   changed.** Fix: cache only the default query or an LRU of 64 keys, purge expired entries and locks, and allow-list or normalise `query`.
+  *Closed in `3bf2388`, deployed 2026-12-19 16:36 UTC (Phase 7): a bounded cache (the default search and the bank view apart, every other search in
+  an LRU of 64, expired answers and locks purged), a query that is plain printable text of at most 200 characters folded to one key, and five
+  different searches an hour per visitor (a network three times as many) or a 429 `memory_query_limit`. Tests:
+  `test_a_flood_of_different_searches_cannot_grow_the_cache_or_push_out_the_default`, `test_a_visitor_gets_a_few_different_memory_searches_an_hour_and_each_one_costs_a_recall`,
+  `test_the_cache_is_bounded_and_forgets_what_nobody_asks_for_again`.*
   (6) **Low: nginx.** The SSE location has no `limit_req` and there is no server-level `limit_conn`; `evidence/{id}/verify` is uncached (20 to 25 ms of
   CPU a call). **Not changed:** the owner's assistant renders that file for the public nginx, so a change needs its own run through the stand-in.
   (7) **Low: resume is check-then-act and skips the budget check** (6 concurrent resumes started 4 executions for one charge). **Not changed.** Fix: a
   compare-and-set of the status, and `over_budget` for non-owners.
+  *Closed in `3bf2388`, deployed 2026-12-19 16:36 UTC (Phase 7): `Store.transition` changes `interrupted` to `queued` in one statement, so eight
+  concurrent resumes start one execution (the others get 409), and a resumed real run needs the shared budget for a visitor, with the run left
+  `interrupted` when it is refused. Tests: `test_concurrent_resumes_of_one_run_start_exactly_one_execution`,
+  `test_a_resume_needs_the_shared_budget_and_a_refused_one_leaves_the_run_interrupted`.*
   (8) **Low: systemd.** A blank `TAILGATE_PUBLIC=` in `secrets.env` overrides the unit's `Environment=` and silently makes the API the trusted owner
   API (public mode fails open; the live unit reports `public_mode: true`); the unit runs as the login user without `UMask`, `PrivateDevices` or a
   syscall filter; installs are unpinned. **Not changed.** Fix: `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1 ...`, a dedicated user, `UMask=0077`.
   (9) **Low: a lone surrogate in a text field** makes the 422 body un-encodable, so the client gets a plain-text 500 and the journal a traceback
   instead of the stable JSON (`tailgate/edge.py`). **Not changed.** Fix: `exc.errors(include_input=False)`.
+  *Closed in `3bf2388`, deployed 2026-12-19 16:36 UTC (Phase 7): a 422 carries only `type`, `loc` and `msg` of each problem, never what was sent
+  (FastAPI's `RequestValidationError.errors()` has no `include_input` argument, so the handler keeps those three keys). Test:
+  `test_a_lone_surrogate_in_a_text_field_is_the_stable_422_never_a_plain_text_500` (public and local), which with the input kept fails with
+  `UnicodeEncodeError: surrogates not allowed`.*
   The proof scripts live under `/tmp/poc` and are not committed. *Checks*: `make lint test` on the tree with the two fixes: ruff clean and **585** offline Python tests passed (the 583 and the two new ones; 9 live
   deselected). The frontend
   phases were not re-run: no frontend file changed, and the page never opens another visitor's run.

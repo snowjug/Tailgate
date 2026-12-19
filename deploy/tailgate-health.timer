@@ -1,0 +1,13 @@
+# Runs tailgate-health.service every minute, from two minutes after boot. Installed and enabled by
+# deploy/install.sh.
+
+[Unit]
+Description=Tailgate health check, every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

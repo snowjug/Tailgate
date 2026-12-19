@@ -1,0 +1,10 @@
+==> backup of the installed file: /tmp/tailgate-nginx-test/backups/10-site.20261219T164254Z.conf
+==> the installed file is already this one; checking the site anyway
+==> installed /tmp/tailgate-nginx-test/tailgate.conf
+==> nginx -t: configuration file /tmp/tailgate-nginx-test/nginx.conf test is successful
+==> reloaded
+==> GET / answers with the page and GET /api/health says ok, through localhost
+==> deploy/smoke.sh https://localhost:8443
+All 45 checks passed.
+==> installed and checked. To go back to the previous file: sudo install -m 644 /tmp/tailgate-nginx-test/backups/10-site.20261219T164254Z.conf /tmp/tailgate-nginx-test/tailgate.conf && sudo nginx -t && sudo systemctl reload nginx
+exit status: 0

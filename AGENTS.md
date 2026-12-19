@@ -21,7 +21,7 @@ Read `README.md` for the pitch and `docs/BUILD_PLAN.md` for the engineering plan
 - Hindsight Cloud API: `https://api.hindsight.ai` (python package `hindsight-client`). Docs: https://hindsight.ai/oss
 - Groq is OpenAI-compatible (`https://api.groq.com/openai/v1`). Preferred model `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b` (`qwen/qwen3-32b` does not exist for this key; models that return `model_not_found` are skipped). The free tier allows about 100 requests per day and 8,000 tokens per minute, so the client paces itself. The agent code must tolerate function-calling and JSON errors (validate, repair, retry, then fall back).
 - Backend dev server on port 8000, frontend dev server on port 5173.
-- The public site is deployed from `deploy/` (see `docs/DEPLOYMENT.md`): the API runs in public mode (`TAILGATE_PUBLIC=1`) as the systemd unit `tailgate-api` on port 8100, from the release checkout `~/tailgate-release`, behind nginx. Do not edit the live site by hand: change `deploy/`, test it (`deploy/nginx/local-test.sh`, `deploy/smoke.sh`), then `deploy/deploy.sh <commit>`.
+- The public site is deployed from `deploy/` (see `docs/DEPLOYMENT.md`): the API runs in public mode (`TAILGATE_PUBLIC=1`) as the systemd unit `tailgate-api` on port 8100, from the release checkout `~/tailgate-release`, behind nginx. Do not edit the live site by hand: change `deploy/`, test it (`deploy/nginx/local-test.sh`, `deploy/smoke.sh`), then `deploy/deploy.sh <commit>`. `deploy/nginx/install-edge.sh <host>` is the only way the public nginx file changes (it backs the old file up under `~/infra-stage/` and puts it back if any check fails); `deploy/install.sh` is the only way the systemd units change.
 
 ## Style
 

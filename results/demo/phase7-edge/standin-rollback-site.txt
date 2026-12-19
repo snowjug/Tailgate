@@ -1,0 +1,8 @@
+==> backup of the installed file: /tmp/tailgate-nginx-test/backups/10-site.20261219T164310Z.conf
+==> installed /tmp/tailgate-nginx-test/tailgate.conf
+==> nginx -t: configuration file /tmp/tailgate-nginx-test/nginx.conf test is successful
+==> reloaded
+FAILED: GET https://localhost:8443/ failed: curl: (22) The requested URL returned error: 500
+==> putting the previous file back
+==> the previous file is serving again (https://localhost:8443/ answers)
+exit status: 1

@@ -1,0 +1,6 @@
+==> backup of the installed file: /tmp/tailgate-nginx-test/backups/10-site.20261219T164303Z.conf
+==> installed /tmp/tailgate-nginx-test/tailgate.conf
+FAILED: nginx -t rejected the new file: nginx: the configuration file /tmp/tailgate-nginx-test/nginx.conf syntax is ok nginx: [emerg] zero size shared memory zone "no_such_zone" nginx: configuration file /tmp/tailgate-nginx-test/nginx.conf test failed 
+==> putting the previous file back
+==> the previous file is serving again (https://localhost:8443/ answers)
+exit status: 1

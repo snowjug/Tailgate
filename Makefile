@@ -1,6 +1,6 @@
 PYTHON := .venv/bin/python
 
-.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2 bench-v3 deploy smoke
+.PHONY: install verify lint test dev frontend-check static-check browser demo bench bench-v2 bench-v3 deploy smoke status
 install:
 	python3 -m venv .venv
 	$(PYTHON) -m pip install -e '.[dev]'
@@ -57,3 +57,8 @@ deploy:
 
 smoke:
 	deploy/smoke.sh $(URL) $(SMOKE_FLAGS)
+
+# One screen for the operator: services, version, limits, the Gemini window, nginx, the certificate,
+# disk, memory and the last warnings. Read-only.
+status:
+	deploy/status.sh

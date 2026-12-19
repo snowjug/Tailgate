@@ -1,0 +1,18 @@
+# The health check of the public API unit, run by tailgate-health.timer every minute. After three
+# failed checks in a row it restarts tailgate-api (deploy/tailgate-health.sh has the rule and its
+# settings). It runs as the login user and restarts the unit with `sudo -n systemctl`, as
+# deploy/deploy.sh does; it is not hardened further because sudo needs what a sandbox would take away.
+# Installed by deploy/install.sh; the script it runs is the release checkout's copy.
+
+[Unit]
+Description=Tailgate health check (restarts tailgate-api after 3 failed checks in a row)
+Documentation=https://github.com/snowjug/Tailgate/blob/main/docs/DEPLOYMENT.md
+After=tailgate-api.service
+
+[Service]
+Type=oneshot
+User=tgdev
+Group=tgdev
+ExecStart=/home/tgdev/tailgate-release/deploy/tailgate-health.sh
+TimeoutStartSec=60
+PrivateTmp=yes

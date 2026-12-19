@@ -6,7 +6,8 @@
 #   deploy/deploy.sh --rollback          # go back to the release that was live before the last deploy
 #
 # What it does, in order: fetch the commit into ~/tailgate-release (a clone of this repository),
-# check it out, install the Python package into the release's own .venv, build the frontend
+# check it out, install the Python package into the release's own .venv (pinned by that commit's
+# deploy/constraints.txt), build the frontend
 # (`npm ci` only when the lock file changed, then `npm run build`, no VITE_STATIC), put the build in
 # a new folder under /var/www/tailgate-releases and swap the `current` link atomically, restart the
 # systemd unit, wait until /api/health reports the new commit, then run deploy/smoke.sh. If the smoke
@@ -48,11 +49,17 @@ point_web_at() { # point_web_at <folder>: an atomic swap of the link nginx follo
 
 restart_unit() { as_root systemctl restart "$unit"; }
 
+pip_install() { # the package from the release checkout, pinned by that commit's constraints file
+  local pins=()
+  [ -f "$release/deploy/constraints.txt" ] && pins=(-c "$release/deploy/constraints.txt")
+  "$release/.venv/bin/python" -m pip install --quiet --disable-pip-version-check "${pins[@]}" -e "$release"
+}
+
 rollback() {
   local sha="$1" folder="$2"
   say "rolling back to ${sha:0:12}"
   git -C "$release" checkout --detach --force "$sha" >/dev/null 2>&1
-  "$release/.venv/bin/python" -m pip install --quiet --disable-pip-version-check -e "$release" || true
+  pip_install || true
   [ -d "$folder" ] && point_web_at "$folder"
   restart_unit
   if wait_for_version "$sha"; then say "rolled back: ${sha:0:12} is live again"; else say "ROLLBACK DID NOT COME UP; look at: journalctl -u $unit"; fi
@@ -88,9 +95,15 @@ before_folder=""
 if [ -L "$www/current" ] && [ -d "$www/current" ]; then before_folder="$(readlink -f "$www/current")"; fi
 git -C "$release" checkout --detach --force --quiet "$sha"
 
-say "installing the Python package"
+say "installing the Python package (pinned by deploy/constraints.txt)"
 [ -d "$release/.venv" ] || python3 -m venv "$release/.venv"
-"$release/.venv/bin/python" -m pip install --quiet --disable-pip-version-check -e "$release"
+pip_install
+
+for unit_file in tailgate-api.service tailgate-health.service tailgate-health.timer; do
+  if [ -f "$release/deploy/$unit_file" ] && ! cmp -s "$release/deploy/$unit_file" "/etc/systemd/system/$unit_file"; then
+    say "NOTE: $unit_file differs from the installed one: run deploy/install.sh after this deploy"
+  fi
+done
 
 say "building the frontend"
 (
