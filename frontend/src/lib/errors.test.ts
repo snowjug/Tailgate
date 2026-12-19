@@ -71,6 +71,16 @@ describe("a refusal's code becomes this interface's own sentence", () => {
     expect(limit.title).toBe("That is this hour's limit for reading cases");
     expect(limit.message).toContain("The next one opens in about 30 minutes");
     expect(limit.hint).toContain("three worlds need no reading");
+    const daily = describeError(
+      new ApiError(429, "SERVER SENTENCE", "case_daily_limit", 10_800),
+      "run",
+    );
+    expect(daily.title).toBe(
+      "That is today's limit for reading cases with a real model",
+    );
+    expect(daily.message).toContain("The next one opens in about 3 hours");
+    expect(daily.hint).toContain("scripted analyst reads a case with no model");
+    expect(daily.message).not.toContain("SERVER SENTENCE");
     const gone = describeError(
       new ApiError(410, "SERVER SENTENCE", "case_gone"),
       "run",

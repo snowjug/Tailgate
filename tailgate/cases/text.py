@@ -16,15 +16,21 @@ CASE_MAX = 4000
 # unassigned code points are never text a person typed.
 NOT_TEXT = frozenset({"Cc", "Cf", "Cs", "Co", "Cn"})
 LINE_BREAKS = frozenset("\r\n\u2028\u2029\x85")
-MARKUP = re.compile(r"[<>`]|\]\(|\bhttps?:|\bwww\.|javascript:|&#?\w+;", re.IGNORECASE)
-LINK = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
+MARKUP = re.compile(
+    r"[<>`]|\]\(|(?<![A-Za-z0-9])(?:https?:|www\.)|javascript:|&#?\w+;", re.IGNORECASE
+)
+LINK = re.compile(r"(?<![A-Za-z0-9])(?:https?://|www\.)\S+", re.IGNORECASE)
 
 
 def clean(text: str) -> str:
     """The text as plain lines: no control, format, surrogate or private-use character, at most one
-    blank line between paragraphs and no space at either end."""
+    blank line between paragraphs and no space at either end.
+
+    The characters are filtered before the text is normalised: the other way round, a hidden
+    character between a letter and its accent left the accent uncomposed, and cleaning the cleaned
+    text again changed it. `plain` relies on `clean(clean(x)) == clean(x)`."""
     kept: list[str] = []
-    for char in unicodedata.normalize("NFC", text.replace("\r\n", "\n")):
+    for char in text.replace("\r\n", "\n"):
         category = unicodedata.category(char)
         if char in LINE_BREAKS:
             kept.append("\n")
@@ -33,7 +39,7 @@ def clean(text: str) -> str:
         elif category not in NOT_TEXT:
             kept.append(char)
     lines: list[str] = []
-    for line in "".join(kept).split("\n"):
+    for line in unicodedata.normalize("NFC", "".join(kept)).split("\n"):
         stripped = line.strip()
         if stripped or (lines and lines[-1]):
             lines.append(stripped)

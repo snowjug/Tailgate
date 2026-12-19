@@ -49,7 +49,7 @@ TRACKED_CLIENTS = 10_000
 
 RunKind = Literal["real", "scripted"]
 # What the ledger counts: runs of either kind, and the analyses of a visitor's own case.
-LedgerKind = Literal["real", "scripted", "case"]
+LedgerKind = Literal["real", "scripted", "case", "case_real"]
 # What an analysis may spend of the shared Gemini cap: its one request and at most one repair.
 INTAKE_REQUESTS = 2
 
@@ -70,6 +70,7 @@ REFUSAL_CODES = {
     "real_daily_limit": 429,
     "scripted_hourly_limit": 429,
     "case_hourly_limit": 429,
+    "case_daily_limit": 429,
     "too_many_attempts": 429,
     "memory_query_limit": 429,
     "provider_paused": 429,
@@ -444,6 +445,17 @@ class Gate:
                     "case_hourly_limit",
                     "case analyses in the last hour",
                 ),
+                # A reading by a real model spends the shared cap, so it has a day's limit of its
+                # own, the same as the runs of a real model: one reading for each run a visitor may
+                # start. The scripted analyst spends nothing and has only the hourly limit.
+                Rule(
+                    scope,
+                    "case_real",
+                    real_per_day * factor,
+                    DAY,
+                    "case_daily_limit",
+                    "real-model case analyses in the last 24 hours",
+                ),
             ]
 
     def over_rate(self, client: Client, kind: LedgerKind, runs: int, now: float) -> Refusal | None:
@@ -458,11 +470,10 @@ class Gate:
             used = min(len(times), rule.limit)
             subject = "You have" if rule.scope == "visitor" else "This network has"
             allowed = "this site allows" if rule.scope == "visitor" else "one network may"
-            tail = (
-                " The scripted agents and the recorded demo are still open."
-                if kind == "real"
-                else ""
-            )
+            tail = {
+                "real": " The scripted agents and the recorded demo are still open.",
+                "case_real": " The scripted analyst, which needs no model, is still open.",
+            }.get(kind, "")
             return Refusal(
                 429,
                 rule.code,
@@ -486,12 +497,17 @@ class Gate:
         if self.budget is None:
             return None
         # The owner may spend into the reserve, down to a single request per run. For anybody else
-        # a run that was admitted but has not spent its requests yet still counts at full price:
-        # without that, a burst admitted while the window looks full would spend the reserve.
+        # a run that was admitted but has not spent its requests yet still counts at full price, and
+        # so does an analysis being read: without that, a burst admitted while the window looks
+        # full would spend the reserve.
         if client.owner:
             need = runs
         else:
-            need = (self.in_flight["real"] + runs) * REAL_RUN_REQUESTS + self.reserve
+            need = (
+                (self.in_flight["real"] + runs) * REAL_RUN_REQUESTS
+                + self.reading * INTAKE_REQUESTS
+                + self.reserve
+            )
         remaining, wait = self.budget(need)
         if remaining >= need:
             return None
@@ -536,12 +552,16 @@ class Gate:
 
     def admit_analysis(self, client: Client, kind: RunKind) -> None:
         """Count one analysis of a visitor's own case (its own hourly limit, a place among the
-        analyses being read, and for a real model the shared budget), or raise why not. The caller
-        gives the place back with `release_analysis()` when the analysis is over."""
+        analyses being read, and for a real model its own daily limit and the shared budget), or
+        raise why not. The caller gives the place back with `release_analysis()` when the analysis
+        is over."""
         with self.lock:
             now = self.clock()
-            if not client.owner and (refusal := self.over_rate(client, "case", 1, now)):
-                raise refusal
+            if not client.owner:
+                if refusal := self.over_rate(client, "case", 1, now):
+                    raise refusal
+                if kind == "real" and (refusal := self.over_rate(client, "case_real", 1, now)):
+                    raise refusal
             if kind == "real" and (refusal := self.over_intake_budget(client)):
                 raise refusal
             if self.reading + 1 > self.reading_limit:
@@ -550,6 +570,8 @@ class Gate:
                 )
             self.reading += 1
             self.ledger.record("case", client, None, now)
+            if kind == "real":
+                self.ledger.record("case_real", client, None, now)
 
     def release_analysis(self) -> None:
         with self.lock:
@@ -568,15 +590,17 @@ class Gate:
             self.in_flight[kind] = max(0, self.in_flight[kind] - 1)
 
     def usage(self, client: Client) -> dict[str, dict[str, int | None]]:
-        """What a visitor has left: runs per window, and seconds until a slot opens when none do."""
+        """What a visitor has left: runs per window, and seconds until a slot opens when none do.
+        For `case`, the hour is every analysis and the day is the analyses by a real model."""
         now = self.clock()
         report: dict[str, dict[str, int | None]] = {"real": {}, "scripted": {}, "case": {}}
         for rule in (r for r in self.rules if r.scope == "visitor"):
             times = self.ledger.times(rule.kind, "visitor", client.visitor, now - rule.window)
             window = "hour" if rule.window == HOUR else "day"
             full = len(times) >= rule.limit
-            report[rule.kind][f"{window}_left"] = max(0, rule.limit - len(times))
-            report[rule.kind][f"{window}_next"] = (
+            counted = report["case" if rule.kind == "case_real" else rule.kind]
+            counted[f"{window}_left"] = max(0, rule.limit - len(times))
+            counted[f"{window}_next"] = (
                 math.ceil(times[len(times) - rule.limit] + rule.window - now)
                 if full and rule.limit > 0
                 else None

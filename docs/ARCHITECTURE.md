@@ -202,10 +202,12 @@ these docs:
 What keeps it honest, each held by a test:
 
 - **The text is data.** `tailgate/cases/text.py` cleans it once (control, format, surrogate and private-use characters
-  go, line endings are folded, the length is capped), nothing in it is followed as an instruction, and the page renders
+  go, then the text is normalised, so that cleaning the cleaned text changes nothing; line endings are folded, the
+  length is capped), nothing in it is followed as an instruction, and the page renders
   it and everything a model says about it as text only. What a model writes about it must be plain words (one line, no
   HTML, markdown link, code, address or entity) or it is repaired, and the visitor's own words, where the keyword
-  table has to repeat them, lose any tag, code or address. A salted hash and its length are the only trace of it in a
+  table has to repeat them, lose any tag, code or address. The keyword table, the last resort, cannot raise, and a
+  rejected analysis is never printed with what it said. A salted hash and its length are the only trace of the text in a
   log (`tailgate/logs.py` allows named fields), and the injection corpus (`tests/fixtures/case_injections.json`) is
   replayed through the analyst, the API and the page.
 - **The analyst can only name things from closed sets.** `agents/analyst.py` asks for one JSON answer and validates it
@@ -227,8 +229,11 @@ What keeps it honest, each held by a test:
 - **Memory keeps only what was proved.** Retention is the existing verified path. Hindsight is asked in the authored
   words of the lessons of the named failure classes (`recall_query`), never in the visitor's.
 - **Limits fail kindly.** An analysis has its own hourly limit per visitor (`TAILGATE_CASE_PER_HOUR`), a place among the
-  analyses being read (`TAILGATE_CASE_RUNNING`) and, for a real model, the shared budget at its full price with the
-  reserve kept; each refusal has a stable code the page turns into a sentence ([API.md](API.md#your-own-case)).
+  analyses being read (`TAILGATE_CASE_RUNNING`) and, for a real model, a daily limit of its own (the same as the real
+  runs: one reading for each run), the shared budget at its full price with the reserve kept (the runs and the
+  analyses already admitted counted too) and a ceiling of two requests however its model client retries
+  (`Counted` in `api.py`); each refusal has a stable code the page turns into a sentence
+  ([API.md](API.md#your-own-case)).
 
 The Case report is built in the browser from the run's own events (`frontend/src/lib/caseReport.ts`), and its Markdown
 from the same data. Every number in it is the Verifier's; a model's sentence has its figures removed, so the unexecuted

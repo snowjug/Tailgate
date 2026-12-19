@@ -62,16 +62,26 @@ class Janitor:
             swept += 1
         return swept
 
+    def step(self, name: str, work: Callable[[], int]) -> int:
+        """One housekeeping step. A step that fails is reported (its name only) and does not stop
+        the others: a bank that cannot be reached must not keep old runs and analyses on disk."""
+        try:
+            return work()
+        except Exception:
+            log_event("janitor", code="step_failed", step=name)
+            return 0
+
     def sweep_once(self) -> tuple[int, int]:
         now = self.clock()
-        swept = self.sweep_banks(now)
+        swept = self.step("banks", lambda: self.sweep_banks(now))
         pruned = 0
         if self.retention_days:
             cutoff = datetime.fromtimestamp(now - self.retention_days * DAY, UTC).isoformat()
-            pruned = self.store.prune(cutoff)
-        self.ledger.forget_before(now - 2 * DAY)
+            pruned = self.step("runs", lambda: self.store.prune(cutoff))
+        self.step("ledger", lambda: self.ledger.forget_before(now - 2 * DAY))
         if self.analyses is not None:
-            self.analyses.forget_expired()
+            analyses = self.analyses
+            self.step("analyses", analyses.forget_expired)
         log_event("janitor", swept=swept, pruned=pruned)
         return swept, pruned
 

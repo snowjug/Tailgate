@@ -666,7 +666,12 @@ def test_health_says_whether_cases_are_available_and_their_limits(tmp_path, monk
     }
     assert body["limits"]["case_per_hour"] == 10 and body["limits"]["case_running"] == 4
     assert body["limits"]["case_seconds"] == 45
-    assert body["visitor"]["case"] == {"hour_left": 10, "hour_next": None}
+    assert body["visitor"]["case"] == {
+        "hour_left": 10,
+        "hour_next": None,
+        "day_left": 8,
+        "day_next": None,
+    }
 
 
 def test_an_expired_analysis_is_swept_and_a_live_one_is_not(tmp_path, monkeypatch):

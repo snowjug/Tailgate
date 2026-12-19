@@ -14,6 +14,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     Field,
     field_validator,
 )
@@ -139,7 +140,14 @@ def closed(options: tuple[str, ...], names: dict[str, str] | None = None) -> Cal
     return clean
 
 
-class Question(BaseModel):
+class FromAModel(BaseModel):
+    """Validated from what a model wrote about a stranger's case. A rejected answer is reported by
+    where it went wrong, never by printing what it said: those words are the visitor's."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+
+class Question(FromAModel):
     question: Statement
     suggestions: list[Chip] = Field(default_factory=list, max_length=SUGGESTIONS_MAX)
 
@@ -161,19 +169,19 @@ class Question(BaseModel):
         return kept[:SUGGESTIONS_MAX]
 
 
-class ClassHint(BaseModel):
+class ClassHint(FromAModel):
     failure_class: Annotated[FailureClass, BeforeValidator(closed(FAILURE_CLASSES))]
     reason: Reason
     confidence: Annotated[Confidence, BeforeValidator(closed(CONFIDENCES))]
 
 
-class WorldChoice(BaseModel):
+class WorldChoice(FromAModel):
     world: Annotated[Domain, BeforeValidator(closed(WORLDS, WORLD_NAMES))]
     reason: Reason
     fit: Annotated[Fit, BeforeValidator(closed(FITS))]
 
 
-class CaseAnalysis(BaseModel):
+class CaseAnalysis(FromAModel):
     """What the Case Analyst returns, once validated. Keys it adds beyond these are dropped."""
 
     restatement: Restatement

@@ -42,7 +42,7 @@ from tailgate.edge import SCOPE_KEY, Edge, install_error_shape
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
 from tailgate.janitor import Janitor
 from tailgate.live import LIVE_DEFAULT
-from tailgate.llm.base import LLM, Pacing
+from tailgate.llm.base import LLM, Pacing, ProviderError
 from tailgate.llm.gemini import GeminiLLM
 from tailgate.llm.groq import GroqLLM
 from tailgate.llm.limiter import RequestLimiter
@@ -59,6 +59,7 @@ from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import PROTOCOLS
 from tailgate.public import (
+    INTAKE_REQUESTS,
     MEMORY_QUERY_LENGTH,
     REAL_RUN_REQUESTS,
     BodyLimit,
@@ -100,14 +101,39 @@ class Pair(BaseModel):
 
 
 class Counted:
-    """The shared limiter, counting what one run asked of it: the requests it spent."""
+    """The shared limiter, counting what one run asked of it: the requests it spent.
 
-    def __init__(self, shared: Pacing) -> None:
+    An analysis of a visitor's own case also sets a `limit` (the requests it may spend, however
+    often the client below retries or moves down the model chain) and a `deadline`: a request past
+    the limit, or a wait that would end after the deadline, is refused before anything is spent
+    or slept, as a provider error that the analysis answers with its keyword table."""
+
+    def __init__(
+        self,
+        shared: Pacing,
+        limit: int | None = None,
+        deadline: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         self.shared = shared
         self.spent = 0
+        self.limit = limit
+        self.deadline = deadline
+        self.clock = clock
 
     def acquire(self, tokens: int, on_wait: Callable[[float], None] | None = None) -> None:
-        self.shared.acquire(tokens, on_wait)
+        if self.limit is not None and self.spent >= self.limit:
+            raise ProviderError("this analysis has spent the requests it may")
+        if self.deadline is not None and self.clock() > self.deadline:
+            raise ProviderError("this analysis has run out of time")
+
+        def waiting(seconds: float) -> None:
+            if self.deadline is not None and self.clock() + seconds > self.deadline:
+                raise ProviderError("this analysis would run out of time waiting")
+            if on_wait:
+                on_wait(seconds)
+
+        self.shared.acquire(tokens, waiting)
         self.spent += 1
 
     def __getattr__(self, name: str) -> object:
@@ -546,12 +572,17 @@ def create_app(
         Home). One admission for both, so the pair is refused whole or runs whole."""
         return begin_pair(decision, request, client)
 
-    def analysis_llm(provider: str) -> tuple[LLM, Callable[[], int]]:
+    def analysis_llm(provider: str, deadline: float) -> tuple[LLM, Callable[[], int]]:
         """The model that reads one case, and how many requests it has asked of the shared limiter
-        (a labelled stand-in or the scripted agents ask none)."""
+        (a labelled stand-in or the scripted agents ask none). It may ask for at most
+        `INTAKE_REQUESTS`, however the client below retries, and no wait may end after the
+        deadline."""
         probe = new_run(Decision(decision="Analyse a visitor's own case", provider=provider))  # type: ignore[arg-type]
         llm = make_llm(probe)
         counter = counters.pop(probe.id, None)
+        if counter is not None:
+            counter.limit = INTAKE_REQUESTS
+            counter.deadline = deadline
         return llm, (lambda: 0 if counter is None else counter.spent)
 
     @app.post("/api/cases/analyze", response_model=AnalysisView)
@@ -570,21 +601,27 @@ def create_app(
         if public:
             gate.admit_analysis(client, kind_of(body.provider))
         started = time.monotonic()
+        deadline = started + config.tailgate_case_seconds
         spent: Callable[[], int] = no_requests
         llm: LLM | None = None
         try:
             try:
-                llm, spent = analysis_llm(body.provider)
-                outcome = analyse(llm, text, deadline=started + config.tailgate_case_seconds)
+                llm, spent = analysis_llm(body.provider, deadline)
+                outcome = analyse(llm, text, deadline=deadline)
             except Exception as exc:
                 # A case is never left without an answer: the keyword table gives one, labelled.
                 log_event("case_failed", code=type(exc).__name__)
                 outcome = Outcome(keyword_analysis(text), "fallback", "keyword table", WAS_SLOW)
         finally:
-            if llm:
-                llm.close()
-            if public:
-                gate.release_analysis()
+            # The place among the readers goes back whatever closing the connection does.
+            try:
+                if llm:
+                    llm.close()
+            except Exception as exc:
+                log_event("case_failed", code=type(exc).__name__)
+            finally:
+                if public:
+                    gate.release_analysis()
         expires = analyses.expiry()
         view = view_of(
             outcome,

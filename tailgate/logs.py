@@ -32,6 +32,7 @@ FIELDS = frozenset(
         "retry_after",
         "swept",
         "pruned",
+        "step",
         # A visitor's own case is only ever a salted hash and its length, never its text.
         "case",
         "chars",

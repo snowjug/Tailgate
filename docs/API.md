@@ -20,7 +20,8 @@ With `TAILGATE_PUBLIC=1`:
   matching status and, when there is a wait, a `Retry-After` header. The generic codes follow the status
   (`bad_request` 400, `forbidden` 403, `not_found` 404, `conflict` 409, `body_too_large` 413, `invalid_request`
   422, `rate_limited` 429, `unavailable` 503). The specific ones, each with its status:
-  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `case_hourly_limit`, `too_many_attempts`,
+  `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `case_hourly_limit`, `case_daily_limit`,
+  `too_many_attempts`,
   `memory_query_limit` and `provider_paused` (429), `real_budget_used`, `busy`, `provider_unconfigured` and
   `memory_unconfigured` (503), `benchmark_disabled`, `provider_disabled` and `not_your_run` (403), and `case_gone`
   (410). The page words each of them
@@ -157,9 +158,11 @@ hour for this visitor only (`id`, `expires_at`):
 * `source` and `model`: who read the case. `model` is a real model (its words are labelled as its own), `scripted`
   is the keyword table chosen with the scripted agents (no model reads anything), and `fallback` is the same table
   answering because no model answer could be used (`note` says why). One request and at most one repair go to the
-  model; an answer that is still invalid after the repair, a model that cannot be reached within
-  `TAILGATE_CASE_SECONDS`, or a reached request limit all end in the labelled table, never in an error. `requests`
-  is how many model requests the analysis spent.
+  model, and an analysis may not spend more than those two requests of the shared cap however its model client
+  retries or moves down the model chain (a request past that, or a wait that would end after the deadline, is
+  refused before it is spent or slept); an answer that is still invalid after the repair, a model that cannot be
+  reached within `TAILGATE_CASE_SECONDS`, or a reached request limit all end in the labelled table, never in an
+  error. `requests` is how many model requests the analysis spent.
 * `restatement` (at most 240 characters), `questions` (at most five, each at most 160 characters, numbered `q1` to
   `q5`, with at most four short suggested answers and always "Not sure" last), `classes` (candidate failure
   classes, only the six of the catalog, each with a reason of at most 200 characters and a confidence of `low`,
@@ -197,13 +200,17 @@ An analysis that is unknown, expired (an hour), malformed or another visitor's i
 does not lift this, because an analysis is bound to the visit that asked for it. Each analysis counts against its
 own hourly limit per visitor (`TAILGATE_CASE_PER_HOUR`, 10; a network gets `TAILGATE_IP_FACTOR` times that; 429
 `case_hourly_limit`), against the shared Gemini cap like any request (a real analysis needs room for its two
-requests beyond the reserve of 100, or 503 `real_budget_used`; the owner may spend the reserve), and takes one of
+requests beyond the reserve of 100, counting the runs and the analyses already admitted at their full price, or 503
+`real_budget_used`; the owner may spend the reserve), and, when a real model reads it, against a daily limit of its
+own (`TAILGATE_REAL_PER_DAY`, 8 for a visitor, a network three times that; 429 `case_daily_limit`: one reading for
+each real run a visitor may start; the scripted analyst has only the hourly limit). It takes one of
 `TAILGATE_CASE_RUNNING` (4) places while it is read (503 `busy`). The text of a case is logged only as a salted hash
 and its length (`case_analyzed`), never as words.
 
 `/api/health` says whether cases are available and their shape: `cases` has `available`, `text_min`, `text_max`,
 `questions_max`, `answer_max` and `expires_minutes`; in public mode `limits` adds `case_per_hour`, `case_running`
-and `case_seconds`, and `visitor.case` is what the visitor has left an hour (`hour_left`, `hour_next`).
+and `case_seconds`, and `visitor.case` is what the visitor has left: `hour_left`, `hour_next` for every analysis and
+`day_left`, `day_next` for the analyses by a real model.
 `available` is false for a visitor when `TAILGATE_CASE_PER_HOUR` is 0.
 
 ## Memory

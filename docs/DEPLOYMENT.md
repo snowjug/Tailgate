@@ -69,7 +69,7 @@ editing the file: `sudo systemctl edit tailgate-api` and add `[Service]` / `Envi
 |---|---|---|
 | `TAILGATE_PUBLIC` | off | `1` turns on everything on this page; off, the API is the trusted local one |
 | `TAILGATE_ACCESS_CODE` | none | the owner's code (header `X-Tailgate-Access`); a secret; a public server refuses to start with one shorter than 24 characters (none turns the owner's features off) |
-| `TAILGATE_REAL_PER_HOUR`, `_PER_DAY` | 3, 8 | real-model runs per visitor |
+| `TAILGATE_REAL_PER_HOUR`, `_PER_DAY` | 3, 8 | real-model runs per visitor; `_PER_DAY` is also the most analyses of a visitor's own case a real model may read for a visitor in 24 hours |
 | `TAILGATE_SCRIPTED_PER_HOUR` | 30 | scripted runs per visitor |
 | `TAILGATE_IP_FACTOR` | 3 | a whole network gets this many times the visitor limits |
 | `TAILGATE_REAL_RUNNING`, `_WAITING` | 2, 4 | real runs executing, and waiting behind them |
@@ -93,7 +93,9 @@ A **client** is the opaque random cookie `tg_visitor` (HttpOnly, Secure, SameSit
 and the address nginx saw (`X-Forwarded-For`, believed only from 127.0.0.1; nginx overwrites it). The cookie gets
 the numbers above; the address gets three times as many, so a campus network works and clearing cookies is no free
 pass. A real run is also admitted only when 10 Gemini requests (the most any of the 29 recorded real runs spent)
-plus the reserve are free in the shared 24-hour window. The owner's access code lifts the per-client limits and the
+plus the reserve are free in the shared 24-hour window, counting the runs admitted and the analyses of a visitor's
+own case being read at their full price (an analysis may spend two requests and no more, however its model client
+retries). The owner's access code lifts the per-client limits and the
 reserve, allows Groq, benchmarks and writes to the curated bank, and never lifts the shared cap.
 
 Every refusal is `{"detail", "code", "retry_after"}` with 429 or 503 and `Retry-After`; the page words each `code`
@@ -221,7 +223,7 @@ hold addresses, paths and status codes, as any web server's does; it is rotated 
 | What | Where | How long |
 |---|---|---|
 | A run: the decision text, every event, the lessons recalled and stored | SQLite `runs` | 14 days, then deleted |
-| Who started which run, when (hashes only) and the counters of the limits | SQLite `admissions` | 2 days |
+| Who started which run or analysis, and when (a hash of the visitor's cookie and the network address nginx saw, which the limits need) and the counters of the limits | SQLite `admissions` | 2 days |
 | Which visitor owns which memory bank (a hash, the bank name, the lessons stored) | SQLite `visitor_banks` | until the bank is swept (24 h idle) |
 | A visitor's Hindsight bank: only lessons the Verifier proved, in the Verifier's own words, never the decision text | Hindsight | deleted after 24 h idle |
 | A visitor's own case, as analysed: the cleaned text and the analysis, bound to the visit | SQLite `analyses` | 1 hour, then deleted (the janitor sweeps every half hour; an expired one is refused at once) |

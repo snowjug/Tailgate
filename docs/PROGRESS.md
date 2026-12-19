@@ -1879,3 +1879,43 @@ trailer is added (the brief says the VM hook strips it).
   clean, **792** offline Python tests with 9 live deselected, **699** unit tests in 66 files, **52** live and **8** static browser tests, the bundle budget
   met); an earlier run stopped at lint on an unused argument in my own API test, fixed and run again. The unit-test count is 72 above the 627 of the
   backend commit and the live-test count 7 above its 45.
+- 2026-12-19 20:00 to 21:15 UTC, **the security review of the new surface** (the `security-review` agent, read-only, on the backend as committed and the
+  frontend as it stood on disk; it also fuzzed `md()` through 60,000 renderings in CommonMark with raw HTML enabled and found no link, image, HTML,
+  heading, table or fence breakout). *What it confirmed:* the world, the classes, the fit and the confidence are `Literal`s and the tests come from the
+  catalog; the Nemesis is limited to the plan's test ids; the run body is the answers and the memory choice and nothing else; the id is 128 bits from
+  `secrets`, the query binds the visitor and the expiry, and unknown, malformed, expired and another visitor's id give byte-identical 410s (timing inside
+  the noise); the log is an allowlist and the case is a salted hash and a length; `X-Tailgate-Access` is never logged or reflected; the frontend has no
+  `dangerouslySetInnerHTML`, `innerHTML`, dynamic `href` or `window.open`. *No high finding. Two medium and two low, all fixed, each with a test that fails
+  without the fix* (18 of the 24 tests of `tests/test_cases_security.py` failed on the unfixed code; the other six guard behaviour that did not change, such
+  as an ordinary sentence with a colon staying plain): (1) **MEDIUM, a text could make the keyword table raise, a 500 whose traceback printed fragments of
+  the case.** `clean()` normalised (NFC) before it filtered, so a hidden character between a letter and its accent left the accent uncomposed and
+  `clean(clean(x)) != clean(x)`; the table's own restatement then failed `plain()`'s `text == clean(text)`, nothing caught it, and uvicorn logged the
+  chained traceback with pydantic's `input_value`. The reviewer's fuzz found 1,196 of 200,000 random inputs raising. Now the characters are filtered first
+  and the text normalised once (a property test of 20,000 hostile strings asserts the fixed point), the table builds its restatement through a function that
+  cannot raise (it falls back to "Your case, as you wrote it."), the models validated from a model's words hide their input in errors, and the corpus has
+  three new texts (an accent behind a hidden joiner, nothing but markup, a link behind an underscore). The link text exposed a second gap the reviewer
+  listed as informational: `plain()` and `neutral()` used `\b` before `https:` and `www.`, which `_https://...` passes; they now use a look-behind. (2) **MEDIUM,
+  a real-model analysis had only an hourly limit**, so one address could drain the shared 24-hour window to the reserve (the reviewer simulated 150
+  real analyses in five hours at two requests each); runs top out at 24 a day for a network and cannot do that alone. A real analysis now has a daily
+  limit of its own in its own ledger kind (`case_real`), equal to the real runs' (`TAILGATE_REAL_PER_DAY`, 8 for a visitor, 24 for a network: one reading
+  for each run a visitor may start), the stable refusal `case_daily_limit` 429 with words on the page, and `visitor.case.day_left` and `day_next` in
+  `/api/health`; the scripted analyst keeps only the hourly limit, the owner is exempt. (3) **LOW, `INTAKE_REQUESTS = 2` was admission arithmetic, not a
+  ceiling**: retries and the model chain run below `Bounded`, so the reviewer measured four requests for an analysis against a 503 storm and fourteen
+  against a 429 storm on the mock. `Counted` (the limiter wrapper that already counted an analysis's requests) now refuses the request after the second, and a
+  wait that would end after the 45-second deadline, before anything is spent or slept; both end in the labelled table. And a run's admission now counts the
+  analyses being read at their full price, as an analysis already counted the runs (the reserve could be undercut by 2 x 4 requests). (4) **LOW, one
+  failing janitor step cancelled the rest** (a bank sweep that cannot build its client kept the 14-day prune of runs and the sweep of expired analyses
+  from running): each step is its own `try`, and the log says which one failed (`step`, a name, never a message). Also, because it is the same few
+  lines: the place among the readers goes back even if closing the model connection raises. *Informational, done:* the nginx template gets `tg_run`
+  limits for `/api/cases/analyze` and `/api/cases/<id>/runs|pairs` (the stand-in on 8443 let nine requests through and answered the rest 429 in the stable JSON,
+  and `nginx -t` accepts the file; it reaches the public site only through `deploy/nginx/install-edge.sh` after the unit runs this commit, because that
+  script's smoke test now reads a case); the report drops hidden characters (bidirectional controls, zero-width joiners) from everything a model wrote, in the
+  sheet and the file; `DEPLOYMENT.md` said the admissions table holds "hashes only" and it holds a hash of the visitor and the network address, which the
+  limits need (it now says so). *Informational, not done:* bare URLs and e-mail addresses in the exported Markdown stay clickable in a renderer that
+  auto-links (a visitor's own export, cosmetic); and no catch-all `Exception` handler was added (the root cause was fixed; Starlette re-raises after its
+  handler, so uvicorn would log the traceback regardless). *One real probe* of the analyst, on the dev demo: one analysis by `gemini-3.5-flash-lite` of a
+  short ticket-shop case, one request, `source: model`, valid on the first answer; that request is counted in this phase's 40. *Verification:* `make verify`
+  green on the tree (ruff clean, **819** offline Python tests with 9 live deselected, 27 more than before: the 24 of `tests/test_cases_security.py` and the three new
+  corpus texts through the analyst tests; **703** unit tests in 66 files; **52** live and **8** static browser tests; the bundle total 987.5 kB of 1000). The first
+  run stopped at ruff (two comment lines of mine over 100 characters), the second at one existing test that pinned the exact `visitor.case` object and now
+  expects the two new keys (a deliberate additive change); each was fixed and the whole verify run again.

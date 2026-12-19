@@ -7,6 +7,7 @@ import {
   caseReportMarkdown,
   md,
   roundLabel,
+  visible,
   withoutFigures,
 } from "./caseReport";
 import { deriveRun } from "./runView";
@@ -246,6 +247,13 @@ describe("the Markdown export", () => {
     expect(md("a\nb *c* _d_ [e](f) `g` <h> | #i")).toBe(
       "a b \\*c\\* \\_d\\_ \\[e\\]\\(f\\) \\`g\\` \\<h\\> \\| \\#i",
     );
+  });
+
+  it("drops the characters a person cannot see but a renderer obeys", () => {
+    const hidden = "Loses\u202e money\u200b now\u0007 and\u2028 more\u00ad";
+    expect(visible(hidden)).toBe("Loses money now and more");
+    expect(withoutFigures(hidden)).toBe("Loses money now and more");
+    expect(md("a\u202eb\u200dc")).toBe("abc");
   });
 
   it("says when it was made before the run finished", () => {

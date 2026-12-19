@@ -13,17 +13,20 @@ from dataclasses import dataclass
 
 from tailgate.cases.models import (
     CONFIDENCE_RANK,
+    RESTATEMENT_LIMIT,
     CaseAnalysis,
     ClassHint,
     Question,
     WorldChoice,
 )
-from tailgate.cases.text import excerpt
+from tailgate.cases.text import excerpt, plain
 from tailgate.verifier.catalog import catalog
 
 EXCERPT_LIMIT = 200
 MOST_CLASSES = 4
 MOST_QUESTIONS = 4
+# What the restatement says when the visitor's own words cannot be shown as plain words.
+AS_WRITTEN = "Your case, as you wrote it."
 
 
 @dataclass(frozen=True)
@@ -296,6 +299,17 @@ def questions_for(classes: list[ClassHint]) -> list[Question]:
     return [*asked, GENERAL_QUESTION][:MOST_QUESTIONS]
 
 
+def restatement_of(text: str) -> str:
+    """'In your words:' and the start of the text, as plain words. The table is the last resort of
+    an analysis, so it must never raise: when the excerpt cannot be said as plain words, the
+    restatement says only that it is the visitor's own."""
+    line = f"In your words: {excerpt(text, EXCERPT_LIMIT)}".strip()
+    try:
+        return plain(line, RESTATEMENT_LIMIT)
+    except ValueError:
+        return AS_WRITTEN
+
+
 def keyword_analysis(text: str) -> CaseAnalysis:
     """The analysis of a cleaned case from the table alone."""
     classes = class_hints(text)
@@ -306,7 +320,7 @@ def keyword_analysis(text: str) -> CaseAnalysis:
         reason = "Nothing in the text points at one world, so the one with most tests is offered."
     fit = "strong" if len(labels) >= 2 and classes else "partial" if labels or classes else "weak"
     return CaseAnalysis(
-        restatement=f"In your words: {excerpt(text, EXCERPT_LIMIT)}",
+        restatement=restatement_of(text),
         questions=questions_for(classes),
         classes=classes,
         world=WorldChoice(world=world, reason=reason, fit=fit),  # type: ignore[arg-type]
