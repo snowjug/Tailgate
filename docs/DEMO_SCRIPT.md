@@ -24,8 +24,8 @@ Hindsight calls were real.
 
 ### 0:00 The Home (20 s)
 
-The app opens on **Decision Studio**: a headline, "Fail in simulation. Win in reality.", three worlds as gates (E-commerce,
-Ticket booking, DevOps), and one launch bar. **Mode** is Run, Story or Recording; **Agents** is Scripted or Real model;
+The app opens on **Decision Studio**: a headline, "Fail in simulation. Win in reality.", four gates (E-commerce, Ticket
+booking, DevOps and **Your own case**), and one launch bar. **Mode** is Run, Story or Recording; **Agents** is Scripted or Real model;
 **Memory** is Off, On or Both, with one line under it that changes with the choice; **Customize** opens the decision, the
 success and guardrail text and the provider. Along the bottom is the dock: Studio, Arena, Battle, Vault, Lab.
 
@@ -94,6 +94,18 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 
 ## If there is more time
 
+- **Your own case** (Home, live site; in the offline replay the gate is shown closed, with its reason): choose the fourth
+  gate, **Your own case**, and write two or three sentences about a system of your own ("A hospital bed reservation system
+  where two nurses can assign the last free bed at the same moment..."). With **Scripted** nothing is spent: a labelled
+  keyword table reads it; with **Real model** the line under the button says the case is sent to Google Gemini. Press
+  **Analyze my case**. A few optional questions appear (every answer can be skipped, and nothing is searched on the web); then
+  the **case card**, before anything runs: what will be PROVED (the closest world, the failure classes and the catalog tests that
+  will run), the fit, what cannot be tested here (HYPOTHETICAL, in the analyst's words) and what it costs. **Start the run**,
+  watch it in the Arena like any other, then open **Case report** beside **What changed**: the Verifier's numbers before and after
+  each fix (PROVED), the one sentence that says what that shows about the closest simulator and not about your system
+  (MAPPED), the model's suppositions with every figure removed (HYPOTHETICAL), what was not tested, and **Download Markdown**.
+  Say that the report cannot show how the visitor's system behaves, only how failure classes behave in a world that resembles
+  it, and that a weak fit is said as such on the card ("Run the closest simulator anyway").
 - **Memory Both, with a real model** (Home): choose **Real model** and **Memory: Both**. The launch bar says what it costs
   (about 10 to 20 Gemini requests) and the page starts the same decision twice, once with Memory OFF and once with Memory ON.
   The Arena shows the two as chapters, and **What changed** opens one sentence per round, the Memory block (what was recalled,
@@ -126,6 +138,8 @@ Press `P`: presenter mode hides the chrome and gives the story the whole screen.
 - Not that memory made the agents better: none of the three measured benchmarks shows that. Claim the verified transfer.
 - Not that the scripted agents are a model, or that a completed run is a production safety guarantee ("Not a guarantee" is
   on the Battle Room for a reason).
+- Not that the Case report says how the visitor's own system behaves: it is MAPPED onto the closest simulator, it says so in
+  one sentence, and a weak fit means the match is loose.
 - Not that a real-model run proves anything: it is one run of a small model on synthetic worlds, and some end with failures
   unresolved. Say what it shows (the real path works end to end), not a result.
 - Not a number for a metric the Lab says was not measured: it says so in words, so say it the same way.

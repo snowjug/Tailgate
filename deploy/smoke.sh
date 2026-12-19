@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Smoke test of a running Tailgate, read-only except for ONE scripted run (no model, no memory).
+# Smoke test of a running Tailgate, read-only except for ONE scripted run (no model, no memory) and
+# ONE reading of a visitor's own case by the keyword table (no model; the reading is kept an hour).
 #
 #   deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com     # the public site
 #   deploy/smoke.sh http://127.0.0.1:8100 --no-edge                           # the bare API unit
 #   SMOKE_CURL_OPTS="--cacert /tmp/tailgate-nginx-test/cert.pem" deploy/smoke.sh https://localhost:8443
 #
 # Checks: health and what a visitor may do, the visitor cookie, the security headers and the built
-# page (edge), one scripted run streamed over server-sent events, a refused benchmark, a refused
-# oversized body, the shape of every error, the memory and evidence reads, and the edge's own
-# rate-limit message. Exit status 0 only when every check passed. It prints no secret.
+# page (edge), one scripted run streamed over server-sent events, a visitor's own case read and
+# refused as it should be, a refused benchmark, a refused oversized body, the shape of every error,
+# the memory and evidence reads, and the edge's own rate-limit message. Exit status 0 only when
+# every check passed. It prints no secret.
 set -uo pipefail
 
 base="${1:-}"
@@ -119,6 +121,26 @@ if [ "$code" = "202" ] && [[ "$run_id" =~ ^[0-9a-f]{32}$ ]]; then
 else
   fail "POST /api/runs accepts a scripted run (202)" "status '$code', body: $(head -c 200 "$work/run.json")"
 fi
+
+echo "Your own case, read by the keyword table (no model)"
+expect "health says a case can be read, with its bounds and its hourly limit" jq -e '.cases.available == true and .cases.text_min == 40 and .cases.text_max == 4000 and .limits.case_per_hour > 0' "$work/h.json"
+case_body='{"text":"A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.","provider":"scripted"}'
+http -D "$work/c.head" -o "$work/case.json" -H 'Content-Type: application/json' -d "$case_body" "$base/api/cases/analyze"
+code="$(status_of "$work/c.head")"
+if [ "$code" = "200" ]; then
+  pass "POST /api/cases/analyze reads a case (200)"
+  expect "the reading has a 32-character id and says the keyword table read it" jq -e '(.id | test("^[0-9a-f]{32}$")) and .source == "scripted"' "$work/case.json"
+  expect "it names one of the three worlds, and tests that will run" jq -e '(.plan.world | IN("ecommerce", "ticketing", "devops")) and (.plan.tests | length >= 1)' "$work/case.json"
+  expect "it asks at most five questions, each ending with Not sure" jq -e '(.questions | length <= 5) and (.questions | all(.suggestions[-1] == "Not sure"))' "$work/case.json"
+else
+  fail "POST /api/cases/analyze reads a case (200)" "status '$code', body: $(head -c 200 "$work/case.json")"
+fi
+http -D "$work/c.head" -o "$work/case.json" -H 'Content-Type: application/json' -d '{"answers":[],"memory":false}' "$base/api/cases/00000000000000000000000000000000/runs"
+[ "$(status_of "$work/c.head")" = "410" ] && pass "a run of an unknown reading is refused (410)" || fail "a run of an unknown reading is refused (410)" "got '$(status_of "$work/c.head")'"
+expect "with the code case_gone and the stable shape" jq -e '.code == "case_gone" and has("detail") and has("retry_after")' "$work/case.json"
+http -D "$work/c.head" -o "$work/case.json" -H 'Content-Type: application/json' -d '{"text":"short","provider":"scripted"}' "$base/api/cases/analyze"
+[ "$(status_of "$work/c.head")" = "422" ] && pass "a case that is too short is a 422" || fail "a case that is too short is a 422" "got '$(status_of "$work/c.head")'"
+expect "with the code invalid_request" jq -e '.code == "invalid_request"' "$work/case.json"
 
 echo "Refusals"
 http -D "$work/b.head" -o "$work/b.json" -H 'Content-Type: application/json' -d '{"provider":"scripted","repetitions":1}' "$base/api/benchmark"

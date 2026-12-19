@@ -24,6 +24,12 @@ const phone = { width: 390, height: 844 };
 const taken = [];
 const errors = [];
 
+// A case of the visitor's own, as the pictures of "Your own case" use it. The scripted analyst (a
+// keyword table: no model, nothing spent) reads it as ticket-booking-like, with a double
+// allocation and a cancellation race.
+const CASE_TEXT =
+  "A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.";
+
 // The dock is a navigation landmark whose buttons carry the places' long names.
 const nav = (page, name) =>
   page
@@ -110,6 +116,7 @@ async function holdRace(page) {
 
 const browser = await chromium.launch();
 let record;
+let caseRecord;
 let labEvidence;
 let mobileFits = true;
 try {
@@ -190,6 +197,64 @@ try {
   await shoot("battle-details", { settle: 900 });
   await page.keyboard.press("Escape");
 
+  // Your own case: the fourth gate, its reading by the scripted analyst, the questions and the card
+  // before any run, a scripted run of the closest world with Memory OFF (the persistent bank is never
+  // written to), and the Case report built from that run's own events.
+  await nav(page, "Decision Studio");
+  await page.getByRole("radio", { name: /^Your own case/ }).click();
+  await page.getByLabel(/Describe your system/).fill(CASE_TEXT);
+  await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+  await shoot("your-own-case", { settle: 900 });
+  await page.getByRole("button", { name: /Analyze my case/ }).click();
+  await page.getByRole("region", { name: "A few questions" }).waitFor();
+  await shoot("case-questions", { settle: 900 });
+  await page.getByRole("button", { name: "Skip the questions" }).click();
+  const card = page.getByRole("region", { name: "Your case, before any run" });
+  await card.waitFor();
+  await card
+    .getByRole("radiogroup", { name: "Memory" })
+    .getByRole("radio", { name: "Off", exact: true })
+    .check();
+  await shoot("case-card", { settle: 900 });
+  const caseSubmitted = page.waitForResponse(
+    (response) =>
+      /\/api\/cases\/[0-9a-f]+\/runs$/.test(response.url()) &&
+      response.request().method() === "POST",
+  );
+  await card
+    .getByRole("button", { name: /Start the run|Run the closest simulator/ })
+    .click();
+  const caseResponse = await caseSubmitted;
+  if (caseResponse.status() !== 202)
+    throw new Error("The case run submission failed");
+  const caseQueued = await caseResponse.json();
+  await page.getByRole("button", { name: "Skip to result" }).click();
+  await waitForStatus(page, /Run complete/);
+  caseRecord = await (
+    await page.request.get(`${base}/api/runs/${caseQueued.id}`)
+  ).json();
+  if (
+    caseRecord.status !== "completed" ||
+    caseRecord.source !== "scripted" ||
+    !caseRecord.case ||
+    caseRecord.errors.length ||
+    !caseRecord.final_regression.every(
+      (result) => result.executed && result.passed,
+    )
+  )
+    throw new Error("Live scripted case run did not satisfy executable checks");
+  await writeFile(
+    new URL("case-run.json", evidence),
+    JSON.stringify(caseRecord, null, 2) + "\n",
+  );
+  await page.getByRole("button", { name: "Case report", exact: true }).click();
+  const caseReport = page.getByRole("dialog", { name: "Case report" });
+  await caseReport.waitFor();
+  await shoot("case-report", { settle: 1200 });
+  await caseReport.locator("#cr-mapped").scrollIntoViewIfNeeded();
+  await shoot("case-report-levels", { keepScroll: true, settle: 900 });
+  await page.keyboard.press("Escape");
+
   // Desktop, the recorded story: e-commerce stores lessons, ticket booking reuses them.
   await nav(page, "Decision Studio");
   await page.getByRole("button", { name: /Customize/ }).click();
@@ -260,6 +325,24 @@ try {
   const shootPhone = shooter(mobile.page);
   await shootPhone("mobile-studio", { settle: 1200 });
   mobileFits &&= await fits(mobile.page);
+  // Your own case on a phone: the card before any run, then back to the gates.
+  await mobile.page.getByRole("radio", { name: /^Your own case/ }).click();
+  await mobile.page.getByLabel(/Describe your system/).fill(CASE_TEXT);
+  await mobile.page
+    .getByRole("radio", { name: "Scripted", exact: true })
+    .check();
+  await mobile.page.getByRole("button", { name: /Analyze my case/ }).click();
+  await mobile.page.getByRole("region", { name: "A few questions" }).waitFor();
+  await mobile.page.getByRole("button", { name: "Skip the questions" }).click();
+  await mobile.page
+    .getByRole("region", { name: "Your case, before any run" })
+    .waitFor();
+  await shootPhone("mobile-case-card", { settle: 900 });
+  mobileFits &&= await fits(mobile.page);
+  await mobile.page
+    .getByRole("button", { name: "Pick a world instead" })
+    .click();
+  await mobile.page.getByRole("button", { name: /^Launch/ }).waitFor();
   await playRecording(mobile.page);
   await waitForStatus(
     mobile.page,
@@ -296,6 +379,8 @@ try {
         provider: "scripted",
         run_id: record.id,
         run_status: record.status,
+        case_run_id: caseRecord.id,
+        case_run_status: caseRecord.status,
         executed_final_checks: record.final_regression.length,
         final_checks_passed: record.final_regression.filter((r) => r.passed)
           .length,

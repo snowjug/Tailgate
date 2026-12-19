@@ -21,7 +21,8 @@ the pictures below are what it looks like.
 
 ![Decision Studio](screenshots/decision-studio.png)
 
-The Home: a headline, three worlds as gates (E-commerce, Ticket booking, DevOps) and one launch bar. **Mode** is Run,
+The Home: a headline, four gates (the three worlds, E-commerce, Ticket booking and DevOps, and **Your own case**) and one
+launch bar. **Mode** is Run,
 Story (two runs: what e-commerce learns, ticket booking recalls) or Recording (a saved run replayed, nothing computed).
 **Agents** is Scripted or Real model; **Real model** names the provider and its model (here Gemini,
 `gemini-3.5-flash-lite`), and it is the default whenever the server has a key. **Memory** is Off, On or Both: On recalls
@@ -34,6 +35,49 @@ the lamps (backend, memory, model, quota) and say all of it on hover or focus.
 
 **Customize** opens the sheet: the decision, what success means and the guardrails, and, with both keys configured, the
 Gemini | Groq choice and what is left of the app's own request cap. (Memory is not here; it is the control on the Home.)
+Under the decision, a line says what its words do: they change the plan the agents write, not what is proved, because the
+proof runs in the world you picked.
+
+## Your own case
+
+The pictures in this section are the scripted analyst's (a keyword table: no model, nothing spent) and a scripted run with
+Memory OFF, taken by `npm run capture`; the raw record of that run is `results/demo/case-run.json`. A real model reads a
+case the same way and its words are labelled as its own ([REAL_TEST.md](REAL_TEST.md) has three real cases).
+
+![Your own case: the text](screenshots/your-own-case.png)
+
+The fourth gate. Choosing it swaps **Launch** for a text box (40 to 4000 characters, the count and what is missing shown
+under it), who reads it (Scripted or Real model) and **Analyze my case**. Nothing is sent until that button is pressed, and
+the line under it says where the text goes: with the scripted agents it stays on this server; with a real model it is sent to
+Google Gemini and kept for the days the server says, and Hindsight stores only verified lessons, never the text. In the
+offline replay the gate is shown but closed, with the reason ("Needs the live site: the replay has no model to read it.").
+
+![The questions](screenshots/case-questions.png)
+
+One reading, then a few questions, each optional: the suggested answers are chips ("Not sure" is the same as no answer),
+there is a line to write in, and **Skip the questions** goes on with none. They are asked once and nothing is searched on the
+web; the answers are added to the case as short "question: answer" lines.
+
+![The case card](screenshots/case-card.png)
+
+The card before any run, and nothing on it is a result because nothing has run. **PROVED** is what will be executed: the
+closest world, the fit (what share of the failure classes named for the case have a test there) and the failure classes with
+the catalog tests that will run. **HYPOTHETICAL** is what cannot be tested here, in the analyst's words and labelled so. Then
+the cost, the Memory control and **Start the run**, **Edit my case** and **Pick a world instead**. When the fit is weak the
+primary button reads "Run the closest simulator anyway" and the card says what that means.
+
+![The Case report](screenshots/case-report.png)
+
+After the run, **Case report** (beside **What changed** in the Arena) opens the report: your case, what was tested and why,
+then what the Verifier executed, test by test, with the number before and after each fix (here 4 bookings for one seat, then 1).
+**Download Markdown** and **Copy Markdown** export the same report, built from the same data.
+
+![MAPPED, HYPOTHETICAL and what was not tested](screenshots/case-report-levels.png)
+
+The three levels are named once and worn by every line: **MAPPED** says that this shows how the failure class behaves in the
+closest simulator, not how your system behaves; **HYPOTHETICAL** lines are model sentences that were not executed, with every
+figure removed and every line labelled; **Not tested** lists what the world has no test for. The Battle Room's header says the
+run was of your own case and in which world.
 
 ## Simulation Arena
 
@@ -186,6 +230,7 @@ above the scene (the Memory state and **What changed** included). Nothing scroll
 every screen).
 
 ![Mobile Decision Studio](screenshots/mobile-studio.png)
+![Mobile case card](screenshots/mobile-case-card.png)
 ![Mobile Simulation Arena, mid-run](screenshots/mobile-arena.png)
 ![Mobile Battle Room](screenshots/mobile-battle-room.png)
 ![Mobile Memory Vault](screenshots/mobile-memory-vault.png)

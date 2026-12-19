@@ -1836,3 +1836,46 @@ trailer is added (the brief says the VM hook strips it).
   run failed only on a strict-mode locator in my own static-page assertion (`getByLabel("Decision")` also matches the dock), fixed and `make
   static-check` run again. The frozen evidence and the golden and wire tests (`tests/test_wire_golden.py`, `tests/test_verifier_golden.py`) were run
   untouched and pass; `ask()` gained two keyword-only parameters whose defaults are the old behaviour, so the pinned request bytes did not move.
+- 2026-12-19 18:40 to 20:30 UTC, **the page of Part 1.** *The fourth gate:* the Home has four gates on one radio group (E-commerce, Ticket booking, DevOps,
+  **Your own case**, with a notebook vignette that writes lines and maps them onto three worlds; two by two on a phone, with the art cut to 60 px so
+  that Launch is still above the fold at 390 px). In the offline replay, with an old server, or with the case closed, the gate stays visible and
+  closed (`aria-disabled`) with its reason in a line that the gate points to (`aria-describedby`); the arrow keys step over a closed gate, and the
+  replay's own wording rule (`LIVE_ONLY_WORDING` in the static spec) still holds. *The flow* (`CaseFlow`, its own lazily loaded chunk, fetched as soon
+  as the gate can be chosen so that arrow-then-Tab finds the text box): the text (count, what is missing, where it goes), one reading, the optional
+  questions (chips with "Not sure", a line to write in, Skip), the card before any run, then the run through `POST /api/cases/{id}/runs` (or `/pairs`
+  for **Both**), the Battle Room's banner, and **Case report** beside **What changed** (a sheet built in the browser from the run's events, its
+  Markdown built from the same data; Download and Copy). *Decisions where the brief left room:* (a) **the unexecuted level has no digit at all**, not
+  only no figure a model wrote: the report's round labels are words ("First round"), a model's sentence has every token with a digit replaced by an
+  ellipsis (`withoutFigures`), and each hypothetical line carries its own HYPOTHETICAL label, so a line quoted alone cannot pass for a result; a unit
+  test and the browser test both read the section for a digit. (b) **Amber is "not measured"** and only the unexecuted lines wear it (the amber rule
+  I first gave every list in the report was wrong: the countermeasures of the verified plan are not unmeasured). (c) A line the agents wrote twice in
+  one round is printed once (the scripted Swarm names one consequence for two failures). (d) **Focus**: after Analyze, Skip or Edit the pressed button
+  is gone, and a probe showed focus falling to `<body>`; it now goes to the heading of the new screen (and to the text on "Edit my case", not when the
+  gate is first chosen, so the arrows keep working), and "Pick a world instead" returns it to the chosen world's gate. (e) The page's privacy sentence for the
+  scripted agents read "stays on this server and kept 14 days": a grammar slip my own browser test had copied; it now says "and is kept 14 days" (the
+  real-model sentence is the brief's: "sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the text"). *Budgets:*
+  the Home is at 73 words of 100 (the brief allowed 120; not needed); the bundle's **entry** grew 7.4 kB raw and 2.6 kB gzip (131.6 of 135 kB gzip, 416.3
+  of 470 kB raw), and the **total** went from 953.2 to 987.1 kB because the flow (9.2 kB) and the report (16.9 kB) are their own chunks: the total budget is
+  raised from 960 to 1000 kB with the reason written beside it in `scripts/bundle-budget.mjs`, as Phase 6 did. *Tests* (new): the page's states
+  (the fourth gate and its arrow keys, the count, where the text goes, a refusal in the page's words with the text kept, loading, the questions and
+  their skip, the card, a weak fit, the keyword fallback, a reading that has expired, Both after one reading, going back, focus, and the ten injection
+  texts rendered as text on the card), the report builder (every number from the Verifier's events, a test that held the first time, one that is still
+  failing, a test that did not run, a run still going, the mapping sentence, the figures removed, the Markdown escaping the ten injection texts), the
+  sheet (copy, a refused copy, a download named for the run), the API calls (each route, and that a custom run sends only the answers and the memory
+  choice), and a browser spec of the whole flow at 1280, 768, 390 and 360 px with axe (zero serious or critical), no sideways scroll, a quiet console,
+  the report's numbers equal to the record's, the Markdown download, a refusal, and the keyboard path; the replay's disabled gate is asserted in the
+  static spec, and `e2e/smoke.spec.ts` now expects four gates, the fourth closed offline with its reason. *Mutations caught* (each reverted): the focus
+  effect removed (the focus test fails), `withoutFigures` made the identity (two tests fail), the arrow keys no longer stepping over a closed gate
+  (fails), `createRun` ignoring the case (the route test fails). *Screenshots:* `npm run capture` now also walks the case (the scripted analyst, a
+  scripted run with Memory OFF) and writes `docs/screenshots/your-own-case.png`, `case-questions.png`, `case-card.png`, `case-report.png`,
+  `case-report-levels.png`, `mobile-case-card.png` and the raw record `results/demo/case-run.json`; the other pictures were regenerated by the same run,
+  and the run's record differs from the committed one only in ids, timestamps and the new `case: null` field. *Docs:* README (a paragraph and two
+  pictures in Core product experiences, the roadmap), ARCHITECTURE (a section on your own case, the three levels quoted from `lib/cases.ts`, the module
+  row), SCREENSHOTS, DEMO_SCRIPT. *Smoke:* `deploy/smoke.sh` gained a reading of a case by the keyword table (no model), a refused run of an unknown
+  reading (410 `case_gone`) and a refused short text (422), all asserting the stable error shape; it passes, 36 checks, against a throwaway public-mode API on port 8199 started
+  from this tree with every key blanked (a second API unit is not needed to test it). *Process slips:* the new frontend files were written with the create tool
+  in a staging folder and moved into place with `mv` so as not to disturb a verify run; one block of `scripts/capture.mjs` was moved by a one-off Python
+  script instead of the edit tool; two `sed -i` commands aimed at `/dev/null` by habit changed nothing. *Verification:* `make verify` green on the tree (ruff
+  clean, **792** offline Python tests with 9 live deselected, **699** unit tests in 66 files, **52** live and **8** static browser tests, the bundle budget
+  met); an earlier run stopped at lint on an unused argument in my own API test, fixed and run again. The unit-test count is 72 above the 627 of the
+  backend commit and the live-test count 7 above its 45.

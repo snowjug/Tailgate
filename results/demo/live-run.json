@@ -1,7 +1,7 @@
 {
-  "id": "df1bf0812d4d45dc995269697381b2b3",
-  "created_at": "2026-12-19T00:08:23.682499+00:00",
-  "completed_at": "2026-12-19T00:08:24.571884+00:00",
+  "id": "a276d6e718e2452b813859fe39c66b4a",
+  "created_at": "2026-12-19T19:55:04.923422+00:00",
+  "completed_at": "2026-12-19T19:55:06.118982+00:00",
   "request": {
     "decision": "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
     "objectives": "Maximize successful orders while keeping payment and allocation states consistent.",
@@ -433,7 +433,7 @@
     {
       "sequence": 0,
       "kind": "started",
-      "timestamp": "2026-12-19T00:08:23.698258+00:00",
+      "timestamp": "2026-12-19T19:55:04.931103+00:00",
       "data": {
         "source": "scripted",
         "model": "scripted",
@@ -458,7 +458,7 @@
     {
       "sequence": 1,
       "kind": "strategy",
-      "timestamp": "2026-12-19T00:08:23.705008+00:00",
+      "timestamp": "2026-12-19T19:55:04.938368+00:00",
       "data": {
         "plan": {
           "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
@@ -471,7 +471,7 @@
     {
       "sequence": 2,
       "kind": "attack",
-      "timestamp": "2026-12-19T00:08:23.713276+00:00",
+      "timestamp": "2026-12-19T19:55:04.947077+00:00",
       "data": {
         "round": 1,
         "attack": {
@@ -488,7 +488,7 @@
     {
       "sequence": 3,
       "kind": "test_result",
-      "timestamp": "2026-12-19T00:08:23.902338+00:00",
+      "timestamp": "2026-12-19T19:55:05.270441+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -522,7 +522,7 @@
     {
       "sequence": 4,
       "kind": "swarm",
-      "timestamp": "2026-12-19T00:08:23.919218+00:00",
+      "timestamp": "2026-12-19T19:55:05.294122+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -540,7 +540,7 @@
     {
       "sequence": 5,
       "kind": "revision",
-      "timestamp": "2026-12-19T00:08:23.924575+00:00",
+      "timestamp": "2026-12-19T19:55:05.308337+00:00",
       "data": {
         "round": 1,
         "plan": {
@@ -558,7 +558,7 @@
     {
       "sequence": 6,
       "kind": "regression",
-      "timestamp": "2026-12-19T00:08:24.099299+00:00",
+      "timestamp": "2026-12-19T19:55:05.438840+00:00",
       "data": {
         "round": 1,
         "results": [
@@ -593,7 +593,7 @@
     {
       "sequence": 7,
       "kind": "attack",
-      "timestamp": "2026-12-19T00:08:24.115059+00:00",
+      "timestamp": "2026-12-19T19:55:05.466723+00:00",
       "data": {
         "round": 2,
         "attack": {
@@ -610,7 +610,7 @@
     {
       "sequence": 8,
       "kind": "test_result",
-      "timestamp": "2026-12-19T00:08:24.123234+00:00",
+      "timestamp": "2026-12-19T19:55:05.481248+00:00",
       "data": {
         "round": 2,
         "result": {
@@ -649,7 +649,7 @@
     {
       "sequence": 9,
       "kind": "swarm",
-      "timestamp": "2026-12-19T00:08:24.131610+00:00",
+      "timestamp": "2026-12-19T19:55:05.496689+00:00",
       "data": {
         "round": 2,
         "impact": {
@@ -667,7 +667,7 @@
     {
       "sequence": 10,
       "kind": "revision",
-      "timestamp": "2026-12-19T00:08:24.144726+00:00",
+      "timestamp": "2026-12-19T19:55:05.506704+00:00",
       "data": {
         "round": 2,
         "plan": {
@@ -688,7 +688,7 @@
     {
       "sequence": 11,
       "kind": "regression",
-      "timestamp": "2026-12-19T00:08:24.240472+00:00",
+      "timestamp": "2026-12-19T19:55:05.801068+00:00",
       "data": {
         "round": 2,
         "results": [
@@ -755,7 +755,7 @@
     {
       "sequence": 12,
       "kind": "attack",
-      "timestamp": "2026-12-19T00:08:24.252667+00:00",
+      "timestamp": "2026-12-19T19:55:05.820029+00:00",
       "data": {
         "round": 3,
         "attack": {
@@ -772,7 +772,7 @@
     {
       "sequence": 13,
       "kind": "test_result",
-      "timestamp": "2026-12-19T00:08:24.258194+00:00",
+      "timestamp": "2026-12-19T19:55:05.829092+00:00",
       "data": {
         "round": 3,
         "result": {
@@ -816,7 +816,7 @@
     {
       "sequence": 14,
       "kind": "swarm",
-      "timestamp": "2026-12-19T00:08:24.264745+00:00",
+      "timestamp": "2026-12-19T19:55:05.847285+00:00",
       "data": {
         "round": 3,
         "impact": {
@@ -834,7 +834,7 @@
     {
       "sequence": 15,
       "kind": "revision",
-      "timestamp": "2026-12-19T00:08:24.273499+00:00",
+      "timestamp": "2026-12-19T19:55:05.859040+00:00",
       "data": {
         "round": 3,
         "plan": {
@@ -858,7 +858,7 @@
     {
       "sequence": 16,
       "kind": "regression",
-      "timestamp": "2026-12-19T00:08:24.458589+00:00",
+      "timestamp": "2026-12-19T19:55:05.994152+00:00",
       "data": {
         "round": 3,
         "results": [
@@ -967,7 +967,7 @@
     {
       "sequence": 17,
       "kind": "converged",
-      "timestamp": "2026-12-19T00:08:24.475042+00:00",
+      "timestamp": "2026-12-19T19:55:06.013168+00:00",
       "data": {
         "round": 3,
         "tests": 3
@@ -976,7 +976,7 @@
     {
       "sequence": 18,
       "kind": "completed",
-      "timestamp": "2026-12-19T00:08:24.571914+00:00",
+      "timestamp": "2026-12-19T19:55:06.119008+00:00",
       "data": {
         "status": "completed",
         "report": {
@@ -1145,5 +1145,6 @@
     "consequences_label": "hypothetical",
     "scope": "Synthetic deterministic system, not a production safety guarantee."
   },
-  "pair_id": null
+  "pair_id": null,
+  "case": null
 }

@@ -69,6 +69,7 @@ flowchart LR
 | `config.py` | `.env`/environment settings; redacted secrets |
 | `sim/`, `verifier/` | Seeded schedules, explicit system state, invariant evidence |
 | `llm/`, `agents/` | Provider resilience (a shared client, Groq and Gemini on top of it), quota pacing and request limiting, compact validated role contracts |
+| `cases/`, `agents/analyst.py` | Your own case ([below](#your-own-case)): the text's hygiene, the closed-set analysis and its validation, the keyword table (the fallback and the scripted analyst), the plan and the fit the catalog can back, and the analyses kept for an hour, each bound to its visitor |
 | `orchestrator.py` | Round budget, early convergence, resume from recorded rounds, event history |
 | `live.py` | The live profile's levers (`fresh_tests`, `revision_repair`, `carry_failures`) and which a Gemini run gets by default; the standard orchestration is the empty list |
 | `memory/` | Real Hindsight, no-memory arm, explicitly scripted test fixture |
@@ -169,6 +170,70 @@ Metric definitions, including the denominator for detection rate and censored
 all-catalog convergence, are the `benchmark.py` module docstring. Mean and range
 are derived from records. Scripted and mock-transport results cannot populate README
 cells or the Lab's real-model table; the mock transport only rehearses the pipeline.
+
+## Your own case
+
+A visitor may describe a system that none of the three worlds fits (the fourth gate on the Home). Tailgate does not
+simulate that system itself. It reads the description once, maps it onto the closest world, and attacks it there with the
+catalog tests that match; what the page then calls proved is what the Verifier executed in that world.
+
+```mermaid
+flowchart LR
+  T[Text, 40 to 4000 characters] --> A[POST /api/cases/analyze]
+  A --> C[Case Analyst: one model request, or the keyword table]
+  C --> V[Closed-set validation, one repair, then the table]
+  V --> D[(analyses: kept one hour, bound to the visitor)]
+  D --> Q[Questions and the case card]
+  Q --> R[POST /api/cases/id/runs]
+  R --> O[Orchestrator: the plan's tests only]
+  O --> E[Deterministic Verifier]
+  E --> P[Case report: PROVED, MAPPED, HYPOTHETICAL]
+```
+
+Three levels of evidence are named once (`frontend/src/lib/cases.ts`) and used by the card, the report, its Markdown and
+these docs:
+
+| Level | What it means |
+|---|---|
+| PROVED | The Verifier executed it in a simulator; the numbers come from that execution. |
+| MAPPED | The case's failure class matches one proved in the closest simulator: it shows how that class behaves there, not how your system behaves. |
+| HYPOTHETICAL | Model reasoning that was not executed. It carries no numbers and is never stored in memory. |
+
+What keeps it honest, each held by a test:
+
+- **The text is data.** `tailgate/cases/text.py` cleans it once (control, format, surrogate and private-use characters
+  go, line endings are folded, the length is capped), nothing in it is followed as an instruction, and the page renders
+  it and everything a model says about it as text only. What a model writes about it must be plain words (one line, no
+  HTML, markdown link, code, address or entity) or it is repaired, and the visitor's own words, where the keyword
+  table has to repeat them, lose any tag, code or address. A salted hash and its length are the only trace of it in a
+  log (`tailgate/logs.py` allows named fields), and the injection corpus (`tests/fixtures/case_injections.json`) is
+  replayed through the analyst, the API and the page.
+- **The analyst can only name things from closed sets.** `agents/analyst.py` asks for one JSON answer and validates it
+  against the six failure classes, the three worlds, the fit levels and the lengths in `cases/models.py`. An invalid
+  answer gets one repair; an unusable one is replaced by the keyword table (`cases/keywords.py`), and the page says
+  which of the two read the case (`SCRIPTED`, `KEYWORD FALLBACK` or the model's name). A provider error still moves
+  down the model chain; a deadline (`TAILGATE_CASE_SECONDS`) and a size bound stop a slow or long answer.
+- **The fit is what the catalog can back.** `cases/context.py` lowers the analyst's fit to the share of the named failure
+  classes that have a test in the chosen world (strong when all do, partial from half, otherwise weak); a more cautious
+  claim stands. When no named class has a test there, the whole world runs and the card says that it is the closest
+  simulator only.
+- **The run is built from the stored analysis, not from the client.** The analysis lives in SQLite for an hour, bound
+  to the visitor; a run names its id and sends only the answers and the memory choice, so a client cannot invent an
+  analysis, pick tests the analyst did not, or skip the intake's accounting. An id that is unknown, expired or somebody
+  else's is refused with the same `case_gone` answer.
+- **The Nemesis sees the plan's tests only, and the Verifier never sees the text.** On this path (and only on this path)
+  the catalog is restricted to the plan's tests and the class hints are appended to the guidance; the v1, v2 and v3
+  prompts, the goldens and the wire format are untouched (`Run.case` stays out of the serialised form like `pair_id`).
+- **Memory keeps only what was proved.** Retention is the existing verified path. Hindsight is asked in the authored
+  words of the lessons of the named failure classes (`recall_query`), never in the visitor's.
+- **Limits fail kindly.** An analysis has its own hourly limit per visitor (`TAILGATE_CASE_PER_HOUR`), a place among the
+  analyses being read (`TAILGATE_CASE_RUNNING`) and, for a real model, the shared budget at its full price with the
+  reserve kept; each refusal has a stable code the page turns into a sentence ([API.md](API.md#your-own-case)).
+
+The Case report is built in the browser from the run's own events (`frontend/src/lib/caseReport.ts`), and its Markdown
+from the same data. Every number in it is the Verifier's; a model's sentence has its figures removed, so the unexecuted
+level has no digit at all; and no sentence claims which countermeasure mattered, because the Verifier ran each test
+against the whole plan.
 
 ## Replay and evidence
 

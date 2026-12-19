@@ -619,9 +619,11 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 
 | 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
 |:---:|:---:|:---:|:---:|:---:|
-| Enter a business decision, objectives and constraints, and pick a world to attack it in | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
+| Enter a business decision, objectives and constraints, and pick a world to attack it in, or describe a system of your own | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
 
 **Memory is a control you can see.** On the Home, **Memory** is **Off | On | Both**. **Off** runs with no memory. **On** recalls the lessons the Verifier proved earlier, before round 1, and stores the new ones it proves. **Both** plays the same decision twice, once each way, and shows the two side by side as numbers only, labelled "One pair of runs, not a benchmark", and it says plainly when Memory ON did worse. In the Arena, **What changed** is the account of what memory did in the run on screen: the lessons recalled before round 1 (where each was learned, how many runs reused it, and whether the Verifier ran a test of the same failure class in this run), the lessons the run stored with the test whose verified fix each one keeps, and what changed round by round. Every line is derived from the run's own events and the Verifier's numbers, never written by hand, and a Memory OFF run says that nothing was recalled.
+
+**Your own case.** The fourth gate on the Home takes a few sentences about a system that none of the three worlds fits. A **Case Analyst** reads it once (a model when the server has a key, a labelled keyword table when it has none, and always checked against closed sets: the six failure classes and the three worlds), asks a few questions that you may skip, and shows a **case card before anything runs**: what will be PROVED in the closest world and by which catalog tests, how well that world fits, and what cannot be tested here. Then the Verifier runs the matching tests and the **Case report** keeps three kinds of statement apart: **PROVED** is what the Verifier executed, with its numbers before and after each fix; **MAPPED** says that this shows how the failure class behaves in the closest simulator, not how your system behaves; **HYPOTHETICAL** is model reasoning that was not executed, labelled, with every figure removed. The report downloads as Markdown. What you typed is never sent to memory: Hindsight stores only what the Verifier proved. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case).
 
 <div align="center">
 
@@ -634,8 +636,8 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: three worlds to pick from, who plays, and a Launch button" width="100%"></a>
-<br><sub><b>Decision Studio.</b> Pick a world, choose who plays and whether memory is Off, On or Both, launch.</sub>
+<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: four gates (three worlds and your own case), who plays, and a Launch button" width="100%"></a>
+<br><sub><b>Decision Studio.</b> Pick a world or describe your own case, choose who plays and whether memory is Off, On or Both, launch.</sub>
 </td>
 <td width="50%" align="center" valign="top">
 <a href="docs/screenshots/battle-room.png"><img src="docs/screenshots/battle-room.png" alt="Battle Room: one card per round, each with the Verifier's before and after numbers" width="100%"></a>
@@ -656,6 +658,16 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <td colspan="2" align="center" valign="top">
 <a href="docs/screenshots/what-changed.png"><img src="docs/screenshots/what-changed.png" alt="What changed: the lessons the recorded ticket-booking run recalled before round 1 and the ones it stored" width="100%"></a>
 <br><sub><b>What changed.</b> What memory did in a run: the lessons recalled before round 1, the lessons the run stored, then round by round. This picture is the <b>recorded</b> ticket-booking run (scripted agents, with Hindsight calls that were real when it was recorded), not a run of a real model.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/case-card.png"><img src="docs/screenshots/case-card.png" alt="Your own case: the card before any run, with what will be proved in the closest world and what cannot be tested here" width="100%"></a>
+<br><sub><b>Your own case, before any run.</b> What would be PROVED, in which world and by which catalog tests, and what cannot be tested here. Nothing has run. The case was read by the scripted analyst (a keyword table, labelled), not by a model.</sub>
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/case-report-levels.png"><img src="docs/screenshots/case-report-levels.png" alt="Case report: the Verifier's numbers, then MAPPED and HYPOTHETICAL, each labelled" width="100%"></a>
+<br><sub><b>Case report.</b> After the run: what the Verifier executed, then MAPPED and HYPOTHETICAL, each labelled. This is a scripted run (record: <code>results/demo/case-run.json</code>), not a run of a real model.</sub>
 </td>
 </tr>
 </table>
@@ -733,6 +745,7 @@ The three domains built so far are **e-commerce**, **ticket booking** and **DevO
 - [x] A public static demo on GitHub Pages, checked in a real browser before every deploy: the offline replay
 - [x] A production deployment (nginx installed by a script that rolls back, a sandboxed systemd unit in public mode with a health watchdog, pinned Python packages, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
 - [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
+- [x] **Your own case:** describe a system of your own; a Case Analyst reads it (a model, or a labelled keyword table), you answer a few optional questions, a card says what will be PROVED and what cannot be tested, the Verifier runs it in the closest world, and a Case report keeps PROVED, MAPPED and HYPOTHETICAL apart and exports as Markdown ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case))
 - [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
