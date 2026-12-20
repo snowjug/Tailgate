@@ -8,12 +8,14 @@ import {
   Gauge,
   Globe,
   Hourglass,
+  Landmark,
   PackageX,
   ScanSearch,
   Shapes,
   ShoppingCart,
   Sparkles,
   Users,
+  Warehouse,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -63,6 +65,8 @@ const DOMAINS: Record<string, Glyph> = {
   ecommerce: { icon: ShoppingCart, label: domainLabel("ecommerce") },
   ticketing: { icon: Armchair, label: domainLabel("ticketing") },
   devops: { icon: Workflow, label: "DevOps" },
+  banking: { icon: Landmark, label: domainLabel("banking") },
+  logistics: { icon: Warehouse, label: domainLabel("logistics") },
 };
 
 const DOMAIN_ORDER = Object.keys(DOMAINS);

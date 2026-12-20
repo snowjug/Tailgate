@@ -53,7 +53,7 @@ import type { Agents } from "./CaseComposer";
 import { MemoryControl } from "./MemoryControl";
 import { Portals, type Gate } from "./Portals";
 
-// The flow of your own case is its own chunk: it is opened by one of four gates, and the replay
+// The flow of your own case is its own chunk: it is opened by the sixth gate, and the replay
 // never opens it. It is fetched as soon as the gate can be chosen, so a keyboard user who arrows
 // onto the gate and presses Tab finds the text box there.
 const loadCaseFlow = () => import("./CaseFlow");
@@ -124,7 +124,7 @@ function caption(mode: Mode, agents: Agents): string {
 
 const STORY_WORLDS: Domain[] = ["ecommerce", "ticketing"];
 
-// The way in: one headline, four gates (three worlds and your own case), one launch. Every choice
+// The way in: one headline, six gates (five worlds and your own case), one launch. Every choice
 // that changes who plays is a control at the launch bar; every field of the decision is one tap
 // away in the sheet.
 export function Studio({

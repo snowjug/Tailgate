@@ -37,7 +37,7 @@ describe("the Case report sheet", () => {
     ).toBeEnabled();
   });
 
-  it("has no report for a run of one of the three worlds", () => {
+  it("has no report for a run of one of the five worlds", () => {
     render(
       <CaseReportSheet run={session(view)} open onClose={() => undefined} />,
     );

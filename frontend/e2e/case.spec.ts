@@ -12,7 +12,7 @@ import type {
   TestResult,
 } from "../src/types";
 
-// Your own case through a mocked backend: the fourth gate, the reading, the optional questions,
+// Your own case through a mocked backend: its gate, the reading, the optional questions,
 // the card before any run, the run in the closest world, the Case report and its Markdown. The
 // events are cut from the committed story (results/story), so every number the report prints is
 // one the Verifier produced there; nothing leaves the machine.
@@ -429,14 +429,14 @@ for (const { width, height } of SIZES) {
     await page.goto("/");
     await connected(page);
 
-    // A fourth gate, beside the three worlds, open on a server that can read a case.
+    // A sixth gate, beside the five worlds, open on a server that can read a case.
     await expect(
       page
         .getByRole("radiogroup", { name: "Choose a world" })
         .getByRole("radio"),
-    ).toHaveCount(4);
+    ).toHaveCount(6);
     await expect(gate(page)).not.toHaveAttribute("aria-disabled", "true");
-    await audit(page, "Home, four gates");
+    await audit(page, "Home, six gates");
     expect(await fits(page), "Home fits").toBe(true);
 
     // Choosing it swaps Launch for the text, who reads it, and Analyze: nothing is sent yet.
@@ -478,6 +478,13 @@ for (const { width, height } of SIZES) {
     );
     await audit(page, "Your own case, the card");
     expect(await fits(page), "The card fits").toBe(true);
+    // The assumptions make the left column long; what is beside it keeps its own height.
+    const memoryControl = await card
+      .getByRole("radiogroup", { name: "Memory" })
+      .boundingBox();
+    expect(memoryControl?.height ?? 0, "Memory is not stretched").toBeLessThan(
+      120,
+    );
 
     await card.getByRole("button", { name: "Start the run" }).click();
     await expect.poll(() => calls.runs.length).toBe(1);

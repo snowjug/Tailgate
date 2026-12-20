@@ -36,11 +36,13 @@ const out = resolve(args.get("out") ?? "/tmp/tailgate-live-check");
 const agents = args.get("agents") ?? "scripted";
 const memory = args.get("memory");
 const domain = args.get("domain");
-// The names of the three worlds in the Home's radio group.
+// The names of the worlds in the Home's radio group.
 const WORLD = {
   ecommerce: /^E-commerce/,
   ticketing: /^Ticket booking/,
   devops: /^DevOps/,
+  banking: /^Banking/,
+  logistics: /^Logistics/,
 };
 if (domain && !(domain in WORLD)) {
   console.error(`--domain must be one of ${Object.keys(WORLD).join(", ")}`);

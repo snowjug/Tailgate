@@ -4,7 +4,7 @@ import type { CaseContext } from "../../types";
 import { CaseSource } from "./CaseSource";
 
 // The Battle Room's header for a run of the visitor's own case: it says so, in which world it ran
-// and how well that world fits, so no round below can be read as a run of one of the three samples.
+// and how well that world fits, so no round below can be read as a run of one of the five worlds.
 export function CaseBanner({ context }: { context: CaseContext }) {
   const stated = context.assumptions ?? [];
   return (

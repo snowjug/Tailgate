@@ -9,10 +9,20 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
+
+from tailgate.agents.analyst import Outcome
+from tailgate.cases.intake import view_of
+from tailgate.cases.keywords import keyword_analysis
+from tailgate.cases.store import AnalysisStore, StoredAnalysis
+from tailgate.cases.text import clean
+from tailgate.models import Decision, Run
+from tailgate.store import Store
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
@@ -436,3 +446,172 @@ def test_the_status_screen_flags_a_public_server_that_is_not_in_public_mode(tmp_
     finally:
         server.shutdown()
     assert re.search(r"public mode\s+!! OFF", done.stdout) and done.returncode == 1
+
+
+# -- a roll-back, on stand-ins -------------------------------------------------------------------
+
+PURGE = DEPLOY / "purge_unreadable_runs.py"
+UNKNOWN_WORLD = "aviation"  # a world only a newer release knows
+
+
+def stored(tmp_path):
+    """A store with two runs and one analysis this code can read, and one of each it cannot."""
+    store = Store(tmp_path / "runs" / "tailgate.sqlite3")
+    run = Run(request=Decision(decision="A flash sale"), source="scripted", model="scripted")
+    for ident in ("1", "2", "3"):
+        store.save(run.model_copy(update={"id": ident * 32}))
+    analyses, soon = AnalysisStore(store.connect), time.time() + 3_600
+    text = clean("A sudden surge of 20,000 customers at peak causes timeouts at checkout.")
+    outcome = Outcome(keyword_analysis(text), "scripted", "scripted")
+    for ident in ("a", "b"):
+        view = view_of(
+            outcome, analysis_id=ident * 32, expires_at=soon, provider="scripted", requests=0
+        )
+        analyses.save("a-visitor", StoredAnalysis(view=view, text=text), soon)
+    with store.connect() as db:
+        record = json.loads(
+            db.execute("SELECT record FROM runs WHERE id = ?", ("3" * 32,)).fetchone()[0]
+        )
+        record["request"]["domain"] = UNKNOWN_WORLD
+        db.execute("UPDATE runs SET record = ? WHERE id = ?", (json.dumps(record), "3" * 32))
+        record = json.loads(
+            db.execute("SELECT record FROM analyses WHERE id = ?", ("b" * 32,)).fetchone()[0]
+        )
+        record["view"]["plan"]["world"] = UNKNOWN_WORLD
+        db.execute("UPDATE analyses SET record = ? WHERE id = ?", (json.dumps(record), "b" * 32))
+    return store.path
+
+
+def kept(database):
+    with Store(database).connect() as db:
+        return (
+            sorted(row[0] for row in db.execute("SELECT id FROM runs")),
+            sorted(row[0] for row in db.execute("SELECT id FROM analyses")),
+        )
+
+
+def test_the_purge_removes_the_stored_records_the_release_cannot_read_and_only_those(tmp_path):
+    database = stored(tmp_path)
+    assert kept(database) == (["1" * 32, "2" * 32, "3" * 32], ["a" * 32, "b" * 32])
+    done = subprocess.run(
+        [sys.executable, str(PURGE), str(database)], capture_output=True, text=True, timeout=120
+    )
+    assert done.returncode == 0, done.stderr
+    assert "removed 2 stored record(s) this release cannot read" in done.stdout
+    assert UNKNOWN_WORLD not in done.stdout + done.stderr
+    assert kept(database) == (["1" * 32, "2" * 32], ["a" * 32])
+
+
+def test_the_purge_touches_nothing_when_the_release_package_cannot_be_imported(tmp_path):
+    database = stored(tmp_path)
+    blocked = (
+        "import runpy, sys; sys.modules['tailgate.models'] = None; sys.argv = sys.argv[1:]; "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", blocked, str(PURGE), str(database)],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "nothing removed from runs" in done.stdout
+    assert kept(database)[0] == ["1" * 32, "2" * 32, "3" * 32]
+
+
+@pytest.fixture
+def rollback(tmp_path):
+    """deploy.sh --rollback with every outside thing replaced: git is real, on a repository of two
+    commits that stands in for the release checkout; sudo, systemctl, curl and pip are fakes. The
+    fake systemctl writes down what the stored runs hold when it is asked to stop and to start."""
+    if not shutil.which("jq"):
+        pytest.skip("jq is not installed")
+    release, bin_dir = tmp_path / "release", tmp_path / "bin"
+    (release / ".venv" / "bin").mkdir(parents=True)
+    bin_dir.mkdir()
+    git = ["git", "-C", str(release), "-c", "user.name=t", "-c", "user.email=t@example.test"]
+    subprocess.run(["git", "init", "-q", str(release)], check=True, capture_output=True)
+    shas = []
+    for message in ("older", "newer"):
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", message], check=True)
+        head = subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True)
+        shas.append(head.stdout.strip())
+    (release / ".deploy-previous").write_text(f"{shas[0]}\n")
+    www = tmp_path / "www"
+    (www / "older-build").mkdir(parents=True)
+    (www / "previous").symlink_to("older-build")
+    database = stored(tmp_path)
+    (tmp_path / "count.py").write_text(
+        "import sqlite3, sys\n"
+        "db = sqlite3.connect(sys.argv[1])\n"
+        'unknown = db.execute("SELECT count(*) FROM runs WHERE '
+        f"json_extract(record, '$.request.domain') = '{UNKNOWN_WORLD}'\").fetchone()[0]\n"
+        "print(sys.argv[2], unknown, db.execute('SELECT count(*) FROM runs').fetchone()[0])\n"
+    )
+
+    def script(path, text):
+        path.write_text("#!/usr/bin/env bash\n" + text)
+        path.chmod(0o755)
+
+    script(
+        release / ".venv" / "bin" / "python",
+        'if [ "$1" = "-m" ] && [ "$2" = "pip" ]; then exit 0; fi\n'
+        'if [ -n "${RIG_PURGE_FAILS:-}" ] && [ "${1##*/}" = "purge_unreadable_runs.py" ]; then\n'
+        '  echo "the stand-in fails" >&2; exit 1; fi\n'
+        f'exec "{sys.executable}" "$@"\n',
+    )
+    script(bin_dir / "sudo", 'shift\nexec "$@"\n')
+    script(
+        bin_dir / "systemctl",
+        'echo "$1 $2" >> "$RIG_LOG"\n'
+        f'"{sys.executable}" "{tmp_path / "count.py"}" "$RIG_DB" "$1" >> "$RIG_SEEN"\n',
+    )
+    script(
+        bin_dir / "curl",
+        'sha="$(git -C "$TAILGATE_RELEASE" rev-parse HEAD)"\n'
+        'echo "{\\"status\\":\\"ok\\",\\"version\\":\\"$sha\\"}"\n',
+    )
+
+    def run(purge_fails=False):
+        env = {
+            **os.environ,
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "TAILGATE_RELEASE": str(release),
+            "TAILGATE_WWW": str(www),
+            "TAILGATE_UNIT": "test-unit",
+            "TAILGATE_RUNS_DIR": str(database.parent),
+            "RIG_LOG": str(tmp_path / "calls"),
+            "RIG_SEEN": str(tmp_path / "seen"),
+            "RIG_DB": str(database),
+            **({"RIG_PURGE_FAILS": "1"} if purge_fails else {}),
+        }
+        done = subprocess.run(
+            ["bash", str(DEPLOY / "deploy.sh"), "--rollback"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        lines = lambda name: (tmp_path / name).read_text().splitlines()  # noqa: E731
+        return done, lines("calls"), lines("seen"), shas
+
+    return run
+
+
+def test_a_roll_back_removes_the_runs_the_older_release_cannot_read_while_the_unit_is_stopped(
+    rollback,
+):
+    done, calls, seen, shas = rollback()
+    assert done.returncode == 0, done.stderr
+    assert f"rolled back: {shas[0][:12]} is live again" in done.stdout
+    assert calls == ["stop test-unit", "start test-unit"]
+    # When the unit is stopped the run it cannot read is still there; when it starts it is gone.
+    assert seen == ["stop 1 3", "start 0 2"]
+
+
+def test_a_roll_back_starts_the_unit_even_when_the_stored_runs_could_not_be_checked(rollback):
+    done, calls, seen, _ = rollback(purge_fails=True)
+    assert done.returncode == 0, done.stderr
+    assert "the stored runs could not be checked" in done.stdout
+    assert calls == ["stop test-unit", "start test-unit"]
+    assert seen == ["stop 1 3", "start 1 3"]

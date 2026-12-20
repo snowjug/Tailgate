@@ -139,13 +139,13 @@ const read = async (reading = analysis()) => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("the gate of your own case", () => {
-  it("is a fourth gate; choosing it swaps Launch for a text box and Analyze my case", async () => {
+  it("is the sixth gate; choosing it swaps Launch for a text box and Analyze my case", async () => {
     renderStudio();
     expect(
       within(
         screen.getByRole("radiogroup", { name: "Choose a world" }),
       ).getAllByRole("radio"),
-    ).toHaveLength(4);
+    ).toHaveLength(6);
     expect(screen.getByRole("button", { name: /^Launch/ })).toBeInTheDocument();
     await open();
     expect(gate()).toBeChecked();
@@ -204,7 +204,7 @@ describe("the gate of your own case", () => {
     fireEvent.keyDown(screen.getByRole("radio", { name: /^E-commerce/ }), {
       key: "ArrowLeft",
     });
-    expect(screen.getByRole("radio", { name: /^DevOps/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^Logistics/ })).toBeChecked();
   });
 
   it("is reached with the arrow keys when it can be chosen", () => {

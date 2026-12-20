@@ -31,6 +31,15 @@ FOOD = (
     "A food delivery dispatch service: at the dinner peak we get 50,000 orders in ten minutes and "
     "the dispatch queue times out. Drivers can get assigned the same order at once."
 )
+SHOP = (
+    "Our online shop runs a flash sale: 50,000 customers reach the checkout in ten minutes and the "
+    "payment processor times out. Two shoppers can end up with the last item at the same moment."
+)
+WAREHOUSE = (
+    "Our warehouse system syncs stock levels to the storefront every few minutes. A carrier "
+    "sometimes sends the same dispatch event twice and two warehouses can allocate the last "
+    "pallet at the same time."
+)
 BANK = (
     "Our bank transfer API retries failed requests and customers say they were charged twice. "
     "Webhooks from the payment provider sometimes arrive late, after the hold expired."
@@ -72,11 +81,34 @@ def test_a_hospital_bed_case_maps_to_booking_and_its_two_races():
 
 
 def test_a_peak_load_case_is_the_ecommerce_world_and_says_what_it_cannot_test_there():
-    plan = plan_for(keyword_analysis(clean(FOOD)))
+    plan = plan_for(keyword_analysis(clean(SHOP)))
     assert plan.world == "ecommerce"
     assert [test.id for test in plan.tests] == ["EC-LOAD-TIMEOUT"]
     assert plan.untestable == ["concurrent-allocation"]
     assert plan.fit != "strong", "one of two named classes has no test in this world"
+
+
+def test_a_dispatch_case_is_the_logistics_world_and_says_it_cannot_test_the_peak_there():
+    plan = plan_for(keyword_analysis(clean(FOOD)))
+    assert plan.world == "logistics"
+    assert [test.id for test in plan.tests] == ["LG-DOUBLE-ALLOCATION"]
+    assert plan.untestable == ["capacity-overload"]
+    assert plan.fit == "partial", "one of two named classes has no test in this world"
+
+
+def test_a_warehouse_case_is_the_logistics_world():
+    analysis = keyword_analysis(clean(WAREHOUSE))
+    plan = plan_for(analysis)
+    assert analysis.world.world == "logistics"
+    assert {"LG-DOUBLE-ALLOCATION", "LG-DUPLICATE-SHIPMENT"} <= {test.id for test in plan.tests}
+
+
+def test_a_bank_transfer_case_is_the_banking_world_and_every_class_it_names_has_a_test_there():
+    analysis = keyword_analysis(clean(BANK))
+    plan = plan_for(analysis)
+    assert analysis.world.world == "banking" and plan.fit == "strong"
+    assert {test.id for test in plan.tests} == {"BK-DOUBLE-POSTING", "BK-LATE-SETTLEMENT"}
+    assert plan.untestable == []
 
 
 def test_a_payment_case_names_late_confirmation_and_duplicates():

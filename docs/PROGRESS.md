@@ -2052,6 +2052,78 @@ trailer is added (the brief says the VM hook strips it).
   the card's right column stretched when a long list of assumptions made the left column tall (the screenshot of the second run shows the Memory control about 300 px high); fixed
   in the commit of Part 3 with a browser assertion that fails on the old layout. *Not done:* no prompt was tuned after reading either result, and the analyst was not asked to do the
   arithmetic (a visitor can); each folder has a `NOTE.md` (what was proved, mapped and supposed, and what the run does not show) and `docs/REAL_TEST.md` a section.
+- 2026-12-20 00:50 to 02:45 UTC, **Part 3, two more worlds: banking and logistics.** *Backend* (`tailgate/sim/records.py`, `sim/banking.py`, `sim/logistics.py`): ten simulators, five for each world, in the
+  pattern of the DevOps world: a catalog entry, a simulator, an invariant that speaks in the world's own words, a countermeasure vocabulary of seven and a minimal fix set for each test.
+  **Banking:** `BK-DOUBLE-POSTING` (duplicate-event: a transfer instruction redelivered by the payment network and resubmitted by an operations retry; needs `idempotency_keys` and `dedupe_events`),
+  `BK-LATE-SETTLEMENT` (async-payment-after-reservation-expiry: a settlement arrives after the funds hold lapsed and another payment spent the funds; `hold_validation`, `settlement_reconciliation`,
+  `ledger_state_machine`), `BK-DUPLICATE-TRANSFER` (concurrent-allocation: several submissions of one transfer pass the duplicate check at once; `atomic_ledger_update`), `BK-PARTIAL-FAILURE`
+  (payment-without-resource: a debit whose credit fails; `compensating_reversal`) and `BK-OVERDRAFT-RACE` (race: withdrawals read one balance, then a delayed confirmation arrives;
+  `atomic_ledger_update`, `ledger_state_machine`). **Logistics:** `LG-DUPLICATE-SHIPMENT`, `LG-LATE-PICKUP-NOTICE` (a dock slot reservation lapses and another carrier takes the slot),
+  `LG-DOUBLE-ALLOCATION` (several warehouses allocate the last unit), `LG-STOCK-SYNC-LAG` (orders confirmed against a stock count that lags an empty shelf; `compensating_backorder`) and
+  `LG-LOST-STOCK-UPDATE` (scanners overwrite one stock record, a cancelled pick is confirmed again; `atomic_stock_update`, `shipment_state_machine`), with the vocabulary `slot_validation`,
+  `pickup_reconciliation`, `shipment_state_machine`, `atomic_stock_update`, `compensating_backorder` beside the shared `idempotency_keys` and `dedupe_events`. *Wiring:* `Domain` grew two values
+  (additively: the goldens, the wire digests and the frozen evidence do not move), `Decision` gets its own default objectives for each world (the DevOps constant became a table), the scripted agents
+  know the ten tests and name an account holder or a warehouse supervisor in their consequences, the what-if assumptions of Part 2 reach the new worlds (`redeliveries`, `concurrency` and
+  `confirmation_ratio` list the tests that use them, inside the same ranges), the case analyst's closed set has five worlds, and the keyword table that reads a case without a model knows both
+  (a bank, a ledger, a settlement; a warehouse, a carrier, dispatch). *Decisions where the brief left room:* (a) **five tests each, over five failure classes**, none for capacity overload (as
+  DevOps): a case about load still maps to e-commerce, where `EC-LOAD-TIMEOUT` is. (b) **A lesson belongs to its failure class, not to a world**: the ten tests use the six classes' existing lessons, so
+  what e-commerce stored is recalled in a banking run (`test_a_lesson_learned_in_one_world_is_recalled_in_a_new_one`). (c) **One atomic primitive serves a claim and a lost update** in each world (a
+  compare-and-set record; DevOps does the same with its environment lock), which is what lets the scripted story of each world end green in three rounds (the last test is the race and its two fixes
+  were added by the rounds before it). (d) **An evidence key never has two meanings**: the first draft used `transfers` for the instructions of one test and the executed transfers of another; it is
+  `instructions` now, and `test_every_number_a_test_observes_has_a_name_on_the_page` fails when a key has no name in `lib/explain.ts`. (e) **A stated number above what a seed draws is one trace line**,
+  as in the second review's fix, for the actors at once. (f) **The keyword table moves two sample cases**: the bank-transfer text now maps to banking (strong) and the food-dispatch text to logistics
+  (partial; capacity overload has no test there), the hospital text stays ticketing; the test of the peak-load case uses a shop text, and the records of the Phase 8 real runs keep the readings they had.
+  *The page:* **six gates**, five worlds and your own case, in a 3 by 2 grid at every width (one row of six was too narrow in the left column of the Home, and three columns of compact stones at 390 and
+  360 px keep the launch above the dock); two new vignettes in the existing style (a ledger that posts a line twice, boxes on a conveyor that claim one dock), the icons, the words of the ten
+  countermeasures, a label for each of the 32 new evidence keys, the ten catalog entries in `frontend/src/data/catalog.json`, "closest of the five worlds" on the card and the report, and a short-window
+  rule (a desktop window under 860 px high gets a smaller headline and shorter gates, so the six gates and the launch sit above the dock). *Found by the real runs and fixed here:* on the card the right
+  column no longer stretches when a long list of assumptions makes the left column tall (it is one block now; `e2e/case.spec.ts` asserts that the Memory control stays under 120 px, which the old
+  layout measured at 246 px). *Budgets:* the Home is 72 words; the bundle's entry grew to 134.2 kB gzip of its 135 kB and the total to 999.8 kB, so the total budget goes from 1000 to 1020 kB with the reason
+  written beside it in `scripts/bundle-budget.mjs`. *Tests* (new): `tests/test_worlds.py` (50: each world has five tests over five classes; the seed changes which events a schedule has and every
+  seed fails without countermeasures; the adversary does not adapt to the defences; each test fails and passes like its siblings of the same class and has its lesson; each speaks its own words and
+  never another world's; a world cannot be given another world's countermeasure; every invariant judges handmade observations; the numbers a visitor may state change the new worlds and no other test;
+  each world gets its own default objectives; the scripted story of each ends green in three rounds with its own stakeholder; a lesson from another world is recalled), the generic catalog tests over all
+  23 tests (each passes exactly when every required countermeasure is present, for every subset and nine seeds), `tests/test_cases_keywords.py` (a warehouse case is logistics, a bank-transfer case is
+  banking and every class it names has a test there, a dispatch case is logistics with the peak untestable, a shop case stays e-commerce), `tests/test_catalog_export.py` (every number a test observes has a
+  name on the page, every countermeasure of every world has words and an icon), `lib/worlds.test.ts` and the studio tests (six gates, the arrow keys over them, each world's name, operation and tests).
+  *Mutations caught* (each reverted, in a scratch copy): the credit-failure reversal made unconditional, a refused stock write not retried, the bank words taken out of the keyword table, the default objectives
+  of banking removed, `BK-LATE-SETTLEMENT` taken out of the confirmation knob, the logistics stakeholder changed, one evidence label removed, one countermeasure icon removed, a glyph taken out of the registry, and the old
+  stretching card layout restored (the browser assertion fails with 246 px). *Screenshots:* `docs/screenshots/world-banking.png` and `world-logistics.png` (a scripted run of each, Memory Off, in the
+  Battle Room, with the raw records `results/demo/world-banking.json` and `world-logistics.json`), and the pictures that show the gates or the card were captured again (`decision-studio`, `mobile-studio`,
+  `your-own-case`, `studio-customize`, `case-card`, `case-assumptions`, `case-report`, `case-report-levels`, `mobile-case-card`); the other pictures the capture rewrote (noise only) were put back. *Smoke test:*
+  `deploy/smoke.sh` now runs one scripted run of each new world after the e-commerce one and checks that it completes with every final check passing, that `request.domain` is the world and that every
+  test id starts with `BK-` or `LG-`; its case check accepts any of the five worlds (it said "one of the three worlds"). Against a throwaway public-mode API (port 8199, blank keys, stopped by PID
+  afterwards) it printed "All 41 checks passed", so a deploy is expected to print 41 on the bare unit and 59 through the edge (two checks more than the 39 and 57 of deploy 2; the real numbers are
+  recorded with the deploy); `docs/DEPLOYMENT.md` still said "45 checks", which had been stale since the case checks, and now says the two numbers. *Docs:*
+  README (five domains, the two worlds, the two pictures, the roadmap), ARCHITECTURE (a section for the two worlds and their tests), API, BUILD_PLAN (the catalog table and the vocabulary), DEMO_SCRIPT,
+  SCREENSHOTS, DEPLOYMENT. *The third security review* (the `security-review` agent, read-only, on the uncommitted diff, before the commit): **no critical, high or medium finding; one low (confidence 9 of 10), fixed.**
+  *Found sound:* the work bounds (432 executions of the ten new tests at every extreme of every range, with three plans and six seeds: at most 101 events and the slowest 0.7 ms; the engine checks every assumption
+  again; I had measured the same on my side, 101 events and 48 ms at worst), the mixing of worlds (a countermeasure of another world or an unknown one is refused, no field takes test ids, `domain` is a closed set:
+  `BANKING`, `banking `, `payments`, a list and null are 422), the assumptions on the new worlds (an unknown knob, a knob of another world, a boolean, NaN, infinity, a string, a huge integer, a sixth key: refused
+  in fixed sentences that never repeat the value), memory (a banking case run with assumptions and Memory ON recalled and stored nothing and the canary was in no Hindsight payload and no log line; without
+  assumptions only Verifier failures were retained, tagged with the world and the class), the keyword table (the new patterns are alternations of literals with `\w*` and `\b`, no nested quantifier; 286 hostile
+  inputs of 4,000 characters, the slowest 24.7 ms and on a pattern that was there before; 6,000 random strings through the analysis and the plan: no exception, every result inside the closed sets), the page (no
+  `dangerouslySetInnerHTML`, `innerHTML` or dynamic `href` or `src` in the diff; the two vignettes and the glyph maps are static), `deploy/smoke.sh` (constants only, `jq --arg`, the run id matched against 32 hex
+  digits before it enters a URL), and the new screenshots and records (no key shape, cookie, address or home path). *The finding (LOW, deploy and roll-back safety):* **a roll-back across this commit could
+  strand the older release.** `Domain` has two values more, so a visitor can store a run (and an analysis) that `0b0f403` cannot parse: its start reads every queued or running run (one banking run in flight
+  when the unit is restarted keeps it from starting) and its memory page reads every Memory ON run (one stored banking run makes `/api/memory/bank` answer 500 for everyone, until it is pruned), and
+  `deploy/deploy.sh` rolls back by itself when a unit does not come up or the smoke test fails, so the safety net was the trigger. The reviewer reproduced it, and so did I with the real code of `0b0f403` on a
+  store written by this tree: `Store.interrupt_pending()` and `Store.memory_runs()` both raise `ValidationError`. *Fixed three ways:* (1) the store of this release skips a stored run it cannot read in those two reads
+  and logs how many, never what they held (`Store.get`, one visitor's own run, stays strict on purpose: the purge below removes such records at a roll-back); (2) **a roll-back removes what the older release cannot
+  read**: `deploy/purge_unreadable_runs.py`, run by `deploy/deploy.sh` with the older release's own Python between `systemctl stop` and `systemctl start`, deletes only the runs and analyses that release fails to
+  validate, prints how many, touches nothing when its package cannot be imported, and a purge that itself fails never keeps the unit from starting; (3) `docs/DEPLOYMENT.md` says so, and its sentence "a roll-back to
+  any later release is safe" is qualified. *Tests that fail without the fixes:* `test_a_stored_run_this_release_cannot_read_stops_neither_the_start_nor_the_memory_reads` (the old `store.py` raises at its
+  line 65) and `test_the_bank_page_still_answers_when_a_stored_run_is_one_this_release_cannot_read` (at line 56), two purge tests and two roll-back tests in `tests/test_deploy.py` that run the real `deploy.sh --rollback`
+  on a git repository of two commits with a stand-in `sudo`, `systemctl`, `curl` and `pip` (the second test of the pair, a purge that fails, still sees the unit started). *Mutations caught* (a scratch copy, each
+  file compared with `cmp` after): the old `store.py`, the purge call removed, the purge placed after the start, the failure guard removed (the unit never starts), the import guard removed, the delete inverted
+  (it removes what it can read), and the analyses table left out. *Rehearsal on the real thing:* a scratch checkout of the repository at `0b0f403`, a store written by this tree (two e-commerce runs, three banking and
+  logistics runs and one banking run still queued), and the real `deploy.sh --rollback` with a stand-in `sudo`, `systemctl`, `curl` and `pip`: "removed 4 stored record(s) this release cannot read", the unit was
+  stopped and then started, and `0b0f403`'s own `Store` then ran `interrupt_pending()` and `memory_runs()` (one run) on the store where it had raised before. *Process slips:* none new that I know of in
+  the work itself except one in the fix's tests: a first edit of `tests/test_api.py` put the new test in the middle of an existing one (the edit tool's echo showed it, a second edit moved it, a third removed two duplicated
+  lines, and `git diff` shows the old test whole); the scratch API (port 8001), the second dev server (5191), the throwaway API (8199) and the rehearsal's files under `/tmp` were each stopped or left outside the repository. *Verification:* `make verify` green on the tree of this commit (02:11 to 02:44 UTC: ruff clean, **1059** offline Python tests with 9 live
+  deselected (978 at the end of Part 2; the first green run of this tree, 01:06 to 01:40, had 1052, and the countermeasure words test and the six tests of the review's fix came after it), **730** unit tests in **67** files (726 in 66),
+  **53** live and **8** static browser tests; the bundle's entry 134.2 kB gzip of its 135 and the total 999.8 kB of 1020), and `python -m tailgate.benchmark --evidence <id> --validate` printed `validated:` again for the frozen
+  v1, v2 and v3 on this tree.
 
 ## Phase 8 final summary
 

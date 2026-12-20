@@ -1,5 +1,6 @@
 import {
   Armchair,
+  ArrowLeftRight,
   Atom,
   Banknote,
   Clock,
@@ -9,6 +10,7 @@ import {
   Gauge,
   GitBranch,
   KeyRound,
+  Landmark,
   ListOrdered,
   Lock,
   Package,
@@ -21,8 +23,10 @@ import {
   Swords,
   Ticket,
   TriangleAlert,
+  Truck,
   Undo2,
   Users,
+  Warehouse,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -56,12 +60,24 @@ export const COUNTERMEASURE_ICON: Record<string, LucideIcon> = {
   release_state_machine: Workflow,
   atomic_environment_lock: Lock,
   compensating_unpublish: Undo2,
+  hold_validation: ShieldCheck,
+  settlement_reconciliation: Scale,
+  ledger_state_machine: Workflow,
+  atomic_ledger_update: Atom,
+  compensating_reversal: Undo2,
+  slot_validation: ShieldCheck,
+  pickup_reconciliation: Scale,
+  shipment_state_machine: Workflow,
+  atomic_stock_update: Atom,
+  compensating_backorder: Undo2,
 };
 
 export const WORLD_ICONS: Record<string, [LucideIcon, LucideIcon]> = {
   ecommerce: [ShoppingCart, Package],
   ticketing: [Armchair, Ticket],
   devops: [GitBranch, Rocket],
+  banking: [Landmark, ArrowLeftRight],
+  logistics: [Warehouse, Truck],
 };
 
 export const STRATEGIST_ICON = Compass;

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Smoke test of a running Tailgate, read-only except for ONE scripted run (no model, no memory) and
-# ONE reading of a visitor's own case by the keyword table (no model; the reading is kept an hour).
+# Smoke test of a running Tailgate, read-only except for THREE scripted runs (no model, no memory:
+# e-commerce, banking and logistics) and ONE reading of a visitor's own case by the keyword table
+# (no model; the reading is kept an hour).
 #
 #   deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com     # the public site
 #   deploy/smoke.sh http://127.0.0.1:8100 --no-edge                           # the bare API unit
 #   SMOKE_CURL_OPTS="--cacert /tmp/tailgate-nginx-test/cert.pem" deploy/smoke.sh https://localhost:8443
 #
 # Checks: health and what a visitor may do, the visitor cookie, the security headers and the built
-# page (edge), one scripted run streamed over server-sent events, a visitor's own case read and
+# page (edge), one scripted run streamed over server-sent events, one scripted run of each of the
+# banking and logistics worlds, a visitor's own case read and
 # refused as it should be, a refused benchmark, a refused oversized body, the shape of every error,
 # the memory and evidence reads, and the edge's own rate-limit message. Exit status 0 only when
 # every check passed. It prints no secret.
@@ -122,6 +124,21 @@ else
   fail "POST /api/runs accepts a scripted run (202)" "status '$code', body: $(head -c 200 "$work/run.json")"
 fi
 
+echo "The banking and logistics worlds, one scripted run each"
+for world in banking logistics; do
+  prefix="$([ "$world" = banking ] && echo BK- || echo LG-)"
+  world_body="{\"decision\":\"Smoke test: change how our $world platform works at the peak.\",\"provider\":\"scripted\",\"domain\":\"$world\",\"swarm\":false}"
+  http -D "$work/w.head" -o "$work/w.json" -H 'Content-Type: application/json' -d "$world_body" "$base/api/runs"
+  world_run="$(jq -r '.id // empty' "$work/w.json" 2>/dev/null)"
+  if [ "$(status_of "$work/w.head")" = "202" ] && [[ "$world_run" =~ ^[0-9a-f]{32}$ ]]; then
+    http -N -o /dev/null -H 'Accept: text/event-stream' "$base/api/runs/$world_run/events"
+    http -o "$work/wf.json" "$base/api/runs/$world_run"
+    expect "a $world run completes with its own tests ($prefix*), every final check passing" jq -e --arg world "$world" --arg prefix "$prefix" '.status == "completed" and .request.domain == $world and (.final_regression | length > 0) and (.final_regression | all(.passed and (.test_id | startswith($prefix))))' "$work/wf.json"
+  else
+    fail "POST /api/runs accepts a $world run (202)" "status '$(status_of "$work/w.head")', body: $(head -c 200 "$work/w.json")"
+  fi
+done
+
 echo "Your own case, read by the keyword table (no model)"
 expect "health says a case can be read, with its bounds and its hourly limit" jq -e '.cases.available == true and .cases.text_min == 40 and .cases.text_max == 4000 and .limits.case_per_hour > 0' "$work/h.json"
 case_body='{"text":"A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.","provider":"scripted"}'
@@ -130,7 +147,7 @@ code="$(status_of "$work/c.head")"
 if [ "$code" = "200" ]; then
   pass "POST /api/cases/analyze reads a case (200)"
   expect "the reading has a 32-character id and says the keyword table read it" jq -e '(.id | test("^[0-9a-f]{32}$")) and .source == "scripted"' "$work/case.json"
-  expect "it names one of the three worlds, and tests that will run" jq -e '(.plan.world | IN("ecommerce", "ticketing", "devops")) and (.plan.tests | length >= 1)' "$work/case.json"
+  expect "it names one of the five worlds, and tests that will run" jq -e '(.plan.world | IN("ecommerce", "ticketing", "devops", "banking", "logistics")) and (.plan.tests | length >= 1)' "$work/case.json"
   expect "it asks at most five questions, each ending with Not sure" jq -e '(.questions | length <= 5) and (.questions | all(.suggestions[-1] == "Not sure"))' "$work/case.json"
   expect "it offers assumptions the visitor may change, each with a range and the tests it changes" jq -e '(.assumptions | length >= 1) and (.assumptions | all((.knob | type == "string") and (.minimum < .maximum) and (.applies_to | length >= 1)))' "$work/case.json"
   case_id="$(jq -r '.id' "$work/case.json")"

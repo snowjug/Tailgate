@@ -70,8 +70,8 @@ test("offline: the recorded demo tells the whole story, step by step, without a 
 
   await expect(
     page.getByRole("radiogroup", { name: "Choose a world" }).getByRole("radio"),
-  ).toHaveCount(4);
-  // The fourth gate needs a server to read the case: without one it is closed, and says why.
+  ).toHaveCount(6);
+  // The sixth gate needs a server to read the case: without one it is closed, and says why.
   const own = page.getByRole("radio", { name: /^Your own case/ });
   await expect(own).toHaveAttribute("aria-disabled", "true");
   await expect(own).toHaveAccessibleDescription(

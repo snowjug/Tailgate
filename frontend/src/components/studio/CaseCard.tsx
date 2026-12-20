@@ -94,7 +94,7 @@ export function CaseCard({
           <LevelTag level={proved} /> What will be run
         </h3>
         <p className="case-world">
-          <strong>{domainLabel(plan.world)}</strong>, the closest of the three
+          <strong>{domainLabel(plan.world)}</strong>, the closest of the five
           worlds. Fit: <strong data-fit={plan.fit}>{plan.fit}</strong>.{" "}
           {FIT_WORDS[plan.fit]} {plan.fit_note}
         </p>
@@ -151,58 +151,60 @@ export function CaseCard({
         />
       </div>
 
-      <div className="case-level" data-level="hypothetical">
-        <h3>
-          <LevelTag level={hypothetical} /> Cannot be tested here
-        </h3>
-        <p className="case-note">Said {words}; none of it was executed.</p>
-        <ul className="case-lines unexecuted">
-          {plan.untestable.map((failureClass) => (
-            <li key={failureClass}>
-              No test of {failureClassLabel(failureClass)} in this world.
-            </li>
-          ))}
-          {analysis.unknowns.map((line) => (
-            <li key={`u-${line}`}>{line}</li>
-          ))}
-          {analysis.cannot_test.map((line) => (
-            <li key={`c-${line}`}>{line}</li>
-          ))}
-        </ul>
-      </div>
+      <div className="case-side">
+        <div className="case-level" data-level="hypothetical">
+          <h3>
+            <LevelTag level={hypothetical} /> Cannot be tested here
+          </h3>
+          <p className="case-note">Said {words}; none of it was executed.</p>
+          <ul className="case-lines unexecuted">
+            {plan.untestable.map((failureClass) => (
+              <li key={failureClass}>
+                No test of {failureClassLabel(failureClass)} in this world.
+              </li>
+            ))}
+            {analysis.unknowns.map((line) => (
+              <li key={`u-${line}`}>{line}</li>
+            ))}
+            {analysis.cannot_test.map((line) => (
+              <li key={`c-${line}`}>{line}</li>
+            ))}
+          </ul>
+        </div>
 
-      <p className="case-cost">
-        {answered
-          ? `${answered} answer${answered === 1 ? "" : "s"} will be added to the case. `
-          : "No answers will be added. "}
-        {costLine(health, analysis.provider, analysis.requests)}
-      </p>
-      <MemoryControl
-        name={`${ids}-memory`}
-        value={memory}
-        reasons={memoryReasons}
-        locked={false}
-        caption={memoryCaption(memory, health)}
-        bothCost={analysis.provider === "gemini" ? PAIR_COST : undefined}
-        onChange={onMemory}
-      />
-      <div className="case-buttons">
-        <button
-          type="button"
-          className="launch"
-          disabled={busy}
-          onClick={start}
-        >
-          <span>
-            {weak ? "Run the closest simulator anyway" : "Start the run"}
-          </span>
-        </button>
-        <button type="button" className="customize" onClick={onEdit}>
-          Edit my case
-        </button>
-        <button type="button" className="customize" onClick={onPickWorld}>
-          Pick a world instead
-        </button>
+        <p className="case-cost">
+          {answered
+            ? `${answered} answer${answered === 1 ? "" : "s"} will be added to the case. `
+            : "No answers will be added. "}
+          {costLine(health, analysis.provider, analysis.requests)}
+        </p>
+        <MemoryControl
+          name={`${ids}-memory`}
+          value={memory}
+          reasons={memoryReasons}
+          locked={false}
+          caption={memoryCaption(memory, health)}
+          bothCost={analysis.provider === "gemini" ? PAIR_COST : undefined}
+          onChange={onMemory}
+        />
+        <div className="case-buttons">
+          <button
+            type="button"
+            className="launch"
+            disabled={busy}
+            onClick={start}
+          >
+            <span>
+              {weak ? "Run the closest simulator anyway" : "Start the run"}
+            </span>
+          </button>
+          <button type="button" className="customize" onClick={onEdit}>
+            Edit my case
+          </button>
+          <button type="button" className="customize" onClick={onPickWorld}>
+            Pick a world instead
+          </button>
+        </div>
       </div>
     </section>
   );

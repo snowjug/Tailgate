@@ -12,7 +12,7 @@ tailgate/                       Python 3.12 package (FastAPI backend)
   config.py                     settings from environment (pydantic-settings); never logs secrets
   llm/        base.py groq.py scripted.py
   memory/     base.py hindsight.py null.py models.py
-  sim/        ecommerce.py ticketing.py devops.py   deterministic system models
+  sim/        ecommerce.py ticketing.py devops.py banking.py logistics.py records.py   deterministic system models
   verifier/   catalog.py engine.py               supported tests, countermeasures, execution
   agents/     strategist.py nemesis.py swarm.py historian.py
   orchestrator.py               up to 3 adversarial rounds, streams events
@@ -54,8 +54,18 @@ Each catalog entry has `id`, `domain`, `failure_class`, a neutral `description` 
 | DO-ENV-CLAIM | devops | concurrent-allocation | several pipelines claim one free environment concurrently; invariant: at most one lock holder |
 | DO-ARTIFACT-NO-RECORD | devops | payment-without-resource | an artifact is published but its release record write fails; invariant: no published artifact without a release record |
 | DO-ROLLBACK-RACE | devops | race | a rollback races newer deploys, a retried rollback write and a late completion; invariant: the live release is the latest deployed one, a rolled-back release stays rolled back |
+| BK-DOUBLE-POSTING | banking | duplicate-event | a transfer instruction redelivered by the payment network and resubmitted by an operations retry; invariant: one ledger posting per instruction |
+| BK-LATE-SETTLEMENT | banking | async-payment-after-reservation-expiry | a settlement arrives after its funds hold expired and another payment spent the funds; invariant: no funds spent twice, settlement and hold states agree |
+| BK-DUPLICATE-TRANSFER | banking | concurrent-allocation | two submissions of one transfer both pass the duplicate check; invariant: at most one transfer per payment reference |
+| BK-PARTIAL-FAILURE | banking | payment-without-resource | a transfer is debited and the credit to the target account fails; invariant: every debit has a credit or an automatic reversal |
+| BK-OVERDRAFT-RACE | banking | race | withdrawals read one balance and write it back, then a delayed confirmation arrives; invariant: the balance agrees with the ledger, no overdraft, a declined withdrawal stays declined |
+| LG-DUPLICATE-SHIPMENT | logistics | duplicate-event | a carrier's dispatch event redelivered and resubmitted by a warehouse system retry; invariant: one shipment per dispatch |
+| LG-LATE-PICKUP-NOTICE | logistics | async-payment-after-reservation-expiry | a pickup notice arrives after the carrier's dock slot reservation expired and another carrier took the slot; invariant: no dock slot used twice, pickup and slot states agree |
+| LG-DOUBLE-ALLOCATION | logistics | concurrent-allocation | several warehouses allocate the last unit of a product at once; invariant: at most one allocation per unit |
+| LG-STOCK-SYNC-LAG | logistics | payment-without-resource | an order is confirmed against a lagging stock count while the shelf is empty; invariant: every confirmed order is picked or automatically backordered |
+| LG-LOST-STOCK-UPDATE | logistics | race | scanners write one stock record from the same read and a delayed scan confirms a cancelled pick; invariant: stock agrees with the movements, no lost updates, a cancelled pick stays cancelled |
 
-Note that EC-RESERVATION-EXPIRY, TK-PAY-AFTER-EXPIRY and DO-STALE-LEASE share a `failure_class`, and so do the three duplicate-delivery tests (EC-DUPLICATE-CALLBACK, TK-REPEATED-CALLBACK and DO-RETRIED-JOB). That shared class is what lets a lesson learned in e-commerce transfer to ticketing and to devops: the five devops tests use every failure class except `capacity-overload`. Define the countermeasure catalogs per domain (for example `waiting_queue`, `capacity_increase`, `reservation_validation`, `payment_reconciliation`, `state_transition_rules`, `idempotency_keys`, `dedupe_events`, `atomic_reservation_updates`, `atomic_seat_updates`, `compensating_refund`, and for devops `lease_validation`, `deploy_reconciliation`, `release_state_machine`, `atomic_environment_lock`, `compensating_unpublish`) and document which tests each one affects in the code and tests, never in LLM prompts.
+Note that EC-RESERVATION-EXPIRY, TK-PAY-AFTER-EXPIRY, DO-STALE-LEASE, BK-LATE-SETTLEMENT and LG-LATE-PICKUP-NOTICE share a `failure_class`, and so do the duplicate-delivery tests (EC-DUPLICATE-CALLBACK, TK-REPEATED-CALLBACK, DO-RETRIED-JOB, BK-DOUBLE-POSTING and LG-DUPLICATE-SHIPMENT). That shared class is what lets a lesson learned in e-commerce transfer to ticketing, to devops, to banking and to logistics: the tests of each of those three worlds use every failure class except `capacity-overload`. Define the countermeasure catalogs per domain (for example `waiting_queue`, `capacity_increase`, `reservation_validation`, `payment_reconciliation`, `state_transition_rules`, `idempotency_keys`, `dedupe_events`, `atomic_reservation_updates`, `atomic_seat_updates`, `compensating_refund`, for devops `lease_validation`, `deploy_reconciliation`, `release_state_machine`, `atomic_environment_lock`, `compensating_unpublish`, for banking `hold_validation`, `settlement_reconciliation`, `ledger_state_machine`, `atomic_ledger_update`, `compensating_reversal`, and for logistics `slot_validation`, `pickup_reconciliation`, `shipment_state_machine`, `atomic_stock_update`, `compensating_backorder`) and document which tests each one affects in the code and tests, never in LLM prompts.
 
 ### Agent roles
 

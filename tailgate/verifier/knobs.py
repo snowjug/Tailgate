@@ -83,7 +83,7 @@ KNOBS: dict[str, Knob] = {
             minimum=0.1,
             maximum=10,
             integer=False,
-            tests=("EC-RESERVATION-EXPIRY", "TK-PAY-AFTER-EXPIRY"),
+            tests=("EC-RESERVATION-EXPIRY", "TK-PAY-AFTER-EXPIRY", "BK-LATE-SETTLEMENT"),
         ),
         Knob(
             id="redeliveries",
@@ -95,7 +95,13 @@ KNOBS: dict[str, Knob] = {
             minimum=1,
             maximum=50,
             integer=True,
-            tests=("EC-DUPLICATE-CALLBACK", "TK-REPEATED-CALLBACK", "DO-RETRIED-JOB"),
+            tests=(
+                "EC-DUPLICATE-CALLBACK",
+                "TK-REPEATED-CALLBACK",
+                "DO-RETRIED-JOB",
+                "BK-DOUBLE-POSTING",
+                "LG-DUPLICATE-SHIPMENT",
+            ),
         ),
         Knob(
             id="concurrency",
@@ -112,7 +118,13 @@ KNOBS: dict[str, Knob] = {
             minimum=2,
             maximum=100,
             integer=True,
-            tests=("TK-DUP-ALLOCATION", "EC-DUPLICATE-CALLBACK", "DO-ENV-CLAIM"),
+            tests=(
+                "TK-DUP-ALLOCATION",
+                "EC-DUPLICATE-CALLBACK",
+                "DO-ENV-CLAIM",
+                "BK-DUPLICATE-TRANSFER",
+                "LG-DOUBLE-ALLOCATION",
+            ),
         ),
     )
 }

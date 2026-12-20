@@ -3,7 +3,7 @@ from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tailgate.sim import devops, ecommerce, lifecycle, ticketing
+from tailgate.sim import banking, devops, ecommerce, lifecycle, logistics, ticketing
 from tailgate.sim.observation import Observation
 from tailgate.verifier.catalog import Domain, catalog, countermeasures
 from tailgate.verifier.invariants import INVARIANTS
@@ -29,6 +29,16 @@ SIMULATORS: dict[str, Simulator] = {
     "DO-ENV-CLAIM": devops.environment_claim,
     "DO-ARTIFACT-NO-RECORD": devops.unrecorded_artifact,
     "DO-ROLLBACK-RACE": devops.rollback_race,
+    "BK-DOUBLE-POSTING": banking.double_posting,
+    "BK-LATE-SETTLEMENT": banking.late_settlement,
+    "BK-DUPLICATE-TRANSFER": banking.duplicate_transfer,
+    "BK-PARTIAL-FAILURE": banking.partial_transfer,
+    "BK-OVERDRAFT-RACE": banking.overdraft_race,
+    "LG-DUPLICATE-SHIPMENT": logistics.duplicate_shipment,
+    "LG-LATE-PICKUP-NOTICE": logistics.late_pickup_notice,
+    "LG-DOUBLE-ALLOCATION": logistics.double_allocation,
+    "LG-STOCK-SYNC-LAG": logistics.stock_sync_lag,
+    "LG-LOST-STOCK-UPDATE": logistics.lost_stock_update,
 }
 
 

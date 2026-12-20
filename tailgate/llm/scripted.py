@@ -31,16 +31,36 @@ SCRIPTED_FIXES = {
     "DO-ENV-CLAIM": ["atomic_environment_lock"],
     "DO-ARTIFACT-NO-RECORD": ["compensating_unpublish"],
     "DO-ROLLBACK-RACE": ["atomic_environment_lock", "release_state_machine"],
+    "BK-DOUBLE-POSTING": ["idempotency_keys", "dedupe_events"],
+    "BK-LATE-SETTLEMENT": ["hold_validation", "settlement_reconciliation", "ledger_state_machine"],
+    "BK-DUPLICATE-TRANSFER": ["atomic_ledger_update"],
+    "BK-PARTIAL-FAILURE": ["compensating_reversal"],
+    "BK-OVERDRAFT-RACE": ["atomic_ledger_update", "ledger_state_machine"],
+    "LG-DUPLICATE-SHIPMENT": ["idempotency_keys", "dedupe_events"],
+    "LG-LATE-PICKUP-NOTICE": ["slot_validation", "pickup_reconciliation", "shipment_state_machine"],
+    "LG-DOUBLE-ALLOCATION": ["atomic_stock_update"],
+    "LG-STOCK-SYNC-LAG": ["compensating_backorder"],
+    "LG-LOST-STOCK-UPDATE": ["atomic_stock_update", "shipment_state_machine"],
 }
 
-# The hypothetical consequence the scripted Swarm narrates: payments, except for devops.
+# The hypothetical consequence the scripted Swarm narrates: payments, except for the other worlds.
 SCRIPTED_STAKEHOLDER = {
     "stakeholder": "Customer",
     "consequence": "May need support for inconsistent payments.",
 }
-SCRIPTED_DEVOPS_STAKEHOLDER = {
-    "stakeholder": "On-call engineer",
-    "consequence": "May be paged for an environment left in an inconsistent release state.",
+SCRIPTED_STAKEHOLDERS = {
+    "devops": {
+        "stakeholder": "On-call engineer",
+        "consequence": "May be paged for an environment left in an inconsistent release state.",
+    },
+    "banking": {
+        "stakeholder": "Account holder",
+        "consequence": "May see a balance that does not match their transactions.",
+    },
+    "logistics": {
+        "stakeholder": "Warehouse supervisor",
+        "consequence": "May have to chase orders that were promised without stock.",
+    },
 }
 
 
@@ -78,12 +98,10 @@ class ScriptedLLM:
                 )
             case "Swarm":
                 failed = data.get("executed_evidence", {}).get("test_id")
-                devops = failed in {spec.id for spec in catalog("devops")}
+                world = next((spec.domain for spec in catalog() if spec.id == failed), "")
                 return json.dumps(
                     {
-                        "stakeholders": [
-                            SCRIPTED_DEVOPS_STAKEHOLDER if devops else SCRIPTED_STAKEHOLDER
-                        ],
+                        "stakeholders": [SCRIPTED_STAKEHOLDERS.get(world, SCRIPTED_STAKEHOLDER)],
                         "label": "hypothetical",
                     }
                 )

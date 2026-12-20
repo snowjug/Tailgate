@@ -8,10 +8,17 @@ import { testsOfDomain } from "../../lib/scene";
 import type { Domain } from "../../types";
 import { Vignette } from "./Vignettes";
 
-// The three worlds, and a gate of your own: describe a case that none of them fits.
+// The five worlds, and a gate of your own: describe a case that none of them fits.
 export type Gate = Domain | "custom";
 
-const GATE_ORDER: Gate[] = ["ecommerce", "ticketing", "devops", "custom"];
+const GATE_ORDER: Gate[] = [
+  "ecommerce",
+  "ticketing",
+  "devops",
+  "banking",
+  "logistics",
+  "custom",
+];
 
 // The gates on one radio group: arrow keys move the choice, one tab stop for the whole row. A
 // gate that cannot be chosen (the story and the recording fix their own worlds, and your own case

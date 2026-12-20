@@ -1,11 +1,19 @@
-import { PenLine, Rocket, ShoppingCart, Ticket } from "lucide-react";
+import {
+  Landmark,
+  PenLine,
+  Rocket,
+  ShoppingCart,
+  Ticket,
+  Truck,
+} from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Gate } from "./Portals";
 
-// Four small, looping scenes, one per gate. They are illustrations of the kind of failure each
-// world attacks (a demand spike, two holds on one seat, a lease that expires) and of what the gate
-// of your own case does (a case is written, and mapped onto the worlds): they show no data and no
-// result. All motion is CSS and stops under prefers-reduced-motion.
+// Six small, looping scenes, one per gate. They are illustrations of the kind of failure each
+// world attacks (a demand spike, two holds on one seat, a lease that expires, a posting made
+// twice, two claims on one dock) and of what the gate of your own case does (a case is written, and
+// mapped onto the worlds): they show no data and no result. All motion is CSS and stops under
+// prefers-reduced-motion.
 
 const LANES = [38, 75, 112];
 
@@ -118,9 +126,74 @@ function Notebook() {
   );
 }
 
+const ENTRIES = [46, 66, 86];
+
+function Ledger() {
+  return (
+    <svg viewBox="0 0 240 150" className="vignette" aria-hidden="true">
+      <path className="v-lane" d="M72 60 H 156" />
+      <path
+        className="v-lane"
+        style={{ animationDelay: "-0.6s" }}
+        d="M72 92 H 156"
+      />
+      <g className="v-bank">
+        <Landmark x={26} y={58} width={34} height={34} />
+      </g>
+      <rect className="v-page" x="164" y="22" width="64" height="106" rx="12" />
+      {ENTRIES.map((y, index) => (
+        <path
+          key={y}
+          className="v-line"
+          style={{ animationDelay: `${index * -0.6}s` }}
+          d={`M178 ${y} H ${index === 2 ? 202 : 214}`}
+        />
+      ))}
+      <path className="v-twice" d="M178 106 H 202" />
+    </svg>
+  );
+}
+
+const PARCELS = [0, 1, 2];
+
+function Dock() {
+  return (
+    <svg viewBox="0 0 240 150" className="vignette" aria-hidden="true">
+      <path className="v-rail" d="M20 104 H 140" />
+      {PARCELS.map((parcel) => (
+        <rect
+          key={parcel}
+          className="v-box"
+          style={{ "--i": parcel } as CSSProperties}
+          x={20}
+          y={88}
+          width={18}
+          height={18}
+          rx={4}
+        />
+      ))}
+      <rect className="v-dock" x="160" y="26" width="64" height="42" rx="10" />
+      <rect
+        className="v-dock"
+        data-clash="true"
+        x="160"
+        y="82"
+        width="64"
+        height="42"
+        rx="10"
+      />
+      <g className="v-truck">
+        <Truck x={182} y={36} width={22} height={22} />
+      </g>
+    </svg>
+  );
+}
+
 export function Vignette({ domain }: { domain: Gate }) {
   if (domain === "custom") return <Notebook />;
   if (domain === "ticketing") return <Seats />;
   if (domain === "devops") return <Pipeline />;
+  if (domain === "banking") return <Ledger />;
+  if (domain === "logistics") return <Dock />;
   return <Commerce />;
 }

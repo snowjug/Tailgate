@@ -1,6 +1,7 @@
 import hashlib
 import json
 import shutil
+import sqlite3
 import time
 
 import pytest
@@ -480,3 +481,24 @@ def test_bank_endpoint_shows_the_stored_lessons_and_which_runs_reused_them(tmp_p
     assert [t["test_id"] for t in reuse["tests"]] == ["TK-PAY-AFTER-EXPIRY"]
     assert all(op["op"] == "overview" and op["source"] == "hindsight" for op in body["operations"])
     assert set(old) == {"available", "bank", "source", "experiences"}
+
+
+def test_the_bank_page_still_answers_when_a_stored_run_is_one_this_release_cannot_read(
+    tmp_path, monkeypatch
+):
+    with keyed(tmp_path, monkeypatch, FakeHindsight()) as app:
+        created = app.post(
+            "/api/runs",
+            json={"decision": "Launch a flash sale", "provider": "scripted", "memory": True},
+        )
+        record = wait_for(app, f"/api/runs/{created.json()['id']}")
+        assert record["status"] == "completed"
+        request = {**record["request"], "domain": "aviation"}  # a world only a newer release knows
+        stranger = {**record, "id": "0" * 32, "request": request}
+        with sqlite3.connect(tmp_path / "runs" / "tailgate.sqlite3") as db:
+            db.execute(
+                "INSERT INTO runs(id, record) VALUES (?, ?)", (stranger["id"], json.dumps(stranger))
+            )
+        response = app.get("/api/memory/bank")
+    assert response.status_code == 200
+    assert response.json()["reuse"]["runs_examined"] == 1

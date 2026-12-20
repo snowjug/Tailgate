@@ -1,0 +1,1732 @@
+{
+  "id": "98812f823d4c476cb309c660eaa40430",
+  "created_at": "2026-12-20T01:04:18.979118+00:00",
+  "completed_at": "2026-12-20T01:04:19.186170+00:00",
+  "request": {
+    "decision": "Launch instant transfers on our existing ledger and payment network. Keep every balance exact when messages repeat, arrive late or race.",
+    "objectives": "Keep balances, ledger postings and transfers consistent.",
+    "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+    "domain": "banking",
+    "memory": false,
+    "provider": "scripted",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": true,
+    "reflect": true,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": []
+  },
+  "source": "scripted",
+  "model": "scripted",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "BK-DOUBLE-POSTING",
+          "BK-LATE-SETTLEMENT"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "BK-DOUBLE-POSTING",
+          "domain": "banking",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One ledger posting per transfer instruction",
+          "evidence": {
+            "instructions": 1,
+            "postings": 5,
+            "valid": false
+          },
+          "violations": [
+            "5 ledger postings were made for 1 transfer instruction (expected 1)"
+          ],
+          "trace": [
+            "0.0250: the payment network delivers the transfer instruction to the ledger",
+            "0.3000: the payment network redelivers the identical instruction (1)",
+            "0.5233: the payment network redelivers the identical instruction (2)",
+            "1.2597: the payment network redelivers the identical instruction (3)",
+            "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "BK-LATE-SETTLEMENT",
+          "domain": "banking",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No funds spent twice; settlement and hold states agree",
+          "evidence": {
+            "spenders": 2,
+            "expired_hold_spends_funds": true,
+            "reversed": false,
+            "payment_state": "settled",
+            "valid": false
+          },
+          "violations": [
+            "2 payments spent the same funds (limit 1)",
+            "the late settlement spent the funds again after its hold expired",
+            "the settlement of an expired funds hold was never reversed",
+            "payment state is 'settled' but its funds hold expired (expected 'reversed')"
+          ],
+          "trace": [
+            "0.0000: payment 1 places a hold on the funds for its card authorisation",
+            "0.5000: the card network misses a refresh of the funds hold (1)",
+            "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+            "2.0000: payment 2 spends the returned funds",
+            "3.6394: the settlement of payment 1 arrives after the cutoff"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "dedupe_events",
+          "hold_validation",
+          "idempotency_keys",
+          "ledger_state_machine",
+          "settlement_reconciliation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "BK-DOUBLE-POSTING",
+          "domain": "banking",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One ledger posting per transfer instruction",
+          "evidence": {
+            "instructions": 1,
+            "postings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the payment network delivers the transfer instruction to the ledger",
+            "0.3000: the payment network redelivers the identical instruction (1)",
+            "0.5233: the payment network redelivers the identical instruction (2)",
+            "1.2597: the payment network redelivers the identical instruction (3)",
+            "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-LATE-SETTLEMENT",
+          "domain": "banking",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No funds spent twice; settlement and hold states agree",
+          "evidence": {
+            "spenders": 1,
+            "expired_hold_spends_funds": false,
+            "reversed": true,
+            "payment_state": "reversed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: payment 1 places a hold on the funds for its card authorisation",
+            "0.5000: the card network misses a refresh of the funds hold (1)",
+            "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+            "2.0000: payment 2 spends the returned funds",
+            "3.6394: the settlement of payment 1 arrives after the cutoff"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "dedupe_events",
+          "hold_validation",
+          "idempotency_keys",
+          "ledger_state_machine",
+          "settlement_reconciliation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "BK-DUPLICATE-TRANSFER",
+          "BK-PARTIAL-FAILURE"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "BK-DUPLICATE-TRANSFER",
+          "domain": "banking",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one transfer per payment reference",
+          "evidence": {
+            "submissions": 4,
+            "transfers": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 transfers were executed for one payment reference (limit 1)"
+          ],
+          "trace": [
+            "0.1113: submission 1 checks the payment reference as unused",
+            "0.1113: submission 2 checks the payment reference as unused",
+            "0.1113: submission 3 checks the payment reference as unused",
+            "0.1113: submission 4 checks the payment reference as unused",
+            "1.1113: submission 1 registers the transfer",
+            "1.1113: submission 2 registers the transfer",
+            "1.1113: submission 3 registers the transfer",
+            "1.1113: submission 4 registers the transfer"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-PARTIAL-FAILURE",
+          "domain": "banking",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every debit has a credit or an automatic reversal",
+          "evidence": {
+            "debited": 3,
+            "credited": 2,
+            "reversals": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 debits remain without a credit or a reversal"
+          ],
+          "trace": [
+            "0.7416: the transfer to the savings account debits the source account",
+            "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+            "1.1260: the transfer to the supplier account debits the source account",
+            "1.2285: the credit to the supplier account is posted",
+            "1.9691: the transfer to the card account debits the source account",
+            "2.5145: the credit to the card account is posted"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_ledger_update",
+          "compensating_reversal",
+          "dedupe_events",
+          "hold_validation",
+          "idempotency_keys",
+          "ledger_state_machine",
+          "settlement_reconciliation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "BK-DOUBLE-POSTING",
+          "domain": "banking",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One ledger posting per transfer instruction",
+          "evidence": {
+            "instructions": 1,
+            "postings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the payment network delivers the transfer instruction to the ledger",
+            "0.3000: the payment network redelivers the identical instruction (1)",
+            "0.5233: the payment network redelivers the identical instruction (2)",
+            "1.2597: the payment network redelivers the identical instruction (3)",
+            "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-LATE-SETTLEMENT",
+          "domain": "banking",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No funds spent twice; settlement and hold states agree",
+          "evidence": {
+            "spenders": 1,
+            "expired_hold_spends_funds": false,
+            "reversed": true,
+            "payment_state": "reversed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: payment 1 places a hold on the funds for its card authorisation",
+            "0.5000: the card network misses a refresh of the funds hold (1)",
+            "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+            "2.0000: payment 2 spends the returned funds",
+            "3.6394: the settlement of payment 1 arrives after the cutoff"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-DUPLICATE-TRANSFER",
+          "domain": "banking",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one transfer per payment reference",
+          "evidence": {
+            "submissions": 4,
+            "transfers": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: submission 1 checks the payment reference as unused",
+            "0.1113: submission 2 checks the payment reference as unused",
+            "0.1113: submission 3 checks the payment reference as unused",
+            "0.1113: submission 4 checks the payment reference as unused",
+            "1.1113: submission 1 registers the transfer",
+            "1.1113: submission 2 registers the transfer",
+            "1.1113: submission 3 registers the transfer",
+            "1.1113: submission 4 registers the transfer"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-PARTIAL-FAILURE",
+          "domain": "banking",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every debit has a credit or an automatic reversal",
+          "evidence": {
+            "debited": 3,
+            "credited": 2,
+            "reversals": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: the transfer to the savings account debits the source account",
+            "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+            "1.1260: the transfer to the supplier account debits the source account",
+            "1.2285: the credit to the supplier account is posted",
+            "1.9691: the transfer to the card account debits the source account",
+            "2.5145: the credit to the card account is posted"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_ledger_update",
+          "compensating_reversal",
+          "dedupe_events",
+          "hold_validation",
+          "idempotency_keys",
+          "ledger_state_machine",
+          "settlement_reconciliation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "BK-OVERDRAFT-RACE"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "BK-OVERDRAFT-RACE",
+          "domain": "banking",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The balance agrees with the ledger; no overdraft; a declined withdrawal stays declined",
+          "evidence": {
+            "opening_balance": 100,
+            "withdrawal_amount": 60,
+            "approved": 1,
+            "balance": 40,
+            "ledger_balance": 40,
+            "declined_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: withdrawal 1 reads the balance",
+            "0.0250: withdrawal 2 reads the balance",
+            "1.0250: withdrawal 1 commits",
+            "2.0250: withdrawal 2 commits",
+            "3.0250: the processor's delayed confirmation of withdrawal 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_ledger_update",
+          "compensating_reversal",
+          "dedupe_events",
+          "hold_validation",
+          "idempotency_keys",
+          "ledger_state_machine",
+          "settlement_reconciliation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "BK-DOUBLE-POSTING",
+          "domain": "banking",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One ledger posting per transfer instruction",
+          "evidence": {
+            "instructions": 1,
+            "postings": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the payment network delivers the transfer instruction to the ledger",
+            "0.3000: the payment network redelivers the identical instruction (1)",
+            "0.5233: the payment network redelivers the identical instruction (2)",
+            "1.2597: the payment network redelivers the identical instruction (3)",
+            "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-LATE-SETTLEMENT",
+          "domain": "banking",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No funds spent twice; settlement and hold states agree",
+          "evidence": {
+            "spenders": 1,
+            "expired_hold_spends_funds": false,
+            "reversed": true,
+            "payment_state": "reversed",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: payment 1 places a hold on the funds for its card authorisation",
+            "0.5000: the card network misses a refresh of the funds hold (1)",
+            "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+            "2.0000: payment 2 spends the returned funds",
+            "3.6394: the settlement of payment 1 arrives after the cutoff"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-DUPLICATE-TRANSFER",
+          "domain": "banking",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one transfer per payment reference",
+          "evidence": {
+            "submissions": 4,
+            "transfers": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: submission 1 checks the payment reference as unused",
+            "0.1113: submission 2 checks the payment reference as unused",
+            "0.1113: submission 3 checks the payment reference as unused",
+            "0.1113: submission 4 checks the payment reference as unused",
+            "1.1113: submission 1 registers the transfer",
+            "1.1113: submission 2 registers the transfer",
+            "1.1113: submission 3 registers the transfer",
+            "1.1113: submission 4 registers the transfer"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-PARTIAL-FAILURE",
+          "domain": "banking",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every debit has a credit or an automatic reversal",
+          "evidence": {
+            "debited": 3,
+            "credited": 2,
+            "reversals": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: the transfer to the savings account debits the source account",
+            "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+            "1.1260: the transfer to the supplier account debits the source account",
+            "1.2285: the credit to the supplier account is posted",
+            "1.9691: the transfer to the card account debits the source account",
+            "2.5145: the credit to the card account is posted"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "BK-OVERDRAFT-RACE",
+          "domain": "banking",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The balance agrees with the ledger; no overdraft; a declined withdrawal stays declined",
+          "evidence": {
+            "opening_balance": 100,
+            "withdrawal_amount": 60,
+            "approved": 1,
+            "balance": 40,
+            "ledger_balance": 40,
+            "declined_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: withdrawal 1 reads the balance",
+            "0.0250: withdrawal 2 reads the balance",
+            "1.0250: withdrawal 1 commits",
+            "2.0250: withdrawal 2 commits",
+            "3.0250: the processor's delayed confirmation of withdrawal 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-20T01:04:18.990053+00:00",
+      "data": {
+        "source": "scripted",
+        "model": "scripted",
+        "request": {
+          "decision": "Launch instant transfers on our existing ledger and payment network. Keep every balance exact when messages repeat, arrive late or race.",
+          "objectives": "Keep balances, ledger postings and transfers consistent.",
+          "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+          "domain": "banking",
+          "memory": false,
+          "provider": "scripted",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": true,
+          "reflect": true,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": []
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "strategy",
+      "timestamp": "2026-12-20T01:04:19.013068+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:19.022904+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "BK-DOUBLE-POSTING",
+            "BK-LATE-SETTLEMENT"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:19.039401+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "BK-DOUBLE-POSTING",
+          "domain": "banking",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One ledger posting per transfer instruction",
+          "evidence": {
+            "instructions": 1,
+            "postings": 5,
+            "valid": false
+          },
+          "violations": [
+            "5 ledger postings were made for 1 transfer instruction (expected 1)"
+          ],
+          "trace": [
+            "0.0250: the payment network delivers the transfer instruction to the ledger",
+            "0.3000: the payment network redelivers the identical instruction (1)",
+            "0.5233: the payment network redelivers the identical instruction (2)",
+            "1.2597: the payment network redelivers the identical instruction (3)",
+            "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:19.051062+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "BK-LATE-SETTLEMENT",
+          "domain": "banking",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No funds spent twice; settlement and hold states agree",
+          "evidence": {
+            "spenders": 2,
+            "expired_hold_spends_funds": true,
+            "reversed": false,
+            "payment_state": "settled",
+            "valid": false
+          },
+          "violations": [
+            "2 payments spent the same funds (limit 1)",
+            "the late settlement spent the funds again after its hold expired",
+            "the settlement of an expired funds hold was never reversed",
+            "payment state is 'settled' but its funds hold expired (expected 'reversed')"
+          ],
+          "trace": [
+            "0.0000: payment 1 places a hold on the funds for its card authorisation",
+            "0.5000: the card network misses a refresh of the funds hold (1)",
+            "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+            "2.0000: payment 2 spends the returned funds",
+            "3.6394: the settlement of payment 1 arrives after the cutoff"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:19.070363+00:00",
+      "data": {
+        "round": 1,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:19.075632+00:00",
+      "data": {
+        "round": 1,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "revision",
+      "timestamp": "2026-12-20T01:04:19.080400+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:19.086557+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "BK-DOUBLE-POSTING",
+            "domain": "banking",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One ledger posting per transfer instruction",
+            "evidence": {
+              "instructions": 1,
+              "postings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the payment network delivers the transfer instruction to the ledger",
+              "0.3000: the payment network redelivers the identical instruction (1)",
+              "0.5233: the payment network redelivers the identical instruction (2)",
+              "1.2597: the payment network redelivers the identical instruction (3)",
+              "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-LATE-SETTLEMENT",
+            "domain": "banking",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No funds spent twice; settlement and hold states agree",
+            "evidence": {
+              "spenders": 1,
+              "expired_hold_spends_funds": false,
+              "reversed": true,
+              "payment_state": "reversed",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: payment 1 places a hold on the funds for its card authorisation",
+              "0.5000: the card network misses a refresh of the funds hold (1)",
+              "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+              "2.0000: payment 2 spends the returned funds",
+              "3.6394: the settlement of payment 1 arrives after the cutoff"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:19.098863+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "BK-DUPLICATE-TRANSFER",
+            "BK-PARTIAL-FAILURE"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:19.110473+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "BK-DUPLICATE-TRANSFER",
+          "domain": "banking",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one transfer per payment reference",
+          "evidence": {
+            "submissions": 4,
+            "transfers": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 transfers were executed for one payment reference (limit 1)"
+          ],
+          "trace": [
+            "0.1113: submission 1 checks the payment reference as unused",
+            "0.1113: submission 2 checks the payment reference as unused",
+            "0.1113: submission 3 checks the payment reference as unused",
+            "0.1113: submission 4 checks the payment reference as unused",
+            "1.1113: submission 1 registers the transfer",
+            "1.1113: submission 2 registers the transfer",
+            "1.1113: submission 3 registers the transfer",
+            "1.1113: submission 4 registers the transfer"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:19.119035+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "BK-PARTIAL-FAILURE",
+          "domain": "banking",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every debit has a credit or an automatic reversal",
+          "evidence": {
+            "debited": 3,
+            "credited": 2,
+            "reversals": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 debits remain without a credit or a reversal"
+          ],
+          "trace": [
+            "0.7416: the transfer to the savings account debits the source account",
+            "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+            "1.1260: the transfer to the supplier account debits the source account",
+            "1.2285: the credit to the supplier account is posted",
+            "1.9691: the transfer to the card account debits the source account",
+            "2.5145: the credit to the card account is posted"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:19.126056+00:00",
+      "data": {
+        "round": 2,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:19.134054+00:00",
+      "data": {
+        "round": 2,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Account holder",
+              "consequence": "May see a balance that does not match their transactions."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "revision",
+      "timestamp": "2026-12-20T01:04:19.141902+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:19.150689+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "BK-DOUBLE-POSTING",
+            "domain": "banking",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One ledger posting per transfer instruction",
+            "evidence": {
+              "instructions": 1,
+              "postings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the payment network delivers the transfer instruction to the ledger",
+              "0.3000: the payment network redelivers the identical instruction (1)",
+              "0.5233: the payment network redelivers the identical instruction (2)",
+              "1.2597: the payment network redelivers the identical instruction (3)",
+              "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-LATE-SETTLEMENT",
+            "domain": "banking",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No funds spent twice; settlement and hold states agree",
+            "evidence": {
+              "spenders": 1,
+              "expired_hold_spends_funds": false,
+              "reversed": true,
+              "payment_state": "reversed",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: payment 1 places a hold on the funds for its card authorisation",
+              "0.5000: the card network misses a refresh of the funds hold (1)",
+              "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+              "2.0000: payment 2 spends the returned funds",
+              "3.6394: the settlement of payment 1 arrives after the cutoff"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-DUPLICATE-TRANSFER",
+            "domain": "banking",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one transfer per payment reference",
+            "evidence": {
+              "submissions": 4,
+              "transfers": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: submission 1 checks the payment reference as unused",
+              "0.1113: submission 2 checks the payment reference as unused",
+              "0.1113: submission 3 checks the payment reference as unused",
+              "0.1113: submission 4 checks the payment reference as unused",
+              "1.1113: submission 1 registers the transfer",
+              "1.1113: submission 2 registers the transfer",
+              "1.1113: submission 3 registers the transfer",
+              "1.1113: submission 4 registers the transfer"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-PARTIAL-FAILURE",
+            "domain": "banking",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every debit has a credit or an automatic reversal",
+            "evidence": {
+              "debited": 3,
+              "credited": 2,
+              "reversals": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: the transfer to the savings account debits the source account",
+              "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+              "1.1260: the transfer to the supplier account debits the source account",
+              "1.2285: the credit to the supplier account is posted",
+              "1.9691: the transfer to the card account debits the source account",
+              "2.5145: the credit to the card account is posted"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:19.156807+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "BK-OVERDRAFT-RACE"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:19.162579+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "BK-OVERDRAFT-RACE",
+          "domain": "banking",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "The balance agrees with the ledger; no overdraft; a declined withdrawal stays declined",
+          "evidence": {
+            "opening_balance": 100,
+            "withdrawal_amount": 60,
+            "approved": 1,
+            "balance": 40,
+            "ledger_balance": 40,
+            "declined_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: withdrawal 1 reads the balance",
+            "0.0250: withdrawal 2 reads the balance",
+            "1.0250: withdrawal 1 commits",
+            "2.0250: withdrawal 2 commits",
+            "3.0250: the processor's delayed confirmation of withdrawal 2 arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 18,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:19.171200+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "BK-DOUBLE-POSTING",
+            "domain": "banking",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One ledger posting per transfer instruction",
+            "evidence": {
+              "instructions": 1,
+              "postings": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the payment network delivers the transfer instruction to the ledger",
+              "0.3000: the payment network redelivers the identical instruction (1)",
+              "0.5233: the payment network redelivers the identical instruction (2)",
+              "1.2597: the payment network redelivers the identical instruction (3)",
+              "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-LATE-SETTLEMENT",
+            "domain": "banking",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No funds spent twice; settlement and hold states agree",
+            "evidence": {
+              "spenders": 1,
+              "expired_hold_spends_funds": false,
+              "reversed": true,
+              "payment_state": "reversed",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: payment 1 places a hold on the funds for its card authorisation",
+              "0.5000: the card network misses a refresh of the funds hold (1)",
+              "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+              "2.0000: payment 2 spends the returned funds",
+              "3.6394: the settlement of payment 1 arrives after the cutoff"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-DUPLICATE-TRANSFER",
+            "domain": "banking",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one transfer per payment reference",
+            "evidence": {
+              "submissions": 4,
+              "transfers": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: submission 1 checks the payment reference as unused",
+              "0.1113: submission 2 checks the payment reference as unused",
+              "0.1113: submission 3 checks the payment reference as unused",
+              "0.1113: submission 4 checks the payment reference as unused",
+              "1.1113: submission 1 registers the transfer",
+              "1.1113: submission 2 registers the transfer",
+              "1.1113: submission 3 registers the transfer",
+              "1.1113: submission 4 registers the transfer"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-PARTIAL-FAILURE",
+            "domain": "banking",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every debit has a credit or an automatic reversal",
+            "evidence": {
+              "debited": 3,
+              "credited": 2,
+              "reversals": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: the transfer to the savings account debits the source account",
+              "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+              "1.1260: the transfer to the supplier account debits the source account",
+              "1.2285: the credit to the supplier account is posted",
+              "1.9691: the transfer to the card account debits the source account",
+              "2.5145: the credit to the card account is posted"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "BK-OVERDRAFT-RACE",
+            "domain": "banking",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "The balance agrees with the ledger; no overdraft; a declined withdrawal stays declined",
+            "evidence": {
+              "opening_balance": 100,
+              "withdrawal_amount": 60,
+              "approved": 1,
+              "balance": 40,
+              "ledger_balance": 40,
+              "declined_reopened": false,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: withdrawal 1 reads the balance",
+              "0.0250: withdrawal 2 reads the balance",
+              "1.0250: withdrawal 1 commits",
+              "2.0250: withdrawal 2 commits",
+              "3.0250: the processor's delayed confirmation of withdrawal 2 arrives"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_ledger_update",
+              "compensating_reversal",
+              "dedupe_events",
+              "hold_validation",
+              "idempotency_keys",
+              "ledger_state_machine",
+              "settlement_reconciliation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 19,
+      "kind": "converged",
+      "timestamp": "2026-12-20T01:04:19.179079+00:00",
+      "data": {
+        "round": 3,
+        "tests": 5
+      }
+    },
+    {
+      "sequence": 20,
+      "kind": "completed",
+      "timestamp": "2026-12-20T01:04:19.186196+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "scripted",
+          "discovered_failures": [
+            "BK-DOUBLE-POSTING",
+            "BK-LATE-SETTLEMENT",
+            "BK-DUPLICATE-TRANSFER",
+            "BK-PARTIAL-FAILURE"
+          ],
+          "unresolved": [],
+          "untested": [],
+          "countermeasures": [
+            "atomic_ledger_update",
+            "compensating_reversal",
+            "dedupe_events",
+            "hold_validation",
+            "idempotency_keys",
+            "ledger_state_machine",
+            "settlement_reconciliation"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [],
+  "reflection": "",
+  "retained": [],
+  "final_regression": [
+    {
+      "test_id": "BK-DOUBLE-POSTING",
+      "domain": "banking",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One ledger posting per transfer instruction",
+      "evidence": {
+        "instructions": 1,
+        "postings": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: the payment network delivers the transfer instruction to the ledger",
+        "0.3000: the payment network redelivers the identical instruction (1)",
+        "0.5233: the payment network redelivers the identical instruction (2)",
+        "1.2597: the payment network redelivers the identical instruction (3)",
+        "1.9364: an operations retry resubmits the transfer under a new attempt id (1)"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_ledger_update",
+        "compensating_reversal",
+        "dedupe_events",
+        "hold_validation",
+        "idempotency_keys",
+        "ledger_state_machine",
+        "settlement_reconciliation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "BK-LATE-SETTLEMENT",
+      "domain": "banking",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No funds spent twice; settlement and hold states agree",
+      "evidence": {
+        "spenders": 1,
+        "expired_hold_spends_funds": false,
+        "reversed": true,
+        "payment_state": "reversed",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0000: payment 1 places a hold on the funds for its card authorisation",
+        "0.5000: the card network misses a refresh of the funds hold (1)",
+        "1.0000: the funds hold of payment 1 expires and the funds return to the available balance",
+        "2.0000: payment 2 spends the returned funds",
+        "3.6394: the settlement of payment 1 arrives after the cutoff"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_ledger_update",
+        "compensating_reversal",
+        "dedupe_events",
+        "hold_validation",
+        "idempotency_keys",
+        "ledger_state_machine",
+        "settlement_reconciliation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "BK-DUPLICATE-TRANSFER",
+      "domain": "banking",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one transfer per payment reference",
+      "evidence": {
+        "submissions": 4,
+        "transfers": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1113: submission 1 checks the payment reference as unused",
+        "0.1113: submission 2 checks the payment reference as unused",
+        "0.1113: submission 3 checks the payment reference as unused",
+        "0.1113: submission 4 checks the payment reference as unused",
+        "1.1113: submission 1 registers the transfer",
+        "1.1113: submission 2 registers the transfer",
+        "1.1113: submission 3 registers the transfer",
+        "1.1113: submission 4 registers the transfer"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_ledger_update",
+        "compensating_reversal",
+        "dedupe_events",
+        "hold_validation",
+        "idempotency_keys",
+        "ledger_state_machine",
+        "settlement_reconciliation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "BK-PARTIAL-FAILURE",
+      "domain": "banking",
+      "failure_class": "payment-without-resource",
+      "passed": true,
+      "invariant": "Every debit has a credit or an automatic reversal",
+      "evidence": {
+        "debited": 3,
+        "credited": 2,
+        "reversals": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.7416: the transfer to the savings account debits the source account",
+        "0.9864: the credit to the savings account fails: the receiving bank is unavailable",
+        "1.1260: the transfer to the supplier account debits the source account",
+        "1.2285: the credit to the supplier account is posted",
+        "1.9691: the transfer to the card account debits the source account",
+        "2.5145: the credit to the card account is posted"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_ledger_update",
+        "compensating_reversal",
+        "dedupe_events",
+        "hold_validation",
+        "idempotency_keys",
+        "ledger_state_machine",
+        "settlement_reconciliation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "BK-OVERDRAFT-RACE",
+      "domain": "banking",
+      "failure_class": "race",
+      "passed": true,
+      "invariant": "The balance agrees with the ledger; no overdraft; a declined withdrawal stays declined",
+      "evidence": {
+        "opening_balance": 100,
+        "withdrawal_amount": 60,
+        "approved": 1,
+        "balance": 40,
+        "ledger_balance": 40,
+        "declined_reopened": false,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: withdrawal 1 reads the balance",
+        "0.0250: withdrawal 2 reads the balance",
+        "1.0250: withdrawal 1 commits",
+        "2.0250: withdrawal 2 commits",
+        "3.0250: the processor's delayed confirmation of withdrawal 2 arrives"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_ledger_update",
+        "compensating_reversal",
+        "dedupe_events",
+        "hold_validation",
+        "idempotency_keys",
+        "ledger_state_machine",
+        "settlement_reconciliation"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Scripted plan; verifier determines outcomes.",
+    "countermeasures": [
+      "atomic_ledger_update",
+      "compensating_reversal",
+      "dedupe_events",
+      "hold_validation",
+      "idempotency_keys",
+      "ledger_state_machine",
+      "settlement_reconciliation"
+    ],
+    "rationale": "Authored fixture adds protections after executed failures."
+  },
+  "report": {
+    "source": "scripted",
+    "discovered_failures": [
+      "BK-DOUBLE-POSTING",
+      "BK-LATE-SETTLEMENT",
+      "BK-DUPLICATE-TRANSFER",
+      "BK-PARTIAL-FAILURE"
+    ],
+    "unresolved": [],
+    "untested": [],
+    "countermeasures": [
+      "atomic_ledger_update",
+      "compensating_reversal",
+      "dedupe_events",
+      "hold_validation",
+      "idempotency_keys",
+      "ledger_state_machine",
+      "settlement_reconciliation"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  },
+  "pair_id": null,
+  "case": null
+}

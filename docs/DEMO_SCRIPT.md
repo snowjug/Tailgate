@@ -24,8 +24,8 @@ Hindsight calls were real.
 
 ### 0:00 The Home (20 s)
 
-The app opens on **Decision Studio**: a headline, "Fail in simulation. Win in reality.", four gates (E-commerce, Ticket
-booking, DevOps and **Your own case**), and one launch bar. **Mode** is Run, Story or Recording; **Agents** is Scripted or Real model;
+The app opens on **Decision Studio**: a headline, "Fail in simulation. Win in reality.", six gates (E-commerce, Ticket
+booking, DevOps, Banking, Logistics and **Your own case**), and one launch bar. **Mode** is Run, Story or Recording; **Agents** is Scripted or Real model;
 **Memory** is Off, On or Both, with one line under it that changes with the choice; **Customize** opens the decision, the
 success and guardrail text and the provider. Along the bottom is the dock: Studio, Arena, Battle, Vault, Lab.
 

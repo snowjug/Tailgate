@@ -11,7 +11,11 @@ from tailgate.protocol import ProtocolVersion
 from tailgate.verifier.catalog import Domain
 from tailgate.verifier.engine import TestResult
 
-DEVOPS_OBJECTIVES = "Keep environments, release records and artifacts consistent."
+DEFAULT_OBJECTIVES: dict[str, str] = {
+    "devops": "Keep environments, release records and artifacts consistent.",
+    "banking": "Keep balances, ledger postings and transfers consistent.",
+    "logistics": "Keep stock records, allocations and shipments consistent.",
+}
 
 
 def timestamp() -> str:
@@ -44,10 +48,10 @@ class Decision(BaseModel):
         return list(dict.fromkeys(value))
 
     @model_validator(mode="after")
-    def devops_default_objectives(self) -> "Decision":
-        # The default objective speaks of payments; devops gets its own unless one is given.
-        if self.domain == "devops" and "objectives" not in self.model_fields_set:
-            self.objectives = DEVOPS_OBJECTIVES
+    def domain_default_objectives(self) -> "Decision":
+        # The default objective speaks of payments; the other worlds get their own unless stated.
+        if self.domain in DEFAULT_OBJECTIVES and "objectives" not in self.model_fields_set:
+            self.objectives = DEFAULT_OBJECTIVES[self.domain]
         return self
 
 

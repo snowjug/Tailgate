@@ -197,7 +197,52 @@ try {
   await shoot("battle-details", { settle: 900 });
   await page.keyboard.press("Escape");
 
-  // Your own case: the fourth gate, its reading by the scripted analyst, the questions and the card
+  // The fourth and fifth worlds: one scripted run of each (Memory OFF), photographed in the Battle
+  // Room, which names what the Verifier counted in the world's own words. Each run's record is kept.
+  for (const [world, picture, counted] of [
+    ["Banking", "world-banking", /Ledger postings made/],
+    ["Logistics", "world-logistics", /Shipments created/],
+  ]) {
+    await nav(page, "Decision Studio");
+    await page.getByRole("radio", { name: new RegExp(`^${world}`) }).click();
+    await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+    await page
+      .getByRole("radiogroup", { name: "Memory" })
+      .getByRole("radio", { name: "Off", exact: true })
+      .check();
+    const started = page.waitForResponse(
+      (reply) =>
+        reply.url().endsWith("/api/runs") &&
+        reply.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: /^Launch/ }).click();
+    const worldRun = await (await started).json();
+    await page.getByRole("button", { name: "Skip to result" }).click();
+    await waitForStatus(page, /Run complete/);
+    const saved = await (
+      await page.request.get(`${base}/api/runs/${worldRun.id}`)
+    ).json();
+    if (
+      saved.status !== "completed" ||
+      saved.source !== "scripted" ||
+      saved.request.domain !== world.toLowerCase() ||
+      saved.errors.length ||
+      !saved.final_regression.every(
+        (result) => result.executed && result.passed,
+      )
+    )
+      throw new Error(`The ${world} run did not satisfy executable checks`);
+    await writeFile(
+      new URL(`${picture}.json`, evidence),
+      JSON.stringify(saved, null, 2) + "\n",
+    );
+    await nav(page, "Battle Room");
+    await page.getByRole("heading", { name: "Round 1", exact: true }).waitFor();
+    await page.getByText(counted).first().waitFor();
+    await shoot(picture, { settle: 1000 });
+  }
+
+  // Your own case: its gate, its reading by the scripted analyst, the questions and the card
   // before any run, a scripted run of the closest world with Memory OFF (the persistent bank is never
   // written to), and the Case report built from that run's own events.
   await nav(page, "Decision Studio");

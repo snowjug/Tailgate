@@ -78,6 +78,8 @@ WORLD_NAMES: dict[str, str] = {
     "ecommerce": "E-commerce",
     "ticketing": "Ticket booking",
     "devops": "DevOps",
+    "banking": "Banking",
+    "logistics": "Logistics",
 }
 NOT_SURE = "Not sure"
 

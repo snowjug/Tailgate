@@ -44,8 +44,8 @@ flowchart LR
   invariant table judges the observations and returns the violated clauses (`violations`),
   so a simulator can never set its own verdict. Shared failure classes run on one
   lifecycle model with a domain vocabulary (stock and orders, seats and bookings), which is
-  what lets a lesson transfer. The devops domain models the same failure classes in its own
-  terms (pipelines, lock leases, releases) and stops repeated deliveries with the same
+  what lets a lesson transfer. The devops, banking and logistics domains model the same failure classes in their own
+  terms (pipelines and leases, ledgers and funds holds, warehouses and dock slots) and stop repeated deliveries with the same
   delivery guard as the lifecycle model. Fixes change queue admission, finite processor
   capacity, callback guards, resource writes, lock lease checks, compare-and-set writes and
   terminal state transitions. Tests prove that a test passes exactly when every required
@@ -142,6 +142,40 @@ claim and a stale rollback write. `release_state_machine` is a transition table 
 rolled-back release is final. The devops invariants report their clauses in pipeline, lease and
 release words and never name a countermeasure.
 
+## Banking and logistics domains
+
+The `banking` domain (a ledger, funds holds, settlements and balances) and the `logistics` domain (warehouses,
+stock records, dock slots and shipments) follow the devops pattern: each has five tests, one for each of five failure
+classes, a simulator of its own (`sim/banking.py`, `sim/logistics.py`), an invariant for every test that speaks in its own
+words, a countermeasure vocabulary and a minimal fix set (`REQUIRED_FIXES`). Capacity overload is tested only in
+e-commerce, so a case about load maps there. The two worlds share the lessons of the other worlds (one lesson per
+failure class, so a lesson stored by e-commerce is recalled in a banking run), the delivery guard for repeated
+deliveries, and two small records in `sim/records.py`: a state that moves only along legal edges, and a value whose
+every write names the version its author read (a compare-and-set refuses a stale write).
+
+| Test | Failure class | What the schedule does | Needed to hold |
+|---|---|---|---|
+| `BK-DOUBLE-POSTING` | `duplicate-event` | A transfer instruction is redelivered by the payment network and resubmitted by an operations retry, so the ledger can post it more than once | `idempotency_keys`, `dedupe_events` |
+| `BK-LATE-SETTLEMENT` | `async-payment-after-reservation-expiry` | The funds hold of a payment expires, another payment spends the funds, then the settlement arrives after the cutoff | `hold_validation`, `settlement_reconciliation`, `ledger_state_machine` |
+| `BK-DUPLICATE-TRANSFER` | `concurrent-allocation` | Several submissions of one transfer check its payment reference as unused and all register it | `atomic_ledger_update` |
+| `BK-PARTIAL-FAILURE` | `payment-without-resource` | Transfers are debited while the receiving bank rejects some of the credits | `compensating_reversal` |
+| `BK-OVERDRAFT-RACE` | `race` | Two or three withdrawals read one balance and write it back, then the processor's delayed confirmation of the last one arrives | `atomic_ledger_update`, `ledger_state_machine` |
+| `LG-DUPLICATE-SHIPMENT` | `duplicate-event` | A carrier's dispatch event is redelivered and resubmitted by a warehouse system retry, so a shipment can be created more than once | `idempotency_keys`, `dedupe_events` |
+| `LG-LATE-PICKUP-NOTICE` | `async-payment-after-reservation-expiry` | The dock slot reservation of a carrier lapses, another carrier takes the slot, then the first carrier's pickup notice arrives | `slot_validation`, `pickup_reconciliation`, `shipment_state_machine` |
+| `LG-DOUBLE-ALLOCATION` | `concurrent-allocation` | Several warehouses read the last unit as unallocated and all allocate it | `atomic_stock_update` |
+| `LG-STOCK-SYNC-LAG` | `payment-without-resource` | Orders are confirmed against a stock count that lags a shelf that is already empty | `compensating_backorder` |
+| `LG-LOST-STOCK-UPDATE` | `race` | Two or three scanners write one stock record from the same read, then a customer cancels a pick and a delayed scan confirms it | `atomic_stock_update`, `shipment_state_machine` |
+
+`atomic_ledger_update` and `atomic_stock_update` are one compare-and-set each (on a ledger record and on a stock record),
+so each serves both a concurrent claim and a lost update; the two `*_state_machine` countermeasures are transition tables
+in which a reversed payment, a declined withdrawal, a rebooked shipment and a cancelled pick are final. The what-if
+assumptions of a case reach the new worlds too: the repeated deliveries (`BK-DOUBLE-POSTING`, `LG-DUPLICATE-SHIPMENT`),
+the actors at once (`BK-DUPLICATE-TRANSFER`, `LG-DOUBLE-ALLOCATION`) and the confirmation time of a settlement
+(`BK-LATE-SETTLEMENT`), inside the same ranges. The keyword table that reads a case without a model knows both worlds
+(banks, ledgers and settlements; warehouses, carriers and dispatch). The bank-transfer case of the Phase 8 real runs
+(`results/real-test/phase8/bank-transfer/`) was read as e-commerce because there was no banking world; its record keeps
+that reading, and the same text now maps to banking.
+
 ## Memory and experiment isolation
 
 App simulations use persistent `HINDSIGHT_BANK`. Live tests create uniquely named
@@ -173,7 +207,7 @@ cells or the Lab's real-model table; the mock transport only rehearses the pipel
 
 ## Your own case
 
-A visitor may describe a system that none of the three worlds fits (the fourth gate on the Home). Tailgate does not
+A visitor may describe a system that none of the five worlds fits (the sixth gate on the Home). Tailgate does not
 simulate that system itself. It reads the description once, maps it onto the closest world, and attacks it there with the
 catalog tests that match; what the page then calls proved is what the Verifier executed in that world.
 
@@ -211,7 +245,7 @@ What keeps it honest, each held by a test:
   log (`tailgate/logs.py` allows named fields), and the injection corpus (`tests/fixtures/case_injections.json`) is
   replayed through the analyst, the API and the page.
 - **The analyst can only name things from closed sets.** `agents/analyst.py` asks for one JSON answer and validates it
-  against the six failure classes, the three worlds, the fit levels and the lengths in `cases/models.py`. An invalid
+  against the six failure classes, the five worlds, the fit levels and the lengths in `cases/models.py`. An invalid
   answer gets one repair; an unusable one is replaced by the keyword table (`cases/keywords.py`), and the page says
   which of the two read the case (`SCRIPTED`, `KEYWORD FALLBACK` or the model's name). A provider error still moves
   down the model chain; a deadline (`TAILGATE_CASE_SECONDS`) and a size bound stop a slow or long answer.

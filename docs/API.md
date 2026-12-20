@@ -59,7 +59,7 @@ curl -s http://localhost:8000/api/runs \
   -d '{"decision":"Launch the festival flash sale","domain":"ecommerce","provider":"scripted","memory":false}'
 ```
 
-Optional fields: `domain` (`ecommerce`, the default, `ticketing` or `devops`, which selects the test and
+Optional fields: `domain` (`ecommerce`, the default, `ticketing`, `devops`, `banking` or `logistics`, which selects the test and
 countermeasure catalog), `objectives`, `constraints`, `seed`, `max_rounds` (1 to 3; the API refuses more with
 HTTP 422, because the five rounds of protocol v3 are for its benchmark only), `tests_per_round`, `provider` (`scripted`, `groq` or `gemini`), `memory`,
 `swarm` and `reflect` (both default true; false skips the hypothetical stakeholder narration and the

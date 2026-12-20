@@ -123,13 +123,13 @@ const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
   case_hourly_limit: (retry) => ({
     title: "That is this hour's limit for reading cases",
     message: `You have had as many cases read this hour as this site gives a visitor. The next one opens in ${waitWords(retry)}.`,
-    hint: "A case already read can still be run, and the three worlds need no reading.",
+    hint: "A case already read can still be run, and the five worlds need no reading.",
     offline: false,
   }),
   case_daily_limit: (retry) => ({
     title: "That is today's limit for reading cases with a real model",
     message: `You have had as many cases read by a real model in 24 hours as this site gives a visitor. The next one opens in ${waitWords(retry)}.`,
-    hint: "The scripted analyst reads a case with no model, a case already read can still be run, and the three worlds need no reading.",
+    hint: "The scripted analyst reads a case with no model, a case already read can still be run, and the five worlds need no reading.",
     offline: false,
   }),
   case_gone: () => ({

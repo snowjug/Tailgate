@@ -1,4 +1,5 @@
-export type Domain = "ecommerce" | "ticketing" | "devops";
+export type Domain =
+  "ecommerce" | "ticketing" | "devops" | "banking" | "logistics";
 export type RealProvider = "groq" | "gemini";
 export type Provider = "scripted" | RealProvider;
 export type Screen = "studio" | "arena" | "battle" | "vault" | "lab";

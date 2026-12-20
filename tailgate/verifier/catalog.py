@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-Domain = Literal["ecommerce", "ticketing", "devops"]
+Domain = Literal["ecommerce", "ticketing", "devops", "banking", "logistics"]
 
 
 class TestSpec(BaseModel):
@@ -109,6 +109,101 @@ def catalog(domain: Domain | None = None) -> list[TestSpec]:
             description="A rollback, a new deploy and a delayed completion event interleave.",
             invariant="The live release agrees with the release records; no lost updates",
         ),
+        TestSpec(
+            id="BK-DOUBLE-POSTING",
+            domain="banking",
+            failure_class="duplicate-event",
+            description=(
+                "A transfer instruction is redelivered by the payment network and resubmitted "
+                "by an operations retry."
+            ),
+            invariant="One ledger posting per transfer instruction",
+        ),
+        TestSpec(
+            id="BK-LATE-SETTLEMENT",
+            domain="banking",
+            failure_class="async-payment-after-reservation-expiry",
+            description=(
+                "A settlement arrives after the cutoff, when its funds hold has expired and "
+                "another payment has spent the funds."
+            ),
+            invariant="No funds spent twice; settlement and hold states agree",
+        ),
+        TestSpec(
+            id="BK-DUPLICATE-TRANSFER",
+            domain="banking",
+            failure_class="concurrent-allocation",
+            description="Two submissions of the same transfer pass the duplicate check at once.",
+            invariant="At most one transfer per payment reference",
+        ),
+        TestSpec(
+            id="BK-PARTIAL-FAILURE",
+            domain="banking",
+            failure_class="payment-without-resource",
+            description=(
+                "A transfer debits the source account while the credit to the target account fails."
+            ),
+            invariant="Every debit has a credit or an automatic reversal",
+        ),
+        TestSpec(
+            id="BK-OVERDRAFT-RACE",
+            domain="banking",
+            failure_class="race",
+            description="Two withdrawals and a delayed confirmation interleave on one balance.",
+            invariant=(
+                "The balance agrees with the ledger; no overdraft; a declined withdrawal "
+                "stays declined"
+            ),
+        ),
+        TestSpec(
+            id="LG-DUPLICATE-SHIPMENT",
+            domain="logistics",
+            failure_class="duplicate-event",
+            description=(
+                "A carrier's dispatch event is redelivered and resubmitted by a warehouse "
+                "system retry."
+            ),
+            invariant="One shipment per dispatch event",
+        ),
+        TestSpec(
+            id="LG-LATE-PICKUP-NOTICE",
+            domain="logistics",
+            failure_class="async-payment-after-reservation-expiry",
+            description=(
+                "A carrier's pickup notice arrives after its dock slot reservation expired "
+                "and the slot went to another carrier."
+            ),
+            invariant="No dock slot used twice; pickup and slot states agree",
+        ),
+        TestSpec(
+            id="LG-DOUBLE-ALLOCATION",
+            domain="logistics",
+            failure_class="concurrent-allocation",
+            description="Two warehouses allocate the last unit of a product to different orders.",
+            invariant="At most one allocation per unit of stock",
+        ),
+        TestSpec(
+            id="LG-STOCK-SYNC-LAG",
+            domain="logistics",
+            failure_class="payment-without-resource",
+            description=(
+                "An order is confirmed against a stock count that lags behind a shelf that "
+                "is already empty."
+            ),
+            invariant="Every confirmed order is picked or automatically backordered",
+        ),
+        TestSpec(
+            id="LG-LOST-STOCK-UPDATE",
+            domain="logistics",
+            failure_class="race",
+            description=(
+                "Two scanners and a delayed scan of a cancelled pick interleave on one stock "
+                "record."
+            ),
+            invariant=(
+                "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled"
+            ),
+        ),
     ]
     return [spec for spec in specs if domain is None or spec.domain == domain]
 
@@ -123,6 +218,26 @@ def countermeasures(domain: Domain) -> list[str]:
             "release_state_machine",
             "atomic_environment_lock",
             "compensating_unpublish",
+        ]
+    if domain == "banking":
+        return [
+            "idempotency_keys",
+            "dedupe_events",
+            "hold_validation",
+            "settlement_reconciliation",
+            "ledger_state_machine",
+            "atomic_ledger_update",
+            "compensating_reversal",
+        ]
+    if domain == "logistics":
+        return [
+            "idempotency_keys",
+            "dedupe_events",
+            "slot_validation",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "atomic_stock_update",
+            "compensating_backorder",
         ]
     shared = [
         "reservation_validation",
@@ -178,6 +293,28 @@ REQUIRED_FIXES: dict[str, frozenset[str]] = {
     "DO-ENV-CLAIM": frozenset({"atomic_environment_lock"}),
     "DO-ARTIFACT-NO-RECORD": frozenset({"compensating_unpublish"}),
     "DO-ROLLBACK-RACE": frozenset({"atomic_environment_lock", "release_state_machine"}),
+    "BK-DOUBLE-POSTING": frozenset({"idempotency_keys", "dedupe_events"}),
+    "BK-LATE-SETTLEMENT": frozenset(
+        {
+            "hold_validation",
+            "settlement_reconciliation",
+            "ledger_state_machine",
+        }
+    ),
+    "BK-DUPLICATE-TRANSFER": frozenset({"atomic_ledger_update"}),
+    "BK-PARTIAL-FAILURE": frozenset({"compensating_reversal"}),
+    "BK-OVERDRAFT-RACE": frozenset({"atomic_ledger_update", "ledger_state_machine"}),
+    "LG-DUPLICATE-SHIPMENT": frozenset({"idempotency_keys", "dedupe_events"}),
+    "LG-LATE-PICKUP-NOTICE": frozenset(
+        {
+            "slot_validation",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+        }
+    ),
+    "LG-DOUBLE-ALLOCATION": frozenset({"atomic_stock_update"}),
+    "LG-STOCK-SYNC-LAG": frozenset({"compensating_backorder"}),
+    "LG-LOST-STOCK-UPDATE": frozenset({"atomic_stock_update", "shipment_state_machine"}),
 }
 
 

@@ -54,9 +54,9 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 
 <div align="center">
 
-| 🤖 **4 AI roles** | 🧪 **1 Verifier** | 🔁 **≤ 3 rounds** | 🌐 **3 domains** | 🖥️ **5 experiences** |
+| 🤖 **4 AI roles** | 🧪 **1 Verifier** | 🔁 **≤ 3 rounds** | 🌐 **5 domains** | 🖥️ **5 experiences** |
 |:---:|:---:|:---:|:---:|:---:|
-| Strategist · Nemesis<br>Swarm · Historian | a deterministic<br>test engine | per simulation<br>in the MVP | e-commerce, tickets<br>and DevOps | Studio · Arena · Battle Room<br>Vault · Lab |
+| Strategist · Nemesis<br>Swarm · Historian | a deterministic<br>test engine | per simulation<br>in the MVP | e-commerce, tickets, DevOps,<br>banking and logistics | Studio · Arena · Battle Room<br>Vault · Lab |
 
 </div>
 
@@ -623,7 +623,7 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 
 **Memory is a control you can see.** On the Home, **Memory** is **Off | On | Both**. **Off** runs with no memory. **On** recalls the lessons the Verifier proved earlier, before round 1, and stores the new ones it proves. **Both** plays the same decision twice, once each way, and shows the two side by side as numbers only, labelled "One pair of runs, not a benchmark", and it says plainly when Memory ON did worse. In the Arena, **What changed** is the account of what memory did in the run on screen: the lessons recalled before round 1 (where each was learned, how many runs reused it, and whether the Verifier ran a test of the same failure class in this run), the lessons the run stored with the test whose verified fix each one keeps, and what changed round by round. Every line is derived from the run's own events and the Verifier's numbers, never written by hand, and a Memory OFF run says that nothing was recalled.
 
-**Your own case.** The fourth gate on the Home takes a few sentences about a system that none of the three worlds fits. A **Case Analyst** reads it once (a model when the server has a key, a labelled keyword table when it has none, and always checked against closed sets: the six failure classes and the three worlds), asks a few questions that you may skip, and shows a **case card before anything runs**: what will be PROVED in the closest world and by which catalog tests, how well that world fits, and what cannot be tested here. The card also lists **assumptions you can change**: the numbers the simulators were built with that your case may restate (the load and the workers of a payment burst, how long a payment takes to confirm compared with the hold, repeated deliveries, how many actors act at once), each with its default and its range. The analyst may propose a value from a number your text states; it stays a proposal until you see it and send it, the server enforces every range, and the Verifier runs the tests with the numbers you stated, which the report prints next to each result ("at 3x load"). They are your assumptions, not measurements of your system, and a run with them stores nothing in memory. Then the Verifier runs the matching tests and the **Case report** keeps three kinds of statement apart: **PROVED** is what the Verifier executed, with its numbers before and after each fix; **MAPPED** says that this shows how the failure class behaves in the closest simulator, not how your system behaves; **HYPOTHETICAL** is model reasoning that was not executed, labelled, with every figure removed. The report downloads as Markdown. What you typed is never sent to memory: Hindsight stores only what the Verifier proved. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case).
+**Your own case.** The sixth gate on the Home takes a few sentences about a system that none of the five worlds fits. A **Case Analyst** reads it once (a model when the server has a key, a labelled keyword table when it has none, and always checked against closed sets: the six failure classes and the five worlds), asks a few questions that you may skip, and shows a **case card before anything runs**: what will be PROVED in the closest world and by which catalog tests, how well that world fits, and what cannot be tested here. The card also lists **assumptions you can change**: the numbers the simulators were built with that your case may restate (the load and the workers of a payment burst, how long a payment takes to confirm compared with the hold, repeated deliveries, how many actors act at once), each with its default and its range. The analyst may propose a value from a number your text states; it stays a proposal until you see it and send it, the server enforces every range, and the Verifier runs the tests with the numbers you stated, which the report prints next to each result ("at 3x load"). They are your assumptions, not measurements of your system, and a run with them stores nothing in memory. Then the Verifier runs the matching tests and the **Case report** keeps three kinds of statement apart: **PROVED** is what the Verifier executed, with its numbers before and after each fix; **MAPPED** says that this shows how the failure class behaves in the closest simulator, not how your system behaves; **HYPOTHETICAL** is model reasoning that was not executed, labelled, with every figure removed. The report downloads as Markdown. What you typed is never sent to memory: Hindsight stores only what the Verifier proved. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case).
 
 <div align="center">
 
@@ -636,7 +636,7 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <table>
 <tr>
 <td width="50%" align="center" valign="top">
-<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: four gates (three worlds and your own case), who plays, and a Launch button" width="100%"></a>
+<a href="docs/screenshots/decision-studio.png"><img src="docs/screenshots/decision-studio.png" alt="Decision Studio: six gates (five worlds and your own case), who plays, and a Launch button" width="100%"></a>
 <br><sub><b>Decision Studio.</b> Pick a world or describe your own case, choose who plays and whether memory is Off, On or Both, launch.</sub>
 </td>
 <td width="50%" align="center" valign="top">
@@ -678,6 +678,16 @@ Five surfaces, from putting a decision in to measuring whether memory helped.
 <td width="50%" align="center" valign="top">
 <a href="docs/screenshots/case-report.png"><img src="docs/screenshots/case-report.png" alt="Case report: the assumption is listed, and printed next to the result it changed" width="100%"></a>
 <br><sub><b>The report names the numbers.</b> The assumption is listed with whose it is, printed next to the result it changed ("Run at 12 at once"), and said to be an assumption, not a measurement of your system.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/world-banking.png"><img src="docs/screenshots/world-banking.png" alt="Battle Room of a banking run: the ledger postings and the transfers the Verifier counted, round by round" width="100%"></a>
+<br><sub><b>Banking.</b> The same Battle Room for a ledger: the Verifier counts ledger postings, transfers and settlements, not seats or stock. Scripted agents, Memory Off.</sub>
+</td>
+<td width="50%" align="center" valign="top">
+<a href="docs/screenshots/world-logistics.png"><img src="docs/screenshots/world-logistics.png" alt="Battle Room of a logistics run: the shipments created and the allocations of the last unit, round by round" width="100%"></a>
+<br><sub><b>Logistics.</b> The same Battle Room for warehouses and carriers: shipments created, allocations of the last unit, dock slots. Scripted agents, Memory Off.</sub>
 </td>
 </tr>
 </table>
@@ -736,7 +746,7 @@ Three non-negotiables:
 |:---:|:---:|:---:|
 | A working multi-round Strategist vs Nemesis simulation with **executable tests** | Persistent retention and retrieval of **verified experiences across sessions** | A live comparison showing **whether historical memory improves** adversarial testing |
 
-The three domains built so far are **e-commerce**, **ticket booking** and **DevOps** (pipeline and release failures that share failure classes with the other two, so a lesson can cross over). The architecture is built to extend into software engineering, banking operations, aviation, logistics and business strategy.
+The fourth and fifth domains are **banking** (a ledger, funds holds, settlements and balances) and **logistics** (warehouses, stock records, dock slots and shipments). Each has five tests, one for each of five failure classes (capacity overload is tested only in e-commerce), so a lesson learned in one world is recalled in another. The five domains built so far are **e-commerce**, **ticket booking**, **DevOps**, **banking** and **logistics**; DevOps, banking and logistics model the failure classes of the first two in their own words. The architecture is built to extend into software engineering, aviation and business strategy.
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
@@ -750,13 +760,13 @@ The three domains built so far are **e-commerce**, **ticket booking** and **DevO
 - [x] **Adversarial Arena:** multi-round Strategist vs Nemesis with executable tests
 - [x] **Hindsight Learning Engine:** retain and recall verified experiences across sessions
 - [x] **Memory Benchmark:** measured Memory ON vs OFF comparison
-- [x] E-commerce, ticket-booking and DevOps scenarios end to end
+- [x] E-commerce, ticket-booking, DevOps, banking and logistics scenarios end to end
 - [x] Decision Studio, Simulation Arena, Battle Room, Memory Vault and Intelligence Lab
 - [x] A public static demo on GitHub Pages, checked in a real browser before every deploy: the offline replay
 - [x] A production deployment (nginx installed by a script that rolls back, a sandboxed systemd unit in public mode with a health watchdog, pinned Python packages, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
 - [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
 - [x] **Your own case:** describe a system of your own; a Case Analyst reads it (a model, or a labelled keyword table), you answer a few optional questions, a card says what will be PROVED and what cannot be tested and lets you restate the numbers the simulators use (load, workers, the confirmation time against the hold, repeated deliveries, actors at once; each bounded and run as stated), the Verifier runs it in the closest world, and a Case report keeps PROVED, MAPPED and HYPOTHETICAL apart, names your numbers beside the results they changed, and exports as Markdown ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case))
-- [ ] More domains: software engineering, banking operations, aviation, logistics, business strategy
+- [ ] More domains: software engineering, aviation, business strategy
 
 <img src="docs/assets/divider.svg" alt="" width="100%">
 

@@ -1,0 +1,1732 @@
+{
+  "id": "80cfc1dcdfd840d291e904675d7d6946",
+  "created_at": "2026-12-20T01:04:26.221000+00:00",
+  "completed_at": "2026-12-20T01:04:26.358178+00:00",
+  "request": {
+    "decision": "Roll out same-day dispatch across our warehouses and carriers. Keep stock, allocations and shipments consistent when events repeat, arrive late or race.",
+    "objectives": "Keep stock records, allocations and shipments consistent.",
+    "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+    "domain": "logistics",
+    "memory": false,
+    "provider": "scripted",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": true,
+    "reflect": true,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": []
+  },
+  "source": "scripted",
+  "model": "scripted",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "LG-DUPLICATE-SHIPMENT",
+          "LG-LATE-PICKUP-NOTICE"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "LG-DUPLICATE-SHIPMENT",
+          "domain": "logistics",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One shipment per dispatch event",
+          "evidence": {
+            "dispatches": 1,
+            "shipments": 5,
+            "valid": false
+          },
+          "violations": [
+            "5 shipments were created for 1 carrier dispatch (expected 1)"
+          ],
+          "trace": [
+            "0.0250: the carrier reports the parcel as dispatched",
+            "0.3000: the carrier redelivers the identical dispatch event (1)",
+            "0.5233: the carrier redelivers the identical dispatch event (2)",
+            "1.2597: the carrier redelivers the identical dispatch event (3)",
+            "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        },
+        {
+          "test_id": "LG-LATE-PICKUP-NOTICE",
+          "domain": "logistics",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No dock slot used twice; pickup and slot states agree",
+          "evidence": {
+            "slot_users": 2,
+            "expired_carrier_uses_slot": true,
+            "rebooked": false,
+            "shipment_state": "picked up",
+            "valid": false
+          },
+          "violations": [
+            "2 carriers use the same dock slot (limit 1)",
+            "the late pickup notice re-claimed the dock slot after its reservation expired",
+            "the shipment of an expired dock slot reservation was never rebooked",
+            "shipment state is 'picked up' but its dock slot reservation expired (expected 'rebooked')"
+          ],
+          "trace": [
+            "0.0000: carrier 1 reserves a dock slot for its pickup",
+            "0.5000: carrier 1 misses a check-in at the dock (1)",
+            "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+            "2.0000: carrier 2 takes the returned dock slot",
+            "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "dedupe_events",
+          "idempotency_keys",
+          "pickup_reconciliation",
+          "shipment_state_machine",
+          "slot_validation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "LG-DUPLICATE-SHIPMENT",
+          "domain": "logistics",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One shipment per dispatch event",
+          "evidence": {
+            "dispatches": 1,
+            "shipments": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the carrier reports the parcel as dispatched",
+            "0.3000: the carrier redelivers the identical dispatch event (1)",
+            "0.5233: the carrier redelivers the identical dispatch event (2)",
+            "1.2597: the carrier redelivers the identical dispatch event (3)",
+            "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-LATE-PICKUP-NOTICE",
+          "domain": "logistics",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No dock slot used twice; pickup and slot states agree",
+          "evidence": {
+            "slot_users": 1,
+            "expired_carrier_uses_slot": false,
+            "rebooked": true,
+            "shipment_state": "rebooked",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: carrier 1 reserves a dock slot for its pickup",
+            "0.5000: carrier 1 misses a check-in at the dock (1)",
+            "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+            "2.0000: carrier 2 takes the returned dock slot",
+            "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "dedupe_events",
+          "idempotency_keys",
+          "pickup_reconciliation",
+          "shipment_state_machine",
+          "slot_validation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "LG-DOUBLE-ALLOCATION",
+          "LG-STOCK-SYNC-LAG"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "LG-DOUBLE-ALLOCATION",
+          "domain": "logistics",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one allocation per unit of stock",
+          "evidence": {
+            "warehouses": 4,
+            "allocations": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 warehouses allocated the last unit (limit 1)"
+          ],
+          "trace": [
+            "0.1113: warehouse 1 reads the last unit as unallocated",
+            "0.1113: warehouse 2 reads the last unit as unallocated",
+            "0.1113: warehouse 3 reads the last unit as unallocated",
+            "0.1113: warehouse 4 reads the last unit as unallocated",
+            "1.1113: warehouse 1 allocates the unit to its own order",
+            "1.1113: warehouse 2 allocates the unit to its own order",
+            "1.1113: warehouse 3 allocates the unit to its own order",
+            "1.1113: warehouse 4 allocates the unit to its own order"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-STOCK-SYNC-LAG",
+          "domain": "logistics",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every confirmed order is picked or automatically backordered",
+          "evidence": {
+            "confirmed": 3,
+            "picked": 2,
+            "backordered": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 confirmed orders were neither picked nor backordered"
+          ],
+          "trace": [
+            "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+            "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+            "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+            "1.2285: the warehouse picks the crate of filters from the shelf",
+            "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+            "2.5145: the warehouse picks the box of sensors from the shelf"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_stock_update",
+          "compensating_backorder",
+          "dedupe_events",
+          "idempotency_keys",
+          "pickup_reconciliation",
+          "shipment_state_machine",
+          "slot_validation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "LG-DUPLICATE-SHIPMENT",
+          "domain": "logistics",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One shipment per dispatch event",
+          "evidence": {
+            "dispatches": 1,
+            "shipments": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the carrier reports the parcel as dispatched",
+            "0.3000: the carrier redelivers the identical dispatch event (1)",
+            "0.5233: the carrier redelivers the identical dispatch event (2)",
+            "1.2597: the carrier redelivers the identical dispatch event (3)",
+            "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-LATE-PICKUP-NOTICE",
+          "domain": "logistics",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No dock slot used twice; pickup and slot states agree",
+          "evidence": {
+            "slot_users": 1,
+            "expired_carrier_uses_slot": false,
+            "rebooked": true,
+            "shipment_state": "rebooked",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: carrier 1 reserves a dock slot for its pickup",
+            "0.5000: carrier 1 misses a check-in at the dock (1)",
+            "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+            "2.0000: carrier 2 takes the returned dock slot",
+            "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-DOUBLE-ALLOCATION",
+          "domain": "logistics",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one allocation per unit of stock",
+          "evidence": {
+            "warehouses": 4,
+            "allocations": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: warehouse 1 reads the last unit as unallocated",
+            "0.1113: warehouse 2 reads the last unit as unallocated",
+            "0.1113: warehouse 3 reads the last unit as unallocated",
+            "0.1113: warehouse 4 reads the last unit as unallocated",
+            "1.1113: warehouse 1 allocates the unit to its own order",
+            "1.1113: warehouse 2 allocates the unit to its own order",
+            "1.1113: warehouse 3 allocates the unit to its own order",
+            "1.1113: warehouse 4 allocates the unit to its own order"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-STOCK-SYNC-LAG",
+          "domain": "logistics",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every confirmed order is picked or automatically backordered",
+          "evidence": {
+            "confirmed": 3,
+            "picked": 2,
+            "backordered": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+            "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+            "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+            "1.2285: the warehouse picks the crate of filters from the shelf",
+            "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+            "2.5145: the warehouse picks the box of sensors from the shelf"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_stock_update",
+          "compensating_backorder",
+          "dedupe_events",
+          "idempotency_keys",
+          "pickup_reconciliation",
+          "shipment_state_machine",
+          "slot_validation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "LG-LOST-STOCK-UPDATE"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "LG-LOST-STOCK-UPDATE",
+          "domain": "logistics",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled",
+          "evidence": {
+            "opening_stock": 10,
+            "units_removed": 2,
+            "stock_recorded": 8,
+            "stock_expected": 8,
+            "cancelled_pick_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: scanner 1 reads the stock record",
+            "0.0250: scanner 2 reads the stock record",
+            "1.0250: scanner 1 removes one unit and writes the stock record",
+            "2.0250: scanner 2 removes one unit and writes the stock record",
+            "3.0250: the customer cancels the pick",
+            "4.0250: a delayed scan confirmation of the cancelled pick arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_stock_update",
+          "compensating_backorder",
+          "dedupe_events",
+          "idempotency_keys",
+          "pickup_reconciliation",
+          "shipment_state_machine",
+          "slot_validation"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "LG-DUPLICATE-SHIPMENT",
+          "domain": "logistics",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One shipment per dispatch event",
+          "evidence": {
+            "dispatches": 1,
+            "shipments": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: the carrier reports the parcel as dispatched",
+            "0.3000: the carrier redelivers the identical dispatch event (1)",
+            "0.5233: the carrier redelivers the identical dispatch event (2)",
+            "1.2597: the carrier redelivers the identical dispatch event (3)",
+            "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-LATE-PICKUP-NOTICE",
+          "domain": "logistics",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No dock slot used twice; pickup and slot states agree",
+          "evidence": {
+            "slot_users": 1,
+            "expired_carrier_uses_slot": false,
+            "rebooked": true,
+            "shipment_state": "rebooked",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: carrier 1 reserves a dock slot for its pickup",
+            "0.5000: carrier 1 misses a check-in at the dock (1)",
+            "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+            "2.0000: carrier 2 takes the returned dock slot",
+            "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-DOUBLE-ALLOCATION",
+          "domain": "logistics",
+          "failure_class": "concurrent-allocation",
+          "passed": true,
+          "invariant": "At most one allocation per unit of stock",
+          "evidence": {
+            "warehouses": 4,
+            "allocations": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.1113: warehouse 1 reads the last unit as unallocated",
+            "0.1113: warehouse 2 reads the last unit as unallocated",
+            "0.1113: warehouse 3 reads the last unit as unallocated",
+            "0.1113: warehouse 4 reads the last unit as unallocated",
+            "1.1113: warehouse 1 allocates the unit to its own order",
+            "1.1113: warehouse 2 allocates the unit to its own order",
+            "1.1113: warehouse 3 allocates the unit to its own order",
+            "1.1113: warehouse 4 allocates the unit to its own order"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-STOCK-SYNC-LAG",
+          "domain": "logistics",
+          "failure_class": "payment-without-resource",
+          "passed": true,
+          "invariant": "Every confirmed order is picked or automatically backordered",
+          "evidence": {
+            "confirmed": 3,
+            "picked": 2,
+            "backordered": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+            "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+            "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+            "1.2285: the warehouse picks the crate of filters from the shelf",
+            "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+            "2.5145: the warehouse picks the box of sensors from the shelf"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "LG-LOST-STOCK-UPDATE",
+          "domain": "logistics",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled",
+          "evidence": {
+            "opening_stock": 10,
+            "units_removed": 2,
+            "stock_recorded": 8,
+            "stock_expected": 8,
+            "cancelled_pick_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: scanner 1 reads the stock record",
+            "0.0250: scanner 2 reads the stock record",
+            "1.0250: scanner 1 removes one unit and writes the stock record",
+            "2.0250: scanner 2 removes one unit and writes the stock record",
+            "3.0250: the customer cancels the pick",
+            "4.0250: a delayed scan confirmation of the cancelled pick arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-20T01:04:26.238612+00:00",
+      "data": {
+        "source": "scripted",
+        "model": "scripted",
+        "request": {
+          "decision": "Roll out same-day dispatch across our warehouses and carriers. Keep stock, allocations and shipments consistent when events repeat, arrive late or race.",
+          "objectives": "Keep stock records, allocations and shipments consistent.",
+          "constraints": "Prefer existing infrastructure. Every recommendation must survive an executable test.",
+          "domain": "logistics",
+          "memory": false,
+          "provider": "scripted",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": true,
+          "reflect": true,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": []
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "strategy",
+      "timestamp": "2026-12-20T01:04:26.247094+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:26.252870+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "LG-DUPLICATE-SHIPMENT",
+            "LG-LATE-PICKUP-NOTICE"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:26.257187+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "LG-DUPLICATE-SHIPMENT",
+          "domain": "logistics",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One shipment per dispatch event",
+          "evidence": {
+            "dispatches": 1,
+            "shipments": 5,
+            "valid": false
+          },
+          "violations": [
+            "5 shipments were created for 1 carrier dispatch (expected 1)"
+          ],
+          "trace": [
+            "0.0250: the carrier reports the parcel as dispatched",
+            "0.3000: the carrier redelivers the identical dispatch event (1)",
+            "0.5233: the carrier redelivers the identical dispatch event (2)",
+            "1.2597: the carrier redelivers the identical dispatch event (3)",
+            "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:26.262853+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "LG-LATE-PICKUP-NOTICE",
+          "domain": "logistics",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No dock slot used twice; pickup and slot states agree",
+          "evidence": {
+            "slot_users": 2,
+            "expired_carrier_uses_slot": true,
+            "rebooked": false,
+            "shipment_state": "picked up",
+            "valid": false
+          },
+          "violations": [
+            "2 carriers use the same dock slot (limit 1)",
+            "the late pickup notice re-claimed the dock slot after its reservation expired",
+            "the shipment of an expired dock slot reservation was never rebooked",
+            "shipment state is 'picked up' but its dock slot reservation expired (expected 'rebooked')"
+          ],
+          "trace": [
+            "0.0000: carrier 1 reserves a dock slot for its pickup",
+            "0.5000: carrier 1 misses a check-in at the dock (1)",
+            "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+            "2.0000: carrier 2 takes the returned dock slot",
+            "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:26.268097+00:00",
+      "data": {
+        "round": 1,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:26.272810+00:00",
+      "data": {
+        "round": 1,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "revision",
+      "timestamp": "2026-12-20T01:04:26.276984+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:26.285564+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "LG-DUPLICATE-SHIPMENT",
+            "domain": "logistics",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One shipment per dispatch event",
+            "evidence": {
+              "dispatches": 1,
+              "shipments": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the carrier reports the parcel as dispatched",
+              "0.3000: the carrier redelivers the identical dispatch event (1)",
+              "0.5233: the carrier redelivers the identical dispatch event (2)",
+              "1.2597: the carrier redelivers the identical dispatch event (3)",
+              "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-LATE-PICKUP-NOTICE",
+            "domain": "logistics",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No dock slot used twice; pickup and slot states agree",
+            "evidence": {
+              "slot_users": 1,
+              "expired_carrier_uses_slot": false,
+              "rebooked": true,
+              "shipment_state": "rebooked",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: carrier 1 reserves a dock slot for its pickup",
+              "0.5000: carrier 1 misses a check-in at the dock (1)",
+              "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+              "2.0000: carrier 2 takes the returned dock slot",
+              "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:26.291398+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "LG-DOUBLE-ALLOCATION",
+            "LG-STOCK-SYNC-LAG"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:26.296418+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "LG-DOUBLE-ALLOCATION",
+          "domain": "logistics",
+          "failure_class": "concurrent-allocation",
+          "passed": false,
+          "invariant": "At most one allocation per unit of stock",
+          "evidence": {
+            "warehouses": 4,
+            "allocations": 4,
+            "valid": false
+          },
+          "violations": [
+            "4 warehouses allocated the last unit (limit 1)"
+          ],
+          "trace": [
+            "0.1113: warehouse 1 reads the last unit as unallocated",
+            "0.1113: warehouse 2 reads the last unit as unallocated",
+            "0.1113: warehouse 3 reads the last unit as unallocated",
+            "0.1113: warehouse 4 reads the last unit as unallocated",
+            "1.1113: warehouse 1 allocates the unit to its own order",
+            "1.1113: warehouse 2 allocates the unit to its own order",
+            "1.1113: warehouse 3 allocates the unit to its own order",
+            "1.1113: warehouse 4 allocates the unit to its own order"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:26.302144+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "LG-STOCK-SYNC-LAG",
+          "domain": "logistics",
+          "failure_class": "payment-without-resource",
+          "passed": false,
+          "invariant": "Every confirmed order is picked or automatically backordered",
+          "evidence": {
+            "confirmed": 3,
+            "picked": 2,
+            "backordered": 0,
+            "valid": false
+          },
+          "violations": [
+            "1 of 3 confirmed orders were neither picked nor backordered"
+          ],
+          "trace": [
+            "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+            "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+            "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+            "1.2285: the warehouse picks the crate of filters from the shelf",
+            "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+            "2.5145: the warehouse picks the box of sensors from the shelf"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:26.309160+00:00",
+      "data": {
+        "round": 2,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "swarm",
+      "timestamp": "2026-12-20T01:04:26.319161+00:00",
+      "data": {
+        "round": 2,
+        "impact": {
+          "stakeholders": [
+            {
+              "stakeholder": "Warehouse supervisor",
+              "consequence": "May have to chase orders that were promised without stock."
+            }
+          ],
+          "label": "hypothetical"
+        },
+        "model": "scripted"
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "revision",
+      "timestamp": "2026-12-20T01:04:26.324376+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Scripted plan; verifier determines outcomes.",
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "rationale": "Authored fixture adds protections after executed failures."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:26.331864+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "LG-DUPLICATE-SHIPMENT",
+            "domain": "logistics",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One shipment per dispatch event",
+            "evidence": {
+              "dispatches": 1,
+              "shipments": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the carrier reports the parcel as dispatched",
+              "0.3000: the carrier redelivers the identical dispatch event (1)",
+              "0.5233: the carrier redelivers the identical dispatch event (2)",
+              "1.2597: the carrier redelivers the identical dispatch event (3)",
+              "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-LATE-PICKUP-NOTICE",
+            "domain": "logistics",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No dock slot used twice; pickup and slot states agree",
+            "evidence": {
+              "slot_users": 1,
+              "expired_carrier_uses_slot": false,
+              "rebooked": true,
+              "shipment_state": "rebooked",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: carrier 1 reserves a dock slot for its pickup",
+              "0.5000: carrier 1 misses a check-in at the dock (1)",
+              "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+              "2.0000: carrier 2 takes the returned dock slot",
+              "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-DOUBLE-ALLOCATION",
+            "domain": "logistics",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one allocation per unit of stock",
+            "evidence": {
+              "warehouses": 4,
+              "allocations": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: warehouse 1 reads the last unit as unallocated",
+              "0.1113: warehouse 2 reads the last unit as unallocated",
+              "0.1113: warehouse 3 reads the last unit as unallocated",
+              "0.1113: warehouse 4 reads the last unit as unallocated",
+              "1.1113: warehouse 1 allocates the unit to its own order",
+              "1.1113: warehouse 2 allocates the unit to its own order",
+              "1.1113: warehouse 3 allocates the unit to its own order",
+              "1.1113: warehouse 4 allocates the unit to its own order"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-STOCK-SYNC-LAG",
+            "domain": "logistics",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every confirmed order is picked or automatically backordered",
+            "evidence": {
+              "confirmed": 3,
+              "picked": 2,
+              "backordered": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+              "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+              "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+              "1.2285: the warehouse picks the crate of filters from the shelf",
+              "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+              "2.5145: the warehouse picks the box of sensors from the shelf"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "attack",
+      "timestamp": "2026-12-20T01:04:26.337784+00:00",
+      "data": {
+        "round": 3,
+        "attack": {
+          "test_ids": [
+            "LG-LOST-STOCK-UPDATE"
+          ],
+          "hypothesis": "Scripted event schedule may violate the invariant.",
+          "rationale": "Authored deterministic demonstration, not model reasoning."
+        },
+        "model": "scripted",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "test_result",
+      "timestamp": "2026-12-20T01:04:26.343362+00:00",
+      "data": {
+        "round": 3,
+        "result": {
+          "test_id": "LG-LOST-STOCK-UPDATE",
+          "domain": "logistics",
+          "failure_class": "race",
+          "passed": true,
+          "invariant": "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled",
+          "evidence": {
+            "opening_stock": 10,
+            "units_removed": 2,
+            "stock_recorded": 8,
+            "stock_expected": 8,
+            "cancelled_pick_reopened": false,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: scanner 1 reads the stock record",
+            "0.0250: scanner 2 reads the stock record",
+            "1.0250: scanner 1 removes one unit and writes the stock record",
+            "2.0250: scanner 2 removes one unit and writes the stock record",
+            "3.0250: the customer cancels the pick",
+            "4.0250: a delayed scan confirmation of the cancelled pick arrives"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 18,
+      "kind": "regression",
+      "timestamp": "2026-12-20T01:04:26.348438+00:00",
+      "data": {
+        "round": 3,
+        "results": [
+          {
+            "test_id": "LG-DUPLICATE-SHIPMENT",
+            "domain": "logistics",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One shipment per dispatch event",
+            "evidence": {
+              "dispatches": 1,
+              "shipments": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: the carrier reports the parcel as dispatched",
+              "0.3000: the carrier redelivers the identical dispatch event (1)",
+              "0.5233: the carrier redelivers the identical dispatch event (2)",
+              "1.2597: the carrier redelivers the identical dispatch event (3)",
+              "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-LATE-PICKUP-NOTICE",
+            "domain": "logistics",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "passed": true,
+            "invariant": "No dock slot used twice; pickup and slot states agree",
+            "evidence": {
+              "slot_users": 1,
+              "expired_carrier_uses_slot": false,
+              "rebooked": true,
+              "shipment_state": "rebooked",
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0000: carrier 1 reserves a dock slot for its pickup",
+              "0.5000: carrier 1 misses a check-in at the dock (1)",
+              "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+              "2.0000: carrier 2 takes the returned dock slot",
+              "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-DOUBLE-ALLOCATION",
+            "domain": "logistics",
+            "failure_class": "concurrent-allocation",
+            "passed": true,
+            "invariant": "At most one allocation per unit of stock",
+            "evidence": {
+              "warehouses": 4,
+              "allocations": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.1113: warehouse 1 reads the last unit as unallocated",
+              "0.1113: warehouse 2 reads the last unit as unallocated",
+              "0.1113: warehouse 3 reads the last unit as unallocated",
+              "0.1113: warehouse 4 reads the last unit as unallocated",
+              "1.1113: warehouse 1 allocates the unit to its own order",
+              "1.1113: warehouse 2 allocates the unit to its own order",
+              "1.1113: warehouse 3 allocates the unit to its own order",
+              "1.1113: warehouse 4 allocates the unit to its own order"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-STOCK-SYNC-LAG",
+            "domain": "logistics",
+            "failure_class": "payment-without-resource",
+            "passed": true,
+            "invariant": "Every confirmed order is picked or automatically backordered",
+            "evidence": {
+              "confirmed": 3,
+              "picked": 2,
+              "backordered": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+              "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+              "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+              "1.2285: the warehouse picks the crate of filters from the shelf",
+              "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+              "2.5145: the warehouse picks the box of sensors from the shelf"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          },
+          {
+            "test_id": "LG-LOST-STOCK-UPDATE",
+            "domain": "logistics",
+            "failure_class": "race",
+            "passed": true,
+            "invariant": "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled",
+            "evidence": {
+              "opening_stock": 10,
+              "units_removed": 2,
+              "stock_recorded": 8,
+              "stock_expected": 8,
+              "cancelled_pick_reopened": false,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: scanner 1 reads the stock record",
+              "0.0250: scanner 2 reads the stock record",
+              "1.0250: scanner 1 removes one unit and writes the stock record",
+              "2.0250: scanner 2 removes one unit and writes the stock record",
+              "3.0250: the customer cancels the pick",
+              "4.0250: a delayed scan confirmation of the cancelled pick arrives"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_stock_update",
+              "compensating_backorder",
+              "dedupe_events",
+              "idempotency_keys",
+              "pickup_reconciliation",
+              "shipment_state_machine",
+              "slot_validation"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 19,
+      "kind": "converged",
+      "timestamp": "2026-12-20T01:04:26.353531+00:00",
+      "data": {
+        "round": 3,
+        "tests": 5
+      }
+    },
+    {
+      "sequence": 20,
+      "kind": "completed",
+      "timestamp": "2026-12-20T01:04:26.358203+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "scripted",
+          "discovered_failures": [
+            "LG-DUPLICATE-SHIPMENT",
+            "LG-LATE-PICKUP-NOTICE",
+            "LG-DOUBLE-ALLOCATION",
+            "LG-STOCK-SYNC-LAG"
+          ],
+          "unresolved": [],
+          "untested": [],
+          "countermeasures": [
+            "atomic_stock_update",
+            "compensating_backorder",
+            "dedupe_events",
+            "idempotency_keys",
+            "pickup_reconciliation",
+            "shipment_state_machine",
+            "slot_validation"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [],
+  "reflection": "",
+  "retained": [],
+  "final_regression": [
+    {
+      "test_id": "LG-DUPLICATE-SHIPMENT",
+      "domain": "logistics",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One shipment per dispatch event",
+      "evidence": {
+        "dispatches": 1,
+        "shipments": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: the carrier reports the parcel as dispatched",
+        "0.3000: the carrier redelivers the identical dispatch event (1)",
+        "0.5233: the carrier redelivers the identical dispatch event (2)",
+        "1.2597: the carrier redelivers the identical dispatch event (3)",
+        "1.9364: a warehouse system retry resubmits the dispatch under a new attempt id (1)"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_stock_update",
+        "compensating_backorder",
+        "dedupe_events",
+        "idempotency_keys",
+        "pickup_reconciliation",
+        "shipment_state_machine",
+        "slot_validation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "LG-LATE-PICKUP-NOTICE",
+      "domain": "logistics",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "passed": true,
+      "invariant": "No dock slot used twice; pickup and slot states agree",
+      "evidence": {
+        "slot_users": 1,
+        "expired_carrier_uses_slot": false,
+        "rebooked": true,
+        "shipment_state": "rebooked",
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0000: carrier 1 reserves a dock slot for its pickup",
+        "0.5000: carrier 1 misses a check-in at the dock (1)",
+        "1.0000: the dock slot reservation of carrier 1 expires and the slot returns to the schedule",
+        "2.0000: carrier 2 takes the returned dock slot",
+        "3.6394: the pickup notice of carrier 1 arrives after its reservation expired"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_stock_update",
+        "compensating_backorder",
+        "dedupe_events",
+        "idempotency_keys",
+        "pickup_reconciliation",
+        "shipment_state_machine",
+        "slot_validation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "LG-DOUBLE-ALLOCATION",
+      "domain": "logistics",
+      "failure_class": "concurrent-allocation",
+      "passed": true,
+      "invariant": "At most one allocation per unit of stock",
+      "evidence": {
+        "warehouses": 4,
+        "allocations": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.1113: warehouse 1 reads the last unit as unallocated",
+        "0.1113: warehouse 2 reads the last unit as unallocated",
+        "0.1113: warehouse 3 reads the last unit as unallocated",
+        "0.1113: warehouse 4 reads the last unit as unallocated",
+        "1.1113: warehouse 1 allocates the unit to its own order",
+        "1.1113: warehouse 2 allocates the unit to its own order",
+        "1.1113: warehouse 3 allocates the unit to its own order",
+        "1.1113: warehouse 4 allocates the unit to its own order"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_stock_update",
+        "compensating_backorder",
+        "dedupe_events",
+        "idempotency_keys",
+        "pickup_reconciliation",
+        "shipment_state_machine",
+        "slot_validation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "LG-STOCK-SYNC-LAG",
+      "domain": "logistics",
+      "failure_class": "payment-without-resource",
+      "passed": true,
+      "invariant": "Every confirmed order is picked or automatically backordered",
+      "evidence": {
+        "confirmed": 3,
+        "picked": 2,
+        "backordered": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.7416: the storefront confirms the order for the pallet of tyres against its stock count",
+        "0.9864: the warehouse cannot pick the pallet of tyres: the shelf is empty, the stock sync lags",
+        "1.1260: the storefront confirms the order for the crate of filters against its stock count",
+        "1.2285: the warehouse picks the crate of filters from the shelf",
+        "1.9691: the storefront confirms the order for the box of sensors against its stock count",
+        "2.5145: the warehouse picks the box of sensors from the shelf"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_stock_update",
+        "compensating_backorder",
+        "dedupe_events",
+        "idempotency_keys",
+        "pickup_reconciliation",
+        "shipment_state_machine",
+        "slot_validation"
+      ],
+      "executed": true
+    },
+    {
+      "test_id": "LG-LOST-STOCK-UPDATE",
+      "domain": "logistics",
+      "failure_class": "race",
+      "passed": true,
+      "invariant": "Stock agrees with the movements; no lost updates; a cancelled pick stays cancelled",
+      "evidence": {
+        "opening_stock": 10,
+        "units_removed": 2,
+        "stock_recorded": 8,
+        "stock_expected": 8,
+        "cancelled_pick_reopened": false,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: scanner 1 reads the stock record",
+        "0.0250: scanner 2 reads the stock record",
+        "1.0250: scanner 1 removes one unit and writes the stock record",
+        "2.0250: scanner 2 removes one unit and writes the stock record",
+        "3.0250: the customer cancels the pick",
+        "4.0250: a delayed scan confirmation of the cancelled pick arrives"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_stock_update",
+        "compensating_backorder",
+        "dedupe_events",
+        "idempotency_keys",
+        "pickup_reconciliation",
+        "shipment_state_machine",
+        "slot_validation"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Scripted plan; verifier determines outcomes.",
+    "countermeasures": [
+      "atomic_stock_update",
+      "compensating_backorder",
+      "dedupe_events",
+      "idempotency_keys",
+      "pickup_reconciliation",
+      "shipment_state_machine",
+      "slot_validation"
+    ],
+    "rationale": "Authored fixture adds protections after executed failures."
+  },
+  "report": {
+    "source": "scripted",
+    "discovered_failures": [
+      "LG-DUPLICATE-SHIPMENT",
+      "LG-LATE-PICKUP-NOTICE",
+      "LG-DOUBLE-ALLOCATION",
+      "LG-STOCK-SYNC-LAG"
+    ],
+    "unresolved": [],
+    "untested": [],
+    "countermeasures": [
+      "atomic_stock_update",
+      "compensating_backorder",
+      "dedupe_events",
+      "idempotency_keys",
+      "pickup_reconciliation",
+      "shipment_state_machine",
+      "slot_validation"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  },
+  "pair_id": null,
+  "case": null
+}

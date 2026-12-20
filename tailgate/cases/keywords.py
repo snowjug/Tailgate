@@ -200,6 +200,33 @@ WORLD_SIGNALS: dict[str, tuple[Signal, ...]] = {
             r"server\w*|staging|production|helm|config\w*)\b",
         ),
     ),
+    "banking": (
+        signal(
+            "a bank, accounts or a ledger",
+            r"\b(?:bank\w*|ledger\w*|overdraft\w*|balances?|deposit\w*|withdraw\w*|savings|"
+            r"mortgage\w*|loan\w*|iban|swift|credit union|brokerage|fintech)\b",
+        ),
+        signal(
+            "transfers, settlement or card payments",
+            r"\b(?:(?:bank|wire|money|account|funds) transfers?|transfers? (?:money|funds)|"
+            r"settle\w*|clearing|payouts?|remittance\w*|ach|sepa|card (?:payments?|authori\w*)|"
+            r"direct debit\w*|standing orders?|reconcil\w*)\b",
+        ),
+    ),
+    "logistics": (
+        signal(
+            "warehouses, carriers or shipments",
+            r"\b(?:warehouse\w*|carrier\w*|shipments?|freight|parcels?|courier\w*|logistic\w*|"
+            r"pallet\w*|truck\w*|fleet\w*|depots?|supply chain|cargo|docks?|haulage|"
+            r"last[- ]mile|distribution cent\w+)\b",
+        ),
+        signal(
+            "stock, picking or dispatch",
+            r"\b(?:dispatch\w*|stock (?:sync\w*|levels?|counts?|records?)|inventory|picking|"
+            r"pick lists?|replenish\w*|barcode\w*|scanners?|deliver(?:y|ies) routes?|"
+            r"proof of delivery|tracking numbers?)\b",
+        ),
+    ),
 }
 
 CLASS_QUESTIONS: dict[str, Question] = {

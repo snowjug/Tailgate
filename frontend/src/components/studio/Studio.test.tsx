@@ -173,7 +173,26 @@ describe("Studio launches", () => {
     expect(world(/^E-commerce/)).toHaveAttribute("tabindex", "-1");
     fireEvent.keyDown(world(/^Ticket booking/), { key: "ArrowLeft" });
     fireEvent.keyDown(world(/^E-commerce/), { key: "ArrowLeft" });
+    expect(world(/^Logistics/)).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(world(/^Logistics/), { key: "ArrowLeft" });
+    expect(world(/^Banking/)).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(world(/^Banking/), { key: "ArrowLeft" });
     expect(world(/^DevOps/)).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("offers five worlds of five tests each, and says what each is called", () => {
+    renderStudio(health(78));
+    const names = [
+      [/^E-commerce, Operation Flash Sale, 3 tests/, "ecommerce"],
+      [/^Ticket booking, The reservation dilemma, 5 tests/, "ticketing"],
+      [/^DevOps, The release gauntlet, 5 tests/, "devops"],
+      [/^Banking, The midnight settlement, 5 tests/, "banking"],
+      [/^Logistics, The last pallet, 5 tests/, "logistics"],
+    ] as const;
+    for (const [name, id] of names)
+      expect(world(name)).toHaveAttribute("data-world", id);
+    expect(world(/^Banking/).querySelector("svg")).not.toBeNull();
+    expect(world(/^Logistics/).querySelector("svg")).not.toBeNull();
   });
 
   it("leaves the worlds alone when the mode fixes them, and says what the mode does", () => {

@@ -18,7 +18,11 @@ const budget = {
   // in chunks that load only when the gate or the report is opened (CaseFlow 9.2, CaseReportSheet
   // 16.9, LevelTag 0.2); the entry grew 7.4 kB raw and 2.6 kB gzip, inside its own budget above,
   // which did not move.
-  totalRaw: 1000 * KB,
+  // Phase 8 raised it again from 1000 to 1020: the banking and logistics worlds (the words of their
+  // countermeasures, the names of what each test counts, the ten catalog entries and the two Home
+  // vignettes) took the total from 992.5 kB to 999.8 kB, all of it in the entry chunk, whose gzip
+  // (134.2 kB of its 135 kB) did not move its budget.
+  totalRaw: 1020 * KB,
 };
 
 const dir = new URL("../dist/assets/", import.meta.url).pathname;

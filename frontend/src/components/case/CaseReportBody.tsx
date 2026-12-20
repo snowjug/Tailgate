@@ -51,7 +51,7 @@ export function CaseReportBody({ report }: { report: CaseReport }) {
       <section aria-labelledby="cr-tested">
         <h3 id="cr-tested">What we tested and why</h3>
         <p>
-          <strong>{report.tested.world}</strong>, the closest of the three
+          <strong>{report.tested.world}</strong>, the closest of the five
           worlds. Fit:{" "}
           <strong data-fit={report.tested.fit}>{report.tested.fit}</strong>.{" "}
           {report.tested.fitWords} {report.tested.fitNote}

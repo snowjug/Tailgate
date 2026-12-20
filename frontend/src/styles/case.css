@@ -105,7 +105,9 @@
   color: var(--text);
 }
 
-/* The card: what will be run on the left, what cannot be tested and the way to start on the right. */
+/* The card: what will be run on the left, what cannot be tested and the way to start on the right.
+   The right column is one block that keeps its own height, so a long list of assumptions on the left
+   never stretches the Memory control or opens gaps between the lines beside it. */
 .case-card {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   column-gap: var(--space-6);
@@ -126,16 +128,13 @@
 }
 .case-level[data-level="proved"] {
   grid-column: 1;
-  grid-row: span 4;
 }
-.case-level[data-level="hypothetical"] {
+.case-side {
   grid-column: 2;
-}
-.case-card > .case-cost,
-.case-card > .segmented,
-.case-card > .memory-line,
-.case-card > .case-buttons {
-  grid-column: 2;
+  display: grid;
+  align-content: start;
+  align-self: start;
+  gap: var(--space-3);
 }
 .case-level h3 {
   display: flex;
@@ -534,13 +533,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .case-level[data-level="proved"],
-  .case-level[data-level="hypothetical"],
-  .case-card > .case-cost,
-  .case-card > .segmented,
-  .case-card > .memory-line,
-  .case-card > .case-buttons {
+  .case-side {
     grid-column: 1;
-    grid-row: auto;
+    align-self: stretch;
   }
   .home:has(.case-questions, .case-card) .hero-title {
     grid-auto-flow: row;

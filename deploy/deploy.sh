@@ -11,12 +11,15 @@
 # (`npm ci` only when the lock file changed, then `npm run build`, no VITE_STATIC), put the build in
 # a new folder under /var/www/tailgate-releases and swap the `current` link atomically, restart the
 # systemd unit, wait until /api/health reports the new commit, then run deploy/smoke.sh. If the smoke
-# test fails the previous release is put back and the script exits 1.
+# test fails the previous release is put back and the script exits 1. A roll-back, with the unit
+# stopped, first removes the stored runs the older code cannot read (deploy/purge_unreadable_runs.py,
+# run with that release's own Python), so a world it does not know cannot keep it from starting.
 #
 # Settings (environment): TAILGATE_SRC (the repository to fetch from, default this one),
 # TAILGATE_RELEASE (~/tailgate-release), TAILGATE_WWW (/var/www/tailgate-releases), TAILGATE_UNIT
 # (tailgate-api), TAILGATE_API (http://127.0.0.1:8100), TAILGATE_SMOKE_URL (smoke the public edge
-# instead of the bare unit).
+# instead of the bare unit), TAILGATE_RUNS_DIR (/var/lib/tailgate/runs: where the unit keeps the
+# runs that a roll-back checks).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -27,6 +30,7 @@ www="${TAILGATE_WWW:-/var/www/tailgate-releases}"
 unit="${TAILGATE_UNIT:-tailgate-api}"
 api="${TAILGATE_API:-http://127.0.0.1:8100}"
 smoke_url="${TAILGATE_SMOKE_URL:-}"
+runs_db="${TAILGATE_RUNS_DIR:-/var/lib/tailgate/runs}/tailgate.sqlite3"
 
 say() { printf '==> %s\n' "$*"; }
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else sudo -n "$@"; fi; }
@@ -61,7 +65,12 @@ rollback() {
   git -C "$release" checkout --detach --force "$sha" >/dev/null 2>&1
   pip_install || true
   [ -d "$folder" ] && point_web_at "$folder"
-  restart_unit
+  # The older code must be able to read every record kept for it, or it may not start: with the
+  # unit stopped, the ones it cannot read (a world it does not know) are removed, then it starts.
+  as_root systemctl stop "$unit" || true
+  say "removing the stored runs ${sha:0:12} cannot read"
+  "$release/.venv/bin/python" "$here/purge_unreadable_runs.py" "$runs_db" || say "the stored runs could not be checked"
+  as_root systemctl start "$unit"
   if wait_for_version "$sha"; then say "rolled back: ${sha:0:12} is live again"; else say "ROLLBACK DID NOT COME UP; look at: journalctl -u $unit"; fi
 }
 

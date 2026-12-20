@@ -89,6 +89,27 @@ def test_a_restart_touches_only_the_runs_that_were_unfinished(tmp_path):
     assert store.get(waiting.id).status == "interrupted"
 
 
+def test_a_stored_run_this_release_cannot_read_stops_neither_the_start_nor_the_memory_reads(
+    tmp_path, caplog
+):
+    store = Store(tmp_path / "runs.sqlite3")
+    own = Run(
+        request=Decision(decision="A flash sale", memory=True), source="scripted", model="scripted"
+    )
+    stranger = own.model_copy(update={"id": "0" * 32})
+    store.save(own)
+    store.save(stranger)
+    record = json.loads(stranger.model_dump_json())
+    record["request"]["domain"] = "aviation"  # a world only a newer release knows
+    with store.connect() as db:
+        db.execute("UPDATE runs SET record = ? WHERE id = ?", (json.dumps(record), stranger.id))
+    store.interrupt_pending()
+    assert store.get(own.id).status == "interrupted"
+    assert [run.id for run in store.memory_runs()] == [own.id]
+    assert "skipped 1 stored run(s) this release cannot read" in caplog.text
+    assert "aviation" not in caplog.text
+
+
 def test_pruning_deletes_runs_created_before_the_cutoff_and_nothing_else(tmp_path):
     store = Store(tmp_path / "runs.sqlite3")
     make = lambda created: Run(  # noqa: E731

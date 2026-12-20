@@ -21,7 +21,7 @@ the pictures below are what it looks like.
 
 ![Decision Studio](screenshots/decision-studio.png)
 
-The Home: a headline, four gates (the three worlds, E-commerce, Ticket booking and DevOps, and **Your own case**) and one
+The Home: a headline, six gates (the five worlds, E-commerce, Ticket booking, DevOps, Banking and Logistics, and **Your own case**) and one
 launch bar. **Mode** is Run,
 Story (two runs: what e-commerce learns, ticket booking recalls) or Recording (a saved run replayed, nothing computed).
 **Agents** is Scripted or Real model; **Real model** names the provider and its model (here Gemini,
@@ -46,7 +46,7 @@ case the same way and its words are labelled as its own ([REAL_TEST.md](REAL_TES
 
 ![Your own case: the text](screenshots/your-own-case.png)
 
-The fourth gate. Choosing it swaps **Launch** for a text box (40 to 4000 characters, the count and what is missing shown
+The sixth gate. Choosing it swaps **Launch** for a text box (40 to 4000 characters, the count and what is missing shown
 under it), who reads it (Scripted or Real model) and **Analyze my case**. Nothing is sent until that button is pressed, and
 the line under it says where the text goes: with the scripted agents it stays on this server; with a real model it is sent to
 Google Gemini and kept for the days the server says, and Hindsight stores only verified lessons, never the text. In the
@@ -169,6 +169,15 @@ tabs switch between the Off run and the On run and their comparison sits above t
 **Details** opens the full transcript of that round in a sheet: the baseline plan, Nemesis' attack, the Verifier's result
 with a before and after for every measured quantity, the revision and the re-run. Swarm consequences are always labelled
 hypothetical.
+
+![The Battle Room of a banking run](screenshots/world-banking.png)
+![The Battle Room of a logistics run](screenshots/world-logistics.png)
+
+The same Battle Room for the **Banking** and **Logistics** worlds, one scripted run each with Memory Off. The Verifier
+counts what its own simulator holds, in that world's words: ledger postings made (5 to 1), transfers executed (4 to 1) and
+the payments that spent the same funds for banking; shipments created, allocations of the last unit and carriers using
+one dock slot for logistics. Each run ends green in three rounds because the scripted agents add the countermeasures of
+the failed tests, and the countermeasures that the last test needs were added by the two rounds before it.
 
 ## Memory Vault
 

@@ -1,8 +1,29 @@
 import json
+import logging
 import sqlite3
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from tailgate.models import Run
+
+logger = logging.getLogger(__name__)
+
+
+def readable(records: list[str]) -> list[Run]:
+    """The runs this release can read. A record it cannot read (one a newer release wrote, before a
+    roll-back) is skipped, so that a stranger neither stops the server starting nor makes the memory
+    page answer 500. Only how many were skipped is logged, never what they held."""
+    runs: list[Run] = []
+    skipped = 0
+    for record in records:
+        try:
+            runs.append(Run.model_validate_json(record))
+        except ValidationError:
+            skipped += 1
+    if skipped:
+        logger.warning("skipped %d stored run(s) this release cannot read", skipped)
+    return runs
 
 
 class Store:
@@ -53,7 +74,7 @@ class Store:
                 "ORDER BY json_extract(record, '$.created_at') DESC LIMIT ?",
                 (limit,),
             ).fetchall()
-        return [Run.model_validate_json(row[0]) for row in rows]
+        return readable([row[0] for row in rows])
 
     def interrupt_pending(self) -> None:
         with self.connect() as db:
@@ -61,8 +82,7 @@ class Store:
                 "SELECT record FROM runs WHERE json_extract(record, '$.status') IN "
                 "('queued', 'running')"
             ).fetchall()
-        for (record,) in records:
-            run = Run.model_validate_json(record)
+        for run in readable([record for (record,) in records]):
             if run.status in {"queued", "running"}:
                 run.status = "interrupted"
                 run.errors.append(

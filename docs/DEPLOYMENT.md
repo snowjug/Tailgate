@@ -117,7 +117,7 @@ recalls and nothing is stored, and the run says so (`memory_readonly`).
 ```
 deploy/install.sh                       # data folders, web root, the units; again after a deploy that changed one
 deploy/deploy.sh <commit>               # or: make deploy COMMIT=<commit>
-deploy/smoke.sh https://<host>          # or: make smoke   (45 checks; one scripted run, nothing else is written)
+deploy/smoke.sh https://<host>          # or: make smoke   (59 checks through the edge, 41 on the bare unit; three scripted runs, one for e-commerce, banking and logistics, and one reading by the keyword table, nothing else is written)
 deploy/deploy.sh --rollback             # the release that was live before the last deploy
 deploy/nginx/install-edge.sh <host>     # the public nginx file: the ONLY way it changes
 make status                             # one screen: services, version, limits, Gemini window, nginx, certificate
@@ -137,7 +137,20 @@ so when a unit file of the commit differs from the installed one: run `deploy/in
 **Do not roll back past the commit that added assumptions (`d7be3c1`) while a run of a visitor's own numbers is
 interrupted.** The older code does not know the `assumptions` of a stored run (it ignores the key), so **Resume** would
 continue that run at the simulators' defaults without saying so. Let such runs finish, or let their visitors start
-again, before rolling back that far; a roll-back to any later release is safe.
+again, before rolling back that far; as far as assumptions go, a roll-back to any later release is safe.
+
+**A roll-back removes the stored runs the older release cannot read.** The commit of Part 3 (the banking and logistics
+worlds) widened what a stored run may hold: the older code does not know those two values of `domain`, so a run or an
+analysis that holds one cannot be read by it. It reads every queued or running run when it starts (one banking run in
+flight would keep the unit from starting) and every Memory ON run when the memory page opens (that page would answer 500).
+So `deploy/deploy.sh --rollback`, and the roll-back that follows a failed deploy, stop the unit, run
+`deploy/purge_unreadable_runs.py` with the older release's own Python, and start it: the script removes only the records
+that release fails to validate, prints how many and never what they held, and touches nothing when the release's package
+cannot be imported (`TAILGATE_RUNS_DIR` names the folder of `tailgate.sqlite3`, `/var/lib/tailgate/runs` by default). The
+visitors who made them find their run gone (a run page answers 404 instead of 500). A roll-back by hand needs the same
+step with the unit stopped: `~/tailgate-release/.venv/bin/python deploy/purge_unreadable_runs.py
+/var/lib/tailgate/runs/tailgate.sqlite3`. From this release on the server itself skips a stored run it cannot read
+(logging how many) instead of failing, so a later roll-back to it is safe too.
 
 **The unit** (`deploy/tailgate-api.service`) runs as the login user with `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1 ...`,
 so that no line of `secrets.env` can switch public mode off (an environment file overrides an `Environment=` line of the
@@ -161,7 +174,7 @@ touched, and nothing under `/etc/letsencrypt`. Try a change first on the stand-i
 runs the exact `tailgate.conf` on a private nginx (port 8443, a throwaway certificate, no sudo) in front of the unit and
 prints the four binding lines (port, two certificate paths, web root) that differ from the template;
 `SMOKE_CURL_OPTS="--cacert /tmp/tailgate-nginx-test/cert.pem" deploy/smoke.sh https://localhost:8443` runs the same
-45 checks on it; `deploy/nginx/local-test.sh install` runs the installer on it, and
+59 checks on it; `deploy/nginx/local-test.sh install` runs the installer on it, and
 `TAILGATE_NGINX_TEST_BREAK=syntax` (or `site`) makes the file bad on purpose, to see the installer put the old one back.
 `frontend/scripts/live-check.mjs --base https://localhost:8443 --insecure` drives the Home to a finished run in a real
 browser and records every console message and CSP violation. The edge's own limits, per address, in front of the

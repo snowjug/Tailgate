@@ -31,6 +31,26 @@ export const COUNTERMEASURE_WORDS: Record<string, string> = {
     "Take an environment's lock in one indivisible step, so only one pipeline holds it.",
   compensating_unpublish:
     "Unpublish an artifact when its release record could not be written.",
+  hold_validation:
+    "Check that a funds hold is still valid before a late settlement is applied to it.",
+  settlement_reconciliation:
+    "Compare settlements with funds holds and reverse a settlement whose hold has expired.",
+  ledger_state_machine:
+    "Allow only legal changes of state, so a reversed payment or a declined withdrawal cannot come back.",
+  atomic_ledger_update:
+    "Update a ledger record in one indivisible step, so two writers cannot both succeed.",
+  compensating_reversal:
+    "Reverse a debit automatically when its credit could not be posted.",
+  slot_validation:
+    "Check that a dock slot reservation is still valid before a late pickup notice is applied to it.",
+  pickup_reconciliation:
+    "Compare pickup notices with dock slot reservations and rebook a shipment whose reservation has expired.",
+  shipment_state_machine:
+    "Allow only legal changes of state, so a rebooked shipment or a cancelled pick cannot come back.",
+  atomic_stock_update:
+    "Update a stock record in one indivisible step, so two scanners or two warehouses cannot overwrite each other.",
+  compensating_backorder:
+    "Backorder or refund an order automatically when no unit can be shipped.",
 };
 
 export function countermeasureWords(id: string): string {

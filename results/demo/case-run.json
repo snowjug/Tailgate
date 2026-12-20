@@ -1,7 +1,7 @@
 {
-  "id": "c3e934ecc6ee4c8c9aacab58e4aefa76",
-  "created_at": "2026-12-19T23:48:23.453604+00:00",
-  "completed_at": "2026-12-19T23:48:23.542273+00:00",
+  "id": "a56fe04558554b2c8dea324e6099355d",
+  "created_at": "2026-12-20T01:04:41.242424+00:00",
+  "completed_at": "2026-12-20T01:04:41.312824+00:00",
   "request": {
     "decision": "A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",
     "objectives": "Keep payments and resource allocations consistent.",
@@ -202,7 +202,7 @@
     {
       "sequence": 0,
       "kind": "started",
-      "timestamp": "2026-12-19T23:48:23.465581+00:00",
+      "timestamp": "2026-12-20T01:04:41.250725+00:00",
       "data": {
         "source": "scripted",
         "model": "scripted",
@@ -227,7 +227,7 @@
     {
       "sequence": 1,
       "kind": "strategy",
-      "timestamp": "2026-12-19T23:48:23.471449+00:00",
+      "timestamp": "2026-12-20T01:04:41.256196+00:00",
       "data": {
         "plan": {
           "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
@@ -240,7 +240,7 @@
     {
       "sequence": 2,
       "kind": "attack",
-      "timestamp": "2026-12-19T23:48:23.476948+00:00",
+      "timestamp": "2026-12-20T01:04:41.260845+00:00",
       "data": {
         "round": 1,
         "attack": {
@@ -258,7 +258,7 @@
     {
       "sequence": 3,
       "kind": "test_result",
-      "timestamp": "2026-12-19T23:48:23.488425+00:00",
+      "timestamp": "2026-12-20T01:04:41.268384+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -302,7 +302,7 @@
     {
       "sequence": 4,
       "kind": "test_result",
-      "timestamp": "2026-12-19T23:48:23.493838+00:00",
+      "timestamp": "2026-12-20T01:04:41.274113+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -337,7 +337,7 @@
     {
       "sequence": 5,
       "kind": "swarm",
-      "timestamp": "2026-12-19T23:48:23.499548+00:00",
+      "timestamp": "2026-12-20T01:04:41.279160+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -355,7 +355,7 @@
     {
       "sequence": 6,
       "kind": "swarm",
-      "timestamp": "2026-12-19T23:48:23.505660+00:00",
+      "timestamp": "2026-12-20T01:04:41.285391+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -373,7 +373,7 @@
     {
       "sequence": 7,
       "kind": "revision",
-      "timestamp": "2026-12-19T23:48:23.517708+00:00",
+      "timestamp": "2026-12-20T01:04:41.298437+00:00",
       "data": {
         "round": 1,
         "plan": {
@@ -391,7 +391,7 @@
     {
       "sequence": 8,
       "kind": "regression",
-      "timestamp": "2026-12-19T23:48:23.529492+00:00",
+      "timestamp": "2026-12-20T01:04:41.304506+00:00",
       "data": {
         "round": 1,
         "results": [
@@ -465,7 +465,7 @@
     {
       "sequence": 9,
       "kind": "converged",
-      "timestamp": "2026-12-19T23:48:23.535033+00:00",
+      "timestamp": "2026-12-20T01:04:41.309021+00:00",
       "data": {
         "round": 1,
         "tests": 2
@@ -474,7 +474,7 @@
     {
       "sequence": 10,
       "kind": "completed",
-      "timestamp": "2026-12-19T23:48:23.542300+00:00",
+      "timestamp": "2026-12-20T01:04:41.312840+00:00",
       "data": {
         "status": "completed",
         "report": {
@@ -598,7 +598,7 @@
   },
   "pair_id": null,
   "case": {
-    "analysis_id": "e75ec09a2125a122cb255dfd009c1a5c",
+    "analysis_id": "df792b4634001b94886e4ffc2f35ac5e",
     "source": "scripted",
     "model": "scripted",
     "restatement": "In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",

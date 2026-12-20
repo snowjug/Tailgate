@@ -4,12 +4,16 @@ const DOMAIN_LABEL: Record<Domain, string> = {
   ecommerce: "E-commerce",
   ticketing: "Ticket booking",
   devops: "DevOps",
+  banking: "Banking",
+  logistics: "Logistics",
 };
 
 const OPERATION_NAME: Record<Domain, string> = {
   ecommerce: "Operation Flash Sale",
   ticketing: "The reservation dilemma",
   devops: "The release gauntlet",
+  banking: "The midnight settlement",
+  logistics: "The last pallet",
 };
 
 export function operationName(domain: string): string {

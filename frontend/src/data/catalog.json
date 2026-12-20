@@ -63,5 +63,55 @@
     "id": "DO-ROLLBACK-RACE",
     "domain": "devops",
     "failure_class": "race"
+  },
+  {
+    "id": "BK-DOUBLE-POSTING",
+    "domain": "banking",
+    "failure_class": "duplicate-event"
+  },
+  {
+    "id": "BK-LATE-SETTLEMENT",
+    "domain": "banking",
+    "failure_class": "async-payment-after-reservation-expiry"
+  },
+  {
+    "id": "BK-DUPLICATE-TRANSFER",
+    "domain": "banking",
+    "failure_class": "concurrent-allocation"
+  },
+  {
+    "id": "BK-PARTIAL-FAILURE",
+    "domain": "banking",
+    "failure_class": "payment-without-resource"
+  },
+  {
+    "id": "BK-OVERDRAFT-RACE",
+    "domain": "banking",
+    "failure_class": "race"
+  },
+  {
+    "id": "LG-DUPLICATE-SHIPMENT",
+    "domain": "logistics",
+    "failure_class": "duplicate-event"
+  },
+  {
+    "id": "LG-LATE-PICKUP-NOTICE",
+    "domain": "logistics",
+    "failure_class": "async-payment-after-reservation-expiry"
+  },
+  {
+    "id": "LG-DOUBLE-ALLOCATION",
+    "domain": "logistics",
+    "failure_class": "concurrent-allocation"
+  },
+  {
+    "id": "LG-STOCK-SYNC-LAG",
+    "domain": "logistics",
+    "failure_class": "payment-without-resource"
+  },
+  {
+    "id": "LG-LOST-STOCK-UPDATE",
+    "domain": "logistics",
+    "failure_class": "race"
   }
 ]

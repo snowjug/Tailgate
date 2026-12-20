@@ -70,7 +70,7 @@ describe("a refusal's code becomes this interface's own sentence", () => {
     );
     expect(limit.title).toBe("That is this hour's limit for reading cases");
     expect(limit.message).toContain("The next one opens in about 30 minutes");
-    expect(limit.hint).toContain("three worlds need no reading");
+    expect(limit.hint).toContain("five worlds need no reading");
     const daily = describeError(
       new ApiError(429, "SERVER SENTENCE", "case_daily_limit", 10_800),
       "run",
