@@ -1,0 +1,149 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "agents": "scripted",
+  "memory": "off",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "expectedWhileRestarting": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evidence",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "runIds": [
+    "8f596345a42e4a54952e1efe193fbe71"
+  ],
+  "document": {
+    "status": 200,
+    "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "hsts": "max-age=31536000",
+    "nosniff": "nosniff",
+    "referrer": "strict-origin-when-cross-origin",
+    "permissions": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "cache": "no-cache",
+    "protocol": "h2"
+  },
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1131
+    },
+    {
+      "name": "choose",
+      "ms": 563
+    },
+    {
+      "name": "launch",
+      "ms": 292
+    },
+    {
+      "name": "finish",
+      "ms": 16918
+    },
+    {
+      "name": "what-changed",
+      "ms": 1462
+    },
+    {
+      "name": "lab",
+      "ms": 6653
+    }
+  ],
+  "world": {
+    "name": "LIVE. This server runs the agents now. Real model: Gemini · gemini-3.5-flash-lite. Memory: Hindsight is ready: the curated bank (read-only) and your own.",
+    "text": "LIVE"
+  },
+  "home": {
+    "health": {
+      "public_mode": true,
+      "version": "8fa8640316f6cbb1d3d68bec9a1c3191daa9d1f5",
+      "memory_mode": "per-visitor",
+      "real_provider": "gemini",
+      "visitor": {
+        "real": {
+          "hour_left": 3,
+          "hour_next": null,
+          "day_left": 8,
+          "day_next": null
+        },
+        "scripted": {
+          "hour_left": 30,
+          "hour_next": null
+        },
+        "case": {
+          "hour_left": 10,
+          "hour_next": null,
+          "day_left": 8,
+          "day_next": null
+        }
+      }
+    },
+    "text": "Fail in simulation. Win in reality. E-commerce Operation Flash Sale Ticket booking The reservation dilemma DevOps The release gauntlet Banking The midnight settlement Logistics The last pallet Your own case Bring your own Run Story Recording Scripted Real model Gemini · gemini-3.5-flash-lite Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Launch Customize A real model plays both sides; the Verifier judges. Your text is sent to Google Gemini and Hindsight and kept 14 days."
+  },
+  "memoryLine": "Starts blank. Nothing is recalled and nothing is stored.",
+  "final": "Run complete · plan v3 passes 5 of 5 executed checks",
+  "memoryState": "Memory OFF, nothing recalled",
+  "changes": "What changed\nMemory\nMemory OFF, nothing recalled\n\nMemory was off for this run: nothing recalled, nothing stored.\n\nRound 1\nAttack:\nAttacked BK-DOUBLE-POSTING and BK-LATE-SETTLEMENT.\nVerdict:\nBK-DOUBLE-POSTING failed (ledger postings made: 5) and now passes (1).\nVerdict:\nBK-LATE-SETTLEMENT failed (payments that spent the same funds: 2) and now passes (1).\nPlan:\nAdded dedupe_events, hold_validation, idempotency_keys, ledger_state_machine and settlement_reconciliation.\nRound 2\nAttack:\nAttacked BK-DUPLICATE-TRANSFER and BK-PARTIAL-FAILURE.\nVerdict:\nBK-DUPLICATE-TRANSFER failed (transfers executed: 4) and now passes (1).\nVerdict:\nBK-PARTIAL-FAILURE failed (debits reversed: 0) and now passes (1).\nPlan:\nAdded atomic_ledger_update and compensating_reversal.\nRound 3\nAttack:\nAttacked BK-OVERDRAFT-RACE.\nVerdict:\nNothing broke: every attacked test held.",
+  "lab": {
+    "state": "available",
+    "chips": [
+      "v3 gemini-3.5-flash-lite",
+      "v2 gpt-oss-120b",
+      "v1 gpt-oss-120b"
+    ],
+    "verdicts": {
+      "v3 gemini-3.5-flash-lite": "Memory ON was not better on 5 of 7 metrics",
+      "v2 gpt-oss-120b": "Memory ON was not better on 4 of 7 metrics",
+      "v1 gpt-oss-120b": "Memory ON was not better on 5 of 7 metrics"
+    }
+  },
+  "eventStream": true,
+  "failed": "",
+  "placeholder": [],
+  "clean": true
+}

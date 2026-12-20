@@ -139,7 +139,7 @@ interrupted.** The older code does not know the `assumptions` of a stored run (i
 continue that run at the simulators' defaults without saying so. Let such runs finish, or let their visitors start
 again, before rolling back that far; as far as assumptions go, a roll-back to any later release is safe.
 
-**A roll-back removes the stored runs the older release cannot read.** The commit of Part 3 (the banking and logistics
+**A roll-back removes the stored runs the older release cannot read.** The commit of Part 3 (`8fa8640`, the banking and logistics
 worlds) widened what a stored run may hold: the older code does not know those two values of `domain`, so a run or an
 analysis that holds one cannot be read by it. It reads every queued or running run when it starts (one banking run in
 flight would keep the unit from starting) and every Memory ON run when the memory page opens (that page would answer 500).

@@ -498,9 +498,10 @@ questions, so the answers are the test's, not an operator's. Each folder under
 | `bank-transfer/` | e-commerce, strong | 3 | 7 (1 reading, 6 run) | Both classes tested; the plan that held has six countermeasures and the run does not say which mattered |
 | `food-dispatch/` | ticket booking, partial | 1 | 3 (1 reading, 2 run) | Two classes tested; the owner's question, what breaks first under load, is not answered and the report says so |
 | `loan-screening/` | DevOps (closest), weak | none | 2 (a 503, then a 200) | A case no simulator models: the card says "No simulator fits well" and offers "Run the closest simulator anyway"; nothing was run |
-| `smoke/` | | | | `deploy/smoke.sh` on the unit alone, 36 of 36 checks, then through nginx on the public name, 54 of 54; after deploy 2 (commit `0b0f403dec45`), 39 of 39 on the unit and 57 of 57 through the public name |
+| `smoke/` | | | | `deploy/smoke.sh` on the unit alone, 36 of 36 checks, then through nginx on the public name, 54 of 54; after deploy 2 (commit `0b0f403dec45`), 39 of 39 on the unit and 57 of 57 through the public name; after deploy 3 (commit `8fa8640316f6`), 41 of 41 on the unit and 59 of 59 through the public name |
 | `sneaker-drop/` | e-commerce, partial | 3 | 7 (1 reading, 6 run) | A case that states its numbers, with the card's boxes left as shown: the analyst proposed two of the five numbers (1,000 workers, 5 redeliveries) and not the 30,000 payments or the 20-minute confirmation, so the run executed and labelled those two; two of three tests still failed after three rounds and nothing was stored in memory |
 | `sneaker-drop-3x/` | e-commerce, strong | 3 | 7 (1 reading, 6 run) | The same text with the visitor's own Load = 3 and Confirmation time = 1.33: at 30,000 payments and 1,000 workers the load test fails even with every countermeasure the plan reached (96.7% of payments timed out, then 60%); the other two held at their stated numbers |
+| `bank-transfer-banking/` | banking, strong | none (read only) | 1 (a reading) | The text of `bank-transfer/` read again on the release with five worlds (deploy 3): the real analyst now names banking, fit strong, for the same two classes and the card lists `BK-DOUBLE-POSTING` and `BK-LATE-SETTLEMENT`; nothing was run |
 
 Run ids: `7352785e853e4007942a63d12326125e`, `78c9644568714bb283735d36c2ee984e` and `b1b1b3862cc4421787743e5706c8ce94`. In
 every run both tests of the case failed first and passed in the final check, the page showed no console message, page error,
@@ -550,3 +551,36 @@ phase; the rolling count of the unit went from 35 to 49 of 400). What they say a
 Reproduce one case (3 to 7 Gemini requests in these runs): `cd frontend && node scripts/live-case.mjs --base <public url>
 --text-file case.txt --canary <rare word> --agents real --answers 2 --out <folder>`; `--analysis-only` stops at the card;
 `--assume "Load=3,Confirmation time=1.33"` types those numbers into the card's boxes by their labels.
+
+### Two more worlds, on the public site (deploy 3)
+
+Part 3 added the banking and logistics worlds (five tests each) and a sixth gate on the Home. Commit `8fa8640316f6` went live as
+the third and last deploy of the phase (previous `0b0f403dec45`). The smoke test passed **41 of 41** on the unit and **59 of 59**
+through the public name (`results/real-test/phase8/smoke/bare-unit-41.txt` and `public-name-59.txt`); two of those checks are
+new: one scripted run of each new world through the public API, which must complete with every final check passing and with
+nothing but `BK-` or `LG-` tests (no model, no memory).
+
+One real read followed (`bank-transfer-banking/`, one request, so the phase has counted **33 of its 40**; the unit's rolling
+count went from 49 to 50 of 400): the text of the first bank-transfer case, written again into the Home. What it says, and what
+it does not:
+
+- **The model chose the new world when it was offered.** The text that was read as e-commerce on the release of three worlds is
+  read as banking, fit strong, for the same two failure classes; the card is worded in the bank's own words ("Banking, the
+  closest of the five worlds") and lists `BK-DOUBLE-POSTING` and `BK-LATE-SETTLEMENT`. The keyword table that reads a case
+  when no model answers does not agree: it reads this same text as e-commerce, partial (the text matches one signal each of
+  e-commerce, ticketing and banking, "Savings" and "ledger" for the bank, and a bare "transfer" is not a banking word, on
+  purpose: a hospital transfer is not a bank transfer). The fallback is the less apt reader here and was not changed after
+  seeing it. Neither reading shows that one world is a better map of the text than the other: both are synthetic.
+- **No real model has played the new worlds.** Nothing was run. A full real run in these tests cost 7 requests (a reading and
+  six for three rounds), the cap of the phase is 40 and 33 were counted, so one repair or one more round would have broken it;
+  the new worlds were run with the scripted agents (labelled so, in `results/demo/world-banking.json` and
+  `world-logistics.json`) and by the smoke test, and no figure about how a real model plays them exists.
+- **A scripted banking run in a real browser on the public site** (`world-banking-public/`, no model) completed with a quiet console and no CSP violation. It also showed that at 1280 x 720 the
+  second row of gates sits partly under the dock on the live Home: a layout fault of Part 3, fixed on `main` after the three deploys of the phase were used, so it is not yet live.
+- **The defaults the card shows for the new tests are the draws of their seeds.** The card says "1 to 3" repeated deliveries and
+  a confirmation "3 to 4" times the hold for `BK-DOUBLE-POSTING` and `BK-LATE-SETTLEMENT`; 200 seeds of the new tests draw
+  exactly those (1 to 3 redeliveries, a settlement 3.002 to 3.993 times the hold after it was placed, 2 to 4 actors in the
+  allocation tests), and a unit test added after this read keeps it so.
+
+Reproduce it (one Gemini request): `cd frontend && node scripts/live-case.mjs --base <public url> --text-file
+../results/real-test/phase8/bank-transfer/case.txt --canary wexcombe --agents real --answers 2 --analysis-only --out <folder>`.

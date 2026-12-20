@@ -1,0 +1,87 @@
+{
+  "id": "789a0eb6ef306bd0e4419c490b14e8d3",
+  "expires_at": "2026-12-20T04:00:17+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "Wexcombe Savings experiences duplicate transfers from double taps and network confirmations, alongside potential late settlement issues.",
+  "questions": [],
+  "classes": [
+    {
+      "failure_class": "duplicate-event",
+      "reason": "Customers tap Send twice and the payment network confirms transfers more than once.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "async-payment-after-reservation-expiry",
+      "reason": "A transfer hold times out while the confirmation is still on its way.",
+      "confidence": "high"
+    }
+  ],
+  "unknowns": [
+    "What the ledger does when a transfer times out while the confirmation is on its way",
+    "How duplicate transfer submissions are currently checked"
+  ],
+  "cannot_test": [
+    "Exact mobile app UI behavior during double taps"
+  ],
+  "plan": {
+    "world": "banking",
+    "world_reason": "The scenario describes bank account transfers, duplicate postings, and late settlements.",
+    "fit": "strong",
+    "analyst_fit": "strong",
+    "fit_note": "",
+    "tests": [
+      {
+        "id": "BK-DOUBLE-POSTING",
+        "failure_class": "duplicate-event",
+        "description": "A transfer instruction is redelivered by the payment network and resubmitted by an operations retry."
+      },
+      {
+        "id": "BK-LATE-SETTLEMENT",
+        "failure_class": "async-payment-after-reservation-expiry",
+        "description": "A settlement arrives after the cutoff, when its funds hold has expired and another payment has spent the funds."
+      }
+    ],
+    "covers": [
+      "duplicate-event",
+      "async-payment-after-reservation-expiry"
+    ],
+    "untestable": [],
+    "closest_only": false
+  },
+  "assumptions": [
+    {
+      "knob": "confirmation_ratio",
+      "label": "Confirmation time",
+      "meaning": "How long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen.",
+      "default": null,
+      "default_words": "3 to 4, drawn from the seed",
+      "minimum": 0.1,
+      "maximum": 10,
+      "integer": false,
+      "applies_to": [
+        "BK-LATE-SETTLEMENT"
+      ],
+      "suggested": null,
+      "reason": ""
+    },
+    {
+      "knob": "redeliveries",
+      "label": "Repeated deliveries",
+      "meaning": "How many times the provider redelivers the identical confirmation.",
+      "default": null,
+      "default_words": "1 to 3, drawn from the seed",
+      "minimum": 1,
+      "maximum": 50,
+      "integer": true,
+      "applies_to": [
+        "BK-DOUBLE-POSTING"
+      ],
+      "suggested": null,
+      "reason": ""
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+==> smoke test
+Smoke test of http://127.0.0.1:8100 (API only)
+Health
+  PASS  GET /api/health answers 200
+  PASS  health says ok
+  PASS  the server is in public mode
+  PASS  it reports the deployed commit
+  PASS  it reports its limits
+  PASS  memory mode is one of the three a visitor can have
+  PASS  a visitor cannot run benchmarks or Groq or write the curated bank
+  PASS  health prints no key
+        version 8fa8640316f6cbb1d3d68bec9a1c3191daa9d1f5, memory mode per-visitor, real model gemini
+  PASS  the visitor cookie is opaque, HttpOnly and SameSite=Lax, Secure
+A scripted run, streamed
+  PASS  POST /api/runs accepts a scripted run (202)
+  PASS  the event stream answers 200
+  PASS  it is text/event-stream
+  PASS  the stream runs from 'started' to 'completed' (16 events)
+  PASS  event ids are increasing
+  PASS  the run completed, every final check passing
+  PASS  it is labelled scripted
+The banking and logistics worlds, one scripted run each
+  PASS  a banking run completes with its own tests (BK-*), every final check passing
+  PASS  a logistics run completes with its own tests (LG-*), every final check passing
+Your own case, read by the keyword table (no model)
+  PASS  health says a case can be read, with its bounds and its hourly limit
+  PASS  POST /api/cases/analyze reads a case (200)
+  PASS  the reading has a 32-character id and says the keyword table read it
+  PASS  it names one of the five worlds, and tests that will run
+  PASS  it asks at most five questions, each ending with Not sure
+  PASS  it offers assumptions the visitor may change, each with a range and the tests it changes
+  PASS  a run with a number outside its range is refused (422)
+  PASS  in words that name the range and never repeat the number
+  PASS  a run of an unknown reading is refused (410)
+  PASS  with the code case_gone and the stable shape
+  PASS  a case that is too short is a 422
+  PASS  with the code invalid_request
+Refusals
+  PASS  POST /api/benchmark is refused (403)
+  PASS  with the code benchmark_disabled
+  PASS  GET /api/benchmark/{id} is refused (403)
+  PASS  a 70 KB body is refused (413)
+  PASS  with the code body_too_large and the stable shape
+  PASS  an unknown run is a 404
+  PASS  every error is {detail, code, retry_after}
+  PASS  invalid input is a 422 with the code invalid_request
+Reads
+  PASS  the published benchmarks are listed
+  PASS  the memory bank answers 200
+  PASS  and says whether it is available
+
+All 41 checks passed.
+==> live: 8fa8640316f6 (previous: 0b0f403dec45)

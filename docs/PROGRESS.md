@@ -2071,12 +2071,14 @@ trailer is added (the brief says the VM hook strips it).
   compare-and-set record; DevOps does the same with its environment lock), which is what lets the scripted story of each world end green in three rounds (the last test is the race and its two fixes
   were added by the rounds before it). (d) **An evidence key never has two meanings**: the first draft used `transfers` for the instructions of one test and the executed transfers of another; it is
   `instructions` now, and `test_every_number_a_test_observes_has_a_name_on_the_page` fails when a key has no name in `lib/explain.ts`. (e) **A stated number above what a seed draws is one trace line**,
-  as in the second review's fix, for the actors at once. (f) **The keyword table moves two sample cases**: the bank-transfer text now maps to banking (strong) and the food-dispatch text to logistics
-  (partial; capacity overload has no test there), the hospital text stays ticketing; the test of the peak-load case uses a shop text, and the records of the Phase 8 real runs keep the readings they had.
+  as in the second review's fix, for the actors at once. (f) **The keyword table moves two sample cases** of `tests/test_cases_keywords.py`: the bank-transfer sample ("Our bank transfer API retries failed
+  requests...") now maps to banking (strong) and the food-dispatch sample to logistics (partial; capacity overload has no test there), the hospital sample stays ticketing; the test of the peak-load case uses a shop
+  text, and the records of the Phase 8 real runs keep the readings they had. The real texts of this phase are not those samples: the table reads the real bank-transfer text (a savings bank, no bank-transfer
+  words) as e-commerce, partial, while the real analyst reads it as banking, strong (the real read after deploy 3, `results/real-test/phase8/bank-transfer-banking/`).
   *The page:* **six gates**, five worlds and your own case, in a 3 by 2 grid at every width (one row of six was too narrow in the left column of the Home, and three columns of compact stones at 390 and
   360 px keep the launch above the dock); two new vignettes in the existing style (a ledger that posts a line twice, boxes on a conveyor that claim one dock), the icons, the words of the ten
   countermeasures, a label for each of the 32 new evidence keys, the ten catalog entries in `frontend/src/data/catalog.json`, "closest of the five worlds" on the card and the report, and a short-window
-  rule (a desktop window under 860 px high gets a smaller headline and shorter gates, so the six gates and the launch sit above the dock). *Found by the real runs and fixed here:* on the card the right
+  rule (a desktop window under 860 px high gets a smaller headline and shorter gates, so the six gates and the launch sit above the dock; not measured at 720 px high, and not true there: see the entry that follows). *Found by the real runs and fixed here:* on the card the right
   column no longer stretches when a long list of assumptions makes the left column tall (it is one block now; `e2e/case.spec.ts` asserts that the Memory control stays under 120 px, which the old
   layout measured at 246 px). *Budgets:* the Home is 72 words; the bundle's entry grew to 134.2 kB gzip of its 135 kB and the total to 999.8 kB, so the total budget goes from 1000 to 1020 kB with the reason
   written beside it in `scripts/bundle-budget.mjs`. *Tests* (new): `tests/test_worlds.py` (50: each world has five tests over five classes; the seed changes which events a schedule has and every
@@ -2124,13 +2126,41 @@ trailer is added (the brief says the VM hook strips it).
   deselected (978 at the end of Part 2; the first green run of this tree, 01:06 to 01:40, had 1052, and the countermeasure words test and the six tests of the review's fix came after it), **730** unit tests in **67** files (726 in 66),
   **53** live and **8** static browser tests; the bundle's entry 134.2 kB gzip of its 135 and the total 999.8 kB of 1020), and `python -m tailgate.benchmark --evidence <id> --validate` printed `validated:` again for the frozen
   v1, v2 and v3 on this tree.
+- 2026-12-20 02:47 to 03:55 UTC, **deploy 3 (the last of three), a real read of a banking case, and a layout fault of the Home found on the live site.** *Deploy:* CI and Pages of `8fa8640`
+  were green on the public Actions API, then `deploy/deploy.sh 8fa8640` built the release `8fa8640316f6-20261220T025931Z`, switched the site, restarted `tailgate-api` and ran `deploy/smoke.sh` on the bare
+  unit: **41 of 41** (the two new checks, a banking and a logistics run, passed); the live version is `8fa8640316f6` (previous `0b0f403dec45`). The script prints a note when a unit file differs from the
+  installed one and printed none, and no nginx file changed, so neither `install.sh` nor `install-edge.sh` was run; `deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com` through the edge
+  passed **59 of 59** (`results/real-test/phase8/smoke/bare-unit-41.txt` and `public-name-59.txt`). *Real read* (`bank-transfer-banking/`: `frontend/scripts/live-case.mjs --analysis-only`, a real browser, the
+  public name, `gemini-3.5-flash-lite`, **1 request**; the unit's rolling count went from 49 to 50 of 400 and this phase has counted **33 of its 40**): the text of the first bank-transfer case, written again.
+  The real analyst, offered five worlds, named **banking**, fit strong, for the two classes it had found when it was offered three (it then said e-commerce); the card says "Banking, the closest of the five
+  worlds" and lists `BK-DOUBLE-POSTING` and `BK-LATE-SETTLEMENT`, with the two numbers it can take (confirmation time, repeated deliveries) at their defaults, and the page logged nothing. The keyword table,
+  the fallback reader, reads the same text as e-commerce, partial (one signal each for e-commerce, ticketing and banking: "Savings" and "ledger" for the bank, and a bare "transfer" is not a banking word, on
+  purpose), so the two readers disagree and the table's is the less apt; it was not changed after seeing this, and the log above (decision f) is worded for it. No run was started: a real run costs about 7
+  requests and 7 were left of the 40, so one repair would have broken the cap; nothing is claimed about how a real model plays the new worlds. *A browser check of the new world on the public name*
+  (`frontend/scripts/live-check.mjs --domain banking --agents scripted --memory off`, no model, `results/real-test/phase8/world-banking-public/`): the run completed ("plan v3 passes 5 of 5 executed checks",
+  three rounds, the page's own words for the evidence on screen: "ledger postings made: 5" then 1, "transfers executed: 4" then 1), console 0, page errors 0, CSP violations 0, failed requests 0, the event stream
+  played, six gates on the Home. *What that check found, on the live site:* **at 1280 x 720 the second row of gates (Banking, Logistics, Your own case) sits partly under the dock until the page is scrolled,
+  and at 1366 x 768 it overlaps it by 80 px** (the row spans 581 to 753 px against the dock's 634 to 704, and 590 to 762 against 682 to 752). The entry above says that the short-window rule of Part 3 keeps
+  the six gates and the launch above the dock; that was written without a measurement at 720 px high, and it was not true there. The cause: the gates were pinned to the foot of the launch column, which
+  on the public site is the taller of the two (the note about where the case text goes) and pushed them down. *Fixed on `main`, not deployed:* in a window under 861 px high the gates start under the headline
+  (`align-content: start` in the short-window rule of `studio.css`, nothing else). Measured on the dev demo, the second row ends at 596 px against the dock's 634 at 1280 x 720 and at 605 against 682 at
+  1366 x 768; 1440 x 900 is the same before and after (the row ends at 758 against 814); at 1280 x 600 it still overlaps, which this rule does not claim to cure. Two browser tests in `e2e/smoke.spec.ts`
+  assert it (the last gate and Launch end above the dock's top at 1280 x 720 and at 1366 x 768); in a scratch copy with the old rule the 1280 x 720 test fails, and the 1366 x 768 one passes
+  because the offline page it runs on has a shorter launch column (with the old rule the row overlapped the dock by 3 px there on the dev demo and by 80 px on the public site), so it is a guard and not a discriminating test. **The three deploys of the phase are used, so the live site keeps this fault until the next
+  deploy** (it is on the owner's list below). *Also in this commit:* the words the card shows for the defaults of the new tests had not been checked against the seeds (the older test covers only the worlds
+  before them); they are true (1 to 3 redeliveries, 2 to 4 actors, a settlement 3 to 4 times the hold after it was placed) and
+  `test_the_words_for_a_default_are_what_the_seeds_draw_in_the_new_worlds_too` keeps them so (two mutations caught: a banking simulator drawing 1 to 4 redeliveries, and a settlement 2 to 3 times the hold);
+  `docs/REAL_TEST.md` has a section for deploy 3 and the read. *Process slips:* a scratch script of the layout check written with a heredoc instead of the create tool (deleted at once, written again with it);
+  an edit of `e2e/smoke.spec.ts` that replaced the first line of the next test (the editor's syntax check showed it at once, fixed, and `git diff` is the new block only); a first reading of the keyword
+  table that I had written into a draft as "maps this text to banking" (it does not; checked against the table and corrected before it was committed). *Verification:* `make verify` green on the tree of this
+  commit (03:15 to 03:47 UTC: ruff clean, **1060** offline Python tests with 9 live deselected, **730** unit tests in **67** files, **55** live and **8** static browser tests, the two new ones among the live; the bundle's
+  entry 134.2 kB gzip of its 135 and the total 999.8 kB of 1020); the three frozen evidence folders were validated again on the tree before it.
 
 ## Phase 8 final summary
 
-Phase 8 (bring your own case) started at 17:35 UTC on 2026-12-19 with `main` at `a1d25ba`. **Parts 0, 1 and 2 are done, deployed and verified.** The code of the
-deploys is `cc6e34d` (Part 1) and `0b0f403` (Parts 1 and 2); `/api/health` reports `0b0f403dec45`. **Part 3 (two more worlds) was started after Part 2 was deployed**: this section
-was first written before it landed, so the line under "Not done" is the state at that moment; when Part 3 lands, its entry is the last of the log above and this
-summary is brought up to date in the same commit. If there is no such entry, Part 3 is not done. Everything below was measured or seen in this phase.
+Phase 8 (bring your own case) started at 17:35 UTC on 2026-12-19 with `main` at `a1d25ba`. **All four parts are done, deployed and verified**: Parts 0, 1 and 2, and Part 3
+(two more worlds), which the brief allowed to be left for the next phase if the time ran out. The code of the deploys is `cc6e34d` (Part 1), `0b0f403` (Parts 1 and 2) and `8fa8640`
+(Part 3, with the third security review's fix); `/api/health` reports `8fa8640316f6`. Everything below was measured or seen in this phase.
 
 **What changed**
 - **Part 0, what the text does.** Under the Decision field of the Customize sheet: "The wording changes the plan the agents write, not what is proved: the proof runs
@@ -2150,18 +2180,31 @@ summary is brought up to date in the same commit. If there is no such entry, Par
   range again for every execution; a simulation is held to 250,000 steps and 20 seconds; the report and the Inspector print the numbers next to each result ("Run at 3x load");
   **a run of the visitor's numbers recalls from memory and stores nothing** (`memory_readonly`, `reason: "assumptions"`). **A default is exactly what it was**: the goldens,
   the wire digests and the frozen v1, v2 and v3 evidence are untouched. The second security review (one low, five informational) was fixed in `0b0f403`.
-- **Part 3, two more worlds: in progress when this was written** (see the first paragraph).
+- **Part 3, two more worlds: banking and logistics (`8fa8640`).** **Banking** (the operation "The midnight settlement": `BK-DOUBLE-POSTING`, `BK-LATE-SETTLEMENT`, `BK-DUPLICATE-TRANSFER`,
+  `BK-PARTIAL-FAILURE`, `BK-OVERDRAFT-RACE`) and **logistics** ("The last pallet": `LG-DUPLICATE-SHIPMENT`, `LG-LATE-PICKUP-NOTICE`, `LG-DOUBLE-ALLOCATION`, `LG-STOCK-SYNC-LAG`,
+  `LG-LOST-STOCK-UPDATE`): ten simulators over five failure classes (none for capacity overload, as in DevOps: a case about load still maps to e-commerce), each test with an invariant in the
+  world's own words, each world with a vocabulary of seven countermeasures and a minimal fix set, and a scripted story that ends green in three rounds. The router (the keyword table and the
+  analyst's closed set), the case card and report ("closest of the five worlds"), the what-if knobs (`redeliveries`, `concurrency` and `confirmation_ratio` reach the new tests) and the Home
+  (**six gates** in a 3 by 2 grid at every width, two new vignettes, 72 words) know them. `Domain` grew additively: the goldens, the wire digests and the frozen v1, v2 and v3 evidence do not
+  move. `deploy/smoke.sh` runs one scripted run of each new world. The third security review (one low) was fixed in the same commit: a roll-back across it could strand the older release,
+  which cannot read a banking or logistics run, so the store skips a record it cannot read and **a roll-back removes what the older release cannot read**
+  (`deploy/purge_unreadable_runs.py`, run by `deploy/deploy.sh` with the unit stopped), rehearsed against the real code of `0b0f403`. After deploy 3 a browser check of the public site found that at
+  1280 x 720 the second row of gates sat partly under the dock; the fix (one CSS rule, two browser tests) is on `main` and **not deployed**, because the three deploys of the phase were used.
 
 **Evidence**
-- **Tests** (`make verify` green on the tree of `0b0f403`, whose CI and Pages are green on the public Actions API): ruff clean; **978** offline Python tests (664 at the start of
-  the phase; 9 live deselected); **726** unit tests in **66** files (625 at the start); **53** live and **8** static browser tests (45 and 8 at the start), axe zero serious or
-  critical at 1280, 768, 390 and 360 px, a quiet console, no sideways scroll; the bundle's entry 132.5 kB gzip of its 135 kB and the total 992.5 kB of 1000.
+- **Tests** (`make verify` green on the tree of the last commit of the phase, the one after `8fa8640` that holds the Home layout fix, the records of deploy 3 and this section, whose CI and Pages
+  are green on the public Actions API): ruff clean; **1060** offline Python tests (664 at the start of the phase; 9 live deselected); **730** unit tests in **67** files (625 at the start); **55**
+  live and **8** static browser tests (45 and 8 at the start), axe zero serious or critical at 1280, 768, 390 and 360 px, a quiet console, no sideways scroll; the bundle's entry 134.2 kB gzip of its
+  135 kB and the total 999.8 kB of 1020. The tree of `8fa8640` itself was green too, with 1059 Python tests and 53 live ones; the 1 and 2 more are the test of the words of the new worlds' defaults and
+  the two layout tests of the Home.
 - **The frozen evidence is untouched:** `python -m tailgate.benchmark --evidence <id> --validate` printed `validated:` for v1 (`groq-675a440fb8114180843473ca8ffc316b`),
-  v2 (`groq-ffcfecf0cc12480eb84dc225eb0179c9`) and v3 (`gemini-95b590af0e8a4b5dba9f50e226c28e58`), and `tests/test_verifier_golden.py` and `tests/test_wire_golden.py`
-  pass without a change.
-- **Deploys: two of three**, each of green tested code. `deploy/deploy.sh cc6e34d` (previous `f9e18c259b11`) and `deploy/deploy.sh 0b0f403` (previous `cc6e34d9b4e4`); the
-  smoke test on the bare unit passed **36 of 36** and **39 of 39**; the edge was reinstalled once (`deploy/nginx/install-edge.sh`, backup under `~/infra-stage/`, nginx tests
-  passed): **54 of 54** through the edge and the public name, and after deploy 2 **57 of 57** through the public name (`results/real-test/phase8/smoke/`).
+  v2 (`groq-ffcfecf0cc12480eb84dc225eb0179c9`) and v3 (`gemini-95b590af0e8a4b5dba9f50e226c28e58`) again on the tree of `8fa8640`, and `tests/test_verifier_golden.py` and
+  `tests/test_wire_golden.py` pass without a change.
+- **Deploys: three of three**, each of green tested code. `deploy/deploy.sh cc6e34d` (previous `f9e18c259b11`), `deploy/deploy.sh 0b0f403` (previous `cc6e34d9b4e4`) and
+  `deploy/deploy.sh 8fa8640` (previous `0b0f403dec45`); the smoke test on the bare unit passed **36 of 36**, **39 of 39** and **41 of 41**; the edge was reinstalled once
+  (`deploy/nginx/install-edge.sh`, backup under `~/infra-stage/`, nginx tests passed): **54 of 54** through the edge and the public name, after deploy 2 **57 of 57** and after
+  deploy 3 **59 of 59** through the public name (`results/real-test/phase8/smoke/`). No unit file and no nginx file changed in deploys 2 and 3, so neither `install.sh` nor
+  `install-edge.sh` was run for them.
 - **Six real cases through the public name, in a real browser, with the real model** (`gemini-3.5-flash-lite`; Home to report; a fresh visitor each; the records, the ledger
   lines and a `NOTE.md` for each under `results/real-test/phase8/`): **hospital beds** (ticket booking, partial: two failure classes tested and fixed in 2 rounds, capacity
   overload named as not tested; run `7352785e853e4007942a63d12326125e`), **bank transfer** (e-commerce, strong: 3 rounds, six countermeasures, which one mattered is not shown; run
@@ -2170,19 +2213,22 @@ summary is brought up to date in the same commit. If there is no such entry, Par
   **sneaker drop** twice (e-commerce): with the card's boxes as shown the analyst proposed two of five numbers and the run passed **1 of 3** checks (run `ab04aaa6542b4ef3a54354abc71f78e5`);
   with the visitor's own Load = 3 and Confirmation time = 1.33 the load test failed at 30,000 payments **even with every countermeasure that could help (96.7% then 60% timed
   out)** while the other two held, final check **2 of 3** (run `cad508e37fc54bf782c686fd960b2e87`). Both sneaker runs stored nothing and each visitor's own Hindsight bank, read
-  directly, holds 0 documents and 0 memory units; the rare word of each case (`marrowby`, `wexcombe`, `tarragon`, `quillfeather`) is in no memory line and no bank. **32 of the
-  40 real requests allowed were spent** (`results/real-test/phase8/ledger.jsonl`); the unit's rolling window went from 18 to 49 of 400.
+  directly, holds 0 documents and 0 memory units; the rare word of each case (`marrowby`, `wexcombe`, `tarragon`, `quillfeather`) is in no memory line and no bank. **A seventh read,
+  after deploy 3, ran nothing:** the bank-transfer text again (`bank-transfer-banking/`, 1 request): the real analyst, now offered five worlds, names **banking**, fit strong, for the
+  same two classes (it was e-commerce on three worlds) and the card lists `BK-DOUBLE-POSTING` and `BK-LATE-SETTLEMENT`; the keyword table reads the same text as e-commerce, partial.
+  **33 of the 40 real requests allowed were spent** (`results/real-test/phase8/ledger.jsonl`); the unit's rolling window went from 18 to 50 of 400. A scripted banking run in a real browser
+  through the public name (`world-banking-public/`, no model) completed with a quiet console and no CSP violation; it also showed the layout fault listed under "Not done".
 - **Gates.** (1) `make verify`, CI and Pages green, the frozen evidence validated: met. (2) every rule below has a test that fails when it is removed (table below): met.
   (3) three real cases through the production stack, including a weak fit, a one-round run that proves little and a run with two failures still standing, none tuned: met (six
   cases). (4) accessibility and layout as in Phases 5 to 7,
-  word and bundle budgets (the total budget was raised once, in Part 1, with the reason written beside it): met. (5) the security-review agent was run twice (the first review found
-  two medium and two low findings, the second one low and five informational), every medium and low finding fixed, each fix with a test that fails without it (the informational ones
+  word and bundle budgets (the total budget was raised twice in this phase, from 960 to 1000 kB in Part 1 and to 1020 kB in Part 3, each time with the reason written beside it): met. (5) the security-review agent was run three times (the first review found
+  two medium and two low findings, the second one low and five informational, the third, on Part 3, one low), every medium and low finding fixed, each fix with a test that fails without it (the informational ones
   too, except those each entry names as accepted), then
   `deploy/deploy.sh`, health on the new commit and the smoke test on the public name: met. (6) docs true (README, ARCHITECTURE, API, DEPLOYMENT, SCREENSHOTS, DEMO_SCRIPT, REAL_TEST, this file): met. (7) the diff of each commit was scanned for
   key shapes and for the owner's access code before every push, and found none: met.
 
-**The rules and the tests that fail when each is removed** (each was also tried by hand in a scratch copy: 5 mutations in Part 1's backend, 4 in its page, 9 in Part 2's engine and 7 in the
-second review's fixes, each caught, and 18 of the 24 tests of `test_cases_security.py` fail on the code before the first review's fixes; all are in the log above)
+**The rules and the tests that fail when each is removed** (each was also tried by hand in a scratch copy: 5 mutations in Part 1's backend, 4 in its page, 9 in Part 2's engine, 7 in the
+second review's fixes, 10 in Part 3, 7 in the third review's fixes and 2 in the guard of the new worlds' defaults, each caught, and 18 of the 24 tests of `test_cases_security.py` fail on the code before the first review's fixes; all are in the log above)
 | Rule | Tests (all in `tests/` unless marked page) |
 |---|---|
 | The analysis can name only closed sets (world, classes, fit, tests) | `test_cases_analyst.py::test_spelling_variants_of_a_closed_set_are_accepted_and_nothing_outside_it`, `::test_keys_the_model_adds_are_dropped_not_kept`, `::test_a_model_that_obeys_an_injection_cannot_get_it_past_the_checks`; `test_cases_keywords.py::test_every_signal_and_question_is_a_member_of_the_closed_sets`, `::test_whatever_the_text_the_answer_stays_inside_the_closed_sets` |
@@ -2196,20 +2242,44 @@ second review's fixes, each caught, and 18 of the 24 tests of `test_cases_securi
 | A default is exactly what it was | `test_verifier_golden.py`, `test_wire_golden.py`; `test_knobs.py::test_a_result_at_the_defaults_is_written_exactly_as_it_was_before_assumptions`; `test_api_assumptions.py::test_a_run_without_assumptions_records_none_and_its_results_are_written_as_before`; `--validate` of the frozen v1, v2 and v3 |
 | A simulation is capped in steps and in time | `test_knobs.py::test_the_largest_case_a_visitor_may_ask_for_stays_inside_the_step_limit`, `::test_a_simulation_that_passes_its_step_limit_stops_and_proves_nothing`, `::test_a_simulation_that_passes_its_time_limit_stops` |
 | A run executes a test against a plan once | `test_knobs.py::test_a_run_executes_a_test_against_a_plan_once` |
+| Each new world has five tests over five failure classes, in its own words, and cannot be given another world's countermeasure | `test_worlds.py::test_each_new_world_has_five_tests_one_for_each_of_five_failure_classes`, `::test_a_new_test_speaks_its_own_words_and_never_those_of_another_world`, `::test_a_world_cannot_be_given_the_countermeasure_of_another`; `test_catalog_export.py::test_every_countermeasure_of_every_world_has_words_and_an_icon_on_the_page` |
+| Each new test fails without its countermeasures, passes with exactly the required ones, and its invariant judges what it observes | `test_worlds.py::test_seed_changes_which_events_the_schedule_contains`, `::test_each_new_test_fails_and_passes_like_its_siblings_of_the_same_failure_class`, `::test_the_adversary_does_not_adapt_to_the_defences`, `::test_banking_invariants_judge_handmade_observations`, `::test_logistics_invariants_judge_handmade_observations` |
+| A lesson belongs to its failure class; each new world gets its own objectives and its scripted story ends green | `test_worlds.py::test_a_lesson_learned_in_one_world_is_recalled_in_a_new_one`, `::test_a_decision_in_a_new_world_gets_its_own_objectives_unless_it_states_its_own`, `::test_the_scripted_story_of_a_new_world_ends_green_within_three_rounds` |
+| The numbers a visitor states reach the new worlds, and the defaults the card shows are what the seeds draw | `test_worlds.py::test_the_numbers_a_visitor_may_state_change_the_new_worlds_too`; `test_knobs.py::test_the_words_for_a_default_are_what_the_seeds_draw_in_the_new_worlds_too` |
+| Every number a test observes has a name on the page | `test_catalog_export.py::test_every_number_a_test_observes_has_a_name_on_the_page` |
+| The keyword table reads a bank, a warehouse or a dispatch text as its world | `test_cases_keywords.py::test_a_bank_transfer_case_is_the_banking_world_and_every_class_it_names_has_a_test_there`, `::test_a_warehouse_case_is_the_logistics_world`, `::test_a_dispatch_case_is_the_logistics_world_and_says_it_cannot_test_the_peak_there` |
+| The Home offers six gates and names each world; the card's Memory control stays small beside a long list of assumptions; the six gates and Launch sit above the dock in short windows | page: `lib/worlds.test.ts`, `Studio.test.tsx` "offers five worlds of five tests each, and says what each is called", `StudioCase.test.tsx` "is the sixth gate; choosing it swaps Launch for a text box and Analyze my case", `e2e/case.spec.ts` (the Memory control under 120 px at 1280 px; axe at four widths), `e2e/smoke.spec.ts` "at 1280 x 720 the six gates and Launch sit above the dock" (and at 1366 x 768) |
+| A roll-back cannot strand the older release | `test_orchestrator.py::test_a_stored_run_this_release_cannot_read_stops_neither_the_start_nor_the_memory_reads`; `test_api.py::test_the_bank_page_still_answers_when_a_stored_run_is_one_this_release_cannot_read`; `test_deploy.py::test_the_purge_removes_the_stored_records_the_release_cannot_read_and_only_those`, `::test_the_purge_touches_nothing_when_the_release_package_cannot_be_imported`, `::test_a_roll_back_removes_the_runs_the_older_release_cannot_read_while_the_unit_is_stopped`, `::test_a_roll_back_starts_the_unit_even_when_the_stored_runs_could_not_be_checked` |
 
 **Not done or not verified**
-- **Part 3 (banking and logistics), the state when this section was written: not landed.** The brief says to leave it for the next phase if the time box ends first.
+- **The live Home keeps a layout fault at short windows until the next deploy.** At 1280 x 720 the second row of gates sits partly under the dock until the page is scrolled (at 1366 x 768 it
+  overlaps by 80 px); the fix is on `main`, with two browser tests, and the three deploys of the phase were used (`results/real-test/phase8/world-banking-public/NOTE.md`). At 1280 x 600 the row
+  still overlaps after the fix.
+- **No real model has played the new worlds.** Part 3 landed and is deployed, but the real-model evidence for it is one reading (`bank-transfer-banking/`, 1 request) and no run: a
+  full real run costs about 7 requests and the phase had 7 left of its 40, so one repair would have broken the cap. The new worlds were run with the scripted agents (labelled so) and by
+  the smoke test; no figure about how a real model plays them exists.
+- **The new worlds have no capacity-overload test**, as DevOps has none: a case about load maps to e-commerce, where `EC-LOAD-TIMEOUT` is, and the card says the peak cannot be tested
+  in a dispatch case.
+- **The keyword table, the fallback reader, is cruder than the model.** It reads the real bank-transfer text of this phase (a savings bank, no bank-transfer words) as e-commerce, partial,
+  where the real analyst says banking, strong; a bare "transfer" is not a banking word on purpose (a hospital transfer is not a bank transfer). It was not changed after seeing this.
+- **`Store.get` still raises on a stored run this release cannot read.** The third security review's fix covers the two readers that can stop the server or the memory page; a run page of
+  such a record is one visitor's own id, and a roll-back removes such records.
 - **The analyst does not do arithmetic.** It proposes a number only when the text states it in the simulator's own unit (1,000 workers, 5 redeliveries) and not
   30,000 payments as 3x or 20 minutes over a 15-minute hold as 1.33 (shown in the first sneaker run). The visitor can type them; the second run did.
 - **No knob for a payment without its resource or for a race**: those tests are one effect and an order of events, not a quantity.
 - **The Arena, What changed and Presenter views carry no assumption label**: only the Battle banner, the Case report and the Inspector name the numbers a run used.
 - **A suggestion is pre-filled in its box and goes with Start** (second security review, informational): visible, labelled and editable, so it was accepted as it is.
-- **The rolled-back release hazard** (code older than `d7be3c1` ignores a stored run's assumptions) is a note in `docs/DEPLOYMENT.md`, not a code guard.
+- **The rolled-back release hazard** (code older than `d7be3c1` ignores a stored run's assumptions) is a note in `docs/DEPLOYMENT.md`, not a code guard. (The hazard of the worlds, an older release
+  that cannot read a banking or logistics run, is a code guard: a roll-back removes such records.)
 - **Real-model results are single runs**, not benchmarks; no prompt was tuned after reading any of them. The Gemini window was never taken below its last 100.
 - **Process slips** (recorded where they happened): several scratch-copy edits by Python script or heredoc instead of the edit tool; a leftover mutation in a scratch copy found
-  before it was copied; two `sed -i` on `/dev/null` by habit. Repository memories were not stored.
+  before it was copied; two `sed -i` on `/dev/null` by habit; in Part 3's fix, an edit of `tests/test_api.py` that put a new test inside an existing one (caught from the edit tool's echo and
+  repaired); after deploy 3, a scratch script written with a heredoc and an edit of `e2e/smoke.spec.ts` that replaced the first line of the next test (caught by the editor's syntax check and
+  repaired). Repository memories were not stored (the memory service said repository memories are not enabled for this repository).
 
 **What the owner must still do**
+- **Deploy once more** (`deploy/deploy.sh <commit>`; the three of the phase are used) to bring the Home layout fix to the public site: until then, at 1280 x 720 the live Home has its second row
+  of gates partly under the dock.
 - **Rotate the Hindsight, Groq and Gemini keys**, choose a **LICENSE**, and have the explainer video re-rendered from the final UI (`docs/video/**` is protected; the owner's
   assistant does it).
 - Everything of Phases 6 and 7 still stands: `sudo certbot renew --dry-run` once, a reboot of the VM at a quiet moment followed by `make status`, and the design question about

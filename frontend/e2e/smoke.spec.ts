@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   expectLampsOnScreen,
   HERO_STATUS,
@@ -397,6 +397,34 @@ test("tablet width: the dock floats at the bottom and every screen still fits", 
     expect(await fits(), name).toBe(true);
   }
 });
+
+for (const { width, height } of [
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
+] as const) {
+  test(`at ${width} x ${height} the six gates and Launch sit above the dock`, async ({
+    page,
+  }) => {
+    await offline(page);
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const gates = page
+      .getByRole("radiogroup", { name: "Choose a world" })
+      .getByRole("radio");
+    await expect(gates).toHaveCount(6);
+    const dock = page.getByRole("navigation", { name: "Main navigation" });
+    const above = async (target: Locator) => {
+      const box = await target.boundingBox();
+      const dockBox = await dock.boundingBox();
+      return box !== null && dockBox !== null && box.y + box.height < dockBox.y;
+    };
+    // The gates rise into place: wait for them to stop, then measure the last one.
+    await expect.poll(() => above(gates.last())).toBe(true);
+    await expect
+      .poll(() => above(page.getByRole("button", { name: /^Launch/ })))
+      .toBe(true);
+  });
+}
 
 test("reduced motion shows the finished story at once and keeps the controls honest", async ({
   page,

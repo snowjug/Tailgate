@@ -80,7 +80,7 @@ flowchart LR
 | `api.py` | The API with bounded workers and persisted resumable SSE; public mode (`TAILGATE_PUBLIC=1`) makes it safe to expose |
 | `public.py`, `edge.py`, `janitor.py`, `memory/visitors.py` | Public mode: per-visitor limits and refusals with a stable shape, the owner's access code (its wrong guesses counted in a bounded table, refused before any comparison), the bounded memory-search cache and its per-visitor budget, the one error shape (never echoing what was sent) and the hashed request log, the sweep of idle banks and old runs, and the per-visitor disposable memory banks (the curated bank is read-only for a visitor) |
 | `demo.py` | Owns demo child processes (both listen on 127.0.0.1 only); readiness and graceful shutdown |
-| `deploy/` | The public site's files ([DEPLOYMENT.md](DEPLOYMENT.md)): the sandboxed systemd unit, the health watchdog, `deploy.sh` (pinned install, smoke test, rollback), `nginx/install-edge.sh` (backup, checks, rollback), `status.sh`, `smoke.sh` |
+| `deploy/` | The public site's files ([DEPLOYMENT.md](DEPLOYMENT.md)): the sandboxed systemd unit, the health watchdog, `deploy.sh` (pinned install, smoke test, rollback that first removes the stored runs the older release cannot read with `purge_unreadable_runs.py`), `nginx/install-edge.sh` (backup, checks, rollback), `status.sh`, `smoke.sh` |
 | `realtest.py` | The real end-to-end test and its summary tables; spends real requests, so it is not part of `make verify` |
 | `frontend/` | The interface ([below](#the-interface)): one world with five places, typed views, React Flow graphs, bundled recorded replay |
 

@@ -1,0 +1,53 @@
+{
+ "label": "real model, reading only, not a benchmark",
+ "case": "bank-transfer-banking",
+ "provider": "gemini",
+ "code": {
+  "git_revision": "8fa8640316f6cbb1d3d68bec9a1c3191daa9d1f5"
+ },
+ "date": "2026-12-20T03:00:12.637Z",
+ "via": "a real browser (Playwright, 1280 x 720) through the public name, https://tailgate-live.centralindia.cloudapp.azure.com, to nginx and the unit tailgate-api in public mode: Home, Your own case, write, read, card, stopped there (--analysis-only: nothing was run); the driver is frontend/scripts/live-case.mjs",
+ "text": "the text of ../bank-transfer/case.txt, unchanged",
+ "analysis": {
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "requests": 1,
+  "world": "banking",
+  "fit": "strong",
+  "analyst_fit": "strong",
+  "classes": [
+   "duplicate-event",
+   "async-payment-after-reservation-expiry"
+  ],
+  "tests": [
+   "BK-DOUBLE-POSTING",
+   "BK-LATE-SETTLEMENT"
+  ],
+  "covers": [
+   "duplicate-event",
+   "async-payment-after-reservation-expiry"
+  ],
+  "untestable": [],
+  "closest_only": false
+ },
+ "requests": 1,
+ "ledger": [
+  {
+   "at": "2026-12-20T03:00:17.399+00:00",
+   "model": "gemini-3.5-flash-lite",
+   "outcome": 200,
+   "seconds": 2.055
+  }
+ ],
+ "quota": {
+  "used_before": 49,
+  "used_after": 50
+ },
+ "browser": {
+  "clean": true,
+  "console": 0,
+  "page_errors": 0,
+  "csp_violations": 0,
+  "failed_requests": 0
+ }
+}

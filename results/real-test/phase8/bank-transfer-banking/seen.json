@@ -1,0 +1,127 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "agents": "real",
+  "memory": null,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "startedAt": "2026-12-20T03:00:12.637Z",
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/analyze",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "steps": [
+    {
+      "name": "home",
+      "ms": 1122
+    },
+    {
+      "name": "write",
+      "ms": 900
+    },
+    {
+      "name": "analyze",
+      "ms": 2368
+    },
+    {
+      "name": "questions",
+      "ms": 284
+    },
+    {
+      "name": "card",
+      "ms": 1458
+    }
+  ],
+  "world": "LIVE",
+  "health": {
+    "public_mode": true,
+    "version": "8fa8640316f6cbb1d3d68bec9a1c3191daa9d1f5",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "cases": {
+      "available": true,
+      "text_min": 40,
+      "text_max": 4000,
+      "questions_max": 5,
+      "answer_max": 160,
+      "expires_minutes": 60
+    },
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 30,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 49,
+      "remaining": 351,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797735614.1046865,
+      "provider": "gemini"
+    }
+  },
+  "gates": [
+    "E-commerce, Operation Flash Sale, 3 tests",
+    "Ticket booking, The reservation dilemma, 5 tests",
+    "DevOps, The release gauntlet, 5 tests",
+    "Banking, The midnight settlement, 5 tests",
+    "Logistics, The last pallet, 5 tests",
+    "Your own case, bring your own, read before it runs"
+  ],
+  "privacy": "The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the text.",
+  "analysisStatus": 200,
+  "card": "Your case, as we read it Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own Wexcombe Savings experiences duplicate transfers from double taps and network confirmations, alongside potential late settlement issues. PROVED What will be run Banking, the closest of the five worlds. Fit: strong. Every failure class named for your case has a test in this world. The scenario describes bank account transfers, duplicate postings, and late settlements. Duplicate event HIGH Customers tap Send twice and the payment network confirms transfers more than once. BK-DOUBLE-POSTING Async payment after reservation expiry HIGH A transfer hold times out while the confirmation is still on its way. BK-LATE-SETTLEMENT BK-DOUBLE-POSTING A transfer instruction is redelivered by the payment network and resubmitted by an operations retry. BK-LATE-SETTLEMENT A settlement arrives after the cutoff, when its funds hold has expired and another payment has spent the funds. Assumptions you can change Each number you state is run as stated, inside the range shown, and the report says so next to the result. Leave a box empty to keep the simulator's own default. Confirmation time DEFAULT How long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen. Default 3 to 4, drawn from the seed; range 0.1 to 10. Changes BK-LATE-SETTLEMENT. Repeated deliveries DEFAULT How many times the provider redelivers the identical confirmation. Default 1 to 3, drawn from the seed; range 1 to 50, whole numbers. Changes BK-DOUBLE-POSTING. HYPOTHETICAL Cannot be tested here Said in the model’s words; none of it was executed. What the ledger does when a transfer times out while the confirmation is on its way How duplicate transfer submissions are currently checked Exact mobile app UI behavior during double taps No answers will be added. Reading your case took 1 request. The run takes up to about 10 more; Both costs double. Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Start the run Edit my case Pick a world instead",
+  "assumptions": [
+    {
+      "label": "Confirmation time",
+      "value": "",
+      "source": "Default",
+      "text": "Confirmation timeDefaultHow long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen. Default 3 to 4, drawn from the seed; range 0.1 to 10. Changes BK-LATE-SETTLEMENT."
+    },
+    {
+      "label": "Repeated deliveries",
+      "value": "",
+      "source": "Default",
+      "text": "Repeated deliveriesDefaultHow many times the provider redelivers the identical confirmation. Default 1 to 3, drawn from the seed; range 1 to 50, whole numbers. Changes BK-DOUBLE-POSTING."
+    }
+  ],
+  "finishedAt": "2026-12-20T03:00:19.218Z",
+  "failed": "",
+  "clean": true
+}

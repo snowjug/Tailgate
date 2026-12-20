@@ -464,6 +464,30 @@ def test_the_words_for_a_default_are_what_the_seeds_draw():
     assert KNOBS["confirmation_ratio"].default_words.startswith("3 to 4")
 
 
+def test_the_words_for_a_default_are_what_the_seeds_draw_in_the_new_worlds_too():
+    for test_id, key in (
+        ("BK-DUPLICATE-TRANSFER", "submissions"),
+        ("LG-DOUBLE-ALLOCATION", "warehouses"),
+    ):
+        assert {outcome(test_id, [], seed=s).evidence[key] for s in range(200)} == {2, 3, 4}
+    for test_id, line in (
+        ("BK-DOUBLE-POSTING", "redelivers the identical instruction"),
+        ("LG-DUPLICATE-SHIPMENT", "redelivers the identical dispatch event"),
+    ):
+        drawn = {sum(line in row for row in outcome(test_id, [], seed=s).trace) for s in range(200)}
+        assert drawn == {1, 2, 3}
+    settled = [
+        float(row.split(":")[0])
+        for s in range(200)
+        for row in outcome("BK-LATE-SETTLEMENT", [], seed=s).trace
+        if "settlement of payment 1 arrives" in row
+    ]
+    assert len(settled) == 200 and 3 <= min(settled) and max(settled) < 4
+    assert KNOBS["redeliveries"].default_words.startswith("1 to 3")
+    assert "2 to 4" in KNOBS["concurrency"].default_words
+    assert KNOBS["confirmation_ratio"].default_words.startswith("3 to 4")
+
+
 def test_a_result_keeps_its_assumptions_in_the_schema_the_api_publishes():
     schema = engine.TestResult.model_json_schema(mode="serialization")
     assert "assumptions" in schema["properties"]

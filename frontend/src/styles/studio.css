@@ -794,6 +794,11 @@
   .hero-title {
     font-size: min(var(--hero-size), 10.4vh);
   }
+  /* The gates sit under the headline, not at the foot of the launch column, which is taller than
+     they are and would push the second row under the dock. */
+  .portals-cell {
+    align-content: start;
+  }
   .portals {
     gap: var(--space-3);
   }
