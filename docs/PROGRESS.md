@@ -2052,3 +2052,93 @@ trailer is added (the brief says the VM hook strips it).
   the card's right column stretched when a long list of assumptions made the left column tall (the screenshot of the second run shows the Memory control about 300 px high); fixed
   in the commit of Part 3 with a browser assertion that fails on the old layout. *Not done:* no prompt was tuned after reading either result, and the analyst was not asked to do the
   arithmetic (a visitor can); each folder has a `NOTE.md` (what was proved, mapped and supposed, and what the run does not show) and `docs/REAL_TEST.md` a section.
+
+## Phase 8 final summary
+
+Phase 8 (bring your own case) started at 17:35 UTC on 2026-12-19 with `main` at `a1d25ba`. **Parts 0, 1 and 2 are done, deployed and verified.** The code of the
+deploys is `cc6e34d` (Part 1) and `0b0f403` (Parts 1 and 2); `/api/health` reports `0b0f403dec45`. **Part 3 (two more worlds) was started after Part 2 was deployed**: this section
+was first written before it landed, so the line under "Not done" is the state at that moment; when Part 3 lands, its entry is the last of the log above and this
+summary is brought up to date in the same commit. If there is no such entry, Part 3 is not done. Everything below was measured or seen in this phase.
+
+**What changed**
+- **Part 0, what the text does.** Under the Decision field of the Customize sheet: "The wording changes the plan the agents write, not what is proved: the proof runs
+  in the world you picked." (the field's accessible description; a unit test and the static page's browser test fail when it is gone).
+- **Part 1, "Your own case" (`de8220c`, `327e54f`, `b95a4d0`, `f53333c`, `cc6e34d`).** A gate of its own on the Home takes a few sentences about a system. A **Case
+  Analyst** (`tailgate/agents/analyst.py`: a real model when the server has a key, otherwise a labelled keyword table; one request and at most one repair) can only
+  name things from closed sets (six failure classes, the worlds, the fit levels), the fit is lowered to what the catalog backs, the reading is kept an hour under a
+  server-side 128-bit id, and the visitor sees **a card before anything runs**: what will be PROVED and by which tests, how well the world fits, what cannot be tested here.
+  The run attacks only the tests of the analysis in the closest world, and the **Case report** keeps three kinds of statement apart (PROVED: executed by the Verifier;
+  MAPPED: how the class behaves in the simulator, not in the visitor's system; HYPOTHETICAL: model words, no digit, never stored) and downloads as Markdown. **The text is
+  never sent to Hindsight** (the recall asks in the authored words of the lessons) and never logged (a salted hash and a length). Limits and refusals: an hourly limit
+  for readings (`case_hourly_limit` 429), a daily limit for real-model readings (`case_daily_limit` 429), `case_gone` 410 for a reading that is unknown, expired or someone
+  else's (byte-identical), each with a sentence on the page. The first security review (two medium, two low) was fixed in `cc6e34d`.
+- **Part 2, what-if assumptions (`d7be3c1`, `8c8cc3d`, `0b0f403`).** Five bounded **knobs** replace a simulator's constant for the tests that use it: `load_multiplier` (0.5 to 5) and
+  `workers` (250 to 4,000) for the payment burst, `confirmation_ratio` (0.1 to 10) for a late confirmation, `redeliveries` (1 to 50), `concurrency` (2 to 100). The card shows
+  "Assumptions you can change": each number's default, its range, the tests it changes and whose it is (default, suggested from your case, set by you); the server enforces the
+  range again for every execution; a simulation is held to 250,000 steps and 20 seconds; the report and the Inspector print the numbers next to each result ("Run at 3x load");
+  **a run of the visitor's numbers recalls from memory and stores nothing** (`memory_readonly`, `reason: "assumptions"`). **A default is exactly what it was**: the goldens,
+  the wire digests and the frozen v1, v2 and v3 evidence are untouched. The second security review (one low, five informational) was fixed in `0b0f403`.
+- **Part 3, two more worlds: in progress when this was written** (see the first paragraph).
+
+**Evidence**
+- **Tests** (`make verify` green on the tree of `0b0f403`, whose CI and Pages are green on the public Actions API): ruff clean; **978** offline Python tests (664 at the start of
+  the phase; 9 live deselected); **726** unit tests in **66** files (625 at the start); **53** live and **8** static browser tests (45 and 8 at the start), axe zero serious or
+  critical at 1280, 768, 390 and 360 px, a quiet console, no sideways scroll; the bundle's entry 132.5 kB gzip of its 135 kB and the total 992.5 kB of 1000.
+- **The frozen evidence is untouched:** `python -m tailgate.benchmark --evidence <id> --validate` printed `validated:` for v1 (`groq-675a440fb8114180843473ca8ffc316b`),
+  v2 (`groq-ffcfecf0cc12480eb84dc225eb0179c9`) and v3 (`gemini-95b590af0e8a4b5dba9f50e226c28e58`), and `tests/test_verifier_golden.py` and `tests/test_wire_golden.py`
+  pass without a change.
+- **Deploys: two of three**, each of green tested code. `deploy/deploy.sh cc6e34d` (previous `f9e18c259b11`) and `deploy/deploy.sh 0b0f403` (previous `cc6e34d9b4e4`); the
+  smoke test on the bare unit passed **36 of 36** and **39 of 39**; the edge was reinstalled once (`deploy/nginx/install-edge.sh`, backup under `~/infra-stage/`, nginx tests
+  passed): **54 of 54** through the edge and the public name, and after deploy 2 **57 of 57** through the public name (`results/real-test/phase8/smoke/`).
+- **Six real cases through the public name, in a real browser, with the real model** (`gemini-3.5-flash-lite`; Home to report; a fresh visitor each; the records, the ledger
+  lines and a `NOTE.md` for each under `results/real-test/phase8/`): **hospital beds** (ticket booking, partial: two failure classes tested and fixed in 2 rounds, capacity
+  overload named as not tested; run `7352785e853e4007942a63d12326125e`), **bank transfer** (e-commerce, strong: 3 rounds, six countermeasures, which one mattered is not shown; run
+  `78c9644568714bb283735d36c2ee984e`), **food dispatch** (ticket booking, partial: converged in 1 round, the owner's question about load not answered and the report says so;
+  run `b1b1b3862cc4421787743e5706c8ce94`), **loan screening** (no simulator models it: weak fit, the card offers "Run the closest simulator anyway", nothing run), and the
+  **sneaker drop** twice (e-commerce): with the card's boxes as shown the analyst proposed two of five numbers and the run passed **1 of 3** checks (run `ab04aaa6542b4ef3a54354abc71f78e5`);
+  with the visitor's own Load = 3 and Confirmation time = 1.33 the load test failed at 30,000 payments **even with every countermeasure that could help (96.7% then 60% timed
+  out)** while the other two held, final check **2 of 3** (run `cad508e37fc54bf782c686fd960b2e87`). Both sneaker runs stored nothing and each visitor's own Hindsight bank, read
+  directly, holds 0 documents and 0 memory units; the rare word of each case (`marrowby`, `wexcombe`, `tarragon`, `quillfeather`) is in no memory line and no bank. **32 of the
+  40 real requests allowed were spent** (`results/real-test/phase8/ledger.jsonl`); the unit's rolling window went from 18 to 49 of 400.
+- **Gates.** (1) `make verify`, CI and Pages green, the frozen evidence validated: met. (2) every rule below has a test that fails when it is removed (table below): met.
+  (3) three real cases through the production stack, including a weak fit, a one-round run that proves little and a run with two failures still standing, none tuned: met (six
+  cases). (4) accessibility and layout as in Phases 5 to 7,
+  word and bundle budgets (the total budget was raised once, in Part 1, with the reason written beside it): met. (5) the security-review agent was run twice (the first review found
+  two medium and two low findings, the second one low and five informational), every medium and low finding fixed, each fix with a test that fails without it (the informational ones
+  too, except those each entry names as accepted), then
+  `deploy/deploy.sh`, health on the new commit and the smoke test on the public name: met. (6) docs true (README, ARCHITECTURE, API, DEPLOYMENT, SCREENSHOTS, DEMO_SCRIPT, REAL_TEST, this file): met. (7) the diff of each commit was scanned for
+  key shapes and for the owner's access code before every push, and found none: met.
+
+**The rules and the tests that fail when each is removed** (each was also tried by hand in a scratch copy: 5 mutations in Part 1's backend, 4 in its page, 9 in Part 2's engine and 7 in the
+second review's fixes, each caught, and 18 of the 24 tests of `test_cases_security.py` fail on the code before the first review's fixes; all are in the log above)
+| Rule | Tests (all in `tests/` unless marked page) |
+|---|---|
+| The analysis can name only closed sets (world, classes, fit, tests) | `test_cases_analyst.py::test_spelling_variants_of_a_closed_set_are_accepted_and_nothing_outside_it`, `::test_keys_the_model_adds_are_dropped_not_kept`, `::test_a_model_that_obeys_an_injection_cannot_get_it_past_the_checks`; `test_cases_keywords.py::test_every_signal_and_question_is_a_member_of_the_closed_sets`, `::test_whatever_the_text_the_answer_stays_inside_the_closed_sets` |
+| The fallback mapping answers when the model cannot | `test_cases_analyst.py::test_still_invalid_after_the_one_repair_the_keyword_table_answers_and_no_other_model_is_asked`, `::test_when_no_model_answers_the_keyword_table_does_and_says_the_model_was_not_reached`, `::test_past_its_deadline_no_request_is_sent_and_the_table_answers`; `test_api_cases.py::test_a_model_that_cannot_give_a_valid_analysis_is_replaced_by_the_labelled_table`, `::test_an_unexpected_failure_still_answers_with_the_table_and_logs_only_its_type` |
+| Hostile text changes nothing (the injection corpus, 13 texts) | `test_cases_analyst.py::test_hostile_text_changes_nothing_the_analysis_is_allowed_to_say`, `::test_the_hostile_text_reaches_the_model_only_inside_the_data_field_of_the_user_message`; `test_cases_security.py::test_the_keyword_table_answers_any_cleaned_text_and_never_raises`, `::test_when_the_model_fails_the_table_answers_for_the_same_hostile_text`; page: `StudioCase.test.tsx` "renders what a model wrote as the reason as text and nothing else" and the ten texts rendered on the card |
+| No word the visitor typed reaches memory, a retained payload or a log | `test_api_cases.py::test_no_word_a_visitor_typed_reaches_any_hindsight_call_of_a_custom_run`, `::test_the_logs_carry_a_salted_hash_and_lengths_of_a_case_never_its_words`; `test_cases_plan.py::test_hindsight_is_asked_in_the_words_of_the_lessons_never_in_the_visitors`; `test_api_assumptions.py::test_a_run_with_assumptions_and_memory_on_recalls_and_stores_nothing`; the real runs (bank read directly) |
+| Limits and every new refusal code | `test_api_cases.py::test_a_visitor_gets_a_few_analyses_an_hour_then_the_stable_refusal`, `::test_a_network_cannot_analyse_faster_by_clearing_cookies`, `::test_zero_analyses_an_hour_closes_cases_to_the_public_only_and_health_says_so`, `::test_the_shared_budget_keeps_its_reserve_from_real_analyses_but_not_from_the_owner`, `::test_analyses_being_read_take_places_and_a_full_house_says_busy_until_one_ends`; `test_cases_security.py::test_real_analyses_have_a_daily_cap_and_scripted_ones_and_the_owner_do_not`, `::test_a_failing_model_cannot_make_one_analysis_spend_more_than_its_allowance`; page: `lib/errors.test.ts` (a sentence for each code) |
+| The analysis id is server-side and one refusal for unknown, expired or someone else's | `test_api_cases.py::test_an_analysis_is_the_same_refusal_whether_unknown_expired_or_somebody_elses`, `::test_the_run_takes_its_world_tests_and_provider_from_the_analysis_not_from_the_client`, `::test_an_expired_analysis_is_swept_and_a_live_one_is_not` |
+| The page states: loading, error, a weak fit, skipped questions, the replay's disabled gate | page: `StudioCase.test.tsx` "shows the page's states while it reads and when it cannot", "explains a refusal in the page's own words and keeps the text", "offers to run the closest simulator anyway when the fit is weak, and says what that means", "can be skipped, and the card then says no answer will be added", "is disabled in the replay with one line saying why, and does not open"; `e2e/case.spec.ts` (four widths, axe) and `e2e-static/static.spec.ts` (the replay's closed gate) |
+| Ranges are enforced on the server, in words that never repeat the value | `test_api_assumptions.py::test_an_assumption_that_is_not_one_the_case_offers_or_not_in_range_is_refused_in_words`, `::test_a_refusal_never_repeats_what_was_sent`, `::test_a_number_that_is_not_finite_is_refused`, `::test_nor_when_building_the_record_of_a_valid_value_fails`; `test_knobs.py::test_the_edges_of_a_range_are_in_and_just_outside_them_is_out` |
+| A default is exactly what it was | `test_verifier_golden.py`, `test_wire_golden.py`; `test_knobs.py::test_a_result_at_the_defaults_is_written_exactly_as_it_was_before_assumptions`; `test_api_assumptions.py::test_a_run_without_assumptions_records_none_and_its_results_are_written_as_before`; `--validate` of the frozen v1, v2 and v3 |
+| A simulation is capped in steps and in time | `test_knobs.py::test_the_largest_case_a_visitor_may_ask_for_stays_inside_the_step_limit`, `::test_a_simulation_that_passes_its_step_limit_stops_and_proves_nothing`, `::test_a_simulation_that_passes_its_time_limit_stops` |
+| A run executes a test against a plan once | `test_knobs.py::test_a_run_executes_a_test_against_a_plan_once` |
+
+**Not done or not verified**
+- **Part 3 (banking and logistics), the state when this section was written: not landed.** The brief says to leave it for the next phase if the time box ends first.
+- **The analyst does not do arithmetic.** It proposes a number only when the text states it in the simulator's own unit (1,000 workers, 5 redeliveries) and not
+  30,000 payments as 3x or 20 minutes over a 15-minute hold as 1.33 (shown in the first sneaker run). The visitor can type them; the second run did.
+- **No knob for a payment without its resource or for a race**: those tests are one effect and an order of events, not a quantity.
+- **The Arena, What changed and Presenter views carry no assumption label**: only the Battle banner, the Case report and the Inspector name the numbers a run used.
+- **A suggestion is pre-filled in its box and goes with Start** (second security review, informational): visible, labelled and editable, so it was accepted as it is.
+- **The rolled-back release hazard** (code older than `d7be3c1` ignores a stored run's assumptions) is a note in `docs/DEPLOYMENT.md`, not a code guard.
+- **Real-model results are single runs**, not benchmarks; no prompt was tuned after reading any of them. The Gemini window was never taken below its last 100.
+- **Process slips** (recorded where they happened): several scratch-copy edits by Python script or heredoc instead of the edit tool; a leftover mutation in a scratch copy found
+  before it was copied; two `sed -i` on `/dev/null` by habit. Repository memories were not stored.
+
+**What the owner must still do**
+- **Rotate the Hindsight, Groq and Gemini keys**, choose a **LICENSE**, and have the explainer video re-rendered from the final UI (`docs/video/**` is protected; the owner's
+  assistant does it).
+- Everything of Phases 6 and 7 still stands: `sudo certbot renew --dry-run` once, a reboot of the VM at a quiet moment followed by `make status`, and the design question about
+  Google's per-model quotas.
