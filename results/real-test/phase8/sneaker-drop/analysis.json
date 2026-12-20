@@ -1,0 +1,175 @@
+{
+  "id": "cd43e760937aebbf3a42c024dc7f3828",
+  "expires_at": "2026-12-20T01:45:32+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "Quillfeather Sneakers experiences oversold pairs and double charges due to slow payment confirmations, reservation expiry, and redelivered callbacks.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Are the double charges primarily caused by payment retries or duplicate webhook delivery?",
+      "suggestions": [
+        "Duplicate webhooks",
+        "Payment retries",
+        "Both equally",
+        "Unknown",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "What database isolation level is currently used for inventory holds?",
+      "suggestions": [
+        "Read committed",
+        "Serializable",
+        "Optimistic locking",
+        "None",
+        "Not sure"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "failure_class": "capacity-overload",
+      "reason": "About 30000 shoppers try to pay while the payment service handles about 1000 requests simultaneously.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "async-payment-after-reservation-expiry",
+      "reason": "Holds last 15 minutes but payment confirmation can take up to 20 minutes, causing late confirmations.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "duplicate-event",
+      "reason": "The payment provider sends each confirmation again up to 5 times when it does not hear back quickly.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "payment-without-resource",
+      "reason": "Past drops resulted in double charges and oversold pairs indicating money moved without valid delivery.",
+      "confidence": "medium"
+    }
+  ],
+  "unknowns": [
+    "The exact database technology and transaction isolation levels used by the shop.",
+    "The internal architecture of the payment service queue and timeout settings.",
+    "How webhook idempotency keys are currently handled or stored."
+  ],
+  "cannot_test": [
+    "External bank API behavior during actual peak load surges.",
+    "Third-party network latency fluctuations between the provider and the shop web server."
+  ],
+  "plan": {
+    "world": "ecommerce",
+    "world_reason": "The case describes an e-commerce web shop selling limited-edition shoes with payment processor limits and inventory holds.",
+    "fit": "partial",
+    "analyst_fit": "strong",
+    "fit_note": "The analyst called the fit strong, but 3 of 4 failure classes named for this case have a test in this world, so it is partial.",
+    "tests": [
+      {
+        "id": "EC-LOAD-TIMEOUT",
+        "failure_class": "capacity-overload",
+        "description": "A burst of orders arrives at a finite-capacity payment processor."
+      },
+      {
+        "id": "EC-RESERVATION-EXPIRY",
+        "failure_class": "async-payment-after-reservation-expiry",
+        "description": "Payment confirms after an inventory hold has expired and stock is resold."
+      },
+      {
+        "id": "EC-DUPLICATE-CALLBACK",
+        "failure_class": "duplicate-event",
+        "description": "Concurrent workers receive repeated and distinct payment confirmations."
+      }
+    ],
+    "covers": [
+      "capacity-overload",
+      "async-payment-after-reservation-expiry",
+      "duplicate-event"
+    ],
+    "untestable": [
+      "payment-without-resource"
+    ],
+    "closest_only": false
+  },
+  "assumptions": [
+    {
+      "knob": "load_multiplier",
+      "label": "Load",
+      "meaning": "How many payments arrive in the burst, as a multiple of the default 10,000.",
+      "default": 1,
+      "default_words": "1",
+      "minimum": 0.5,
+      "maximum": 5,
+      "integer": false,
+      "applies_to": [
+        "EC-LOAD-TIMEOUT"
+      ],
+      "suggested": null,
+      "reason": ""
+    },
+    {
+      "knob": "workers",
+      "label": "Payment workers",
+      "meaning": "How many payments the processor serves at once, before any countermeasure.",
+      "default": 1000,
+      "default_words": "1,000",
+      "minimum": 250,
+      "maximum": 4000,
+      "integer": true,
+      "applies_to": [
+        "EC-LOAD-TIMEOUT"
+      ],
+      "suggested": 1000,
+      "reason": "The payment service can handle about 1000 requests at the same time."
+    },
+    {
+      "knob": "confirmation_ratio",
+      "label": "Confirmation time",
+      "meaning": "How long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen.",
+      "default": null,
+      "default_words": "3 to 4, drawn from the seed",
+      "minimum": 0.1,
+      "maximum": 10,
+      "integer": false,
+      "applies_to": [
+        "EC-RESERVATION-EXPIRY"
+      ],
+      "suggested": null,
+      "reason": ""
+    },
+    {
+      "knob": "redeliveries",
+      "label": "Repeated deliveries",
+      "meaning": "How many times the provider redelivers the identical confirmation.",
+      "default": null,
+      "default_words": "1 to 3, drawn from the seed",
+      "minimum": 1,
+      "maximum": 50,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": 5,
+      "reason": "The provider sends each confirmation again, up to 5 times, when it does not hear back quickly."
+    },
+    {
+      "knob": "concurrency",
+      "label": "Concurrent actors",
+      "meaning": "How many customers, pipelines or workers act on the same resource at the same moment.",
+      "default": null,
+      "default_words": "2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment)",
+      "minimum": 2,
+      "maximum": 100,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": null,
+      "reason": ""
+    }
+  ]
+}

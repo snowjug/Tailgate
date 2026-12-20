@@ -2032,3 +2032,23 @@ trailer is added (the brief says the VM hook strips it).
   *Screenshots:* `case-card.png` and `case-assumptions.png` were captured again because the card now carries the corrected default words; the other pictures the
   capture rewrote (noise only) were put back. *Verification:* `make verify` green on the tree (ruff clean, **978** offline Python tests with 9 live deselected, 7 more than
   before; **726** unit tests in 66 files, 2 more; **53** live and **8** static browser tests; the bundle's entry is 132.5 kB gzip of 135 and the total 992.5 kB of 1000).
+- 2026-12-20 00:40 to 01:10 UTC, **deploy 2 (of at most 3), and two real cases with assumptions through the public name.** *Deploy:* CI of `0b0f403` (ci and pages) was
+  green on the public Actions API, then `deploy/deploy.sh 0b0f403` built the release `0b0f403dec45-20261220T004245Z`, switched the site to it, restarted `tailgate-api` and ran
+  `deploy/smoke.sh` on the bare unit: **39 of 39**; the live version is `0b0f403dec45` (previous `cc6e34d9b4e4`). No unit file and no nginx file changed, so neither
+  `install.sh` nor `install-edge.sh` was run; `deploy/smoke.sh https://tailgate-live.centralindia.cloudapp.azure.com` through the edge then passed **57 of 57**. The outputs
+  are in `results/real-test/phase8/smoke/` (`bare-unit-39.txt`, `public-name-57.txt`). *Real cases* (`frontend/scripts/live-case.mjs`, a real browser, Home to report, through the
+  public name, `gemini-3.5-flash-lite`, Memory ON, a fresh visitor each): one invented sneaker shop whose text states its numbers (about 30,000 shoppers, about 1,000 requests
+  at once, a 15-minute hold with up to 20 minutes to confirm, up to 5 redeliveries). **`sneaker-drop/`** (run `ab04aaa6542b4ef3a54354abc71f78e5`, 7 requests): every assumption
+  box left as the card showed it. The analyst proposed **two of the five numbers** (1,000 workers and 5 redeliveries, both read straight off the text) and not the load
+  multiplier (30,000 is 3 times the default 10,000) nor the confirmation ratio (20 over 15): the arithmetic was not done, so the run executed and labelled only two numbers and said
+  every other value was the default. The final check passed 1 of 3: the real model's plans never added `capacity_increase` or `idempotency_keys`. **`sneaker-drop-3x/`** (run
+  `cad508e37fc54bf782c686fd960b2e87`, 7 requests): the same text, the visitor typing Load = 3 and Confirmation time = 1.33 (`--assume`, a new option of the driver). The load test failed
+  first (96.7% of **30,000** payments timed out) and still failed with a plan that had every countermeasure that could help, among them the waiting queue and the capacity increase
+  (60% timed out at 4,000 workers served): at that load and 1,000 workers nothing in the vocabulary serves the burst, which is what the report says, "Run at 3x load, 1,000
+  workers" beside it; the other two tests held at 1.33x the hold and 5 redeliveries (final check 2 of 3). *Memory, measured:* in both runs the events carry `memory_readonly` with
+  `reason: "assumptions"`, 18 lessons were recalled read-only and none retained, and each visitor's own Hindsight bank, read directly afterwards, holds **0 documents and 0 memory
+  units**; the rare word `quillfeather` is in no memory line and no bank. *Cost:* 14 requests (all 200), so this phase has counted **32 of its 40** (`ledger.jsonl` lists them);
+  the rolling window of the unit went from 35 to 49 of 400. In both runs the page showed no console message, page error, CSP violation or failed request. *Found by the real runs:*
+  the card's right column stretched when a long list of assumptions made the left column tall (the screenshot of the second run shows the Memory control about 300 px high); fixed
+  in the commit of Part 3 with a browser assertion that fails on the old layout. *Not done:* no prompt was tuned after reading either result, and the analyst was not asked to do the
+  arithmetic (a visitor can); each folder has a `NOTE.md` (what was proved, mapped and supposed, and what the run does not show) and `docs/REAL_TEST.md` a section.

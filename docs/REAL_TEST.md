@@ -482,7 +482,7 @@ and the page says so; it is not evidence about memory. The benchmarks are in [BE
 
 ## Phase 8: your own case, on the public site
 
-Label: **real model, single runs, not benchmarks.** Phase 8 added the fourth gate of the Studio, "Your own case": the visitor
+Label: **real model, single runs, not benchmarks.** Phase 8 added the gate "Your own case" to the Studio: the visitor
 writes a case in plain words, a Case Analyst reads it, the card shows the reading, the run attacks the closest world, and the
 case report says what was proved, mapped and supposed. These are four cases written for the test (the companies are
 invented), each driven from the Home of the public site in a real browser (Playwright, Chromium 1280 x 720) through
@@ -498,7 +498,9 @@ questions, so the answers are the test's, not an operator's. Each folder under
 | `bank-transfer/` | e-commerce, strong | 3 | 7 (1 reading, 6 run) | Both classes tested; the plan that held has six countermeasures and the run does not say which mattered |
 | `food-dispatch/` | ticket booking, partial | 1 | 3 (1 reading, 2 run) | Two classes tested; the owner's question, what breaks first under load, is not answered and the report says so |
 | `loan-screening/` | DevOps (closest), weak | none | 2 (a 503, then a 200) | A case no simulator models: the card says "No simulator fits well" and offers "Run the closest simulator anyway"; nothing was run |
-| `smoke/` | | | | `deploy/smoke.sh` on the unit alone, 36 of 36 checks, then through nginx on the public name, 54 of 54 |
+| `smoke/` | | | | `deploy/smoke.sh` on the unit alone, 36 of 36 checks, then through nginx on the public name, 54 of 54; after deploy 2 (commit `0b0f403dec45`), 39 of 39 on the unit and 57 of 57 through the public name |
+| `sneaker-drop/` | e-commerce, partial | 3 | 7 (1 reading, 6 run) | A case that states its numbers, with the card's boxes left as shown: the analyst proposed two of the five numbers (1,000 workers, 5 redeliveries) and not the 30,000 payments or the 20-minute confirmation, so the run executed and labelled those two; two of three tests still failed after three rounds and nothing was stored in memory |
+| `sneaker-drop-3x/` | e-commerce, strong | 3 | 7 (1 reading, 6 run) | The same text with the visitor's own Load = 3 and Confirmation time = 1.33: at 30,000 payments and 1,000 workers the load test fails even with every countermeasure the plan reached (96.7% of payments timed out, then 60%); the other two held at their stated numbers |
 
 Run ids: `7352785e853e4007942a63d12326125e`, `78c9644568714bb283735d36c2ee984e` and `b1b1b3862cc4421787743e5706c8ce94`. In
 every run both tests of the case failed first and passed in the final check, the page showed no console message, page error,
@@ -522,5 +524,29 @@ What the three runs say about the feature, and what they do not:
 - The generic sentence for *state transition rules* spoke of "a refunded payment" in cases with no payment. It was reworded
   after these runs; the folders keep what the deployed commit exported.
 
+### Assumptions you can change, on the public site (deploy 2)
+
+Two more cases (`sneaker-drop/` and `sneaker-drop-3x/`, run ids `ab04aaa6542b4ef3a54354abc71f78e5` and
+`cad508e37fc54bf782c686fd960b2e87`) ran on commit `0b0f403dec45` after deploy 2, the same invented shop and text (about 30,000
+shoppers, about 1,000 requests at once, a 15-minute hold, a confirmation that can take 20 minutes, up to 5 redeliveries), the
+same real model (`gemini-3.5-flash-lite`), Memory ON. Fourteen more requests were counted (`ledger.jsonl` now lists 32 for the
+phase; the rolling count of the unit went from 35 to 49 of 400). What they say about the feature, and what they do not:
+
+- **The analyst proposes only what the text states in the simulator's own units.** It proposed 1,000 workers and 5
+  redeliveries, both read straight off the text, and no load multiplier (30,000 is 3 times the simulator's 10,000, an
+  arithmetic step) and no confirmation ratio (20 minutes over a 15-minute hold, 1.33). The card shows those boxes empty, and
+  the first run therefore executed only what the card carried: its report lists exactly two numbers and says every other
+  value is the simulator's default. A visitor can fill the rest in; the second run did.
+- **A stated number changes the proof, and the proof can say that nothing in the vocabulary holds.** With Load = 3 (30,000
+  payments) and 1,000 workers the load test failed first (96.7% of payments timed out) and still failed after the plan had a
+  waiting queue and a capacity increase (4,000 workers served, 60% timed out): that is a finding about the stated numbers, and
+  the report prints "Run at 3x load, 1,000 workers" beside it. The other two tests held at 1.33x the hold and 5 redeliveries.
+- **A run of the visitor's own numbers stores nothing.** Both runs recalled the curated bank's 18 lessons read-only, their events
+  carry `memory_readonly` with `reason: "assumptions"`, and the visitor's own bank, read directly afterwards, holds 0 documents
+  and 0 memory units (`quillfeather`, the rare word of the case, is in neither, nor in any memory line of the run).
+- **A real model's plan can prove little.** In the first run two of three tests still failed after three rounds because the
+  model's plans never added `capacity_increase` or `idempotency_keys`; no prompt was tuned after seeing it.
+
 Reproduce one case (3 to 7 Gemini requests in these runs): `cd frontend && node scripts/live-case.mjs --base <public url>
---text-file case.txt --canary <rare word> --agents real --answers 2 --out <folder>`; `--analysis-only` stops at the card.
+--text-file case.txt --canary <rare word> --agents real --answers 2 --out <folder>`; `--analysis-only` stops at the card;
+`--assume "Load=3,Confirmation time=1.33"` types those numbers into the card's boxes by their labels.

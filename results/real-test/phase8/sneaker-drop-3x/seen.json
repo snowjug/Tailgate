@@ -1,0 +1,215 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "agents": "real",
+  "memory": "on",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "startedAt": "2026-12-20T00:47:20.670Z",
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/analyze",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cases/{id}/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/bank",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "steps": [
+    {
+      "name": "home",
+      "ms": 789
+    },
+    {
+      "name": "write",
+      "ms": 1306
+    },
+    {
+      "name": "analyze",
+      "ms": 1824
+    },
+    {
+      "name": "questions",
+      "ms": 39
+    },
+    {
+      "name": "card",
+      "ms": 1267
+    },
+    {
+      "name": "run",
+      "ms": 32662
+    },
+    {
+      "name": "battle",
+      "ms": 1192
+    },
+    {
+      "name": "report",
+      "ms": 5220
+    },
+    {
+      "name": "records",
+      "ms": 129
+    }
+  ],
+  "world": "LIVE",
+  "health": {
+    "public_mode": true,
+    "version": "0b0f403dec456f54ef527b1e96a4942265979004",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "cases": {
+      "available": true,
+      "text_min": 40,
+      "text_max": 4000,
+      "questions_max": 5,
+      "answer_max": 160,
+      "expires_minutes": 60
+    },
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 30,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 42,
+      "remaining": 358,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797727641.7944279,
+      "provider": "gemini"
+    }
+  },
+  "gates": [
+    "E-commerce, Operation Flash Sale, 3 tests",
+    "Ticket booking, The reservation dilemma, 5 tests",
+    "DevOps, The release gauntlet, 5 tests",
+    "Your own case, bring your own, read before it runs"
+  ],
+  "privacy": "The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the text.",
+  "analysisStatus": 200,
+  "card": "Your case, as we read it Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own Quillfeather Sneakers experiences oversold pairs and double charges during sneaker drops due to confirmation timing issues and retries. PROVED What will be run E-commerce, the closest of the three worlds. Fit: strong. Every failure class named for your case has a test in this world. The case describes an online web shop selling limited-edition physical goods with payment processing limits and inventory holds. Async payment after reservation expiry HIGH The hold lasts 15 minutes but payment confirmation can take up to 20 minutes, causing confirmations to arrive after expiry. EC-RESERVATION-EXPIRY Duplicate event HIGH The provider sends each confirmation again up to 5 times when it does not hear back quickly. EC-DUPLICATE-CALLBACK Capacity overload HIGH About 30,000 shoppers try to pay in the first few minutes while the payment service handles only 1,000 at the same time. EC-LOAD-TIMEOUT EC-LOAD-TIMEOUT A burst of orders arrives at a finite-capacity payment processor. EC-RESERVATION-EXPIRY Payment confirms after an inventory hold has expired and stock is resold. EC-DUPLICATE-CALLBACK Concurrent workers receive repeated and distinct payment confirmations. Assumptions you can change Each number you state is run as stated, inside the range shown, and the report says so next to the result. Leave a box empty to keep the simulator's own default. Load DEFAULT How many payments arrive in the burst, as a multiple of the default 10,000. Default 1; range 0.5 to 5. Changes EC-LOAD-TIMEOUT. Payment workers SUGGESTED FROM YOUR CASE How many payments the processor serves at once, before any countermeasure. Default 1,000; range 250 to 4,000, whole numbers. Changes EC-LOAD-TIMEOUT. The analyst proposed 1,000, in its own words: The case states the payment service can handle about 1,000 requests at the same time. Confirmation time DEFAULT How long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen. Default 3 to 4, drawn from the seed; range 0.1 to 10. Changes EC-RESERVATION-EXPIRY. Repeated deliveries SUGGESTED FROM YOUR CASE How many times the provider redelivers the identical confirmation. Default 1 to 3, drawn from the seed; range 1 to 50, whole numbers. Changes EC-DUPLICATE-CALLBACK. The analyst proposed 5, in its own words: The case states the provider sends each confirmation again, up to 5 times. Concurrent actors DEFAULT How many customers, pipelines or workers act on the same resource at the same moment. Default 2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment); range 2 to 100, whole numbers. Changes EC-DUPLICATE-CALLBACK. HYPOTHETICAL Cannot be tested here Said in the model’s words; none of it was executed. The exact database isolation level used for inventory stock checks. Whether webhook processing is idempotent. Actual network latency fluctuations between the third-party payment provider and our servers. No answers will be added. Reading your case took 1 request. The run takes up to about 10 more; Both costs double. Off On Both about 10–20 requests Recalls verified lessons before round 1 (curated, read-only, plus your own) and stores new ones the Verifier proved in your own bank. Start the run Edit my case Pick a world instead",
+  "assumptions": [
+    {
+      "label": "Load",
+      "value": "3",
+      "source": "Set by you",
+      "text": "LoadSet by youHow many payments arrive in the burst, as a multiple of the default 10,000. Default 1; range 0.5 to 5. Changes EC-LOAD-TIMEOUT."
+    },
+    {
+      "label": "Payment workers",
+      "value": "1000",
+      "source": "Suggested from your case",
+      "text": "Payment workersSuggested from your caseHow many payments the processor serves at once, before any countermeasure. Default 1,000; range 250 to 4,000, whole numbers. Changes EC-LOAD-TIMEOUT.The analyst proposed 1,000, in its own words: The case states the payment service can handle about 1,000 requests at the same time."
+    },
+    {
+      "label": "Confirmation time",
+      "value": "1.33",
+      "source": "Set by you",
+      "text": "Confirmation timeSet by youHow long the payment takes to confirm, as a multiple of how long the hold lasts. Below 1 it confirms before the hold expires and this failure cannot happen. Default 3 to 4, drawn from the seed; range 0.1 to 10. Changes EC-RESERVATION-EXPIRY."
+    },
+    {
+      "label": "Repeated deliveries",
+      "value": "5",
+      "source": "Suggested from your case",
+      "text": "Repeated deliveriesSuggested from your caseHow many times the provider redelivers the identical confirmation. Default 1 to 3, drawn from the seed; range 1 to 50, whole numbers. Changes EC-DUPLICATE-CALLBACK.The analyst proposed 5, in its own words: The case states the provider sends each confirmation again, up to 5 times."
+    },
+    {
+      "label": "Concurrent actors",
+      "value": "",
+      "source": "Default",
+      "text": "Concurrent actorsDefaultHow many customers, pipelines or workers act on the same resource at the same moment. Default 2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment); range 2 to 100, whole numbers. Changes EC-DUPLICATE-CALLBACK."
+    }
+  ],
+  "runStatus": 202,
+  "runId": "cad508e37fc54bf782c686fd960b2e87",
+  "final": "Run complete · plan v4 passes 2 of 3 executed checks",
+  "banner": "Your own case Run in the closest world, E-commerce. Fit: strong. At 3x load, 1,000 workers, confirmation 1.33x the hold, 5 redeliveries. Model-written . Read by gemini-3.5-flash-lite; the model's words are labelled as its own",
+  "report": "Case report Download Markdown Copy Markdown Your case Quillfeather Sneakers experiences oversold pairs and double charges during sneaker drops due to confirmation timing issues and retries. Read by gemini-3.5-flash-lite; the model's words are labelled as its own What we tested and why E-commerce, the closest of the three worlds. Fit: strong. Every failure class named for your case has a test in this world. The case describes an online web shop selling limited-edition physical goods with payment processing limits and inventory holds. Async payment after reservation expiry (high): The hold lasts 15 minutes but payment confirmation can take up to 20 minutes, causing confirmations to arrive after expiry. Tested by EC-RESERVATION-EXPIRY. Duplicate event (high): The provider sends each confirmation again up to 5 times when it does not hear back quickly. Tested by EC-DUPLICATE-CALLBACK. Capacity overload (high): About 30,000 shoppers try to pay in the first few minutes while the payment service handles only 1,000 at the same time. Tested by EC-LOAD-TIMEOUT. Assumptions: 3x load (set by you), 1,000 workers (suggested from your case), confirmation 1.33x the hold (set by you), 5 redeliveries (suggested from your case). Every other value is the simulator’s own default. PROVED What the Verifier executed EC-LOAD-TIMEOUT A burst of orders arrives at a finite-capacity payment processor. Run at 3x load, 1,000 workers. Failed, and still fails in the final check. Before: failed with atomic reservation updates, dedupe events, idempotency keys, payment reconciliation, reservation validation, state transition rules. After: failed with atomic reservation updates, capacity increase, dedupe events, idempotency keys, payment reconciliation, reservation validation, state transition rules, waiting queue. Payments that timed out 96.7% → then 60% Customer retries 29,000 → then 18,000 Payment workers available 1,000 → then 4,000 EC-RESERVATION-EXPIRY Payment confirms after an inventory hold has expired and stock is resold. Run at confirmation 1.33x the hold. Failed first, and passed in the final check. Before: failed with no countermeasure. After: passed with atomic reservation updates, capacity increase, dedupe events, idempotency keys, payment reconciliation, reservation validation, state transition rules, waiting queue. Customers holding the same stock unit 2 → then 1 Payment refunded no → then yes Expired payer re-claimed the stock unit yes → then no EC-DUPLICATE-CALLBACK Concurrent workers receive repeated and distinct payment confirmations. Run at 5 redeliveries. Failed first, and passed in the final check. Before: failed with no countermeasure. After: passed with atomic reservation updates, capacity increase, dedupe events, idempotency keys, payment reconciliation, reservation validation, state transition rules, waiting queue. Stock allocations for one payment 3 → then 1 Orders created 7 → then 1 Payments received 1 → then 1 MAPPED What it means for your case Proved in the E-commerce simulator, the closest match, fit strong: this shows how those failure classes behave there, not how your system behaves. The numbers you stated were run as stated: they are your assumptions, not measurements of your system. HYPOTHETICAL What the agents supposed Model sentences, not executed. Any figure in them is removed: the only numbers in this report are the Verifier’s. HYPOTHETICAL First round, the Nemesis supposed: Asynchronous payment confirmations arriving after reservation expiry cause oversold pairs, and duplicate callbacks trigger double charges unless idempotent handling and state validation are enforced. HYPOTHETICAL Second round, the Nemesis supposed: A surge of … shoppers exceeding the … concurrent request payment processor capacity will lead to widespread timeouts, retries, and dropped requests unless a waiting queue or capacity-bounding mechanism is introduced. HYPOTHETICAL Third round, the Nemesis supposed: Implementing a waiting queue to throttle incoming shoppers to sustainable payment capacity limits, combined with extended or decoupled inventory reservation lifecycles for pending asynchronous payments, will prevent both capacity overload timeouts and post-expiry resource re-allocations. Not tested Not known (the analyst’s words): The exact database isolation level used for inventory stock checks. Not known (the analyst’s words): Whether webhook processing is idempotent. Cannot be tested here (the analyst’s words): Actual network latency fluctuations between the third-party payment provider and our servers. What to do next With the final plan, 2 of 3 executed tests passed in the final check. Still failing: EC-LOAD-TIMEOUT. The Verifier ran each test against the whole plan, never one countermeasure alone, so this shows the plan holds, not which part of it mattered. atomic reservation updates: Update an allocation in one indivisible step, so two workers cannot both take it. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. dedupe events: Drop an event that has already been seen. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. idempotency keys: Give each operation a unique key, so a repeat is recognised and applied once. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. payment reconciliation: Compare payments with reservations and refund a payment whose hold has expired. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. reservation validation: Check that a hold is still valid before a late payment is applied to it. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. state transition rules: Allow only legal changes of state, so something that has ended (cancelled, refunded, rolled back) cannot come back. Added in round 1, after EC-RESERVATION-EXPIRY (No oversell; payment and fulfilment states agree), EC-DUPLICATE-CALLBACK (One order and one allocation per payment) failed. waiting queue: Queue demand instead of rejecting it when every worker is busy. Added in round 2, after EC-LOAD-TIMEOUT (Timeout rate <= 1% and no retry storm) failed. capacity increase: Add processing capacity for the burst. Added in round 3, after EC-LOAD-TIMEOUT (Timeout rate <= 1% and no retry storm) failed. Synthetic deterministic system, not a production safety guarantee. Run cad508e37fc54bf782c686fd960b2e87 by gemini-3.5-flash-lite (real model; the Verifier is real), Memory ON, 3 rounds. PROVED The Verifier executed it in a simulator; the numbers come from that execution. MAPPED The case's failure class matches one proved in the closest simulator: it shows how that class behaves there, not how your system behaves. HYPOTHETICAL Model reasoning that was not executed. It carries no numbers and is never stored in memory.",
+  "download": "tailgate-case-report-cad508e3.md",
+  "memorySafety": {
+    "checked": [
+      "quillfeather"
+    ],
+    "foundInMemoryLines": [],
+    "lessons": 18,
+    "retained": 0,
+    "recalled": 18
+  },
+  "result": {
+    "status": "completed",
+    "source": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "world": "ecommerce",
+    "rounds": 3,
+    "final_checks": 3,
+    "final_checks_passed": 2,
+    "requests": null,
+    "errors": []
+  },
+  "finishedAt": "2026-12-20T00:48:05.552Z",
+  "failed": "",
+  "clean": true
+}
