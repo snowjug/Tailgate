@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { assumedWords } from "../lib/cases";
 import {
   countermeasureLabel,
   domainLabel,
@@ -340,7 +341,12 @@ export function Inspector({
               </span>
             )}
           </div>
-          <TestDetails round={round} row={row} level={3} />
+          <TestDetails
+            round={round}
+            row={row}
+            level={3}
+            assumed={view.case ? assumedWords(row.result, view.case) : []}
+          />
           {row.result && !row.result.passed && (
             <Consequences round={round} request={view.request} />
           )}

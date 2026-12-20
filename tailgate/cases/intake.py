@@ -153,15 +153,19 @@ def assumptions_for(view: AnalysisView, given: dict[str, object]) -> list[CaseAs
         knob = KNOBS[name]
         value = checked(knob, raw)
         suggested = entry.suggested is not None and value == entry.suggested
-        chosen.append(
-            CaseAssumption(
-                knob=name,
-                label=knob.label,
-                value=value,
-                phrase=knob.say(value),
-                source="suggested" if suggested else "visitor",
+        try:
+            chosen.append(
+                CaseAssumption(
+                    knob=name,
+                    label=knob.label,
+                    value=value,
+                    phrase=knob.say(value),
+                    source="suggested" if suggested else "visitor",
+                )
             )
-        )
+        except Exception:
+            # Whatever went wrong, the words are fixed: a value that was sent is never repeated.
+            raise KnobError("An assumption could not be read.") from None
     return sorted(chosen, key=lambda item: list(KNOBS).index(item.knob))
 
 

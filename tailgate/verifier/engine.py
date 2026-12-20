@@ -1,8 +1,7 @@
 from collections.abc import Callable, Mapping
 from functools import partial
-from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
+from pydantic import BaseModel, ConfigDict, Field
 
 from tailgate.sim import devops, ecommerce, lifecycle, ticketing
 from tailgate.sim.observation import Observation
@@ -47,17 +46,12 @@ class TestResult(BaseModel):
     countermeasures: list[str]
     executed: bool = True
     # The assumptions this result was executed under (tailgate/verifier/knobs.py): only those that
-    # changed this test, and none for a result at the simulator's own defaults.
-    assumptions: dict[str, KnobValue] = Field(default_factory=dict)
-
-    @model_serializer(mode="wrap")
-    def without_empty_assumptions(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """A result at the defaults is written exactly as it was before assumptions existed, so
-        every recorded run, golden file and request that holds one is unchanged."""
-        data: dict[str, Any] = handler(self)
-        if not data.get("assumptions"):
-            data.pop("assumptions", None)
-        return data
+    # changed this test. A result at the simulator's own defaults is written exactly as it was
+    # before assumptions existed (the key is left out when empty), so every recorded run, golden
+    # file and request that holds one is unchanged.
+    assumptions: dict[str, KnobValue] = Field(
+        default_factory=dict, exclude_if=lambda assumed: not assumed
+    )
 
 
 def execute(

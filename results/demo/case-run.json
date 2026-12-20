@@ -1,7 +1,7 @@
 {
-  "id": "39d8d8555e7e420bb91d67eeab189f35",
-  "created_at": "2026-12-19T23:05:16.971809+00:00",
-  "completed_at": "2026-12-19T23:05:17.061906+00:00",
+  "id": "c3e934ecc6ee4c8c9aacab58e4aefa76",
+  "created_at": "2026-12-19T23:48:23.453604+00:00",
+  "completed_at": "2026-12-19T23:48:23.542273+00:00",
   "request": {
     "decision": "A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",
     "objectives": "Keep payments and resource allocations consistent.",
@@ -53,22 +53,19 @@
             "12 bookings were committed for one seat (limit 1)"
           ],
           "trace": [
-            "0.1113: customer 1 reads the seat as free",
-            "0.1113: customer 2 reads the seat as free",
-            "0.1113: customer 3 reads the seat as free",
-            "0.1113: customer 4 reads the seat as free",
-            "0.1113: customer 5 reads the seat as free",
-            "0.1113: customer 6 reads the seat as free",
-            "0.1113: customer 7 reads the seat as free",
-            "0.1113: customer 8 reads the seat as free",
-            "0.1113: customer 9 reads the seat as free",
-            "0.1113: customer 10 reads the seat as free",
-            "0.1113: customer 11 reads the seat as free",
-            "0.1113: customer 12 reads the seat as free",
+            "0.1113: 12 customers read the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
-            "1.1113: customer 4 commits a booking for the seat"
+            "1.1113: customer 4 commits a booking for the seat",
+            "1.1113: customer 5 commits a booking for the seat",
+            "1.1113: customer 6 commits a booking for the seat",
+            "1.1113: customer 7 commits a booking for the seat",
+            "1.1113: customer 8 commits a booking for the seat",
+            "1.1113: customer 9 commits a booking for the seat",
+            "1.1113: customer 10 commits a booking for the seat",
+            "1.1113: customer 11 commits a booking for the seat",
+            "1.1113: customer 12 commits a booking for the seat"
           ],
           "seed": 42,
           "countermeasures": [],
@@ -127,22 +124,19 @@
           },
           "violations": [],
           "trace": [
-            "0.1113: customer 1 reads the seat as free",
-            "0.1113: customer 2 reads the seat as free",
-            "0.1113: customer 3 reads the seat as free",
-            "0.1113: customer 4 reads the seat as free",
-            "0.1113: customer 5 reads the seat as free",
-            "0.1113: customer 6 reads the seat as free",
-            "0.1113: customer 7 reads the seat as free",
-            "0.1113: customer 8 reads the seat as free",
-            "0.1113: customer 9 reads the seat as free",
-            "0.1113: customer 10 reads the seat as free",
-            "0.1113: customer 11 reads the seat as free",
-            "0.1113: customer 12 reads the seat as free",
+            "0.1113: 12 customers read the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
-            "1.1113: customer 4 commits a booking for the seat"
+            "1.1113: customer 4 commits a booking for the seat",
+            "1.1113: customer 5 commits a booking for the seat",
+            "1.1113: customer 6 commits a booking for the seat",
+            "1.1113: customer 7 commits a booking for the seat",
+            "1.1113: customer 8 commits a booking for the seat",
+            "1.1113: customer 9 commits a booking for the seat",
+            "1.1113: customer 10 commits a booking for the seat",
+            "1.1113: customer 11 commits a booking for the seat",
+            "1.1113: customer 12 commits a booking for the seat"
           ],
           "seed": 42,
           "countermeasures": [
@@ -208,7 +202,7 @@
     {
       "sequence": 0,
       "kind": "started",
-      "timestamp": "2026-12-19T23:05:16.979086+00:00",
+      "timestamp": "2026-12-19T23:48:23.465581+00:00",
       "data": {
         "source": "scripted",
         "model": "scripted",
@@ -233,7 +227,7 @@
     {
       "sequence": 1,
       "kind": "strategy",
-      "timestamp": "2026-12-19T23:05:16.986438+00:00",
+      "timestamp": "2026-12-19T23:48:23.471449+00:00",
       "data": {
         "plan": {
           "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
@@ -246,7 +240,7 @@
     {
       "sequence": 2,
       "kind": "attack",
-      "timestamp": "2026-12-19T23:05:16.995750+00:00",
+      "timestamp": "2026-12-19T23:48:23.476948+00:00",
       "data": {
         "round": 1,
         "attack": {
@@ -264,7 +258,7 @@
     {
       "sequence": 3,
       "kind": "test_result",
-      "timestamp": "2026-12-19T23:05:17.000546+00:00",
+      "timestamp": "2026-12-19T23:48:23.488425+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -282,22 +276,19 @@
             "12 bookings were committed for one seat (limit 1)"
           ],
           "trace": [
-            "0.1113: customer 1 reads the seat as free",
-            "0.1113: customer 2 reads the seat as free",
-            "0.1113: customer 3 reads the seat as free",
-            "0.1113: customer 4 reads the seat as free",
-            "0.1113: customer 5 reads the seat as free",
-            "0.1113: customer 6 reads the seat as free",
-            "0.1113: customer 7 reads the seat as free",
-            "0.1113: customer 8 reads the seat as free",
-            "0.1113: customer 9 reads the seat as free",
-            "0.1113: customer 10 reads the seat as free",
-            "0.1113: customer 11 reads the seat as free",
-            "0.1113: customer 12 reads the seat as free",
+            "0.1113: 12 customers read the seat as free",
             "1.1113: customer 1 commits a booking for the seat",
             "1.1113: customer 2 commits a booking for the seat",
             "1.1113: customer 3 commits a booking for the seat",
-            "1.1113: customer 4 commits a booking for the seat"
+            "1.1113: customer 4 commits a booking for the seat",
+            "1.1113: customer 5 commits a booking for the seat",
+            "1.1113: customer 6 commits a booking for the seat",
+            "1.1113: customer 7 commits a booking for the seat",
+            "1.1113: customer 8 commits a booking for the seat",
+            "1.1113: customer 9 commits a booking for the seat",
+            "1.1113: customer 10 commits a booking for the seat",
+            "1.1113: customer 11 commits a booking for the seat",
+            "1.1113: customer 12 commits a booking for the seat"
           ],
           "seed": 42,
           "countermeasures": [],
@@ -311,7 +302,7 @@
     {
       "sequence": 4,
       "kind": "test_result",
-      "timestamp": "2026-12-19T23:05:17.006035+00:00",
+      "timestamp": "2026-12-19T23:48:23.493838+00:00",
       "data": {
         "round": 1,
         "result": {
@@ -346,7 +337,7 @@
     {
       "sequence": 5,
       "kind": "swarm",
-      "timestamp": "2026-12-19T23:05:17.012971+00:00",
+      "timestamp": "2026-12-19T23:48:23.499548+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -364,7 +355,7 @@
     {
       "sequence": 6,
       "kind": "swarm",
-      "timestamp": "2026-12-19T23:05:17.018848+00:00",
+      "timestamp": "2026-12-19T23:48:23.505660+00:00",
       "data": {
         "round": 1,
         "impact": {
@@ -382,7 +373,7 @@
     {
       "sequence": 7,
       "kind": "revision",
-      "timestamp": "2026-12-19T23:05:17.030638+00:00",
+      "timestamp": "2026-12-19T23:48:23.517708+00:00",
       "data": {
         "round": 1,
         "plan": {
@@ -400,7 +391,7 @@
     {
       "sequence": 8,
       "kind": "regression",
-      "timestamp": "2026-12-19T23:05:17.043609+00:00",
+      "timestamp": "2026-12-19T23:48:23.529492+00:00",
       "data": {
         "round": 1,
         "results": [
@@ -417,22 +408,19 @@
             },
             "violations": [],
             "trace": [
-              "0.1113: customer 1 reads the seat as free",
-              "0.1113: customer 2 reads the seat as free",
-              "0.1113: customer 3 reads the seat as free",
-              "0.1113: customer 4 reads the seat as free",
-              "0.1113: customer 5 reads the seat as free",
-              "0.1113: customer 6 reads the seat as free",
-              "0.1113: customer 7 reads the seat as free",
-              "0.1113: customer 8 reads the seat as free",
-              "0.1113: customer 9 reads the seat as free",
-              "0.1113: customer 10 reads the seat as free",
-              "0.1113: customer 11 reads the seat as free",
-              "0.1113: customer 12 reads the seat as free",
+              "0.1113: 12 customers read the seat as free",
               "1.1113: customer 1 commits a booking for the seat",
               "1.1113: customer 2 commits a booking for the seat",
               "1.1113: customer 3 commits a booking for the seat",
-              "1.1113: customer 4 commits a booking for the seat"
+              "1.1113: customer 4 commits a booking for the seat",
+              "1.1113: customer 5 commits a booking for the seat",
+              "1.1113: customer 6 commits a booking for the seat",
+              "1.1113: customer 7 commits a booking for the seat",
+              "1.1113: customer 8 commits a booking for the seat",
+              "1.1113: customer 9 commits a booking for the seat",
+              "1.1113: customer 10 commits a booking for the seat",
+              "1.1113: customer 11 commits a booking for the seat",
+              "1.1113: customer 12 commits a booking for the seat"
             ],
             "seed": 42,
             "countermeasures": [
@@ -477,7 +465,7 @@
     {
       "sequence": 9,
       "kind": "converged",
-      "timestamp": "2026-12-19T23:05:17.054843+00:00",
+      "timestamp": "2026-12-19T23:48:23.535033+00:00",
       "data": {
         "round": 1,
         "tests": 2
@@ -486,7 +474,7 @@
     {
       "sequence": 10,
       "kind": "completed",
-      "timestamp": "2026-12-19T23:05:17.061954+00:00",
+      "timestamp": "2026-12-19T23:48:23.542300+00:00",
       "data": {
         "status": "completed",
         "report": {
@@ -529,22 +517,19 @@
       },
       "violations": [],
       "trace": [
-        "0.1113: customer 1 reads the seat as free",
-        "0.1113: customer 2 reads the seat as free",
-        "0.1113: customer 3 reads the seat as free",
-        "0.1113: customer 4 reads the seat as free",
-        "0.1113: customer 5 reads the seat as free",
-        "0.1113: customer 6 reads the seat as free",
-        "0.1113: customer 7 reads the seat as free",
-        "0.1113: customer 8 reads the seat as free",
-        "0.1113: customer 9 reads the seat as free",
-        "0.1113: customer 10 reads the seat as free",
-        "0.1113: customer 11 reads the seat as free",
-        "0.1113: customer 12 reads the seat as free",
+        "0.1113: 12 customers read the seat as free",
         "1.1113: customer 1 commits a booking for the seat",
         "1.1113: customer 2 commits a booking for the seat",
         "1.1113: customer 3 commits a booking for the seat",
-        "1.1113: customer 4 commits a booking for the seat"
+        "1.1113: customer 4 commits a booking for the seat",
+        "1.1113: customer 5 commits a booking for the seat",
+        "1.1113: customer 6 commits a booking for the seat",
+        "1.1113: customer 7 commits a booking for the seat",
+        "1.1113: customer 8 commits a booking for the seat",
+        "1.1113: customer 9 commits a booking for the seat",
+        "1.1113: customer 10 commits a booking for the seat",
+        "1.1113: customer 11 commits a booking for the seat",
+        "1.1113: customer 12 commits a booking for the seat"
       ],
       "seed": 42,
       "countermeasures": [
@@ -613,7 +598,7 @@
   },
   "pair_id": null,
   "case": {
-    "analysis_id": "f8411e39cc39b847addd3a91dcc4b6dd",
+    "analysis_id": "e75ec09a2125a122cb255dfd009c1a5c",
     "source": "scripted",
     "model": "scripted",
     "restatement": "In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.",

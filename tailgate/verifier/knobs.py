@@ -106,7 +106,9 @@ KNOBS: dict[str, Knob] = {
                 "moment."
             ),
             default=None,
-            default_words="2 to 4, drawn from the seed",
+            default_words=(
+                "2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment)"
+            ),
             minimum=2,
             maximum=100,
             integer=True,

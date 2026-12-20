@@ -269,11 +269,14 @@ export function TestDetails({
   row,
   level,
   stats = true,
+  assumed = [],
 }: {
   round: RoundView;
   row: TestRow;
   level: 3 | 4;
   stats?: boolean;
+  // The numbers of the visitor's own case this test was executed under, in words ("12 at once").
+  assumed?: string[];
 }) {
   const { result } = row;
   if (!result)
@@ -285,6 +288,9 @@ export function TestDetails({
     );
   return (
     <>
+      {assumed.length > 0 && (
+        <p className="case-assumed">Run at {assumed.join(", ")}.</p>
+      )}
       {result.passed ? (
         <p className="held">
           <CircleCheck size={16} aria-hidden="true" className="emerald-text" />

@@ -189,7 +189,8 @@ hour for this visitor only (`id`, `expires_at`):
   10, how long the payment takes to confirm as a multiple of how long the hold lasts: below 1 it confirms in time and
   the failure cannot happen) for `EC-RESERVATION-EXPIRY` and `TK-PAY-AFTER-EXPIRY`; `redeliveries` (1 to 50) for
   `EC-DUPLICATE-CALLBACK`, `TK-REPEATED-CALLBACK` and `DO-RETRIED-JOB`; and `concurrency` (2 to 100, the actors that
-  act on one resource at once) for `TK-DUP-ALLOCATION`, `EC-DUPLICATE-CALLBACK` and `DO-ENV-CLAIM`. The tests of
+  act on one resource at once; the default is 2 to 4 drawn from the seed, 2 to 3 for the allocation workers of a
+  payment) for `TK-DUP-ALLOCATION`, `EC-DUPLICATE-CALLBACK` and `DO-ENV-CLAIM`. The tests of
   the other failure classes (a payment without its resource, a race) have no quantity a case can change, and a
   knob that none of the plan's tests uses is not offered.
 

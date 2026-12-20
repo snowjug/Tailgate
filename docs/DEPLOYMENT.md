@@ -134,6 +134,11 @@ put back and the script exits 1. A run that is still going when the unit stops g
 start saves it as `interrupted` and the page offers **Resume** (its rounds so far are kept and never repeated). It says
 so when a unit file of the commit differs from the installed one: run `deploy/install.sh` from that checkout.
 
+**Do not roll back past the commit that added assumptions (`d7be3c1`) while a run of a visitor's own numbers is
+interrupted.** The older code does not know the `assumptions` of a stored run (it ignores the key), so **Resume** would
+continue that run at the simulators' defaults without saying so. Let such runs finish, or let their visitors start
+again, before rolling back that far; a roll-back to any later release is safe.
+
 **The unit** (`deploy/tailgate-api.service`) runs as the login user with `ExecStart=/usr/bin/env TAILGATE_PUBLIC=1 ...`,
 so that no line of `secrets.env` can switch public mode off (an environment file overrides an `Environment=` line of the
 unit, and a blank `TAILGATE_PUBLIC=` reads as "off"; the app also refuses to start when the variable is set and blank).

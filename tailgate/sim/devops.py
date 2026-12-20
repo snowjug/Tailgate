@@ -176,12 +176,21 @@ def environment_claim(
             holders.append(pipeline)
 
     start = rng.random()
-    for pipeline in range(1, pipelines + 1):
-        timeline.at(
-            start,
-            f"pipeline {pipeline} reads the environment lock as free",
-            lambda pipeline=pipeline: read(pipeline),
-        )
+    if pipelines > 4:
+        # More than a seed ever draws, so a stated number: one line for the reads, so that the
+        # trace's sixteen lines still reach the claims.
+        def read_all() -> None:
+            for pipeline in range(1, pipelines + 1):
+                read(pipeline)
+
+        timeline.at(start, f"{pipelines} pipelines read the environment lock as free", read_all)
+    else:
+        for pipeline in range(1, pipelines + 1):
+            timeline.at(
+                start,
+                f"pipeline {pipeline} reads the environment lock as free",
+                lambda pipeline=pipeline: read(pipeline),
+            )
     for pipeline in range(1, pipelines + 1):
         timeline.at(
             start + 1,

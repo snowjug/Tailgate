@@ -134,12 +134,23 @@ def duplicate_deliveries(
 
     start = rng.random()
     timeline.at(start, "provider confirms the payment", lambda: deliver("event-0"))
-    for index in range(resends):
+    if resends > 3:
+        # More than a seed ever draws, so a stated number: one line for the redeliveries, so that
+        # the trace's sixteen lines still reach the allocations.
+        def redeliver_all() -> None:
+            for _ in range(resends):
+                deliver("event-0")
+
         timeline.at(
-            start,
-            f"provider redelivers the identical event ({index + 1})",
-            lambda: deliver("event-0"),
+            start, f"provider redelivers the identical event ({resends} times)", redeliver_all
         )
+    else:
+        for index in range(resends):
+            timeline.at(
+                start,
+                f"provider redelivers the identical event ({index + 1})",
+                lambda: deliver("event-0"),
+            )
     for index in range(variants):
         timeline.at(
             start,

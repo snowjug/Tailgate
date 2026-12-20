@@ -2,11 +2,13 @@ import type {
   AnalysisSource,
   AssumptionOffer,
   CaseAnalysis,
+  CaseContext,
   CasesHealth,
   Decision,
   Fit,
   Health,
   Provider,
+  TestResult,
 } from "../types";
 import { decisionFor } from "./scenarios";
 
@@ -267,4 +269,18 @@ export function assumptionsProblem(
     if (read.kind === "problem") return read.problem;
   }
   return "";
+}
+
+// The numbers a result was executed under, in the words the server gave each one ("3x load"). A
+// result at the defaults has none.
+export function assumedWords(
+  result: TestResult | null,
+  context: CaseContext,
+): string[] {
+  return Object.entries(result?.assumptions ?? {}).map(
+    ([knob, value]) =>
+      context.assumptions?.find(
+        (item) => item.knob === knob && item.value === value,
+      )?.phrase ?? `${knob} ${value}`,
+  );
 }

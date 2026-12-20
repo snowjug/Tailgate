@@ -11,7 +11,7 @@ from tailgate.memory.null import NullMemory
 from tailgate.models import Decision, Event, Round, Run, Strategy, timestamp
 from tailgate.store import Store
 from tailgate.verifier.catalog import REQUIRED_FIXES, catalog
-from tailgate.verifier.engine import TestResult, execute, run_regression
+from tailgate.verifier.engine import TestResult, execute
 
 BASELINE_PLAN = Strategy(
     plan_summary="Baseline: the decision as submitted, with no added countermeasures.",
@@ -92,6 +92,20 @@ class Orchestrator:
         case = record.case
         # What the visitor assumed, when it is a case of their own; the simulators' defaults if not.
         assumed = case.assumed if case else {}
+        # A test run against the same plan gives the same result, so a run executes it once: the
+        # regression of a round, the attack of the next and the final check often repeat it, and
+        # at the largest load an execution is the most expensive thing a run does.
+        executed: dict[tuple[str, tuple[str, ...]], TestResult] = {}
+
+        def run_test(test_id: str, countermeasures: list[str]) -> TestResult:
+            key = (test_id, tuple(sorted(countermeasures)))
+            if key not in executed:
+                executed[key] = execute(test_id, countermeasures, decision.seed, assumed)
+            return executed[key]
+
+        def run_tests(countermeasures: list[str], tests: list[str]) -> list[TestResult]:
+            return [run_test(test_id, countermeasures) for test_id in dict.fromkeys(tests)]
+
         active_memory = self.memory if decision.memory else NullMemory()
         historian = Historian(active_memory)
         resumed = bool(record.events)
@@ -210,10 +224,7 @@ class Orchestrator:
                     model=model,
                     adjustments=notes,
                 )
-                results = [
-                    execute(test, current.countermeasures, decision.seed, assumed)
-                    for test in proposal.test_ids
-                ]
+                results = [run_test(test, current.countermeasures) for test in proposal.test_ids]
                 history.extend(results)
                 seen.extend(proposal.test_ids)
                 failures = [result for result in results if not result.passed]
@@ -254,7 +265,7 @@ class Orchestrator:
                         raise
                     except StepError as exc:
                         error("Strategist revision", exc)
-                regression = run_regression(revised.countermeasures, seen, decision.seed, assumed)
+                regression = run_tests(revised.countermeasures, seen)
                 record.rounds.append(
                     Round(
                         number=number,
@@ -273,9 +284,7 @@ class Orchestrator:
                     break
             # Final coverage executes only selected tests. Unselected catalog tests remain unknown.
             record.final_strategy = current
-            record.final_regression = run_regression(
-                current.countermeasures, seen, decision.seed, assumed
-            )
+            record.final_regression = run_tests(current.countermeasures, seen)
             if decision.memory and assumed:
                 # A lesson is stored only from a failure the Verifier reproduces at its own
                 # defaults (the memory boundary re-executes it), so a run with assumptions of the

@@ -19,8 +19,13 @@ def concurrent_allocation(
             bookings.append(customer)
 
     start = rng.random()
-    for customer in range(1, customers + 1):
-        timeline.at(start, f"customer {customer} reads the seat as free", lambda: None)
+    if customers > 4:
+        # More than a seed ever draws, so a stated number: one line for the reads, so that the
+        # trace's sixteen lines still reach the commits.
+        timeline.at(start, f"{customers} customers read the seat as free", lambda: None)
+    else:
+        for customer in range(1, customers + 1):
+            timeline.at(start, f"customer {customer} reads the seat as free", lambda: None)
     for customer in range(1, customers + 1):
         timeline.at(
             start + 1,

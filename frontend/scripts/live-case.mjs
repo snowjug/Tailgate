@@ -18,6 +18,9 @@ import { resolve } from "node:path";
 //   --canary word           a rare word of the case that no lesson or bank may ever hold
 //   --timeout 240           seconds to wait for the run to finish
 //   --analysis-only         stop at the card: the case is read and nothing is run
+//   --assume "Label=3,Other label=800"
+//                           type these numbers into the card's assumption boxes by their label (default:
+//                           leave every box as the card shows it, the analyst's proposals included)
 //   --resolve 127.0.0.1     reach --base's host name at this address (the public name, through this
 //                           machine's own nginx, with its real certificate)
 // Exit status 1 when the flow did not reach the report or the page logged an error or a violation.
@@ -247,7 +250,37 @@ try {
         .check();
     }
     seen.card = flat(await card.innerText());
+    // What the card offered to change, and what each box held when the run was started: the analyst's
+    // proposal as it came, or the number typed here.
+    const stated = (args.get("assume") ?? "")
+      .split(",")
+      .map((pair) => pair.split("=").map((part) => part.trim()))
+      .filter(([label, value]) => label && value);
+    const region = card.getByRole("region", {
+      name: "Assumptions you can change",
+    });
+    if (await region.count()) {
+      for (const [label, value] of stated)
+        await region
+          .getByRole("textbox", { name: label, exact: true })
+          .fill(value);
+      seen.assumptions = await region
+        .locator("li.assume")
+        .evaluateAll((items) =>
+          items.map((item) => ({
+            label: item.querySelector("label")?.textContent ?? "",
+            value: item.querySelector("input")?.value ?? "",
+            source: item.querySelector(".assume-source")?.textContent ?? "",
+            text: item.textContent.replace(/\s+/g, " ").trim(),
+          })),
+        );
+    } else if (stated.length) throw new Error("the card offers no assumptions");
     await shot("3-card");
+    if (await region.count()) {
+      await region.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await shot("3b-assumptions");
+    }
   });
 
   await later("run", async () => {

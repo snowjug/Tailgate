@@ -1,8 +1,11 @@
 """What-if assumptions: the Verifier runs a simulator with a visitor's numbers, inside ranges the
 server enforces, and a run without any is exactly what it was before they existed."""
 
+from collections import Counter
+
 import pytest
 
+from tailgate import orchestrator
 from tailgate.cases.context import plan_for
 from tailgate.cases.models import (
     CaseAnalysis,
@@ -18,6 +21,7 @@ from tailgate.models import Decision, Run
 from tailgate.orchestrator import Orchestrator
 from tailgate.sim import events
 from tailgate.sim.events import SimulationLimit, Timeline
+from tailgate.verifier import engine
 from tailgate.verifier.catalog import REQUIRED_FIXES, catalog
 from tailgate.verifier.engine import SIMULATORS, execute, run_regression
 from tailgate.verifier.knobs import (
@@ -398,3 +402,69 @@ def test_the_regression_runs_the_same_assumptions_for_every_test():
     )
     assert results[0].assumptions == {"load_multiplier": 3, "workers": 900}
     assert results[1].assumptions == {"concurrency": 7}
+
+
+# -- what a run costs -------------------------------------------------------------------------
+
+
+def test_a_run_executes_a_test_against_a_plan_once(monkeypatch):
+    # The regression of a round, the attack of the next and the final check repeat the same test
+    # against the same plan; at the largest load an execution is the dearest thing a run does.
+    calls = Counter()
+    real = orchestrator.execute
+
+    def counting(test_id, strategy, seed=0, assumptions=None):
+        calls[(test_id, tuple(sorted(strategy)), tuple(sorted((assumptions or {}).items())))] += 1
+        return real(test_id, strategy, seed, assumptions)
+
+    monkeypatch.setattr(orchestrator, "execute", counting)
+    stated = run_with(context(("load_multiplier", 2)))
+    default = run_with(context())
+    assert stated.status == default.status == "completed"
+    assert calls and max(calls.values()) == 1, calls
+    assert len(stated.rounds) == 3, "the case that never converges is the one that used to repeat"
+
+
+# -- a trace shows what failed, whatever the number ---------------------------------------------
+
+
+def test_a_stated_number_above_what_a_seed_draws_keeps_the_failure_in_the_trace():
+    crowd = outcome("TK-DUP-ALLOCATION", [], {"concurrency": 40}).trace
+    assert "40 customers read the seat as free" in " ".join(crowd)
+    assert any("commits a booking for the seat" in line for line in crowd)
+    claim = outcome("DO-ENV-CLAIM", [], {"concurrency": 40}).trace
+    assert any("40 pipelines read the environment lock as free" in line for line in claim)
+    assert any("tries to claim the environment" in line for line in claim)
+    payment = outcome("EC-DUPLICATE-CALLBACK", [], {"redeliveries": 20, "concurrency": 9}).trace
+    assert any("redelivers the identical event (20 times)" in line for line in payment)
+    assert any("allocation worker 1 commits" in line for line in payment)
+
+
+def test_up_to_what_a_seed_draws_every_actor_still_has_its_own_line():
+    few = outcome("TK-DUP-ALLOCATION", [], {"concurrency": 4}).trace
+    for number in range(1, 5):
+        assert any(line.endswith(f"customer {number} reads the seat as free") for line in few)
+    assert not any("customers read the seat as free" in line for line in few)
+
+
+def test_the_words_for_a_default_are_what_the_seeds_draw():
+    customers = {outcome("TK-DUP-ALLOCATION", [], seed=s).evidence["customers"] for s in range(200)}
+    assert customers == {2, 3, 4}
+    workers = {outcome("EC-DUPLICATE-CALLBACK", [], seed=s).evidence["holders"] for s in range(200)}
+    assert workers == {2, 3}
+    assert "2 to 4" in KNOBS["concurrency"].default_words
+    assert "2 to 3" in KNOBS["concurrency"].default_words
+    late = [
+        float(line.split(":")[0])
+        for s in range(200)
+        for line in outcome("EC-RESERVATION-EXPIRY", [], seed=s).trace
+        if "confirmation arrives late" in line
+    ]
+    assert len(late) == 200 and 3 <= min(late) and max(late) < 4
+    assert KNOBS["confirmation_ratio"].default_words.startswith("3 to 4")
+
+
+def test_a_result_keeps_its_assumptions_in_the_schema_the_api_publishes():
+    schema = engine.TestResult.model_json_schema(mode="serialization")
+    assert "assumptions" in schema["properties"]
+    assert "assumptions" not in schema.get("required", [])

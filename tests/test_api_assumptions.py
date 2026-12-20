@@ -5,6 +5,7 @@ import json
 
 import pytest
 from case_fakes import HOSPITAL
+from pydantic import ValidationError
 from test_api_cases import (
     RecordingBanks,
     analyze,
@@ -16,7 +17,13 @@ from test_api_public import CURATED, app_for
 from tailgate.agents.analyst import Outcome
 from tailgate.cases.intake import view_of
 from tailgate.cases.keywords import keyword_analysis
-from tailgate.cases.models import CaseAnalysis, ClassHint, SuggestedAssumption, WorldChoice
+from tailgate.cases.models import (
+    CaseAnalysis,
+    CaseAssumption,
+    ClassHint,
+    SuggestedAssumption,
+    WorldChoice,
+)
 from tailgate.cases.store import StoredAnalysis
 from tailgate.cases.text import clean
 from tailgate.public import visitor_key
@@ -194,6 +201,29 @@ def test_a_refusal_never_repeats_what_was_sent(tmp_path, monkeypatch):
             response = start(client, view, extra={"assumptions": assumptions})
             assert response.status_code == 422
             assert "123456789" not in response.text and "a-secret-name" not in response.text
+
+
+def test_nor_when_building_the_record_of_a_valid_value_fails(tmp_path, monkeypatch):
+    # Not reachable today: a value that passed the range always builds. The words are fixed anyway,
+    # so a validator added later cannot start to echo what a visitor sent.
+    def broken(**fields):
+        raise ValueError(f"cannot build {fields['value']}")
+
+    monkeypatch.setattr("tailgate.cases.intake.CaseAssumption", broken)
+    with app_for(tmp_path, monkeypatch) as client:
+        view = analyze(client, SURGE).json()
+        response = start(client, view, extra={"assumptions": {"workers": 800}})
+    assert response.status_code == 422 and response.json()["code"] == "invalid_request"
+    assert "An assumption could not be read." in response.json()["detail"]
+    assert "800" not in response.text
+
+
+def test_a_record_that_fails_to_validate_names_where_and_never_what():
+    with pytest.raises(ValidationError) as failed:
+        CaseAssumption(
+            knob="workers", label="Workers", value="secret-4242", phrase="x", source="visitor"
+        )
+    assert "secret-4242" not in str(failed.value) and "value" in str(failed.value)
 
 
 @pytest.mark.parametrize("literal", ["NaN", "Infinity", "-Infinity"])

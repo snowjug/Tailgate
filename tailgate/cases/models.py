@@ -321,6 +321,9 @@ class CaseAssumption(BaseModel):
     """A value a run was started with, after the range check: from the analyst's suggestion, kept
     as it was, or the visitor's own. `phrase` is how a result names it ("3x load")."""
 
+    # Whatever fails to validate here is reported by where, never by the value that was sent.
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     knob: str
     label: str
     value: KnobValue

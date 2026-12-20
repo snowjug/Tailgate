@@ -252,7 +252,8 @@ none, and the analysis says which tests each knob changes.
 - **A default is exactly what it was.** A simulator takes each knob as an optional argument; when it is absent the
   scenario draws the same random numbers in the same order, so every recorded run, every golden file and the frozen v1,
   v2 and v3 evidence are byte-identical. A result at the defaults is written without an `assumptions` key
-  (`TestResult` drops it when empty), so no request a protocol sends moves either.
+  (`TestResult` leaves the key out when it is empty, with pydantic's `exclude_if`, which is why the package asks for
+  pydantic 2.12 or newer), so no request a protocol sends moves either.
 - **The ranges are the server's.** A value is a finite number inside its knob's range, a whole number for a count, or
   a 422 in words that never repeat what was sent (`assumptions_for`, `checked`); the engine checks them again for every
   execution. A model may suggest a value from a number the case states (`SuggestedAssumption`), but a suggestion that
@@ -261,10 +262,15 @@ none, and the analysis says which tests each knob changes.
   from** (the analyst's suggestion, kept as it was, or the visitor's own). The card shows them as "Assumptions you can change":
   an empty box keeps the simulator's default, the analyst's proposal starts in its box with its reason in its own words, and a
   number that cannot be run is explained under its box and not sent.
-- **The proof says under what.** Each result carries the values it was executed with, and the report prints them next to the
-  result ("Run at 3x load"), lists them with whose they are, and says they are the visitor's assumptions, not measurements of
-  the visitor's system. A simulation is held to 250,000 steps and 20 seconds, the largest case allowed takes about 100,000
-  steps, and the one that passed a limit would end the run in an error, never in a result.
+- **The proof says under what.** Each result carries the values it was executed with, and the report and the Inspector print them
+  next to the result ("Run at 3x load"); the report also lists them with whose they are, and says they are the visitor's
+  assumptions, not measurements of the visitor's system. A simulation is held to 250,000 steps and 20 seconds, the largest
+  case allowed takes about 100,000 steps, and the one that passed a limit would end the run in an error, never in a result.
+- **A run pays for a test once, and a large number still shows its failure.** The orchestrator keeps the result of each test
+  against each plan for the length of the run: the regression of a round, the attack of the next and the final check repeat
+  the same pair, and at the largest load one execution is the dearest thing a run does. A stated number above what a seed
+  ever draws (more than four customers or pipelines, more than three redeliveries) is one line of the trace ("40 customers
+  read the seat as free"), not one line each, so that the trace's sixteen lines still reach the failure.
 - **The numbers can break the plan, and that is a finding.** `REQUIRED_FIXES` describes the defaults. At twice the load
   and the default thousand workers no combination of the vocabulary serves the burst in time, and the run ends with the
   failure standing and says so; with a confirmation that arrives before the hold expires the late-payment test passes
