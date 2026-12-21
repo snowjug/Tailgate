@@ -1,0 +1,212 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Real AI
+Plain
+Technical
+K
+Results
+The plan still breaks in 1 of the 3 situations we tried.
+
+We tried 3 situations in 3 rounds. 2 no longer break the plan, and 1 still does.
+
+How is this decided?
+WHAT BROKE FIRST
+
+Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have.
+
+In real life this could mean: shoppers could see error pages at checkout and leave without buying. (an example, not a prediction)
+
+WHAT THE PLAN NOW INCLUDES
+A waiting line
+A unique number on every request
+Take an item in one step
+Match payments to reservations
+Ignore repeated messages
+Check the reservation first
+More capacity for the rush
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+A payment arrives after the item was given away. The late payment still shows as paid. It should show as refunded.
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had 18 earlier lessons and used them; 3 new lessons were saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+WHAT TO DO NEXT
+
+See the story again
+Run it again with Memory off, to compare
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+Round by round
+
+In each round the Attacker picks situations, the Referee tries them, and the Planner may change the plan.
+
+Round 1
+
+Both situations broke the plan.
+
+Broke, and still breaks:
+Too many people pay at once
+
+90.0% of 10,000 payments timed out. No more than 1% should have.
+
+After the change it still breaks (Payments that timed out: 70%).
+
+Broke, and still breaks:
+A payment arrives after the item was given away
+
+2 shoppers own the same item. Only 1 should.
+
+After the change it still breaks (Shoppers who own the same item: 2).
+
+The Planner then added 4 protections: A waiting line, A unique number on every request, Take an item in one step and Match payments to reservations.
+
+The Crowd was switched off for this run, to save requests to the AI.
+
+Technical details
+Round 2
+
+The situation broke the plan.
+
+Broke, then fixed by the change:
+The same payment is counted more than once
+
+4 orders were made from 1 payment. There should be 1.
+
+After the change it no longer breaks the plan (Orders made from that payment: 1).
+
+The Planner then added 2 protections: Ignore repeated messages and Check the reservation first.
+
+The Crowd was switched off for this run, to save requests to the AI.
+
+Technical details
+Round 3
+
+Both situations broke the plan.
+
+Broke, then fixed by the change:
+Too many people pay at once
+
+70.0% of 10,000 payments timed out. No more than 1% should have.
+
+After the change it no longer breaks the plan (Payments that timed out: 0%).
+
+Broke, and still breaks:
+A payment arrives after the item was given away
+
+The late payment still shows as paid. It should show as refunded.
+
+After the change it still breaks (Shoppers who own the same item: 1).
+
+The Planner then added 1 protection: More capacity for the rush.
+
+The Crowd was switched off for this run, to save requests to the AI.
+
+Technical details
+Memory
+Memory found 18 earlier lessons and saved 3 new ones.
+
+Memory helped here: 13 earlier lessons matched this plan.
+
+“Matched” means the lesson and this plan share a protection. It does not show that the lesson changed the result.
+
+See each lesson
+Earlier lessons Memory found
+
+18 lessons found; the same few were saved more than once, so 7 different ones.
+
+Let in only as much work as the system can handle at one time.
+
+From the situation “A flash sale”. The Referee proved this problem in 3 earlier runs.
+
+This run's plan includes the same protections:
+
+More capacity for the rush
+A waiting line
+
+When a payment or message arrives late, check that its hold is still there, and undo it if not.
+
+From the situation “A flash sale”. The Referee proved this problem in 3 earlier runs.
+
+This run's plan includes the same protections:
+
+Match payments to reservations
+Check the reservation first
+
+When a payment or message arrives late, check that its hold is still there, and undo it if not.
+
+From the situation “Booking tickets”. The Referee proved this problem in 3 earlier runs.
+
+This run's plan includes the same protections:
+
+Match payments to reservations
+Check the reservation first
+
+Handle the same message once, however many times it arrives.
+
+From the situation “A flash sale”. The Referee proved this problem in 2 earlier runs.
+
+This run's plan includes the same protections:
+
+Take an item in one step
+Ignore repeated messages
+A unique number on every request
+
+Handle the same message once, however many times it arrives.
+
+From the situation “Booking tickets”. The Referee proved this problem in 2 earlier runs.
+
+This run's plan includes the same protections:
+
+Ignore repeated messages
+A unique number on every request
+
+When two people go for the same thing at the same moment, only one of them may get it.
+
+From the situation “Booking tickets”. The Referee proved this problem in 3 earlier runs.
+
+No situation of this kind was tried in this run.
+
+If one half of a job happens and the other half fails, undo the first half automatically.
+
+From the situation “Booking tickets”. The Referee proved this problem in 2 earlier runs.
+
+No situation of this kind was tried in this run.
+
+Lessons this run saved
+
+3 new lessons were saved when the run ended.
+
+Saved: Too much at once
+
+Saved with a fix that was checked.
+
+Saved: Late arrivals
+
+Saved without a fix.
+
+Saved: Repeat messages
+
+Saved with a fix that was checked.
+
+Technical details
+Start
+Watch
+Results
+Memory
+Does it work?

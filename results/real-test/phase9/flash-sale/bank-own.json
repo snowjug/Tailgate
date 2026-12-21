@@ -1,0 +1,367 @@
+{
+  "status": 200,
+  "body": {
+    "available": true,
+    "source": "hindsight",
+    "bank": "tg-visit-9f8d33b266422ad69ea0",
+    "bank_exists": true,
+    "missions": {
+      "reflect": "You are the Historian of an adversarial decision-simulation platform. Answer only from verified synthetic test evidence, cite test ids, and present every suggestion as a hypothesis to be tested, never as a measured outcome.",
+      "retain": "Extract the executed failure, the violated invariant, the verified countermeasures and the domain-neutral lesson. Keep test ids and domains.",
+      "observations": "Consolidate recurring verified failure patterns across business domains into reusable, domain-neutral lessons."
+    },
+    "settings": {
+      "observations_enabled": true,
+      "skepticism": 5,
+      "literalism": 5,
+      "empathy": 1
+    },
+    "directives": [
+      {
+        "id": "484ed322-2272-455f-8bc4-4f4c5f8cd5f2",
+        "name": "verified-only",
+        "content": "Never present a countermeasure as effective unless the memory records that the verifier confirmed it. Treat every suggestion as a hypothesis to test, and cite test ids.",
+        "priority": 10,
+        "is_active": true,
+        "tags": []
+      }
+    ],
+    "lessons": [
+      {
+        "document_id": "EC-DUPLICATE-CALLBACK-da6ecd75fb",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "domain": "ecommerce",
+        "failure_class": "duplicate-event",
+        "test_id": "EC-DUPLICATE-CALLBACK",
+        "run_id": "efeb6fb144a24a6885ccc1e9282f9171",
+        "seed": 42,
+        "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+        "created_at": "2026-12-21T19:46:13.340000+00:00",
+        "updated_at": "2026-12-21T19:46:13.340000+00:00",
+        "facts": [
+          {
+            "id": "8f7812a9-6bfb-4c7d-93d7-a66ae19cf08c",
+            "type": "world",
+            "text": "Verified ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in four claims and one allocation, violating the invariant of one order and one allocation per payment. | When: 2026-12-21"
+          },
+          {
+            "id": "7e5ed3a7-1a32-446e-9ffd-fa26dafc548f",
+            "type": "experience",
+            "text": "Countermeasures verified for EC-DUPLICATE-CALLBACK include capacity_increase, dedupe_events, and reservation_validation. | When: 2026-12-21"
+          },
+          {
+            "id": "3ee985ea-2297-4a98-b43d-e6c6702e82d4",
+            "type": "world",
+            "text": "Domain-neutral lesson: Repeated deliveries must not repeat business effects or resource allocations."
+          }
+        ],
+        "observation_ids": [
+          "4f065c7a-300d-47be-abcf-13eb23a94a96",
+          "173d8c50-41aa-452e-83f2-b0dc29824559",
+          "a422c1f4-17d6-4295-a0fc-cac3709a76eb"
+        ]
+      },
+      {
+        "document_id": "EC-RESERVATION-EXPIRY-262cfd124f",
+        "tags": [
+          "async-payment-after-reservation-expiry",
+          "ecommerce",
+          "verified"
+        ],
+        "domain": "ecommerce",
+        "failure_class": "async-payment-after-reservation-expiry",
+        "test_id": "EC-RESERVATION-EXPIRY",
+        "run_id": "efeb6fb144a24a6885ccc1e9282f9171",
+        "seed": 42,
+        "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+        "created_at": "2026-12-21T19:46:10.335000+00:00",
+        "updated_at": "2026-12-21T19:46:10.335000+00:00",
+        "facts": [
+          {
+            "id": "dcda18f4-e0f0-46a2-a1e2-718da8039c9c",
+            "type": "world",
+            "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a unit was paid for after its reservation expired, resulting in an invalid state where payment was accepted for an expired hold. | When: 2026-12-21"
+          },
+          {
+            "id": "3a806007-73d9-474d-895d-dbaf51062580",
+            "type": "experience",
+            "text": "Verifier executed test EC-RESERVATION-EXPIRY with seed 42 in run efeb6fb144a24a6885ccc1e9282f9171, confirming no countermeasure currently resolves the issue. | When: 2026-12-21"
+          },
+          {
+            "id": "1e156123-2e7e-480a-a8ec-f519dd7eeb5c",
+            "type": "world",
+            "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource."
+          }
+        ],
+        "observation_ids": [
+          "696b62b6-d5e9-4854-9d82-b60ebab48060",
+          "65a84863-5780-481c-bac3-20fb197ae349",
+          "af4d7fcf-507a-4372-9700-919e768cceb8"
+        ]
+      },
+      {
+        "document_id": "EC-LOAD-TIMEOUT-f323261338",
+        "tags": [
+          "capacity-overload",
+          "ecommerce",
+          "verified"
+        ],
+        "domain": "ecommerce",
+        "failure_class": "capacity-overload",
+        "test_id": "EC-LOAD-TIMEOUT",
+        "run_id": "efeb6fb144a24a6885ccc1e9282f9171",
+        "seed": 42,
+        "lesson": "Bound demand admission to sustainable processing capacity.",
+        "created_at": "2026-12-21T19:46:06.323000+00:00",
+        "updated_at": "2026-12-21T19:46:06.323000+00:00",
+        "facts": [
+          {
+            "id": "63ba33b2-620f-4385-ad62-e1dd8480e74c",
+            "type": "world",
+            "text": "The domain-neutral lesson learned from EC-LOAD-TIMEOUT is to bound demand admission to sustainable processing capacity."
+          },
+          {
+            "id": "35a92186-eef1-4d7b-b144-53d38e8f1f14",
+            "type": "experience",
+            "text": "Countermeasures verified for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and waiting_queue. | When: 2026-12-21"
+          },
+          {
+            "id": "08e943b8-442c-4276-9a0a-c37a3496e40c",
+            "type": "world",
+            "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred where 10,000 orders against 1,000 capacity resulted in a 90% timeout rate and a retry storm of 9,000 events. | When: 2026-12-21"
+          }
+        ],
+        "observation_ids": [
+          "7e4bb323-e7ad-4a9c-ba8c-b373719f6df1",
+          "1425be10-4181-4990-8e5f-7e4b630dd96b",
+          "de5dfed9-bb2d-4803-bed2-02c10a6b4592"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "id": "4f065c7a-300d-47be-abcf-13eb23a94a96",
+        "text": "Domain-neutral lesson: Repeated deliveries must not repeat business effects or resource allocations.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-da6ecd75fb"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:18.884000+00:00"
+      },
+      {
+        "id": "173d8c50-41aa-452e-83f2-b0dc29824559",
+        "text": "Countermeasures verified for EC-DUPLICATE-CALLBACK include capacity_increase, dedupe_events, and reservation_validation.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-da6ecd75fb"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:18.883000+00:00"
+      },
+      {
+        "id": "a422c1f4-17d6-4295-a0fc-cac3709a76eb",
+        "text": "Verified ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in four claims and one allocation, violating the invariant of one order and one allocation per payment.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 2,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-da6ecd75fb"
+        ],
+        "source_facts": 2,
+        "updated_at": "2026-12-21T19:46:18.822000+00:00"
+      },
+      {
+        "id": "696b62b6-d5e9-4854-9d82-b60ebab48060",
+        "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+        "tags": [
+          "async-payment-after-reservation-expiry",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-RESERVATION-EXPIRY-262cfd124f"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:12.942000+00:00"
+      },
+      {
+        "id": "65a84863-5780-481c-bac3-20fb197ae349",
+        "text": "Verifier executed test EC-RESERVATION-EXPIRY with seed 42 in run efeb6fb144a24a6885ccc1e9282f9171, confirming no countermeasure currently resolves the issue.",
+        "tags": [
+          "async-payment-after-reservation-expiry",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-RESERVATION-EXPIRY-262cfd124f"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:12.941000+00:00"
+      },
+      {
+        "id": "af4d7fcf-507a-4372-9700-919e768cceb8",
+        "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a unit was paid for after its reservation expired, resulting in an invalid state where payment was accepted for an expired hold.",
+        "tags": [
+          "async-payment-after-reservation-expiry",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 2,
+        "source_document_ids": [
+          "EC-RESERVATION-EXPIRY-262cfd124f"
+        ],
+        "source_facts": 2,
+        "updated_at": "2026-12-21T19:46:12.879000+00:00"
+      },
+      {
+        "id": "7e4bb323-e7ad-4a9c-ba8c-b373719f6df1",
+        "text": "The domain-neutral lesson learned from EC-LOAD-TIMEOUT is to bound demand admission to sustainable processing capacity.",
+        "tags": [
+          "capacity-overload",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-LOAD-TIMEOUT-f323261338"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:08.957000+00:00"
+      },
+      {
+        "id": "1425be10-4181-4990-8e5f-7e4b630dd96b",
+        "text": "Countermeasures verified for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and waiting_queue.",
+        "tags": [
+          "capacity-overload",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-LOAD-TIMEOUT-f323261338"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:08.957000+00:00"
+      },
+      {
+        "id": "de5dfed9-bb2d-4803-bed2-02c10a6b4592",
+        "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred where 10,000 orders against 1,000 capacity resulted in a 90% timeout rate and a retry storm of 9,000 events.",
+        "tags": [
+          "capacity-overload",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-LOAD-TIMEOUT-f323261338"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:46:08.895000+00:00"
+      }
+    ],
+    "counts": {
+      "documents": 3,
+      "verified_lessons": 3,
+      "unverified_in_bank": 0,
+      "facts": 9,
+      "observations": 9,
+      "verified_observations": 9,
+      "unverified_observations": 0
+    },
+    "truncated": false,
+    "operations": [
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-9f8d33b266422ad69ea0",
+        "tags": [],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 381,
+        "ok": true,
+        "error": null,
+        "detail": "read bank configuration: missions and settings",
+        "query": "",
+        "at": "2026-12-21T19:48:03.870733+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-9f8d33b266422ad69ea0",
+        "tags": [],
+        "document_ids": [],
+        "results": 1,
+        "latency_ms": 1156,
+        "ok": true,
+        "error": null,
+        "detail": "listed directives",
+        "query": "",
+        "at": "2026-12-21T19:48:05.027002+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-9f8d33b266422ad69ea0",
+        "tags": [],
+        "document_ids": [],
+        "results": 3,
+        "latency_ms": 498,
+        "ok": true,
+        "error": null,
+        "detail": "listed documents: 3 of 3",
+        "query": "",
+        "at": "2026-12-21T19:48:05.525104+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-9f8d33b266422ad69ea0",
+        "tags": [],
+        "document_ids": [],
+        "results": 18,
+        "latency_ms": 1737,
+        "ok": true,
+        "error": null,
+        "detail": "listed memory units: 18 of 18",
+        "query": "",
+        "at": "2026-12-21T19:48:07.262576+00:00"
+      }
+    ],
+    "reuse": {
+      "runs_examined": 1,
+      "by_document": {
+        "EC-DUPLICATE-CALLBACK-da6ecd75fb": [],
+        "EC-RESERVATION-EXPIRY-262cfd124f": [],
+        "EC-LOAD-TIMEOUT-f323261338": []
+      }
+    },
+    "fetched_ms": 3776,
+    "scope": "own",
+    "visitor": {
+      "mode": "per-visitor",
+      "has_bank": true,
+      "lessons": 3,
+      "idle_hours": 24
+    }
+  }
+}

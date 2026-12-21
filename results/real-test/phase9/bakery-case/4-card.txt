@@ -1,0 +1,118 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Practice world: nothing real is touched
+Practice world: nothing real is touched
+Plain
+Technical
+K
+Fail in simulation.
+Win in reality.
+
+An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.
+
+Here is how we read your case
+Read by an AI
+. An AI read your case. Its words are labelled as its own.
+
+Nothing has run yet. Look at what we will check, then press “Check my case”.
+
+Your case, in the AI's words
+
+An AI wrote this. It is a guess, and it was not tested.
+
+An online bakery suffers from concurrent orders claiming the last cake and duplicate charges when a pay button is pressed twice.
+
+Not what you meant? Change your text and read it again.
+
+What we will check
+We will test this
+
+We will try 1 situation on a practice world. That is a computer model with simplified rules, so nothing real is touched.
+
+The same payment is counted more than once
+The rule: One payment should make one order and take one item from stock.
+Why these situations
+How close a match is the nearest practice world?
+We will compare it with a similar situation
+
+The nearest practice world is A flash sale. A shop starts a big sale and a huge crowd tries to pay at the same moment.
+
+A partial match. The practice world is only partly like your case, or some kinds of problem we found have no test in it.
+
+1 of the 2 kinds of problem we found has a test here.
+
+The tests use the words of that world, not yours. Read each one as the nearest thing in your case.
+
+Why this match?
+What we cannot check
+We have no test for “Two people claim the same thing at once” in this practice world.
+We never touch your real system. Everything runs on a practice world with simplified rules.
+
+An AI wrote this. It is a guess, and it was not tested.
+
+Things we could not tell from your text:
+
+What payment gateway or processor is being used to handle the card transactions?
+How is inventory stock updated and locked when an order is placed?
+
+Things that cannot be tested here:
+
+The physical experience of baking or handing over the cake to the customer.
+The numbers we assumed
+
+These are the numbers the practice world will use. Type your own to change one, or leave a box empty to keep the practice world's number. They are your assumptions, not measurements of your system. The report lists each one you set.
+
+How often a message repeats
+repeats
+The practice world's own number
+
+How many times the payment service sends the same confirmation again. The practice world picks its own number each time, from 1 to 3. Allowed: 1 to 50, whole numbers only. Used by: The same payment is counted more than once.
+
+How many act at once
+at once
+The practice world's own number
+
+How many customers, releases or workers go for the same thing at the same moment. The practice world picks its own number each time, from 2 to 4. Allowed: 2 to 100, whole numbers only. Used by: The same payment is counted more than once.
+
+No answers will be added to your case. Reading your case used 1 AI request. The run uses up to about 10 more. Comparing uses twice as many.
+
+Memory
+
+Memory is a notebook of lessons the Referee proved. Turn it on, turn it off, or run both and compare.
+
+Learn from earlier runs
+Compare with and without
+Runs twice, once each way, so you can compare the two. It uses about 10 to 20 AI requests from the shared allowance.
+
+Before round 1, Memory looks up lessons from the shared notebook (which you can only read) and from your own. Any new lesson the Referee proves goes in your own notebook.
+
+Check my case
+
+You will watch the run, one step at a time.
+
+Change my text
+Pick a ready-made situation instead
+Technical details
+HOW IT WORKS
+1. Plan
+The Planner writes a plan for your decision.
+2. Attack
+The Attacker picks the nastiest situations it can think of.
+3. Prove
+The Referee tries each one and says whether it breaks the plan.
+4. Remember
+Lessons that were proven go into Memory, so the next plan starts smarter.
+WHY TRUST IT?
+The referee is a program. It is not an AI, so it cannot be talked into a verdict.
+Every number was measured. Each one comes from a test that was actually run.
+Guesses are labelled. Anything an AI only guessed says so, and is never counted as a result.
+
+This is a practice world with simplified rules, so nothing real is touched.
+
+Start
+Watch
+Results
+Memory
+Does it work?

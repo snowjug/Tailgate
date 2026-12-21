@@ -1,0 +1,1 @@
+I run a small online bakery. On busy mornings two customers can order the last cake at the same moment, and when someone presses the pay button twice the shop sometimes charges their card two times.

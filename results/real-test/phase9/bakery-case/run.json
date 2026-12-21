@@ -1,0 +1,1208 @@
+{
+  "id": "3e42ebc1eb194bfea554e8b15f99a554",
+  "created_at": "2026-12-21T19:49:37.098745+00:00",
+  "completed_at": "2026-12-21T19:50:20.085165+00:00",
+  "request": {
+    "decision": "I run a small online bakery. On busy mornings two customers can order the last cake at the same moment, and when someone presses the pay button twice the shop sometimes charges their card two times.",
+    "objectives": "Keep payments and resource allocations consistent.",
+    "constraints": "Use existing infrastructure where possible.",
+    "domain": "ecommerce",
+    "memory": true,
+    "provider": "gemini",
+    "seed": 42,
+    "max_rounds": 3,
+    "tests_per_round": 2,
+    "swarm": false,
+    "reflect": true,
+    "initial_plan": "baseline",
+    "protocol": "v1",
+    "live": [
+      "fresh_tests",
+      "revision_repair",
+      "carry_failures"
+    ]
+  },
+  "source": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "status": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-DUPLICATE-CALLBACK"
+        ],
+        "hypothesis": "Concurrent checkout requests and double-clicks on the pay button will result in duplicate charges and overselling due to a lack of idempotency keys and atomic reservation handling.",
+        "rationale": "The analyst identified duplicate-event as the most likely failure class. The catalog offers EC-DUPLICATE-CALLBACK to test repeated payment confirmation deliveries, which directly targets the duplicate charge and concurrent last-cake ordering symptoms reported in the decision."
+      },
+      "results": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 5,
+            "holders": 3,
+            "valid": false
+          },
+          "violations": [
+            "5 orders were created for 1 payment",
+            "3 stock unit allocations were made for one payment (expected 1)"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Hardened bakery checkout using atomic reservations and idempotent payment processing to prevent double-charging and race conditions on limited inventory.",
+        "countermeasures": [
+          "atomic_reservation_updates",
+          "idempotency_keys"
+        ],
+        "rationale": "Atomic reservation updates prevent overselling the last cake when concurrent orders arrive, and idempotency keys ensure pressing the pay button multiple times results in only a single card charge and order creation."
+      },
+      "regression": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 4,
+            "holders": 1,
+            "valid": false
+          },
+          "violations": [
+            "4 orders were created for 1 payment"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Hardened bakery checkout using atomic reservations and idempotent payment processing to prevent double-charging and race conditions on limited inventory.",
+        "countermeasures": [
+          "atomic_reservation_updates",
+          "idempotency_keys"
+        ],
+        "rationale": "Atomic reservation updates prevent overselling the last cake when concurrent orders arrive, and idempotency keys ensure pressing the pay button multiple times results in only a single card charge and order creation."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-DUPLICATE-CALLBACK"
+        ],
+        "hypothesis": "Repeated delivery of payment gateway callbacks will trigger duplicate order creation and inventory allocation unless strict event deduplication and transactional idempotency are enforced.",
+        "rationale": "The previous run of EC-DUPLICATE-CALLBACK failed, showing that multiple orders and stock allocations were created for a single payment. We must re-test with refined idempotency and deduplication countermeasures to ensure repeated events do not repeat business effects."
+      },
+      "results": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 4,
+            "holders": 1,
+            "valid": false
+          },
+          "violations": [
+            "4 orders were created for 1 payment"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Hardened bakery checkout using atomic reservations, idempotent payment processing, and dedupe events to prevent double-charging, race conditions, and duplicate order creation from repeated callbacks.",
+        "countermeasures": [
+          "atomic_reservation_updates",
+          "idempotency_keys",
+          "dedupe_events"
+        ],
+        "rationale": "Atomic reservation updates prevent overselling the last cake, idempotency keys ensure pressing the pay button results in a single charge, and dedupe events repair the failure by ensuring duplicate payment callbacks do not create multiple orders for a single payment."
+      },
+      "regression": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": []
+    }
+  ],
+  "events": [
+    {
+      "sequence": 0,
+      "kind": "started",
+      "timestamp": "2026-12-21T19:49:41.153566+00:00",
+      "data": {
+        "source": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "request": {
+          "decision": "I run a small online bakery. On busy mornings two customers can order the last cake at the same moment, and when someone presses the pay button twice the shop sometimes charges their card two times.",
+          "objectives": "Keep payments and resource allocations consistent.",
+          "constraints": "Use existing infrastructure where possible.",
+          "domain": "ecommerce",
+          "memory": true,
+          "provider": "gemini",
+          "seed": 42,
+          "max_rounds": 3,
+          "tests_per_round": 2,
+          "swarm": false,
+          "reflect": true,
+          "initial_plan": "baseline",
+          "protocol": "v1",
+          "live": [
+            "fresh_tests",
+            "revision_repair",
+            "carry_failures"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 1,
+      "kind": "memory_op",
+      "timestamp": "2026-12-21T19:49:52.408976+00:00",
+      "data": {
+        "op": "create_bank",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 3991,
+        "ok": true,
+        "error": null,
+        "detail": "missions, dispositions and observations configured; `verified-only` directive created",
+        "query": "",
+        "at": "2026-12-21T19:49:41.153476+00:00",
+        "link": {
+          "step": "setup"
+        }
+      }
+    },
+    {
+      "sequence": 2,
+      "kind": "memory_op",
+      "timestamp": "2026-12-21T19:49:52.418662+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [],
+        "results": 0,
+        "latency_ms": 393,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 0 returned, 0 admitted by the verified-tag allowlist",
+        "query": "Resource ownership must be updated atomically under concurrency. Repeated deliveries must not repeat business effects or resource allocations.",
+        "at": "2026-12-21T19:49:41.556787+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 3,
+      "kind": "memory_op",
+      "timestamp": "2026-12-21T19:49:52.424101+00:00",
+      "data": {
+        "op": "recall",
+        "source": "hindsight",
+        "bank": "tailgate",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [
+          "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+          "TK-DUP-ALLOCATION-0d2ba07173",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+          "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+          "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+          "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+          "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+          "EC-RESERVATION-EXPIRY-262cfd124f",
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT",
+          "EC-LOAD-TIMEOUT-f323261338"
+        ],
+        "results": 51,
+        "latency_ms": 1354,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, types=world+experience; 51 returned, 51 admitted by the verified-tag allowlist",
+        "query": "Resource ownership must be updated atomically under concurrency. Repeated deliveries must not repeat business effects or resource allocations.",
+        "at": "2026-12-21T19:49:42.911309+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 4,
+      "kind": "memory_op",
+      "timestamp": "2026-12-21T19:49:52.430910+00:00",
+      "data": {
+        "op": "reflect",
+        "source": "hindsight",
+        "bank": "tailgate",
+        "tags": [
+          "verified"
+        ],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 9497,
+        "ok": true,
+        "error": null,
+        "detail": "tags_match=any_strict, fact_types=world+experience+observation; all directives applied, including `verified-only`",
+        "query": "Resource ownership must be updated atomically under concurrency. Repeated deliveries must not repeat business effects or resource allocations.",
+        "at": "2026-12-21T19:49:52.408907+00:00",
+        "link": {
+          "step": "recalled"
+        }
+      }
+    },
+    {
+      "sequence": 5,
+      "kind": "recalled",
+      "timestamp": "2026-12-21T19:49:52.438520+00:00",
+      "data": {
+        "lessons": [
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from ticketing failure.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from TK-DUP-ALLOCATION failure.",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "TK-DUP-ALLOCATION-0d2ba07173",
+            "domain": "ticketing",
+            "failure_class": "concurrent-allocation",
+            "lesson": "Resource ownership must be updated atomically under concurrency.",
+            "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+            "run_id": "7800cdca7ee749bf87678871fa1bad92",
+            "test_id": "TK-DUP-ALLOCATION"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated business effects or resource allocations from duplicate deliveries.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Repeated deliveries must not repeat business effects or resource allocations. | Domain-neutral lesson learned from failure",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-DUPLICATE-CALLBACK"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Countermeasures for duplicate event failures include compensating refunds, event deduplication, and the use of idempotency keys. | To prevent repeated deliveries from repeating business effects or resource allocations.",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-REPEATED-CALLBACK"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+            "domain": "ticketing",
+            "failure_class": "duplicate-event",
+            "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+            "text": "Implemented countermeasures for TK-REPEATED-CALLBACK include compensating_refund, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated deliveries from repeating business effects or resource allocations.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-REPEATED-CALLBACK"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for failure TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16 | To prevent asynchronous payment completion on expired reservations.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+            "domain": "ticketing",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+            "run_id": "7800cdca7ee749bf87678871fa1bad92",
+            "test_id": "TK-PAY-AFTER-EXPIRY"
+          },
+          {
+            "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "Verified countermeasures for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-16 | To address capacity overload failure.",
+            "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "Countermeasures verified for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-16 | To mitigate capacity-overload failure.",
+            "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+            "test_id": "EC-LOAD-TIMEOUT"
+          },
+          {
+            "id": "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "lesson": "A payment without its promised resource needs automatic compensation.",
+            "text": "Countermeasures for payment-without-resource failures include compensating_refund, dedupe_events, and idempotency_keys. | A payment without its promised resource needs automatic compensation.",
+            "run_id": "110f73a9f249412fa5e0685640c413b7",
+            "test_id": "TK-PAID-NO-SEAT"
+          },
+          {
+            "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+            "domain": "ecommerce",
+            "failure_class": "async-payment-after-reservation-expiry",
+            "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+            "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from EC-RESERVATION-EXPIRY failure.",
+            "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+            "test_id": "EC-RESERVATION-EXPIRY"
+          },
+          {
+            "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT",
+            "domain": "ticketing",
+            "failure_class": "payment-without-resource",
+            "lesson": "A payment without its promised resource needs automatic compensation.",
+            "text": "Countermeasures for the failure include compensating_refund, dedupe_events, and idempotency_keys. | To ensure customers receive a seat or an automatic refund.",
+            "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+            "test_id": "TK-PAID-NO-SEAT"
+          },
+          {
+            "id": "EC-LOAD-TIMEOUT-f323261338",
+            "domain": "ecommerce",
+            "failure_class": "capacity-overload",
+            "lesson": "Bound demand admission to sustainable processing capacity.",
+            "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+            "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+            "test_id": "EC-LOAD-TIMEOUT"
+          }
+        ],
+        "reflection": "Verified synthetic test evidence confirms that atomic resource ownership and idempotent delivery management are essential to maintain system invariants across both ticketing and ecommerce domains. The following hypotheses have been tested for mitigating common failure modes:\n\n### Atomic Resource Ownership (TK-DUP-ALLOCATION)\nTo prevent concurrent allocation failures where multiple bookings are made for the same resource, the following have been verified as hypotheses for testing:\n* **Atomic Seat Updates** (Test IDs: TK-DUP-ALLOCATION, 2026-12-16 to 2026-12-17)\n* **Compensating Refunds**, **Dedupe Events**, **Idempotency Keys**, **Payment Reconciliation**, **Reservation Validation**, and **State Transition Rules**\n\n### Idempotent Delivery (Duplicate Events)\nTo ensure repeated deliveries do not repeat business effects or resource allocations, the following have been tested:\n* **Ecommerce (EC-DUPLICATE-CALLBACK)**: Atomic reservation updates, dedupe events, and idempotency keys were tested (Test ID: EC-DUPLICATE-CALLBACK, 2026-12-16).\n* **Ticketing (TK-REPEATED-CALLBACK)**: Compensating refunds, dedupe events, and idempotency keys were tested (Test ID: TK-REPEATED-CALLBACK, 2026-12-16).\n\n### Asynchronous Payment Coordination\nFailures occurring when payment is accepted for expired reservations (EC-RESERVATION-EXPIRY and TK-PAY-AFTER-EXPIRY) have been tested with combinations of atomic updates, dedupe events, idempotency keys, payment reconciliation, reservation validation, and state transition rules. Despite these, coordination of the payment lifecycle with the reserved resource remains a critical requirement, as failures continue to manifest when this synchronization is absent.",
+        "fixes": {
+          "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION": [
+            "atomic_seat_updates"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION": [
+            "atomic_seat_updates"
+          ],
+          "TK-DUP-ALLOCATION-0d2ba07173": [
+            "atomic_seat_updates"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK": [
+            "atomic_reservation_updates",
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK": [
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK": [
+            "dedupe_events",
+            "idempotency_keys"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "TK-PAY-AFTER-EXPIRY-d07d9d6d7c": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT": [
+            "compensating_refund"
+          ],
+          "EC-RESERVATION-EXPIRY-262cfd124f": [
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules"
+          ],
+          "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT": [
+            "compensating_refund"
+          ],
+          "EC-LOAD-TIMEOUT-f323261338": [
+            "capacity_increase",
+            "waiting_queue"
+          ]
+        }
+      }
+    },
+    {
+      "sequence": 6,
+      "kind": "strategy",
+      "timestamp": "2026-12-21T19:49:52.446480+00:00",
+      "data": {
+        "plan": {
+          "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+          "countermeasures": [],
+          "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+        },
+        "source": "baseline"
+      }
+    },
+    {
+      "sequence": 7,
+      "kind": "attack",
+      "timestamp": "2026-12-21T19:49:58.851398+00:00",
+      "data": {
+        "round": 1,
+        "attack": {
+          "test_ids": [
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "hypothesis": "Concurrent checkout requests and double-clicks on the pay button will result in duplicate charges and overselling due to a lack of idempotency keys and atomic reservation handling.",
+          "rationale": "The analyst identified duplicate-event as the most likely failure class. The catalog offers EC-DUPLICATE-CALLBACK to test repeated payment confirmation deliveries, which directly targets the duplicate charge and concurrent last-cake ordering symptoms reported in the decision."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 8,
+      "kind": "test_result",
+      "timestamp": "2026-12-21T19:49:58.860780+00:00",
+      "data": {
+        "round": 1,
+        "result": {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 5,
+            "holders": 3,
+            "valid": false
+          },
+          "violations": [
+            "5 orders were created for 1 payment",
+            "3 stock unit allocations were made for one payment (expected 1)"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 9,
+      "kind": "revision",
+      "timestamp": "2026-12-21T19:50:09.377387+00:00",
+      "data": {
+        "round": 1,
+        "plan": {
+          "plan_summary": "Hardened bakery checkout using atomic reservations and idempotent payment processing to prevent double-charging and race conditions on limited inventory.",
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys"
+          ],
+          "rationale": "Atomic reservation updates prevent overselling the last cake when concurrent orders arrive, and idempotency keys ensure pressing the pay button multiple times results in only a single card charge and order creation."
+        },
+        "model": "gemini-flash-lite-latest",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 10,
+      "kind": "regression",
+      "timestamp": "2026-12-21T19:50:09.387785+00:00",
+      "data": {
+        "round": 1,
+        "results": [
+          {
+            "test_id": "EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "passed": false,
+            "invariant": "One order and one allocation per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 4,
+              "holders": 1,
+              "valid": false
+            },
+            "violations": [
+              "4 orders were created for 1 payment"
+            ],
+            "trace": [
+              "0.0250: provider confirms the payment",
+              "0.0250: provider redelivers the identical event (1)",
+              "0.0250: provider redelivers the identical event (2)",
+              "0.0250: provider redelivers the identical event (3)",
+              "0.0250: provider sends a new event id for the same payment (1)",
+              "1.0250: allocation worker 1 commits against a stale snapshot",
+              "1.0250: allocation worker 2 commits against a stale snapshot",
+              "1.0250: allocation worker 3 commits against a stale snapshot"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "idempotency_keys"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 11,
+      "kind": "attack",
+      "timestamp": "2026-12-21T19:50:14.464086+00:00",
+      "data": {
+        "round": 2,
+        "attack": {
+          "test_ids": [
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "hypothesis": "Repeated delivery of payment gateway callbacks will trigger duplicate order creation and inventory allocation unless strict event deduplication and transactional idempotency are enforced.",
+          "rationale": "The previous run of EC-DUPLICATE-CALLBACK failed, showing that multiple orders and stock allocations were created for a single payment. We must re-test with refined idempotency and deduplication countermeasures to ensure repeated events do not repeat business effects."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": [
+          "2 repair request(s) needed: Choose distinct supported test IDs within the supplied test budget"
+        ]
+      }
+    },
+    {
+      "sequence": 12,
+      "kind": "test_result",
+      "timestamp": "2026-12-21T19:50:14.479579+00:00",
+      "data": {
+        "round": 2,
+        "result": {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 4,
+            "holders": 1,
+            "valid": false
+          },
+          "violations": [
+            "4 orders were created for 1 payment"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys"
+          ],
+          "executed": true
+        }
+      }
+    },
+    {
+      "sequence": 13,
+      "kind": "revision",
+      "timestamp": "2026-12-21T19:50:15.504233+00:00",
+      "data": {
+        "round": 2,
+        "plan": {
+          "plan_summary": "Hardened bakery checkout using atomic reservations, idempotent payment processing, and dedupe events to prevent double-charging, race conditions, and duplicate order creation from repeated callbacks.",
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "dedupe_events"
+          ],
+          "rationale": "Atomic reservation updates prevent overselling the last cake, idempotency keys ensure pressing the pay button results in a single charge, and dedupe events repair the failure by ensuring duplicate payment callbacks do not create multiple orders for a single payment."
+        },
+        "model": "gemini-3.5-flash-lite",
+        "adjustments": []
+      }
+    },
+    {
+      "sequence": 14,
+      "kind": "regression",
+      "timestamp": "2026-12-21T19:50:15.512225+00:00",
+      "data": {
+        "round": 2,
+        "results": [
+          {
+            "test_id": "EC-DUPLICATE-CALLBACK",
+            "domain": "ecommerce",
+            "failure_class": "duplicate-event",
+            "passed": true,
+            "invariant": "One order and one allocation per payment",
+            "evidence": {
+              "payments": 1,
+              "claims": 1,
+              "holders": 1,
+              "valid": true
+            },
+            "violations": [],
+            "trace": [
+              "0.0250: provider confirms the payment",
+              "0.0250: provider redelivers the identical event (1)",
+              "0.0250: provider redelivers the identical event (2)",
+              "0.0250: provider redelivers the identical event (3)",
+              "0.0250: provider sends a new event id for the same payment (1)",
+              "1.0250: allocation worker 1 commits against a stale snapshot",
+              "1.0250: allocation worker 2 commits against a stale snapshot",
+              "1.0250: allocation worker 3 commits against a stale snapshot"
+            ],
+            "seed": 42,
+            "countermeasures": [
+              "atomic_reservation_updates",
+              "dedupe_events",
+              "idempotency_keys"
+            ],
+            "executed": true
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 15,
+      "kind": "converged",
+      "timestamp": "2026-12-21T19:50:15.519455+00:00",
+      "data": {
+        "round": 2,
+        "tests": 1
+      }
+    },
+    {
+      "sequence": 16,
+      "kind": "memory_op",
+      "timestamp": "2026-12-21T19:50:20.069139+00:00",
+      "data": {
+        "op": "retain",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [
+          "verified",
+          "ecommerce",
+          "duplicate-event"
+        ],
+        "document_ids": [
+          "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+        ],
+        "results": null,
+        "latency_ms": 4542,
+        "ok": true,
+        "error": null,
+        "detail": "verified EC-DUPLICATE-CALLBACK failure, seed 42; synchronous retain, stable document id so a repeat replaces the document",
+        "query": "",
+        "at": "2026-12-21T19:50:20.069075+00:00",
+        "link": {
+          "step": "retained",
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "experience_id": "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+        }
+      }
+    },
+    {
+      "sequence": 17,
+      "kind": "retained",
+      "timestamp": "2026-12-21T19:50:20.077470+00:00",
+      "data": {
+        "experience_id": "EC-DUPLICATE-CALLBACK-232ba4ee9e",
+        "test_id": "EC-DUPLICATE-CALLBACK"
+      }
+    },
+    {
+      "sequence": 18,
+      "kind": "completed",
+      "timestamp": "2026-12-21T19:50:20.085200+00:00",
+      "data": {
+        "status": "completed",
+        "report": {
+          "source": "gemini",
+          "discovered_failures": [
+            "EC-DUPLICATE-CALLBACK"
+          ],
+          "unresolved": [],
+          "untested": [
+            "EC-LOAD-TIMEOUT",
+            "EC-RESERVATION-EXPIRY"
+          ],
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "idempotency_keys",
+            "dedupe_events"
+          ],
+          "consequences_label": "hypothetical",
+          "scope": "Synthetic deterministic system, not a production safety guarantee."
+        },
+        "requests": 10
+      }
+    }
+  ],
+  "errors": [],
+  "lessons": [
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from ticketing failure.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-DUP-ALLOCATION",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Resource ownership must be updated atomically under concurrency. | Lesson learned from TK-DUP-ALLOCATION failure.",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "TK-DUP-ALLOCATION-0d2ba07173",
+      "domain": "ticketing",
+      "failure_class": "concurrent-allocation",
+      "lesson": "Resource ownership must be updated atomically under concurrency.",
+      "text": "Domain-neutral lesson: Resource ownership must be updated atomically under concurrency.",
+      "run_id": "7800cdca7ee749bf87678871fa1bad92",
+      "test_id": "TK-DUP-ALLOCATION"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated business effects or resource allocations from duplicate deliveries.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Repeated deliveries must not repeat business effects or resource allocations. | Domain-neutral lesson learned from failure",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-DUPLICATE-CALLBACK"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-REPEATED-CALLBACK",
+      "domain": "ticketing",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Countermeasures for duplicate event failures include compensating refunds, event deduplication, and the use of idempotency keys. | To prevent repeated deliveries from repeating business effects or resource allocations.",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-REPEATED-CALLBACK"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-REPEATED-CALLBACK",
+      "domain": "ticketing",
+      "failure_class": "duplicate-event",
+      "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+      "text": "Implemented countermeasures for TK-REPEATED-CALLBACK include compensating_refund, dedupe_events, and idempotency_keys. | When: 2026-12-16 | To prevent repeated deliveries from repeating business effects or resource allocations.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-REPEATED-CALLBACK"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAY-AFTER-EXPIRY",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for failure TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-PAY-AFTER-EXPIRY",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-RESERVATION-EXPIRY",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-16 | To prevent asynchronous payment completion on expired reservations.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "TK-PAY-AFTER-EXPIRY-d07d9d6d7c",
+      "domain": "ticketing",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Verified countermeasures for TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-17",
+      "run_id": "7800cdca7ee749bf87678871fa1bad92",
+      "test_id": "TK-PAY-AFTER-EXPIRY"
+    },
+    {
+      "id": "00e7b1e5cd4047248c8be37cf4e97b76-EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "Verified countermeasures for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-16 | To address capacity overload failure.",
+      "run_id": "00e7b1e5cd4047248c8be37cf4e97b76",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "c2161efb09884aa3871b02ef93b2c3c8-EC-LOAD-TIMEOUT",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "Countermeasures verified for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue. | When: 2026-12-16 | To mitigate capacity-overload failure.",
+      "run_id": "c2161efb09884aa3871b02ef93b2c3c8",
+      "test_id": "EC-LOAD-TIMEOUT"
+    },
+    {
+      "id": "110f73a9f249412fa5e0685640c413b7-TK-PAID-NO-SEAT",
+      "domain": "ticketing",
+      "failure_class": "payment-without-resource",
+      "lesson": "A payment without its promised resource needs automatic compensation.",
+      "text": "Countermeasures for payment-without-resource failures include compensating_refund, dedupe_events, and idempotency_keys. | A payment without its promised resource needs automatic compensation.",
+      "run_id": "110f73a9f249412fa5e0685640c413b7",
+      "test_id": "TK-PAID-NO-SEAT"
+    },
+    {
+      "id": "EC-RESERVATION-EXPIRY-262cfd124f",
+      "domain": "ecommerce",
+      "failure_class": "async-payment-after-reservation-expiry",
+      "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+      "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. | Domain-neutral lesson derived from EC-RESERVATION-EXPIRY failure.",
+      "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+      "test_id": "EC-RESERVATION-EXPIRY"
+    },
+    {
+      "id": "d5a6a4f00c3445bcaded8816baefc691-TK-PAID-NO-SEAT",
+      "domain": "ticketing",
+      "failure_class": "payment-without-resource",
+      "lesson": "A payment without its promised resource needs automatic compensation.",
+      "text": "Countermeasures for the failure include compensating_refund, dedupe_events, and idempotency_keys. | To ensure customers receive a seat or an automatic refund.",
+      "run_id": "d5a6a4f00c3445bcaded8816baefc691",
+      "test_id": "TK-PAID-NO-SEAT"
+    },
+    {
+      "id": "EC-LOAD-TIMEOUT-f323261338",
+      "domain": "ecommerce",
+      "failure_class": "capacity-overload",
+      "lesson": "Bound demand admission to sustainable processing capacity.",
+      "text": "The domain-neutral lesson learned is to bound demand admission to sustainable processing capacity.",
+      "run_id": "a5b1581bd9e24996bd00fc14f43993f2",
+      "test_id": "EC-LOAD-TIMEOUT"
+    }
+  ],
+  "reflection": "Verified synthetic test evidence confirms that atomic resource ownership and idempotent delivery management are essential to maintain system invariants across both ticketing and ecommerce domains. The following hypotheses have been tested for mitigating common failure modes:\n\n### Atomic Resource Ownership (TK-DUP-ALLOCATION)\nTo prevent concurrent allocation failures where multiple bookings are made for the same resource, the following have been verified as hypotheses for testing:\n* **Atomic Seat Updates** (Test IDs: TK-DUP-ALLOCATION, 2026-12-16 to 2026-12-17)\n* **Compensating Refunds**, **Dedupe Events**, **Idempotency Keys**, **Payment Reconciliation**, **Reservation Validation**, and **State Transition Rules**\n\n### Idempotent Delivery (Duplicate Events)\nTo ensure repeated deliveries do not repeat business effects or resource allocations, the following have been tested:\n* **Ecommerce (EC-DUPLICATE-CALLBACK)**: Atomic reservation updates, dedupe events, and idempotency keys were tested (Test ID: EC-DUPLICATE-CALLBACK, 2026-12-16).\n* **Ticketing (TK-REPEATED-CALLBACK)**: Compensating refunds, dedupe events, and idempotency keys were tested (Test ID: TK-REPEATED-CALLBACK, 2026-12-16).\n\n### Asynchronous Payment Coordination\nFailures occurring when payment is accepted for expired reservations (EC-RESERVATION-EXPIRY and TK-PAY-AFTER-EXPIRY) have been tested with combinations of atomic updates, dedupe events, idempotency keys, payment reconciliation, reservation validation, and state transition rules. Despite these, coordination of the payment lifecycle with the reserved resource remains a critical requirement, as failures continue to manifest when this synchronization is absent.",
+  "retained": [
+    "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+  ],
+  "final_regression": [
+    {
+      "test_id": "EC-DUPLICATE-CALLBACK",
+      "domain": "ecommerce",
+      "failure_class": "duplicate-event",
+      "passed": true,
+      "invariant": "One order and one allocation per payment",
+      "evidence": {
+        "payments": 1,
+        "claims": 1,
+        "holders": 1,
+        "valid": true
+      },
+      "violations": [],
+      "trace": [
+        "0.0250: provider confirms the payment",
+        "0.0250: provider redelivers the identical event (1)",
+        "0.0250: provider redelivers the identical event (2)",
+        "0.0250: provider redelivers the identical event (3)",
+        "0.0250: provider sends a new event id for the same payment (1)",
+        "1.0250: allocation worker 1 commits against a stale snapshot",
+        "1.0250: allocation worker 2 commits against a stale snapshot",
+        "1.0250: allocation worker 3 commits against a stale snapshot"
+      ],
+      "seed": 42,
+      "countermeasures": [
+        "atomic_reservation_updates",
+        "dedupe_events",
+        "idempotency_keys"
+      ],
+      "executed": true
+    }
+  ],
+  "final_strategy": {
+    "plan_summary": "Hardened bakery checkout using atomic reservations, idempotent payment processing, and dedupe events to prevent double-charging, race conditions, and duplicate order creation from repeated callbacks.",
+    "countermeasures": [
+      "atomic_reservation_updates",
+      "idempotency_keys",
+      "dedupe_events"
+    ],
+    "rationale": "Atomic reservation updates prevent overselling the last cake, idempotency keys ensure pressing the pay button results in a single charge, and dedupe events repair the failure by ensuring duplicate payment callbacks do not create multiple orders for a single payment."
+  },
+  "report": {
+    "source": "gemini",
+    "discovered_failures": [
+      "EC-DUPLICATE-CALLBACK"
+    ],
+    "unresolved": [],
+    "untested": [
+      "EC-LOAD-TIMEOUT",
+      "EC-RESERVATION-EXPIRY"
+    ],
+    "countermeasures": [
+      "atomic_reservation_updates",
+      "idempotency_keys",
+      "dedupe_events"
+    ],
+    "consequences_label": "hypothetical",
+    "scope": "Synthetic deterministic system, not a production safety guarantee."
+  },
+  "pair_id": null,
+  "case": {
+    "analysis_id": "3aacb58f8ccc33b54c6359155149d746",
+    "source": "model",
+    "model": "gemini-3.5-flash-lite",
+    "restatement": "An online bakery suffers from concurrent orders claiming the last cake and duplicate charges when a pay button is pressed twice.",
+    "classes": [
+      {
+        "failure_class": "concurrent-allocation",
+        "reason": "Two customers can order the last cake at the same moment.",
+        "confidence": "high"
+      },
+      {
+        "failure_class": "duplicate-event",
+        "reason": "Pressing the pay button twice sometimes charges the card two times.",
+        "confidence": "high"
+      }
+    ],
+    "unknowns": [
+      "What payment gateway or processor is being used to handle the card transactions?",
+      "How is inventory stock updated and locked when an order is placed?"
+    ],
+    "cannot_test": [
+      "The physical experience of baking or handing over the cake to the customer."
+    ],
+    "plan": {
+      "world": "ecommerce",
+      "world_reason": "The case involves an online retail shop selling inventory and handling customer payments.",
+      "fit": "partial",
+      "analyst_fit": "strong",
+      "fit_note": "The analyst called the fit strong, but 1 of 2 failure classes named for this case has a test in this world, so it is partial.",
+      "tests": [
+        {
+          "id": "EC-DUPLICATE-CALLBACK",
+          "failure_class": "duplicate-event",
+          "description": "Concurrent workers receive repeated and distinct payment confirmations."
+        }
+      ],
+      "covers": [
+        "duplicate-event"
+      ],
+      "untestable": [
+        "concurrent-allocation"
+      ],
+      "closest_only": false
+    },
+    "answers": [],
+    "assumptions": []
+  }
+}

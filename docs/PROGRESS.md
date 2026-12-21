@@ -2420,3 +2420,29 @@ the VM hook strips it).
   `groq-675a440fb8114180843473ca8ffc316b`, `groq-ffcfecf0cc12480eb84dc225eb0179c9` and `gemini-95b590af0e8a4b5dba9f50e226c28e58`), and no prompt, protocol or recorded result changed: `git status` lists
   only new files under `results/demo/phase9-check/`. No file in the working tree holds a key or the access code (each secret's value was searched for in every file outside `node_modules`,
   `.git` and the build folders: the only file with a key is the git-ignored `.env`, and none holds the access code).
+
+- 2026-12-21, 19:40 to 20:45 UTC, **Deploy 1, the live checks, and two real-model runs through the finished interface.** *Pushed* `ca812ad`, `c024d3b` and `345e612` (the backend, the interface with
+  its docs, and the evidence; no teammate commit to rebase onto); CI took 12 minutes and Pages 3, both green on `345e612`. *Rehearsal* on the private nginx stand-in (8443, the committed `frontend/dist`
+  in front of the live unit): the first attempt failed every check because the stand-in's throwaway certificate, made on 18 December for three days, had expired at 17:44 that day (nothing to do
+  with the site; it was deleted and regenerated); then **66 checks passed**, the 59 of before and 7 new ones (the page names its share image and favicon, five assets are served as what they are, and
+  the share image is a PNG file). *Deploy 1:*
+  `deploy/deploy.sh 345e612` took under two minutes; the unit answers `345e612800e4` (before: `0bbb8db252b4`), the unit's own smoke test passed **41 of 41**, `deploy/smoke.sh` on the public
+  name passed **66 of 66**, and `deploy/status.sh` says "Nothing needs attention" (four units active, the certificate 86 days from expiry, the Gemini window at 16 of 400). *Measured after, on the
+  public site* (`results/demo/phase9-check/`; Chromium 160, this machine at a load of about 70, so read the performance scores as indications): **Lighthouse 12.8.2, mobile 93 performance, 100
+  accessibility, 100 best practices, 100 SEO** (before: 79, 100, 100, 91), **desktop 99, 100, 100, 100** (before: 100, 100, 100, 91). The SEO gain is the `robots.txt` that is now a real file. The
+  mobile performance difference is not a clean comparison: Lighthouse's own CPU benchmark read 640 for the before run and 850 for this one, and its warning says the machine is slower than it
+  expects; desktop lost a point because total blocking time is 100 ms and was 50. What Lighthouse still lists below 90 is First Contentful Paint on mobile (2.6 s, a score of 65), Largest
+  Contentful Paint (2.6 s, 88) and two insights that carry no score in the category (the network dependency tree, and a forced reflow on desktop); none was changed. **axe 4.14.1 over the five places
+  at 1280, 768, 390 and 360 px (20 pages): 0 violations**, of which 0 serious or critical (before: 1 serious, the Vault's rule button). A scripted run driven as a newcomer on the public site
+  (free) completed, with nothing in the console, no Content-Security-Policy violation and no failed request.
+  *The real-model runs* (`results/real-test/phase9/`, its `README.md` says everything below with more care): a real Chromium with nothing stored drove the public site, once for "A flash sale" (real
+  AI, Memory on) and once for a case of its own about a bakery (read by the Case Analyst, a real model, then run by real agents), **19 requests of the 40 allowed**, 13 answered 200 and 6 answered 503
+  (the unit retried each; one answer came from a fallback model), both runs completed with no error and nothing in the console. The flash sale did **not** end well, and the page says so: after
+  three rounds "A payment arrives after the item was given away" still broke the plan ("The plan still breaks in 1 of the 3 situations we tried"); the bakery case held after two rounds, with a
+  partial fit (one of its two kinds of problem has a test in the nearest world) said on the card before the run. **What these showed that nothing earlier had, fixed for Deploy 2, each with a test
+  that fails without the fix:** the story panel beside the picture cut off its last row of controls whenever a line ran past about 330 characters, which the Referee's line for a test with three more things
+  wrong does in every world's scripted example too (found by reading a screenshot of the real run, then by stepping through all five examples: 355 to 402 characters; the panel now sets a long line
+  at 16 px and scrolls if one is still too long, and `e2e/plain.spec.ts` checks every line of every example at 1280 x 720); the story of a case of your own began with the practice world's
+  situation as if it were the visitor's; "All 1 situations on the list have now been tried"; and "0 of 2 no longer break the plan". *Not changed:* the page takes 112 to 142 s to tell a run that the
+  server finished in 43 s, because the Plain view waits for each line to be read. *Found while checking the published replay:* `frontend/scripts/pages-check.mjs`, the Phase 6 driver of the GitHub Pages
+  page, was written in the builders' names and timed out on the Plain default; it now opens the Technical view.

@@ -1,0 +1,199 @@
+{
+  "status": 200,
+  "body": {
+    "available": true,
+    "source": "hindsight",
+    "bank": "tg-visit-e29788d97ec80fb48ec0",
+    "bank_exists": true,
+    "missions": {
+      "reflect": "You are the Historian of an adversarial decision-simulation platform. Answer only from verified synthetic test evidence, cite test ids, and present every suggestion as a hypothesis to be tested, never as a measured outcome.",
+      "retain": "Extract the executed failure, the violated invariant, the verified countermeasures and the domain-neutral lesson. Keep test ids and domains.",
+      "observations": "Consolidate recurring verified failure patterns across business domains into reusable, domain-neutral lessons."
+    },
+    "settings": {
+      "observations_enabled": true,
+      "skepticism": 5,
+      "literalism": 5,
+      "empathy": 1
+    },
+    "directives": [
+      {
+        "id": "7c81f89f-93d4-480b-80bd-1d655495fbdd",
+        "name": "verified-only",
+        "content": "Never present a countermeasure as effective unless the memory records that the verifier confirmed it. Treat every suggestion as a hypothesis to test, and cite test ids.",
+        "priority": 10,
+        "is_active": true,
+        "tags": []
+      }
+    ],
+    "lessons": [
+      {
+        "document_id": "EC-DUPLICATE-CALLBACK-232ba4ee9e",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "domain": "ecommerce",
+        "failure_class": "duplicate-event",
+        "test_id": "EC-DUPLICATE-CALLBACK",
+        "run_id": "3e42ebc1eb194bfea554e8b15f99a554",
+        "seed": 42,
+        "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+        "created_at": "2026-12-21T19:50:19.251000+00:00",
+        "updated_at": "2026-12-21T19:50:19.251000+00:00",
+        "facts": [
+          {
+            "id": "b6918339-f148-40e3-b3a9-1aa5cb1014ae",
+            "type": "world",
+            "text": "Domain-neutral lesson from EC-DUPLICATE-CALLBACK: Repeated deliveries must not repeat business effects or resource allocations."
+          },
+          {
+            "id": "6ba0aaed-fc2a-46b9-975c-5c7d457fa445",
+            "type": "experience",
+            "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-21"
+          },
+          {
+            "id": "55781791-6f86-4fd4-bfb4-2bb5270fcc72",
+            "type": "world",
+            "text": "Ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in multiple allocations, violating the invariant of one order and one allocation per payment. | When: 2026-12-21"
+          }
+        ],
+        "observation_ids": [
+          "576ef8b6-e68e-4d81-a265-cff1e2e0715e",
+          "91dde084-d280-404e-9213-42cd3840dd17",
+          "9c12e5f4-ab29-488b-b1e2-e579e23c8157"
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "id": "576ef8b6-e68e-4d81-a265-cff1e2e0715e",
+        "text": "Domain-neutral lesson from EC-DUPLICATE-CALLBACK: Repeated deliveries must not repeat business effects or resource allocations.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:50:22.647000+00:00"
+      },
+      {
+        "id": "91dde084-d280-404e-9213-42cd3840dd17",
+        "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 1,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+        ],
+        "source_facts": 1,
+        "updated_at": "2026-12-21T19:50:22.646000+00:00"
+      },
+      {
+        "id": "9c12e5f4-ab29-488b-b1e2-e579e23c8157",
+        "text": "Ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in multiple allocations, violating the invariant of one order and one allocation per payment.",
+        "tags": [
+          "duplicate-event",
+          "ecommerce",
+          "verified"
+        ],
+        "proof_count": 2,
+        "source_document_ids": [
+          "EC-DUPLICATE-CALLBACK-232ba4ee9e"
+        ],
+        "source_facts": 2,
+        "updated_at": "2026-12-21T19:50:22.597000+00:00"
+      }
+    ],
+    "counts": {
+      "documents": 1,
+      "verified_lessons": 1,
+      "unverified_in_bank": 0,
+      "facts": 3,
+      "observations": 3,
+      "verified_observations": 3,
+      "unverified_observations": 0
+    },
+    "truncated": false,
+    "operations": [
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [],
+        "document_ids": [],
+        "results": null,
+        "latency_ms": 1132,
+        "ok": true,
+        "error": null,
+        "detail": "read bank configuration: missions and settings",
+        "query": "",
+        "at": "2026-12-21T19:51:41.367139+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [],
+        "document_ids": [],
+        "results": 1,
+        "latency_ms": 1303,
+        "ok": true,
+        "error": null,
+        "detail": "listed directives",
+        "query": "",
+        "at": "2026-12-21T19:51:42.670084+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [],
+        "document_ids": [],
+        "results": 1,
+        "latency_ms": 1307,
+        "ok": true,
+        "error": null,
+        "detail": "listed documents: 1 of 1",
+        "query": "",
+        "at": "2026-12-21T19:51:43.977033+00:00"
+      },
+      {
+        "op": "overview",
+        "source": "hindsight",
+        "bank": "tg-visit-e29788d97ec80fb48ec0",
+        "tags": [],
+        "document_ids": [],
+        "results": 6,
+        "latency_ms": 1634,
+        "ok": true,
+        "error": null,
+        "detail": "listed memory units: 6 of 6",
+        "query": "",
+        "at": "2026-12-21T19:51:45.611365+00:00"
+      }
+    ],
+    "reuse": {
+      "runs_examined": 1,
+      "by_document": {
+        "EC-DUPLICATE-CALLBACK-232ba4ee9e": []
+      }
+    },
+    "fetched_ms": 5378,
+    "scope": "own",
+    "visitor": {
+      "mode": "per-visitor",
+      "has_bank": true,
+      "lessons": 1,
+      "idle_hours": 24
+    }
+  }
+}

@@ -1,0 +1,70 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Real AI
+Plain
+Technical
+K
+Memory
+What the app has learned
+
+Memory is the app's notebook, with one lesson for each problem the Referee has proven. When Memory is on, each new plan reads these lessons first, so it starts smarter.
+
+Live
+: Read from the real notebook just now.
+
+Showing the shared notebook, which you can only read. Your own notebook holds 3 lessons and is not shown here.
+
+18
+Lessons
+28
+Guesses an AI made
+252
+Times lessons were used
+Mine
+Shared
+What do these numbers mean?
+Technical details
+In this run, Memory found 18 lessons to use. It saved 3 new lessons.
+Technical details
+
+Each glowing dot is one lesson. Press a dot to read it and see where it came from.
+
+Too much at once
+Too many people pay at once
+A flash sale
+Moving money
+Booking tickets
+Late arrivals
+A payment arrives after the item…
+A payment settles after its money…
+A payment arrives after the seat…
+A flash sale
+Moving money
+Booking tickets
+Repeat messages
+The same payment is counted…
+The same transfer is recorded…
+The same payment message…
+A flash sale
+Moving money
+Booking tickets
+Double booking
+Two copies of a transfer both go…
+Two people book the last seat
+A flash sale
+Moving money
+Booking tickets
+Half done
+Money leaves one account and…
+A customer pays but gets no seat
+A flash sale
+Moving money
+Booking tickets
+Memory's rule
+Start
+Watch
+Results
+Memory
+Does it work?
