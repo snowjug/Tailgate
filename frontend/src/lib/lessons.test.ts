@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
+import lessonCopy from "../copy/lessons.json";
 import { recordedStory } from "../testing/legacy";
-import { groupLessons, lessonReuse, uniqueLessons } from "./lessons";
+import {
+  groupLessons,
+  lessonReuse,
+  lessonWords,
+  uniqueLessons,
+} from "./lessons";
 import { deriveRun } from "./runView";
 
 const [ecommerce, ticketing] = recordedStory();
@@ -54,5 +60,25 @@ describe("recalled lesson helpers", () => {
       { domain: "ecommerce", testIds: [lesson.test_id] },
       { domain: "ticketing", testIds: ["TK-PAY-AFTER-EXPIRY"] },
     ]);
+  });
+});
+
+describe("lessonWords", () => {
+  it("says a lesson in everyday words by its kind of problem, in the Plain view only", () => {
+    const copy = lessonCopy["capacity-overload"];
+    expect(lessonWords("capacity-overload", "plain")).toEqual({
+      title: copy.title,
+      sentence: copy.lesson,
+      life: copy.life,
+    });
+    expect(copy.lesson.length).toBeGreaterThan(10);
+    expect(lessonWords("capacity-overload", "technical")).toBeNull();
+  });
+
+  it("has words for every kind of problem the recorded runs recall, and none for one it does not know", () => {
+    for (const lesson of [...ecommerce.lessons, ...ticketing.lessons])
+      expect(lessonWords(lesson.failure_class, "plain")).not.toBeNull();
+    expect(lessonWords("a-brand-new-kind", "plain")).toBeNull();
+    expect(lessonWords("", "plain")).toBeNull();
   });
 });

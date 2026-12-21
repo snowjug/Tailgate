@@ -7,6 +7,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { shellWords } from "../../copy/ui";
+import { useView } from "../../copy/view";
 
 export interface Command {
   id: string;
@@ -30,6 +32,7 @@ export function Palette({
   onClose: () => void;
   commands: Command[];
 }) {
+  const words = shellWords(useView()).palette;
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -82,7 +85,7 @@ export function Palette({
     <dialog
       ref={dialog}
       className="palette"
-      aria-label="Command palette"
+      aria-label={words.label}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === dialog.current) onClose();
@@ -93,7 +96,7 @@ export function Palette({
         <input
           ref={field}
           role="combobox"
-          aria-label="Search commands"
+          aria-label={words.search}
           aria-expanded="true"
           aria-controls={listId}
           aria-activedescendant={
@@ -101,7 +104,7 @@ export function Palette({
           }
           autoComplete="off"
           spellCheck={false}
-          placeholder="Go to, start, present"
+          placeholder={words.placeholder}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -113,7 +116,7 @@ export function Palette({
       <ul
         id={listId}
         role="listbox"
-        aria-label="Commands"
+        aria-label={words.list}
         className="palette-list"
       >
         {shown.map((command, index) => {
@@ -142,7 +145,7 @@ export function Palette({
         })}
         {shown.length === 0 && (
           <li className="palette-none" role="presentation">
-            Nothing matches.
+            {words.none}
           </li>
         )}
       </ul>

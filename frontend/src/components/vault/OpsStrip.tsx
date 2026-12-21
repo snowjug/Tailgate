@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookOpen,
   CircleX,
   DatabaseZap,
   History,
@@ -9,6 +10,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
+import { DRAWER, memoryDidLine, vaultWords } from "../../copy/vault";
+import { useView } from "../../copy/view";
 import { formatLatency, shortId } from "../../lib/format";
 import { domainGlyph, opGlyph } from "../../lib/glyphs";
 import {
@@ -18,6 +21,7 @@ import {
   type OpRow,
   type OpsState,
 } from "../../lib/memoryOps";
+import { memoryStateOf } from "../../lib/memoryState";
 import type { RunView } from "../../lib/runView";
 import { growBars } from "../../motion/vault";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
@@ -47,16 +51,18 @@ function RunChip({ view }: { view: RunView }) {
 
 const EMPTY: Record<
   Exclude<OpsState, "ready">,
-  { icon: LucideIcon; text: string; spin?: boolean }
+  { icon: LucideIcon; spin?: boolean }
 > = {
-  "no-run": { icon: Play, text: "No run yet" },
-  "memory-off": { icon: DatabaseZap, text: "Memory is off" },
-  waiting: { icon: Loader, text: "Waiting for Hindsight", spin: true },
-  legacy: { icon: History, text: "Older record, no log" },
+  "no-run": { icon: Play },
+  "memory-off": { icon: DatabaseZap },
+  waiting: { icon: Loader, spin: true },
+  legacy: { icon: History },
 };
 
 // One glyph per recorded memory call, in the order they happened. The bar is as tall as the
 // call was slow; a failure is rose; a scripted fixture is hatched because no call was made.
+// The Plain view says in one sentence what Memory did in the run, and keeps the calls themselves in
+// "Technical details".
 export function OpsStrip({
   rows,
   state,
@@ -66,6 +72,9 @@ export function OpsStrip({
   onOpen,
   onRecorded,
 }: Props) {
+  const lang = useView();
+  const plain = lang === "plain";
+  const words = vaultWords(lang);
   const list = useRef<HTMLOListElement>(null);
   const shown = useRef(new Set<string>());
   const reduced = usePrefersReducedMotion();
@@ -84,8 +93,15 @@ export function OpsStrip({
   }, [rows, reduced]);
 
   const empty = state === "ready" ? null : EMPTY[state];
-  return (
-    <section className="v-ops v-glass" aria-label="Memory activity">
+  const emptyText: Record<Exclude<OpsState, "ready">, string> = {
+    "no-run": words.ops.noRun,
+    "memory-off": words.ops.memoryOff,
+    waiting: words.ops.waiting,
+    legacy: words.ops.legacy,
+  };
+
+  const calls = (
+    <>
       <header className="v-ops-head">
         <span className="v-ops-title">
           <Activity size={18} aria-hidden="true" />
@@ -94,17 +110,17 @@ export function OpsStrip({
         {summary.scripted > 0 && <ProvenanceBadge kind="scripted" />}
         {view && <RunChip view={view} />}
         {view && <MemoryState view={view} origin={origin} />}
-        {empty && (
+        {empty && state !== "ready" && !plain && (
           <div className="v-mini" role="status">
             <empty.icon
               size={20}
               aria-hidden="true"
               className={empty.spin ? "spin" : undefined}
             />
-            <span>{empty.text}</span>
+            <span>{emptyText[state]}</span>
             {state === "no-run" && (
               <button className="secondary compact" onClick={onRecorded}>
-                Watch demo
+                {words.ops.noRunAction}
               </button>
             )}
           </div>
@@ -187,6 +203,57 @@ export function OpsStrip({
             );
           })}
         </ol>
+      )}
+    </>
+  );
+
+  if (!plain)
+    return (
+      <section className="v-ops v-glass" aria-label="Memory activity">
+        {calls}
+      </section>
+    );
+
+  const Icon = empty ? empty.icon : BookOpen;
+  const line =
+    state === "ready" && view
+      ? (() => {
+          const memory = memoryStateOf(view);
+          return memoryDidLine({
+            recalled: memory.recalled,
+            stored: memory.stored,
+            finished: memory.finished,
+            readOnly: memory.readOnly,
+            recorded: origin === "recorded",
+          });
+        })()
+      : state === "ready"
+        ? ""
+        : emptyText[state];
+  return (
+    <section
+      className="v-ops v-ops-plain v-glass"
+      aria-label={words.ops.region}
+    >
+      <div className="v-ops-line" role="status">
+        <Icon
+          size={20}
+          aria-hidden="true"
+          className={empty?.spin ? "spin" : undefined}
+        />
+        <span>{line}</span>
+        {summary.scripted > 0 && <ProvenanceBadge kind="scripted" />}
+        {state === "no-run" && (
+          <button className="secondary compact" onClick={onRecorded}>
+            {words.ops.noRunAction}
+          </button>
+        )}
+      </div>
+      {rows.length > 0 && (
+        <details className="v-more v-tech" data-technical="true">
+          <summary>{DRAWER.technical}</summary>
+          <div className="v-tech-body v-ops-calls">{calls}</div>
+        </details>
       )}
     </section>
   );

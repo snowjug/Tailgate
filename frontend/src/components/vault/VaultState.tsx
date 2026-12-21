@@ -1,32 +1,33 @@
 import { Info, ShieldCheck, type LucideIcon } from "lucide-react";
-
-interface Action {
-  label: string;
-  onClick: () => void;
-  icon?: LucideIcon;
-}
+import { vaultWords, type StateWords } from "../../copy/vault";
+import { useView } from "../../copy/view";
 
 interface Props {
   icon: LucideIcon;
-  title: string;
+  // What the state says: a title and, per view, what happened (Plain) or a short note (Technical),
+  // the one next step as a button, and a quieter second step and explanation when there are some.
+  words: StateWords;
   tone?: "neutral" | "rose";
-  action?: Action;
-  secondary?: Action;
+  onAction?: () => void;
+  actionIcon?: LucideIcon;
+  onSecondary?: () => void;
+  secondaryIcon?: LucideIcon;
   // The explanation lives in the details drawer, not on the card.
-  info?: { label: string; onClick: () => void };
-  note?: string;
+  onInfo?: () => void;
   testId?: string;
 }
 
-// One designed shape for every state of the Vault: an icon, a few words, a button.
+// One designed shape for every state of the Vault: an icon, a few words, what happened and whether
+// anything was lost, and the next step as a button.
 export function VaultState({
   icon: Icon,
-  title,
+  words,
   tone = "neutral",
-  action,
-  secondary,
-  info,
-  note,
+  onAction,
+  actionIcon: ActionIcon,
+  onSecondary,
+  secondaryIcon: SecondaryIcon,
+  onInfo,
   testId,
 }: Props) {
   return (
@@ -38,32 +39,33 @@ export function VaultState({
       <span className="v-state-icon" aria-hidden="true">
         <Icon size={28} />
       </span>
-      <h3>{title}</h3>
-      {note && (
+      <h3>{words.title}</h3>
+      {words.text && <p className="v-state-text">{words.text}</p>}
+      {words.note && (
         <span className="v-note">
           <ShieldCheck size={14} aria-hidden="true" />
-          {note}
+          {words.note}
         </span>
       )}
       <div className="v-state-actions">
-        {action && (
-          <button className="primary" onClick={action.onClick}>
-            {action.icon && <action.icon size={16} aria-hidden="true" />}
-            {action.label}
+        {words.action && onAction && (
+          <button className="primary" onClick={onAction}>
+            {ActionIcon && <ActionIcon size={16} aria-hidden="true" />}
+            {words.action}
           </button>
         )}
-        {secondary && (
-          <button className="secondary" onClick={secondary.onClick}>
-            {secondary.icon && <secondary.icon size={16} aria-hidden="true" />}
-            {secondary.label}
+        {words.secondary && onSecondary && (
+          <button className="secondary" onClick={onSecondary}>
+            {SecondaryIcon && <SecondaryIcon size={16} aria-hidden="true" />}
+            {words.secondary}
           </button>
         )}
-        {info && (
+        {words.info && onInfo && (
           <button
             className="v-icon-button"
-            aria-label={info.label}
-            title={info.label}
-            onClick={info.onClick}
+            aria-label={words.info}
+            title={words.info}
+            onClick={onInfo}
           >
             <Info size={18} aria-hidden="true" />
           </button>
@@ -75,12 +77,13 @@ export function VaultState({
 
 // A quiet outline of the constellation while the real bank is being read.
 export function VaultSkeleton() {
+  const label = vaultWords(useView()).skeleton;
   return (
     <div
       className="v-skeleton"
       role="status"
       aria-busy="true"
-      aria-label="Reading the bank"
+      aria-label={label}
     >
       {[0, 1, 2].map((index) => (
         <svg

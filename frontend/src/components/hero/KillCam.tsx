@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { PICTURE } from "../../copy/picture";
+import { useView } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import type { Kill } from "../../lib/camera";
 import { failureClassLabel } from "../../lib/labels";
 import { Count } from "../Count";
 
 // What the broken invariant's number counts, by failure class (the same keys the glyph reads).
+// The Plain view names the situation under the number instead, so it needs no unit.
 const UNIT: Record<string, string> = {
   "capacity-overload": "timeouts",
   "async-payment-after-reservation-expiry": "holders",
@@ -28,6 +32,8 @@ export function KillCam({ kill }: { kill: Kill | null }) {
 }
 
 function Reading({ kill }: { kill: Kill }) {
+  const view = useView();
+  const plain = view === "plain";
   const raw = kill.glyph?.value ?? null;
   const target = raw === null ? null : Number(raw.replace(/[%,]/g, ""));
   const [shown, setShown] = useState(0);
@@ -37,7 +43,8 @@ function Reading({ kill }: { kill: Kill }) {
     const frame = requestAnimationFrame(() => setShown(target));
     return () => cancelAnimationFrame(frame);
   }, [target]);
-  const unit = kill.failureClass ? UNIT[kill.failureClass] : undefined;
+  const unit =
+    !plain && kill.failureClass ? UNIT[kill.failureClass] : undefined;
   return (
     <div className="killcam-reading">
       {target !== null && !Number.isNaN(target) ? (
@@ -52,10 +59,16 @@ function Reading({ kill }: { kill: Kill }) {
         </>
       ) : (
         <span className="killcam-class">
-          {kill.failureClass ? failureClassLabel(kill.failureClass) : "Failed"}
+          {plain
+            ? PICTURE.plain.broke
+            : kill.failureClass
+              ? failureClassLabel(kill.failureClass)
+              : PICTURE.technical.broke}
         </span>
       )}
-      <span className="killcam-test mono">{kill.testId}</span>
+      <span className={plain ? "killcam-test" : "killcam-test mono"}>
+        {wordsFor(view).test(kill.testId).title}
+      </span>
     </div>
   );
 }

@@ -134,6 +134,19 @@ def test_every_number_a_test_observes_has_plain_words_and_its_expectation_is_mad
                 )
 
 
+def test_a_word_a_test_observes_is_a_word_or_has_a_plain_word_of_its_own():
+    words = _copy("tests.json")
+    for spec in catalog():
+        for result in _runs(spec.id, spec.domain):
+            for key, value in result.evidence.items():
+                if isinstance(value, str) and len(value) == 1:
+                    given = words[spec.id]["measures"][key].get("values", {})
+                    assert value in given, (
+                        f"{spec.id}.{key} observes the code {value!r}: give it a plain word "
+                        "under `values` in tests.json"
+                    )
+
+
 def test_every_rule_a_test_can_report_broken_has_a_plain_sentence():
     words = _copy("tests.json")
     unmatched: dict[str, set[str]] = {}

@@ -2,15 +2,28 @@ import {
   Activity,
   ArrowRightLeft,
   Bug,
+  CircleSlash,
   Copy,
   Crosshair,
+  Equal,
   Layers,
   ListChecks,
   Repeat,
   ShieldCheck,
   Timer,
+  TrendingDown,
+  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
+import type { Outcome } from "../../types";
+
+// What each outcome looks like next to its words: never colour alone.
+export const OUTCOME_ICON: Record<Outcome, LucideIcon> = {
+  better: TrendingUp,
+  equal: Equal,
+  worse: TrendingDown,
+  unmeasurable: CircleSlash,
+};
 
 const ICONS: Record<string, LucideIcon> = {
   known_failure_modes: Bug,

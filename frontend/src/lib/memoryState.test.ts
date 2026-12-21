@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { getView, setView } from "../copy/view";
+import { wordsFor } from "../copy/words";
 import { baselineRecord } from "../testing/records";
 import type { Experience, RunEvent, RunRecord } from "../types";
+import { lessonWords } from "./lessons";
 import { deriveRun, type RunView } from "./runView";
-import { groupLessons, memoryBlockOf, memoryStateOf } from "./memoryState";
+import {
+  groupLessons,
+  matchOrder,
+  memoryBlockOf,
+  memoryStateOf,
+  memorySummary,
+} from "./memoryState";
 
 function viewOf(
   record: RunRecord,
@@ -234,5 +243,328 @@ describe("the same lesson recalled from several observations", () => {
       { ...recalled("b", "Bound demand."), domain: "ecommerce" },
     ]);
     expect(groups).toHaveLength(2);
+  });
+
+  it("counts the different earlier runs that proved it, and none it cannot name", () => {
+    const from = (id: string, runId?: string) => ({
+      ...recalled(id, "Seats are updated atomically."),
+      runId,
+    });
+    expect(
+      groupLessons([from("a", "one"), from("b", "two"), from("c", "three")])[0]
+        .runs,
+    ).toBe(3);
+    // The same run proving the same thing twice is one run.
+    expect(
+      groupLessons([from("a", "one"), from("b", "one"), from("c", "two")])[0]
+        .runs,
+    ).toBe(2);
+    expect(groupLessons([from("a", "one"), from("b")])[0].runs).toBeNull();
+    expect(groupLessons([from("a")])[0].runs).toBeNull();
+  });
+
+  it("puts what matched the plan first, then what the Verifier tried, then the rest, each in its order", () => {
+    const groups = groupLessons([
+      recalled("none-1", "Nothing here."),
+      {
+        ...recalled("class-1", "Tried."),
+        ran: [{ testId: "T", round: 1, failed: true, fixed: true }],
+      },
+      recalled("plan-1", "Matched.", ["dedupe_events"]),
+      recalled("none-2", "Nothing there."),
+      recalled("plan-2", "Matched again.", ["dedupe_events"]),
+    ]);
+    expect(matchOrder(groups).map((group) => group.lesson.id)).toEqual([
+      "plan-1",
+      "plan-2",
+      "class-1",
+      "none-1",
+      "none-2",
+    ]);
+  });
+});
+
+describe("what memory did, in Plain", () => {
+  const plain = (view: RunView) => memoryStateOf(view, "plain");
+  const finished = () => viewOf(ticketing());
+  const readOnly = (reason: string | null, phase: RunView["phase"]) => ({
+    ...finished(),
+    phase,
+    retained: [],
+    readOnly: true,
+    readOnlyReason: reason,
+  });
+
+  it("says Memory was off, and that nothing was looked up or saved", () => {
+    expect(plain(viewOf(ticketing(), undefined, false)).words).toBe(
+      "Memory was off, so nothing was looked up or saved.",
+    );
+  });
+
+  it("says what it found and saved, with the right number words, whatever the counts", () => {
+    expect(plain(finished()).words).toBe(
+      "Memory found 3 earlier lessons and saved 4 new ones.",
+    );
+    const one = (retained: number, lessons: number): RunView => {
+      const view = finished();
+      return {
+        ...view,
+        recalled: view.recalled && {
+          ...view.recalled,
+          lessons: view.recalled.lessons.slice(0, lessons),
+        },
+        retained: view.retained.slice(0, retained),
+      };
+    };
+    expect(plain(one(1, 1)).words).toBe(
+      "Memory found 1 earlier lesson and saved 1 new one.",
+    );
+    expect(plain(one(0, 3)).words).toBe(
+      "Memory found 3 earlier lessons and saved nothing new.",
+    );
+    expect(plain(one(2, 0)).words).toBe(
+      "Memory found no earlier lessons and saved 2 new ones.",
+    );
+    expect(plain(one(0, 0)).words).toBe(
+      "Memory found no earlier lessons and saved nothing new.",
+    );
+  });
+
+  it("says Memory is looking until the lookup has happened, and does not say it saved before the end", () => {
+    const record = ticketing();
+    const recall = record.events.findIndex(
+      (event) => event.kind === "recalled",
+    );
+    expect(plain(viewOf(record, recall)).words).toBe(
+      "Memory is looking in its notebook.",
+    );
+    const midway = plain(viewOf(record, recall + 1));
+    expect(midway.words).toBe("Memory found 3 earlier lessons.");
+    const saving = plain({ ...finished(), phase: "running" });
+    expect(saving.words).toBe(
+      "Memory found 3 earlier lessons and has saved 4 new ones so far.",
+    );
+  });
+
+  it("says the site only lets visitors read the shared notebook, and not that it saved anything", () => {
+    expect(plain(readOnly(null, "completed")).words).toBe(
+      "Memory was on, but this site only lets visitors read the shared notebook, so nothing new was saved.",
+    );
+    expect(plain(readOnly(null, "running")).words).toBe(
+      "Memory is on, but this site only lets visitors read the shared notebook, so nothing new will be saved.",
+    );
+    // A run of the visitor's own numbers saves nothing on purpose; that is not a read-only site.
+    expect(plain(readOnly("assumptions", "completed")).words).toBe(
+      "Memory found 3 earlier lessons and saved nothing new.",
+    );
+  });
+
+  it("gives the reasons in plain words", () => {
+    const clean = withoutKind(ticketing(), "retained");
+    expect(plain(readOnly(null, "completed")).whyNotStored).toBe(
+      "this site does not save lessons for visitors without a notebook of their own",
+    );
+    expect(plain(readOnly("assumptions", "completed")).whyNotStored).toBe(
+      "you changed the numbers, and Memory only saves a lesson the Referee can prove with the standard numbers",
+    );
+    expect(
+      plain({
+        ...viewOf(clean),
+        errors: ["memory retain: the notebook did not answer"],
+      }).whyNotStored,
+    ).toBe(
+      "Memory's notebook did not answer, and the run recorded the problem",
+    );
+    const nothingProven = viewOf(clean);
+    expect(
+      plain({
+        ...nothingProven,
+        rounds: nothingProven.rounds.map((round) => ({
+          ...round,
+          tests: round.tests.map((row) => ({
+            ...row,
+            result: row.result && { ...row.result, passed: true },
+          })),
+        })),
+      }).whyNotStored,
+    ).toBe("no failure was proved, so there was nothing to save");
+    expect(plain({ ...viewOf(clean), phase: "failed" }).whyNotStored).toBe(
+      "the run failed before anything was saved",
+    );
+    expect(plain(viewOf(baselineRecord("ecommerce"))).whyNotRecalled).toBe(
+      "its notebook had nothing for this situation",
+    );
+    expect(
+      plain({
+        ...viewOf(baselineRecord("ecommerce")),
+        errors: ["memory recall: the notebook did not answer"],
+      }).whyNotRecalled,
+    ).toBe("the lookup failed, and the run recorded the problem");
+  });
+
+  it("follows the view of the page when it is not told one, and keeps the Technical words byte for byte", () => {
+    const view = finished();
+    expect(getView()).toBe("technical");
+    expect(memoryStateOf(view).words).toBe("Memory ON, recalled 3, stored 4");
+    expect(memoryStateOf({ ...view, phase: "running" }).words).toBe(
+      "Memory ON, recalled 3, stored 4",
+    );
+    expect(memoryStateOf(readOnly(null, "completed")).words).toBe(
+      "Memory ON, read-only here, recalled 3, nothing stored",
+    );
+    expect(memoryStateOf(viewOf(ticketing(), undefined, false)).words).toBe(
+      "Memory OFF, nothing recalled",
+    );
+    setView("plain", { remember: false });
+    expect(memoryStateOf(view).words).toBe(
+      "Memory found 3 earlier lessons and saved 4 new ones.",
+    );
+  });
+});
+
+describe("the memory block, in Plain", () => {
+  it("counts the lessons that match the plan from the fixes and the plan, not from anything else", () => {
+    const record = ticketing();
+    const lessons = (
+      record.events.find((event) => event.kind === "recalled")?.data
+        .lessons as Experience[]
+    ).map((entry) => entry.id);
+    const withFixes = (fixes: Record<string, string[]>) =>
+      memoryBlockOf(
+        viewOf({
+          ...record,
+          events: record.events.map((event): RunEvent =>
+            event.kind === "recalled"
+              ? { ...event, data: { ...event.data, fixes } }
+              : event,
+          ),
+        }),
+        "plain",
+      );
+    expect(withFixes({}).matched).toBe(0);
+    expect(withFixes({ [lessons[0]]: ["not_in_this_plan"] }).matched).toBe(0);
+    expect(withFixes({ [lessons[0]]: ["dedupe_events"] }).matched).toBe(1);
+    expect(
+      withFixes({
+        [lessons[0]]: ["dedupe_events"],
+        [lessons[1]]: ["idempotency_keys", "not_in_this_plan"],
+        [lessons[2]]: ["nowhere"],
+      }).matched,
+    ).toBe(2);
+    // Whether the record says what fixed the lessons at all, which an older record does not.
+    expect(withFixes({}).fixesKnown).toBe(false);
+    expect(withFixes({ unrelated: ["dedupe_events"] }).fixesKnown).toBe(false);
+    expect(withFixes({ [lessons[1]]: [] }).fixesKnown).toBe(true);
+  });
+
+  it("opens with a sentence for each state, and with none for the Technical view", () => {
+    const record = ticketing();
+    const lessons = (
+      record.events.find((event) => event.kind === "recalled")?.data
+        .lessons as Experience[]
+    ).map((entry) => entry.id);
+    const matched = viewOf({
+      ...record,
+      events: record.events.map((event): RunEvent =>
+        event.kind === "recalled"
+          ? {
+              ...event,
+              data: {
+                ...event.data,
+                fixes: { [lessons[0]]: ["dedupe_events"] },
+              },
+            }
+          : event,
+      ),
+    });
+    const summary = (view: RunView, mode: "plain" | "technical" = "plain") =>
+      memorySummary(memoryBlockOf(view, mode), mode);
+    const withFixes = (fixes: Record<string, string[]>) =>
+      viewOf({
+        ...record,
+        events: record.events.map((event): RunEvent =>
+          event.kind === "recalled"
+            ? { ...event, data: { ...event.data, fixes } }
+            : event,
+        ),
+      });
+    const elsewhere = withFixes({ [lessons[0]]: ["not_in_this_plan"] });
+    expect(summary(matched)).toBe(
+      "Memory helped here: 1 earlier lesson matched this plan.",
+    );
+    expect(summary(elsewhere)).toBe(
+      "Memory had 3 earlier lessons, but none of them matched this plan.",
+    );
+    expect(summary({ ...elsewhere, phase: "running" })).toBe(
+      "Memory has 3 earlier lessons. So far, none of them match this plan.",
+    );
+    // An older record does not say what fixed the lessons, so it cannot be said that none matched.
+    expect(summary(viewOf(record))).toBe(
+      "Memory had 3 earlier lessons, but this run's record does not say whether any of them match the plan.",
+    );
+    expect(summary(viewOf(record, undefined, false))).toBe(
+      "Memory was off, so nothing was looked up or saved.",
+    );
+    expect(summary(viewOf(baselineRecord("ecommerce")))).toBe(
+      "Memory found no earlier lessons: its notebook had nothing for this situation.",
+    );
+    expect(
+      summary(
+        viewOf(
+          record,
+          record.events.findIndex((event) => event.kind === "recalled"),
+        ),
+      ),
+    ).toBe("Memory is looking in its notebook.");
+    expect(summary(matched, "technical")).toBeNull();
+  });
+
+  it("names what was saved by its plain title, and by the builders' label in Technical", () => {
+    const record = ticketing();
+    const title = (failureClass: string) =>
+      lessonWords(failureClass, "plain")?.title;
+    expect(
+      memoryBlockOf(viewOf(record), "plain").stored.map((item) => item.label),
+    ).toEqual([
+      title("async-payment-after-reservation-expiry"),
+      title("concurrent-allocation"),
+      title("duplicate-event"),
+      title("payment-without-resource"),
+    ]);
+    expect(
+      memoryBlockOf(viewOf(record), "plain").stored.every(
+        (item) => item.label && !/[A-Z]{2}-[A-Z]/.test(item.label),
+      ),
+    ).toBe(true);
+    expect(
+      memoryBlockOf(viewOf(record), "technical").stored.map(
+        (item) => item.label,
+      ),
+    ).toEqual([
+      "Async payment after reservation expiry",
+      "Concurrent allocation",
+      "Duplicate event",
+      "Payment without resource",
+    ]);
+  });
+
+  it("falls back to the plain title of the test for a kind of lesson it has no words for", () => {
+    const record = ticketing();
+    const view = viewOf(record);
+    const unknown: RunView = {
+      ...view,
+      rounds: view.rounds.map((round) => ({
+        ...round,
+        tests: round.tests.map((row) => ({
+          ...row,
+          result: row.result && {
+            ...row.result,
+            failure_class: "a-brand-new-kind",
+          },
+        })),
+      })),
+    };
+    const first = memoryBlockOf(unknown, "plain").stored[0];
+    expect(first.label).toBe(wordsFor("plain").test(first.testId).title);
   });
 });

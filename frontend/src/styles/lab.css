@@ -114,6 +114,16 @@
 .tip-line {
   display: block;
 }
+/* What only an expert needs, in a tooltip: set apart and quieter */
+.tip [data-technical] {
+  color: var(--muted);
+  font-size: var(--fs-1);
+}
+.tip-line:not([data-technical]) + .tip-line[data-technical] {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
 
 /* Honesty badges: small, with an icon, never colour alone */
 .lab-badge {
@@ -1389,5 +1399,679 @@
 @media (prefers-reduced-motion: reduce) {
   .lab-badge[data-live="true"] .lab-ring-value {
     animation: none;
+  }
+}
+
+/* ======== Plain language (Phase 9) ========
+   The short answer, what we measured, and everyday words on the rest. Explaining sentences are
+   16 px or more; 12 to 14 px is for small labels. The Technical view uses none of this: its screen
+   is the one above. Colour keeps its meaning and never stands alone: every outcome has an icon and
+   words as well. */
+
+html[data-view="plain"] .lab {
+  gap: var(--space-4);
+}
+html[data-view="plain"] .lab-intro {
+  flex: 1 0 100%;
+  color: var(--text);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+html[data-view="plain"] .lab-chip {
+  font-size: var(--fs-4);
+}
+.chip-name {
+  font-weight: 650;
+}
+.chip-state {
+  color: var(--emerald-text);
+  font-size: var(--fs-2);
+  font-weight: 650;
+}
+
+.lab-section-head h2 {
+  font-size: var(--fs-6);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.lab-section-head p {
+  max-width: 78ch;
+  margin-top: var(--space-1);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.lab-verdict .lab-section-head,
+.lab-race .lab-section-head,
+.lab-plots .lab-section-head {
+  margin-bottom: var(--space-3);
+}
+
+/* What only an expert needs sits in a closed "Technical details", set small and quiet */
+.lab details[data-technical],
+.lab-drawer details[data-technical] {
+  color: var(--muted);
+  font-size: var(--fs-3);
+  line-height: 1.5;
+}
+.lab details[data-technical] > summary,
+.lab-drawer details[data-technical] > summary {
+  width: max-content;
+  max-width: 100%;
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab details[data-technical][open] > summary,
+.lab-drawer details[data-technical][open] > summary {
+  margin-bottom: var(--space-2);
+}
+.lab details[data-technical] code,
+.lab-drawer details[data-technical] code {
+  color: var(--text-2);
+  font-size: var(--fs-2);
+}
+.lab details[data-technical] p,
+.lab details[data-technical] dd,
+.lab-drawer details[data-technical] p {
+  overflow-wrap: anywhere;
+}
+
+/* The short answer */
+.lab-answer {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-color: rgba(34, 211, 238, 0.35);
+  background:
+    radial-gradient(
+      60% 140% at 0% 0%,
+      rgba(34, 211, 238, 0.09),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 140% at 100% 100%,
+      rgba(139, 92, 246, 0.1),
+      transparent 70%
+    ),
+    linear-gradient(180deg, var(--glass-top), var(--glass-bottom));
+}
+.answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.answer-head > svg {
+  flex: none;
+  color: var(--cyan);
+}
+.answer-head h2 {
+  font-size: var(--fs-7);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.answer-lead,
+.answer-breakdown {
+  max-width: 72ch;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.answer-lead {
+  font-size: clamp(18px, 1.6vw, 22px);
+  text-wrap: pretty;
+}
+.answer-lead strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.answer-breakdown {
+  font-size: var(--fs-4);
+}
+.answer-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.answer-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3) var(--space-6);
+  align-items: start;
+}
+.answer-text {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.answer-counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 600;
+}
+.answer-counts b {
+  font-size: var(--fs-5);
+  font-variant-numeric: tabular-nums;
+}
+.answer-counts li[data-outcome="better"],
+.measure[data-outcome="better"] .measure-outcome {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--emerald-text);
+}
+.answer-counts li[data-outcome="worse"],
+.measure[data-outcome="worse"] .measure-outcome {
+  border-color: rgba(244, 63, 94, 0.5);
+  background: rgba(244, 63, 94, 0.12);
+  color: var(--rose-text);
+}
+.answer-counts li[data-outcome="unmeasurable"],
+.measure[data-outcome="unmeasurable"] .measure-outcome {
+  border: 1px dashed var(--control);
+  background: rgba(148, 163, 184, 0.05);
+}
+.answer-limit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 72ch;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.answer-limit > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.answer-from {
+  color: var(--muted);
+  font-size: var(--fs-3);
+}
+.answer-how > summary {
+  width: max-content;
+  max-width: 100%;
+  color: var(--violet-text);
+  font-size: var(--fs-4);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.answer-how-body {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 72ch;
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.answer-invalid {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.answer-invalid > svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--rose-text);
+}
+.answer-invalid > div {
+  display: grid;
+  gap: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.answer-invalid strong {
+  color: var(--text);
+}
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* What we measured */
+.lab-measured {
+  padding: var(--space-4) var(--space-5);
+}
+.lab-measured .lab-section-head {
+  margin-bottom: var(--space-2);
+}
+.measured-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.measure {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto minmax(160px, 200px);
+  grid-template-areas: "icon text numbers outcome";
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.measure-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+}
+.measure[data-outcome="better"] .measure-icon {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.1);
+  color: var(--emerald-text);
+}
+.measure[data-outcome="worse"] .measure-icon {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: rgba(244, 63, 94, 0.1);
+  color: var(--rose-text);
+}
+.measure[data-outcome="unmeasurable"] .measure-icon {
+  border-style: dashed;
+  border-color: var(--control);
+}
+.measure-text {
+  grid-area: text;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.measure-text h3 {
+  font-size: var(--fs-5);
+  font-weight: 650;
+  line-height: 1.25;
+}
+/* The builders' name for the measure is in its tooltip: a dotted line says there is more to see. */
+.measure-text h3 .tip-host {
+  text-decoration: underline dotted rgba(151, 166, 187, 0.6);
+  text-underline-offset: 5px;
+  cursor: help;
+}
+.measure-text p {
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.measure-text .measure-note {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--control);
+}
+.measure-numbers {
+  grid-area: numbers;
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+.measure-numbers > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 76px;
+}
+.measure-numbers dt {
+  color: var(--muted);
+  font-size: var(--fs-2);
+  font-weight: 650;
+}
+.measure-numbers dd {
+  margin: 0;
+  font-size: var(--fs-6);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.measure-numbers [data-arm="off"] dd {
+  color: var(--cyan);
+}
+.measure-numbers [data-arm="on"] dd {
+  color: var(--violet-text);
+}
+/* A side with no average says how many tries finished: words, so smaller and allowed to wrap. */
+.measure-numbers dd[data-censored="true"] {
+  max-width: 16ch;
+  font-size: var(--fs-3);
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.measure-outcome {
+  grid-area: outcome;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.measure-outcome > svg {
+  flex: none;
+}
+.measured-technical {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.measured-technical dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.measured-technical dt {
+  color: var(--text-2);
+  font-weight: 650;
+}
+.measured-technical dd {
+  margin: 0;
+}
+
+/* At a glance: a tile says its outcome in words, and its name may take two lines */
+html[data-view="plain"] .seg-top {
+  align-items: flex-start;
+}
+html[data-view="plain"] .seg-label {
+  overflow: visible;
+  line-height: 1.2;
+  text-overflow: clip;
+  white-space: normal;
+}
+.seg-word {
+  font-size: var(--fs-1);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* The race: a heading and a sentence on how to read it, the lanes in words, a situation in words */
+.pager-label {
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 650;
+}
+.lane-stat-label {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 600;
+  line-height: 1.2;
+}
+html[data-view="plain"] .lane-cells {
+  grid-template-columns: repeat(var(--rounds), minmax(250px, 1fr));
+}
+html[data-view="plain"] .cell {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 6px;
+}
+html[data-view="plain"] .cell-round {
+  padding-top: 0;
+  font-size: var(--fs-1);
+}
+html[data-view="plain"] .atk {
+  align-items: flex-start;
+  padding: 4px 10px 4px 5px;
+  border-radius: 12px;
+  font-size: var(--fs-2);
+  line-height: 1.3;
+  white-space: normal;
+}
+html[data-view="plain"] .atk-mark {
+  margin-top: 1px;
+}
+html[data-view="plain"] .atk-arrow {
+  margin-top: 3px;
+}
+
+/* The plots: each side's number says which side it is, and the outcome says its words */
+html[data-view="plain"] .row-tip {
+  grid-template-columns:
+    minmax(170px, 230px) minmax(0, 1fr) auto
+    minmax(150px, 190px);
+}
+.row-dir-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 600;
+}
+html[data-view="plain"] .mean-value {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  min-width: 76px;
+}
+html[data-view="plain"] .mean-value::before {
+  content: none;
+}
+html[data-view="plain"] .mean-value[data-censored="true"] {
+  max-width: 15ch;
+}
+.mean-side {
+  color: var(--muted);
+  font-size: var(--fs-1);
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+html[data-view="plain"] .lab-outcome {
+  padding: 4px 10px;
+  font-size: var(--fs-2);
+}
+.outcome-word {
+  line-height: 1.2;
+  text-align: left;
+  white-space: normal;
+}
+
+/* Nothing to show yet, and a problem */
+.lab-empty-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.lab-empty-card > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cyan);
+}
+.lab-empty-card > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.lab-empty-card h2 {
+  font-size: var(--fs-7);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.lab-empty-card p {
+  max-width: 72ch;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.lab-empty-card a.secondary {
+  text-decoration: none;
+}
+.lab-problem[data-kind] {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.lab-problem .problem-text {
+  flex: 1 1 280px;
+  gap: 4px;
+}
+.lab-problem .problem-text > strong,
+.lab-problem .problem-text > span {
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.lab-problem .problem-text > span {
+  color: var(--text-2);
+}
+.lab-problem .problem-technical {
+  margin-top: var(--space-1);
+}
+.problem-retry {
+  flex: none;
+  margin-left: auto;
+}
+.skeleton-answer {
+  height: 250px;
+  border-radius: var(--radius);
+}
+.skeleton-measures {
+  height: 460px;
+  border-radius: var(--radius);
+}
+
+/* The data drawer in words */
+.data-lead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.data-name {
+  color: var(--text);
+  font-size: var(--fs-5);
+  font-weight: 650;
+}
+html[data-view="plain"] .lab-drawer .data-note {
+  margin-bottom: var(--space-3);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+html[data-view="plain"] .lab-drawer .verify-detail {
+  font-size: var(--fs-4);
+}
+.data-technical {
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.data-technical[open] {
+  display: grid;
+  gap: var(--space-5);
+}
+
+@media (max-width: 1100px) {
+  html[data-view="plain"] .row-tip {
+    grid-template-columns:
+      minmax(140px, 190px) minmax(0, 1fr) auto
+      minmax(130px, 160px);
+  }
+  .measure {
+    grid-template-columns: 44px minmax(0, 1fr) auto minmax(140px, 170px);
+    gap: var(--space-2) var(--space-4);
+  }
+}
+
+@media (min-width: 1000px) {
+  /* The answer on the left, and the four counts as a column of their own beside it */
+  .answer-main {
+    grid-template-columns: minmax(0, 1fr) 250px;
+  }
+  .answer-counts {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-3);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius);
+    background: rgba(8, 13, 22, 0.35);
+  }
+  .answer-counts li {
+    padding: 6px 14px;
+    font-size: var(--fs-4);
+  }
+  .answer-counts b {
+    min-width: 1.2em;
+    font-size: var(--fs-6);
+    line-height: 1.2;
+  }
+}
+
+@media (max-width: 899px) {
+  html[data-view="plain"] .row-tip {
+    grid-template-areas:
+      "label outcome"
+      "plot plot"
+      "means means";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  html[data-view="plain"] .mean-value {
+    justify-items: start;
+    min-width: 0;
+  }
+  html[data-view="plain"] .mean-value[data-censored="true"] {
+    max-width: none;
+  }
+  .measure {
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-areas:
+      "icon text"
+      "numbers numbers"
+      "outcome outcome";
+  }
+  .measure-numbers {
+    flex-wrap: wrap;
+  }
+  .measure-outcome {
+    justify-self: start;
+  }
+}
+
+@media (max-width: 699px) {
+  .lab-answer {
+    padding: var(--space-4);
+  }
+  html[data-view="plain"] .lab-head {
+    gap: var(--space-2) var(--space-4);
+  }
+  html[data-view="plain"] .lab-picker {
+    gap: var(--space-2);
+  }
+  html[data-view="plain"] .lab-chip {
+    min-height: 40px;
+    padding: 4px var(--space-3) 4px var(--space-2);
+  }
+  .lab-measured,
+  .lab-empty-card {
+    padding: var(--space-4) var(--space-3);
+  }
+  .lab-empty-card {
+    flex-direction: column;
+  }
+  .problem-retry {
+    width: 100%;
+    margin-left: 0;
+  }
+  html[data-view="plain"] .lane-cells {
+    grid-template-columns: repeat(var(--rounds), minmax(230px, 1fr));
   }
 }

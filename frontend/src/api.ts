@@ -225,7 +225,11 @@ export const api = {
       reason?: string;
       bank_exists?: boolean;
     }>(`/memory?query=${encodeURIComponent(query)}`),
-  bank: () => request<BankResponse>("/memory/bank"),
+  // `own` is the visitor's own bank (public mode); the default is the shared one.
+  bank: (scope: "curated" | "own" = "curated") =>
+    request<BankResponse>(
+      scope === "own" ? "/memory/bank?scope=own" : "/memory/bank",
+    ),
   evidence: () => (STATIC ? staticEvidence() : request<Evidence>("/evidence")),
   evidenceFileUrl: evidencePath,
   evidenceFile: (id: string, name: string, signal?: AbortSignal) =>

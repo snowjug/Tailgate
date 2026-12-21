@@ -1,5 +1,7 @@
 import { Loader, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { PICTURE } from "../../copy/picture";
+import { useView } from "../../copy/view";
 import { cameraFor, killOf, ORIGIN } from "../../lib/camera";
 import { resultsOf } from "../../lib/events";
 import { framesOf } from "../../lib/frames";
@@ -7,6 +9,9 @@ import { sceneOf } from "../../lib/scene";
 import { useMediaQuery } from "../../session/useMediaQuery";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
 import type { RunSession } from "../../session/useRunSession";
+import { Narrator } from "../narrator/Narrator";
+import { ResultPanel } from "../narrator/ResultPanel";
+import type { ResultHandlers } from "../narrator/resultActions";
 import { ArenaHead } from "./ArenaHead";
 import { Controls } from "./Controls";
 import { TALL, WIDE } from "./geometry";
@@ -28,11 +33,15 @@ const isEditable = (target: EventTarget | null) =>
 export function ArenaHero({
   run,
   actions,
+  handlers,
 }: {
   run: RunSession;
   actions: ReactNode;
+  handlers: ResultHandlers;
 }) {
   const { view, session, chapter, status } = run;
+  const mode = useView();
+  const picture = PICTURE[mode];
   const reduced = usePrefersReducedMotion();
   const narrow = useMediaQuery("(max-width: 920px)");
   const layout = narrow ? TALL : WIDE;
@@ -96,7 +105,7 @@ export function ArenaHero({
   });
 
   const replay = () => {
-    if (session.origin === "recorded") run.startRecorded();
+    if (session.origin === "recorded" && session.story) run.startRecorded();
     else {
       run.seek(0);
       run.pause(false);
@@ -132,7 +141,8 @@ export function ArenaHero({
       className="arena-hero"
       data-view="scene"
       data-layout={layout.name}
-      aria-label="Simulation scene"
+      data-finished={view?.phase === "completed" && finished}
+      aria-label={picture.region}
       data-testid="arena-hero"
       style={{ "--k": k } as React.CSSProperties}
     >
@@ -140,8 +150,9 @@ export function ArenaHero({
         run={run}
         extra={actions}
         rail={false}
+        // The Plain view's controls are the narrator's, so the strip and its scrubber are for experts.
         middle={
-          chapter?.record ? (
+          chapter?.record && mode === "technical" ? (
             <Controls
               total={total}
               revealed={revealed}
@@ -187,23 +198,37 @@ export function ArenaHero({
           <Hud scene={empty} layout={layout} freshTest={freshTest} />
         </div>
         {!view && !chapter?.starting && (
-          <button className="cta" onClick={() => run.startRecorded()}>
+          <button
+            className="cta"
+            onClick={() =>
+              mode === "plain" ? run.startExample() : run.startRecorded()
+            }
+          >
             <Play size={26} aria-hidden="true" />
-            <span>Recorded demo</span>
+            <span>{picture.example}</span>
           </button>
         )}
         {!view && chapter?.starting && (
           <div className="starting glass">
             <Loader size={18} className="spin" aria-hidden="true" />
-            <span>Starting</span>
+            <span>{picture.starting}</span>
           </div>
         )}
       </div>
 
       <KillCam kill={kill} />
-      <p className="sr-only" role="status">
-        {status.headline}
-      </p>
+      {view?.phase === "completed" && finished ? (
+        <ResultPanel run={run} handlers={handlers} />
+      ) : (
+        <Narrator run={run} variant="float" />
+      )}
+      {/* The builders' view keeps the status line it always had, for a screen reader: what the run
+          has done, in the Verifier's own terms. The Plain view's narrator says it in words. */}
+      {mode === "technical" && (
+        <p className="sr-only" role="status">
+          {status.headline}
+        </p>
+      )}
     </section>
   );
 }

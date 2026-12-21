@@ -1,3 +1,6 @@
+import { LAB } from "../../copy/lab";
+import { fill } from "../../copy/template";
+import { getView, type ViewMode } from "../../copy/view";
 import type { Analysis } from "../../types";
 import { significant } from "./significant";
 
@@ -24,12 +27,16 @@ export function medianOf(numbers: readonly number[]): number | null {
 export const finishedCount = (values: Values) =>
   `${finishedOf(values).length} of ${values.length} finished`;
 
-// "0 of 5 finished", or "3 of 5 finished, median 3" over the repetitions that did.
-export function finishedShort(values: Values): string {
+// "0 of 5 finished", or "3 of 5 finished, median 3" over the repetitions that did. The Plain view
+// says "the middle one was 3".
+export function finishedShort(
+  values: Values,
+  view: ViewMode = getView(),
+): string {
   const median = medianOf(finishedOf(values));
   return median === null
     ? finishedCount(values)
-    : `${finishedCount(values)}, median ${significant(median)}`;
+    : `${finishedCount(values)}, ${fill(LAB[view].censoring.middle, { middle: significant(median) })}`;
 }
 
 export const hasCensored = (values: Values) =>
@@ -41,5 +48,7 @@ export const anyCensored = (analysis: Analysis) =>
   );
 
 // The metric key: said once here, and shown wherever a dash stands for a repetition.
-export const CENSORING_KEY =
-  "A dash means the repetition did not finish, so it has no number of rounds. Finished counts the repetitions that have one; the median is over those alone.";
+export const CENSORING_KEY = LAB.technical.censoring.key;
+
+export const censoringKey = (view: ViewMode = getView()): string =>
+  LAB[view].censoring.key;

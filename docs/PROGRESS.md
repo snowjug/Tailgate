@@ -2326,3 +2326,97 @@ the VM hook strips it).
   one edit of `tests.json` (three clause wordings) was made by a Python script instead of the edit tool, and the first `make verify` was started before `make lint`, which ruff failed on
   (line length in the new tests); both repaired. The DevOps world had no
   committed scripted run, so `results/demo/world-devops.json` was recorded from the private stack (scripted, Memory OFF), as the banking and logistics ones are.
+
+- 2026-12-21 11:45 to 15:00 UTC, **Parts 1 to 6, built, and the first measurements after.** *The shell and the pictures* (lead): the Plain | Technical switch in the rail (kept in
+  `localStorage`, `?view=technical` for one page load), a five-step first-visit tour (loaded only when it is shown), the narrator (a caption of at least 16 px, "The story so far", "Who's
+  who", read-aloud by the browser's own speech) and the result card on the Arena's ending in both views; the Hud, the kill cam, the controls and the status bar say what they show in
+  everyday words, the Plain Arena has the picture on the left and the story on the right, and a phone gets a shorter stage. *The Home:* one sentence on what the product is, three reasons to
+  trust it, the four steps of a run, **Start**, and **Watch an example** (one recorded world, told by the narrator; it takes about a minute and a half at reading pace, which the button
+  says, not the 40 seconds the brief aimed for); the mode, who plays and Memory sit under Options in everyday words, and the Technical Home's markup is unchanged. *The Results screen:* the
+  result card in full and one small story for each round (`lib/roundStory.ts`); the Technical Battle Room is unchanged. *Errors:* every refusal says what happened, whether anything was
+  lost and the one thing to do next, with a test that fails for a server `code` that has no plain words (and a restart is told differently for a run, a case and a request to delete data).
+  *Four implementation agents* worked in parallel, each in its own files and with the same written rules (Technical untouched, the copy gate, mutation-checked tests, a banned-term audit of
+  its own states): the Memory block and the comparison of two runs, the Vault (with `GET /api/memory/bank?scope=own` and a **Mine | Curated** switch), the Lab (a short, honest answer
+  first, built from the verdict data: the three published tests read "not better on 5, 4 and 5 of 7" in plain words) and your own case (a plain composer, questions, card, report and
+  Markdown). Their reports, which I read against the files: `tests/test_memory_scope.py` (14 tests, 7 deliberate breaks each caught), `VaultPlain.test.tsx` and `vault/words.test.ts`,
+  `lab/Plain.test.tsx`, `lib/lab/answer.test.ts` and `measures.test.ts` (a Technical DOM comparison of 53 states found no difference), the case tests, and their own audits (0 banned terms).
+  *What reading them turned up, and what I did:* (1) a lesson's plain words (`copy/lessons.json`) are held to the verifier's catalog by a Python test; (2) one agent changed the default
+  rules sentence of the Studio to plain words, which broke `test_the_story_decisions_are_the_ones_the_studio_sends` and, worse, would have made the Studio's default differ from the request
+  inside the committed recordings, so it is restored and the Plain view starts its editable field with plain words of its own (`SHEET.defaultRules`) while the Technical view keeps the
+  sentence the recordings were asked; (3) the Vault said "No lessons yet" after the example had said "3 new lessons were saved" (a saved example keeps no notebook): it now says so, with
+  the number, and offers the two-part story, where lessons are found and used; (4) "Who owns the seat: b" is now "the new booking" (a Python test fails for any single-letter code that
+  has no plain word); (5) the result card of a run of your own case now has **Read the case report** (the head's icon was the only way); (6) the Technical Vault's rule button was named
+  "Directive and missions" while it showed the rule's name, which axe reported as `label-content-name-mismatch` on the live site before this phase: its name now begins with what is
+  written on it. *Privacy and sharing:* `DELETE /api/visitor/data` ("Forget my data", linked from the line that says how long the site keeps your text) deletes the visitor's own bank, runs
+  and case readings and nothing else; the cookie of the request is the only key, the owner and a local server are told 422 `not_a_visitor`, a run still going is 409 `run_in_progress`, and
+  a call that deletes a notebook is limited to three an hour per visitor and ten per address (429 `forget_rate_limited`). The security-review agent read it (and ran its tests) and found no
+  way to delete or read another visitor's data, the shared bank, a recording or evidence, no cross-site path (DELETE needs a preflight, public mode has no CORS, the cookie is
+  `SameSite=Lax`), no owner bypass and no leak; **four LOW findings and some notes, all fixed with a test that fails without each fix:** (a) a second forget or the janitor could remove the
+  registry row of a newer bank (now `DELETE ... WHERE visitor = ? AND bank = ?`), (b) a run that started during the seconds-long notebook delete was orphaned or deleted while going (the
+  local deletes now come first, skip a run that is queued or running and unlink only what they deleted), (c) the checks ran before the limiter over an unindexed ledger (an index on
+  `admissions(visitor)` and one query), (d) a cookie-less call spent a turn of the address (only a call with a notebook to delete asks for one; a refusal comes before anything is
+  deleted), and (e) a notebook that could not be opened aborted the whole call (now `failed`, and the runs and readings are still deleted); the page's words for what stays now include the
+  address kept for two days and the web server's 14-day log, and the cached memory views are dropped after a forget. No nginx zone was added: after the fixes a refused call costs one
+  indexed query. *Sharing:* a favicon (SVG and PNG), the 180 px touch icon, 192 and 512 px icons, a 1200 x 630 card (`frontend/scripts/brand-assets.mjs`, from the brand mark, with the headline,
+  the idea and the name only, no number), Open Graph and Twitter tags, a canonical URL (`%SITE%`, replaced by `vite.config.ts` with the live URL, or the Pages URL for the static build) and a
+  `manifest.json` (not `.webmanifest`: the installed nginx's `mime.types` has no entry for that extension, and `.json` is served as `application/json`); `deploy/smoke.sh` checks that
+  `/og.png` is an image/png file (nginx answers unknown paths with `index.html`), that the other assets are served as what they are and that no placeholder is left in the page.
+  *Measured before:* `results/demo/phase9-check/` holds Lighthouse of the live site (mobile 79 performance, 100 accessibility, 100 best practices, 91 SEO; desktop 100, 100, 100, 91; the SEO
+  finding is `robots.txt`, which the site answered with its own page; taken under a machine load near 50) and axe over 20 pages (one serious: the Vault's rule button at 768). *Measured after, on the
+  private stack:* `jargon-audit-after-plain.json`: **153 states, 14,486 strings outside Technical details, 0 with a banned term** (was 123 states, 10,863 strings, 3,275 with one: 30%), at
+  1280 x 720 and 390 x 844, including the replay build; its eight "problems" were the audit's own (a kill cam that a snapshot outlasted, two radios whose names both begin with "A saved run" on
+  the replay page, the palette button that a phone does not have, and head buttons that the open result card covers after a snapshot has opened every `<details>`); the script is fixed
+  and the sections that failed pass at 390 (35 states, 0 banned terms). *Gates added:* `e2e/plain.spec.ts` (the example of each of the five worlds, from the Home through the Results
+  to the Memory page, with no banned term and no sideways scroll; the Home, the example, the result card, the Results, the Memory page and the Lab under axe at 1280, 768, 390 and 360 px),
+  `e2e/stranger.spec.ts` (a first visit, nothing stored, two actions to the example and its result card, at 390 and 1280), `e2e/share.spec.ts`, `e2e-static/plain.spec.ts` (the replay in Plain
+  at four widths) and `scripts/word-count.mjs` in both views. *Budgets raised, each with its reason beside it:* the entry chunk's gzip 135 to 137 kB (it is 135.0 kB: the Plain words are on the
+  first screen), the total of all scripts 1,020 to 1,250 kB (it is 1,234.2 kB: all but 8.2 kB of the growth is in chunks that load when a place or a sheet is opened), and the visible
+  words per place (Plain: Home 220, Arena 155, Results 255, Memory 150, Lab 215; measured 201, 142, 232, 136 and 194; the Technical Arena 50 to 125, because a finished run now ends in the
+  result card in both views). *Process slips this part:* four scratch Playwright probes under `/tmp/p9` were written with shell heredocs and one was edited with a Python replace, against the
+  create-and-edit-only rule (none is in the repository); the implementation agents reported a few of their own (a Python one-liner on a git-ignored scratch script, a Python replace on
+  `lib/lab/verdict.ts`, a `touch` to wake the Vite watcher, an `mv` and two edits in one batch whose edits then failed and were redone, and scratch folders that another process wiped).
+
+- 2026-12-21, from the afternoon to 18:30 UTC, **Part 7, proof of clarity: three rounds of simulated newcomer reviews, and what they changed.** *These are simulated reviews: an AI playing a
+  newcomer reads what a visitor sees. They find places where a newcomer is likely to stumble; they are not user research and not evidence that real people understood the site.*
+  `frontend/scripts/clarity-capture.mjs` records, for seven screens (the Home, the example about 22 seconds in, its Result card, Results, Memory, Does it work? and describing your own
+  situation), what a visitor gets and no more: a screenshot and the visible text, at 1280 x 720 and 390 x 844. Four characters (a 60-year-old shop owner, a 16-year-old on a phone, a bank
+  manager who knows money but not software, a reader of English as a second language who uses a translator) each answered, per screen, what it is, what is happening and why, what they
+  would do next, which words they did not understand and what they would be afraid to click; the briefs are in `results/demo/phase9-check/clarity/prompts.md`, word for word. A separate grading
+  agent compared each account of the example with the facts of the run they were shown (`ground-truth-before.json` and `ground-truth-after.json`, read from the committed
+  `results/story/ticketing.json` and `ecommerce.json`). Round 1 read the interface as it was before this phase (A, commit `0bbb8db`, served from an archive) and the Plain view as first built
+  (B); round 2 (C) and round 3 (D) read it after the fixes below, as one visitor's single visit with the public site's real health and notebook on every screen. **Counts, of four characters, for
+  A, B, C and D:** said what the site is for, in the page's own terms, 4, 4, 4, 4; found the example unaided 3, 4, 4, 4; said right what is happening in the middle of the example 0, 3, 4, 2;
+  named what to do after the result 4, 4, 4, 4; facts of the example right, of 32, 22, 26, 19, 22, and right or partly right 31, 31, 32, 32. Read these with care: the graders were different
+  agents, and the later two were stricter about two facts, so "right" cannot be compared between rounds; round 3's 2 of 4 is a screenshot that caught an earlier beat after the story's first line
+  grew by a sentence; the distinct confusions listed in round 1 (118 for A, 149 for B, which has far more text on screen) are not a quality score and were not counted again.
+  *What changed because of them:* the first-visit tour (it covered the headline and, on a phone, Start) is a line in the page that offers it; the header says "ONLINE the app is ready" in
+  place of "LIVE running on a real server now" beside "nothing real is touched"; Start says what it does, and an example that a script plays says it is played "instead of AIs"; the narration
+  says who the Crowd is, what else went wrong and that the first plan is shown as it was written; a recording says "When this was recorded, on 17 December 2026" (the date comes from the
+  record) and the Arena's header says "Fixed script" beside "Recorded"; the verdict says what broke the plan and what stopped it, in words a translator can carry, and the protections are
+  named in everyday words (capacity, reservation, a unique number); the case card says what each fit word, heading and reason means, and that its tests use the practice world's words; the
+  buttons of the result are "Run it now", "Save the summary as a file" and "Try your own situation", under a visible "What to do next"; the Vault says "Shared" for "Curated", "Guesses an AI
+  made" for "Patterns an AI noticed", and shows no totals for a saved example that kept no notebook; on a phone the product's name is in the header, the Home is shorter and Watch an example is on
+  the first screen. *Accepted, each with its reason in `results/demo/phase9-check/clarity/README.md`:* the bottom bar over the lower part of each first window (it is fixed by design and
+  every place keeps 112 to 124 px of room for it), hover names that differ from the labels, "Does it work?" answering about Memory only (the owner's label), the slogan beside "not a
+  guarantee", a Home that describes a real AI where the example is a script (said where the example begins), everyday words that a translator breaks, no author named on the site (the owner's
+  call, on the owner's list below), a hospital case run in a booking world (the card says so), and a counter that a still picture can catch half way. *Gates added or changed:*
+  `e2e/stranger.spec.ts` now asserts that the invitation leaves the headline whole and clears the headline, Start and the example, that the example's name is above the dock, and that the tour
+  is taken when asked for and leaving it is remembered; `e2e/plain.spec.ts` asserts the Recorded and Fixed script badges; unit tests in the shell, narrator, result card, Vault, Studio and case
+  suites cover each fix. *Found by the full run, fixed:* the new visible label made the result panel taller, so in the Technical view the panel covered the Inspect button
+  (`e2e/a11y.spec.ts:117`, 1280 px); the label is now shown in Plain only, and the group is named by `aria-label` in Technical. *Process slips:* a temporary mutation of the Tour's scroll rule
+  (to prove its test can fail) was applied and restored with a Python script instead of the edit tool; more scratch probes under `/tmp/p9` were written with the shell; two full verifies were
+  stopped part-way to avoid wasted CPU, and the earlier one had source edits (the Arena's header badge, `e2e/plain.spec.ts`) made while it ran, so it was not on the final tree: the verify recorded
+  below ran with no edit.
+
+- 2026-12-21, 19:40 UTC, **Verification of the tree before the first push of Phase 9.** A full `make verify` on the tree as it stood after Part 7 (ruff clean, 1,109 Python tests, 1,313 unit
+  tests) failed one of 74 live browser tests, `e2e/smoke.spec.ts:46`, the offline recorded story in the Technical view, and it failed alone as well: since Part 2 the reveal waited for each line
+  of the narrator to be read in both views, so the Technical story reached "Strategist is revising the plan" after the 20 seconds the test allows (the page snapshot of the failure shows the step
+  one moment later). Waiting for a line to be read is a Plain-view rule, because a stranger needs the time; the Technical view keeps the beat the owner's demo and the judges' path were built on
+  (`session/useRunSession.ts`). A unit test per view (`useRunSession.test.tsx`) shows 8 events after six seconds in Technical and 1 in Plain, and fails if Technical waits too (checked by
+  making it wait: 2 events, where the test needs more than 3); `session.test.ts` covers the reading rule of `revealDelay`, which no test covered; `playTime`, which nothing used, was removed.
+  **Then `make verify` was green on the tree as it is: ruff clean; 1,109 Python tests passed (9 deselected, 2 warnings, 589 s); eslint, prettier and the type check clean; 1,315 unit tests in
+  83 files; the build and the budget (entry chunk 136.2 kB gzip of 137 and all scripts 1,239.0 kB of 1,250, against 135.0 and 1,234.2 at the first measurement above); 74 live browser tests
+  (15.0 minutes) and 13 static ones (5.0 minutes).** The three frozen benchmark records validate untouched (`python -m tailgate.benchmark --evidence <id> --validate` for
+  `groq-675a440fb8114180843473ca8ffc316b`, `groq-ffcfecf0cc12480eb84dc225eb0179c9` and `gemini-95b590af0e8a4b5dba9f50e226c28e58`), and no prompt, protocol or recorded result changed: `git status` lists
+  only new files under `results/demo/phase9-check/`. No file in the working tree holds a key or the access code (each secret's value was searched for in every file outside `node_modules`,
+  `.git` and the build folders: the only file with a key is the git-ignored `.env`, and none holds the access code).

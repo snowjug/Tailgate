@@ -73,6 +73,10 @@ A self-learning, multi-agent platform that stress-tests business decisions befor
 > [!NOTE]
 > **Status: working hackathon MVP.** The simulators, deterministic Verifier, Hindsight memory, Strategist and Nemesis loop, API and all five screens are built and checked by CI. Three real Memory ON vs OFF benchmarks (5 paired repetitions each) are published exactly as measured, the second and third pre-registered before they ran: **in none of them did Memory ON discover more failure modes than Memory OFF** (the third, on Gemini, found 2.8 against 2.8). It carried the verified lesson into the new domain in all five repetitions of the first and of the third and in two of the second ([details](#memory-benchmark)). Every number on this page comes from a recorded run under `results/`; where a run produced no number the page says so in words (for example "0 of 5 finished" for the rounds a repetition needed when none got through all the tests).
 
+### In plain words
+
+The page you open says all of this in everyday words, and this README uses the names of the **Technical** view (the switch in the page's header, or `?view=technical`). In the default **Plain** view the Strategist is *the Planner*, Nemesis is *the Attacker*, the Verifier is *the Referee* (a program, not an AI), the Swarm is *the Crowd* (pretend customers) and Hindsight is *Memory*, a notebook of lessons that were proven. The five places are called *Start*, *Watch*, *Results*, *Memory* and *Does it work?*, each with its product name beside it. [docs/PLAIN_LANGUAGE.md](docs/PLAIN_LANGUAGE.md) is the glossary; [docs/CLARITY_TEST.md](docs/CLARITY_TEST.md) is how to check, with real people, that a stranger can follow it.
+
 <img src="docs/assets/divider.svg" alt="" width="100%">
 
 <a id="watch"></a>
@@ -301,6 +305,7 @@ flowchart TD
 | | 🟢 Live site | 🟣 Offline replay | 💻 Your machine |
 |---|---|---|---|
 | **Badge** | LIVE | REPLAY | LIVE |
+| **Words** | Plain by default; the Technical view keeps the builders' names | the same, and the narrator tells the recorded example too | the same |
 | **Served by** | nginx in front of a sandboxed systemd unit in public mode, watched by a health check that restarts it ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), `deploy/`); the nginx file is installed by a script that puts the old one back if any check fails | GitHub Pages, built by CI from the same source | `make demo`, listening on `127.0.0.1` only |
 | **Agents** | a real Gemini model, or labelled scripted agents | recorded runs only, nothing is computed | whichever keys you configure |
 | **Memory** | Hindsight: the curated bank read-only plus a bank of your own | the recorded story | your own bank |

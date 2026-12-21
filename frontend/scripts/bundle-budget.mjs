@@ -7,7 +7,12 @@ import { gzipSync } from "node:zlib";
 const KB = 1024;
 const budget = {
   entryRaw: 470 * KB,
-  entryGzip: 135 * KB,
+  // Phase 9 raised this from 135 to 137: the Plain view is the default, so its words (the Home's
+  // sentences, the shell's, the first-visit tour's loader, the errors') are in the first screen. The
+  // entry chunk went from 425.0 kB raw and 134.2 kB gzip to 433.2 kB and 135.0 kB, because the
+  // Arena with its narrator, the Results, the tour and the forget-my-data dialog now load when they
+  // are opened; the 2 kB of headroom is for the words of the next screen that changes.
+  entryGzip: 137 * KB,
   anyOtherRaw: 250 * KB,
   // Phase 6 raised this from 950: the Memory control and the "what changed" block, the LIVE and
   // REPLAY badge, and the words that replace the Lab's placeholder (a repetition that never finished,
@@ -22,7 +27,17 @@ const budget = {
   // countermeasures, the names of what each test counts, the ten catalog entries and the two Home
   // vignettes) took the total from 992.5 kB to 999.8 kB, all of it in the entry chunk, whose gzip
   // (134.2 kB of its 135 kB) did not move its budget.
-  totalRaw: 1020 * KB,
+  // Phase 9 raised it from 1020 to 1250: a second voice for every screen (Plain, the default, beside
+  // Technical, which is unchanged) took the total from 999.8 kB to 1,234.2 kB. All but 8.2 kB of the
+  // 234.4 kB is in chunks that load only when a place or a sheet is opened: the Arena screen with the
+  // narrator and the result card (38.2, new), the easing code that it shares with the entry (35.1, a
+  // chunk of its own now), the Lab (49.8 to 80.4: the short answer, the plain names of the seven
+  // measures, the problem and empty states), the Vault (55.0 to 77.7: the plain lessons, the
+  // Mine | Curated switch and the states), the Memory block and the comparison of two runs (17.7 and
+  // 14.1 new, 4.2 to 8.0), the Results and their round stories (11.9 and 13.5, new), your own case
+  // (the report 19.0 to 30.8, the flow 11.0 to 19.6), the evidence, the tour and the forget-my-data
+  // dialog. The first screen's own budgets above are the ones that matter for a first visit.
+  totalRaw: 1250 * KB,
 };
 
 const dir = new URL("../dist/assets/", import.meta.url).pathname;

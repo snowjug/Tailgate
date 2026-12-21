@@ -13,11 +13,14 @@ import {
   layoutConstellation,
   neighbours,
 } from "../../lib/constellation";
+import { vaultWords } from "../../copy/vault";
+import { useView } from "../../copy/view";
 import { revealScene, startPulses } from "../../motion/vault";
 import { useElementWidth } from "../../session/useElementWidth";
 import { usePrefersReducedMotion } from "../../session/usePrefersReducedMotion";
 import { ClusterView, Gradients } from "./ClusterView";
 import { tipsOf } from "./scene";
+import { wordingFor } from "./words";
 
 interface Props {
   data: VaultData;
@@ -35,11 +38,16 @@ const DEPTHS = [9, 16, 23];
 // Hindsight consolidated on a second ring, and a recall travelling along a link only where a
 // stored run really reused a lesson. A lesson is larger the more runs reused it.
 export function Constellation({ data, selected, onOpen, lift = 0 }: Props) {
+  const view = useView();
+  const words = vaultWords(view);
   const [frame, measured] = useElementWidth<HTMLDivElement>();
   const width = measured ?? 0;
-  const layout = useMemo(() => layoutConstellation(data, width), [data, width]);
+  const layout = useMemo(
+    () => layoutConstellation(data, width, wordingFor(view, width)),
+    [data, width, view],
+  );
   const keys = useMemo(() => keysOf(layout), [layout]);
-  const tips = useMemo(() => tipsOf(layout), [layout]);
+  const tips = useMemo(() => tipsOf(layout, view), [layout, view]);
   const gradients = useId().replace(/:/g, "");
   const reduced = usePrefersReducedMotion();
   const svg = useRef<SVGSVGElement>(null);
@@ -117,7 +125,7 @@ export function Constellation({ data, selected, onOpen, lift = 0 }: Props) {
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         role="group"
-        aria-label="Memory constellation"
+        aria-label={words.view.mapName}
       >
         <Gradients id={gradients} />
         {layout.clusters.map((cluster, index) => (
@@ -126,6 +134,7 @@ export function Constellation({ data, selected, onOpen, lift = 0 }: Props) {
             cluster={cluster}
             depth={DEPTHS[index % DEPTHS.length]}
             gradients={gradients}
+            view={view}
             active={active}
             related={related}
             selected={selected}
@@ -140,6 +149,7 @@ export function Constellation({ data, selected, onOpen, lift = 0 }: Props) {
           className="v-tip"
           role="presentation"
           data-below={tip.y < 96 ? "" : undefined}
+          data-ai-notes={tip.ai ? "true" : undefined}
           style={{ left: clamp(tip.x), top: tip.y }}
         >
           <p>{tip.text}</p>

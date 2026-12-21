@@ -301,6 +301,23 @@ describe("every measurement is shown next to what it should have been", () => {
     );
   });
 
+  it("says a code in words: who owns the seat is the new booking, the first one or nobody, never 'b'", () => {
+    const seat = (owner: string) =>
+      measuresOf(
+        result("TK-CANCEL-BOOK-RACE", {
+          seat: owner,
+          booking_a: "confirmed",
+          booking_b: "confirmed",
+        }),
+      ).find((row) => row.key === "seat");
+    expect(seat("b")).toMatchObject({
+      value: "the new booking",
+      should: "the new booking",
+    });
+    expect(seat("a")?.value).toBe("the first booking");
+    expect(seat("")?.value).toBe("nobody");
+  });
+
   it("leaves out a measurement it has no words for and shows nothing for a test it does not know", () => {
     expect(
       measuresOf(
@@ -330,7 +347,7 @@ describe("the two views", () => {
       "BK-DUPLICATE-TRANSFER",
     );
     expect(plain.counter("idempotency_keys").name).toBe(
-      "A unique ID on every request",
+      "A unique number on every request",
     );
     expect(technical.counter("idempotency_keys").name).toBe("idempotency keys");
     expect(plain.world("banking").title).toBe("Moving money");

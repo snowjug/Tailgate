@@ -150,7 +150,7 @@ describe("recorded Vault", () => {
     expect(screen.queryByTitle(/Read from the real Hindsight bank/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Directive and missions" }),
+      screen.queryByRole("button", { name: /^Directive and missions/ }),
     ).toBeNull();
   });
 
@@ -314,7 +314,7 @@ describe("the live bank", () => {
     expect(screen.getByTestId("count-observations")).toHaveTextContent("1");
     expect(screen.getByTestId("count-reuses")).toHaveTextContent("2");
     expect(
-      screen.getByRole("button", { name: "Directive and missions" }),
+      screen.getByRole("button", { name: /^Directive and missions/ }),
     ).toHaveTextContent("verified-only");
   });
 
@@ -372,10 +372,20 @@ describe("the live bank", () => {
     await act(async () => undefined);
   });
 
+  it("names the rule button by what is written on it, so that speaking its words reaches it", async () => {
+    await open();
+    const lock = screen.getByRole("button", {
+      name: /^Directive and missions/,
+    });
+    const written = lock.textContent?.trim() ?? "";
+    expect(written).not.toBe("");
+    expect(lock.getAttribute("aria-label")).toContain(written);
+  });
+
   it("shows the directive and the missions exactly as stored, and says when one is not set", async () => {
     await open();
     fireEvent.click(
-      screen.getByRole("button", { name: "Directive and missions" }),
+      screen.getByRole("button", { name: /^Directive and missions/ }),
     );
     const drawer = screen.getByTestId("vault-drawer");
     expect(within(drawer).getByText("verified-only")).toBeVisible();

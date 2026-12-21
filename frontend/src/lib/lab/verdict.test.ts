@@ -28,7 +28,9 @@ describe("preregistrationTip", () => {
 });
 
 describe("verdictSegments", () => {
-  const segments = verdictSegments(analysis().metrics);
+  // Built when the file is collected, before a test puts the interface in a view: the Technical
+  // wording these tests pin is asked for by name.
+  const segments = verdictSegments(analysis().metrics, "technical");
 
   it("makes one pill per registered metric, in the server's order", () => {
     expect(segments.map((segment) => segment.key)).toEqual([
@@ -98,7 +100,10 @@ describe("verdictSegments", () => {
       share: null,
       finished: "3 of 5 finished",
     });
-    const [third] = verdictSegments(gemini().analysis!.metrics).slice(5);
+    const [third] = verdictSegments(
+      gemini().analysis!.metrics,
+      "technical",
+    ).slice(5);
     expect(third.off.text).toBe("4 of 5 finished, median 4.5");
     expect(third.on.text).toBe("4 of 5 finished, median 3");
   });

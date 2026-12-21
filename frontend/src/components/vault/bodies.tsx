@@ -25,6 +25,7 @@ import type { BankObservation, ReusedTest } from "../../types";
 import { CopyButton } from "./CopyButton";
 import { ProvenanceBadge } from "./ProvenanceBadge";
 import type { DetailContext } from "./details";
+import { triedAgain, usedHere } from "./words";
 
 export function DomainChip({ domain }: { domain: string }) {
   const { icon: Icon, label } = domainGlyph(domain);
@@ -346,15 +347,7 @@ export function TestBody({
     (lesson) =>
       lesson.failureClass === failureClass && lesson.testId === testId,
   );
-  const again = (ctx.data?.lessons ?? [])
-    .filter((lesson) => lesson.failureClass === failureClass)
-    .flatMap((lesson) =>
-      lesson.reuse.flatMap((entry) =>
-        entry.tests
-          .filter((test) => test.test_id === testId)
-          .map((test) => ({ entry, test })),
-      ),
-    );
+  const again = triedAgain(ctx.data?.lessons ?? [], failureClass, testId);
   const domain = lessons[0]?.domain ?? again[0]?.entry.domain ?? "";
   return (
     <>
@@ -421,13 +414,7 @@ export function DomainBody({
     (lesson) => lesson.failureClass === failureClass,
   );
   const here = lessons.filter((lesson) => lesson.domain === domain);
-  const runs = new Map<string, { entry: VaultReuse; lessons: number }>();
-  for (const lesson of lessons)
-    for (const entry of lesson.reuse)
-      if (entry.domain === domain) {
-        const known = runs.get(entry.runId);
-        runs.set(entry.runId, { entry, lessons: (known?.lessons ?? 0) + 1 });
-      }
+  const runs = usedHere(lessons, domain);
   return (
     <>
       <div className="chips">
@@ -458,11 +445,11 @@ export function DomainBody({
       </section>
       <section>
         <h4>
-          Recalled here <span className="v-count">{runs.size}</span>
+          Recalled here <span className="v-count">{runs.length}</span>
         </h4>
-        {runs.size ? (
+        {runs.length ? (
           <ul className="v-reuse">
-            {[...runs.values()].map(({ entry, lessons: count }) => (
+            {runs.map(({ entry, lessons: count }) => (
               <li key={entry.runId}>
                 <RunLine runId={entry.runId} when={entry.createdAt} ctx={ctx} />
                 <span className="v-outcome">

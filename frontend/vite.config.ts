@@ -7,9 +7,23 @@ import react from "@vitejs/plugin-react";
 // control. A tunnel to localhost (ssh -L 5173:localhost:5173) still reaches it.
 const api = process.env.TAILGATE_API ?? "http://127.0.0.1:8000";
 
+// Where this build is published, for the address a link preview and a search engine are given: the
+// live site, or the offline replay on GitHub Pages (the static build). TAILGATE_SITE overrides it.
+const site =
+  process.env.TAILGATE_SITE ??
+  (process.env.VITE_STATIC === "1"
+    ? "https://snowjug.github.io/Tailgate/"
+    : "https://tailgate-live.centralindia.cloudapp.azure.com/");
+
 export default defineConfig({
   base: process.env.TAILGATE_BASE ?? "/",
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "site-address",
+      transformIndexHtml: (html) => html.replaceAll("%SITE%", site),
+    },
+  ],
   server: {
     host: "127.0.0.1",
     port: Number(process.env.TAILGATE_PORT ?? 5173),

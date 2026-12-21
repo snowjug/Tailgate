@@ -403,6 +403,56 @@ review tools: `ui-audit` (every state at four viewports), `motion-review` (a vid
 `word-count` (visible words per screen, a budget for each), `long-tasks` (main-thread tasks during a full playback) and
 `capture` (the committed screenshots).
 
+## Two views of one interface
+
+The same screens speak in two voices. **Plain** is the default: it is written for someone who has never written code and says what
+the product is, what is happening and why, and what the result means for their decision. **Technical** keeps every name and
+number the builders use (Strategist, Nemesis, the Verifier, test ids, Hindsight banks). The switch is in the rail; the choice is
+kept in `localStorage` (`tailgate.view`) and `?view=technical` opens one page load in Technical. Nothing about a run changes
+between the two: only the words and what is folded away (the plain view keeps the picture, the story and the result; the graph
+and the inspector stay in Technical).
+
+- **Words are data.** `frontend/src/copy/` holds every authored sentence: `roles.json`, `worlds.json`, `tests.json` (the 23 tests,
+  each with a title, a two-sentence story, a rule, an everyday example and plain names for every number it measures, with what
+  it should have been), `countermeasures.json`, `events.json`, and typed modules for each screen (`home.ts`, `narrator.ts`,
+  `battle.ts`, `memory.ts`, `vault.ts`, `lab.ts`, `cases.ts`, `errors.ts`, `privacy.ts`, `ui.ts`). `template.ts` fills a
+  sentence's numbers from the run's own data and never from the sentence; `words.ts` gives one vocabulary object per view. A
+  component never types a name: it asks `wordsFor(view)`. Library helpers that build text take the view as a last argument.
+- **The words are held by tests.** `tests/test_catalog_export.py` takes the ids from the backend catalog and fails when a test, a
+  measurement, a rule the Verifier can report broken, a countermeasure, a world, a role, a code a test observes or a kind of event
+  the orchestrator emits has no plain words. `copy/copy.gate.test.ts` reads every string authored under `copy/` against the
+  banned terms of [PLAIN_LANGUAGE.md](PLAIN_LANGUAGE.md) (the same last column that `scripts/jargon-audit.mjs` reads, so the list
+  a person reads is the list that is enforced), and holds the words to a reading level (grade 8 on average, no sentence over 25
+  words).
+- **The narrator** (`frontend/src/narrator/narrate.ts`) is a pure function from a run's events to story lines: what has just
+  happened, why it matters, what is going on now, with a longer "Why?" for each. It makes no model call, quotes nothing an AI wrote
+  (a test compares the Planner's reasons, the Attacker's guesses and the Crowd's feelings with the lines), and every number in a
+  line must be in the run's events. It narrates the recorded example and the replay too, because it needs nothing but events.
+  `components/narrator/` shows it: one large caption (at least 16 px), "The story so far", "Who's who" and an optional read-aloud
+  (`session/useReadAloud.ts`, the browser's own speech: nothing is sent anywhere).
+- **The result** is a card anyone can read (`lib/result.ts`, `components/result/ResultCardView.tsx`): the verdict in words, what
+  broke first with an example of what it could mean, the protections the plan ended with, what still breaks or was not tried, what
+  Memory did, the limits and what to do next. The Results screen tells each round as a small story (`lib/roundStory.ts`). The
+  card has a Markdown form the visitor can keep.
+- **The Home for a newcomer** says what the product is in one sentence, why to trust it (a referee program, not an AI, in a
+  practice world) and offers the one thing to press: "Watch an example", a single recorded world told by the narrator (about a
+  minute and a half at reading pace, said on the button). A first visit gets a five-step tour (`components/shell/Tour.tsx`,
+  loaded only when it is shown). The choices of mode, who plays and Memory sit under Options in everyday words.
+- **Errors and refusals** say what happened, whether anything was lost and the one thing to do next (`copy/errors.ts`,
+  `lib/errors.ts`; a test fails for a server `code` that has no plain words, and a restart is told differently for a run, a case
+  and a request to delete data).
+- **The other screens** have plain forms of their own: the Vault ("What the app has learned", a Mine | Curated switch that draws
+  the visitor's own bank beside the shared one), the Lab (a short, honest answer first, built from the same verdict data and never
+  more than the evidence says; then what was measured, then the detail) and your own case (a plain composer, questions, card,
+  report and Markdown). The Technical view of each is unchanged.
+
+The gates that keep it true: the copy gate above, the narrator tests (an event kind without a line, a number not in the events, or
+a model call fails them), the stranger-path test (`frontend/e2e/stranger.spec.ts`: from a first visit with nothing stored, in at
+most two actions, to the example and its result card, at 390 and 1280 px, in plain, readable, large-enough words), the Plain gate
+(`frontend/e2e/plain.spec.ts`: no banned term through the example of each of the five worlds, axe at four widths) and the jargon
+audit (`frontend/scripts/jargon-audit.mjs`), which drives every state in a real browser and lists every string a person can see
+or hear.
+
 ## Deliberate limits
 
 Only the supported domain catalog is executable. There is no arbitrary code

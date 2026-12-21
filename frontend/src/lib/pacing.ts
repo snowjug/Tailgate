@@ -38,18 +38,23 @@ export function dwell(event: RunEvent, next: RunEvent | undefined): number {
 }
 
 // Time still to wait before the next event may be revealed. Events that arrive late
-// (a real model is slow) are never delayed: the hold has already elapsed.
+// (a real model is slow) are never delayed: the hold has already elapsed. `reading` holds how long
+// the narrator's line for an event needs to be read: an event is held at least that long, so a
+// sentence is never taken off the screen before it can be read.
 export function revealDelay(
   events: RunEvent[],
   revealed: number,
   lastRevealAt: number,
   now: number,
+  reading?: ReadonlyMap<number, number>,
 ): number {
   if (revealed <= 0 || revealed >= events.length) return 0;
-  return Math.max(
-    0,
-    lastRevealAt + dwell(events[revealed - 1], events[revealed]) - now,
+  const shown = events[revealed - 1];
+  const hold = Math.max(
+    dwell(shown, events[revealed]),
+    reading?.get(shown.sequence) ?? 0,
   );
+  return Math.max(0, lastRevealAt + hold - now);
 }
 
 export const MODEL_WAIT_MS = 20_000;

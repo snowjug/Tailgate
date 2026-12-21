@@ -6,6 +6,8 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react";
+import { PICTURE } from "../../copy/picture";
+import { useView } from "../../copy/view";
 import { filled, type Frame } from "../../lib/frames";
 import { SPEEDS } from "../../lib/session";
 
@@ -45,6 +47,7 @@ export function Controls({
   onSkip,
   onReplay,
 }: ControlsProps) {
+  const words = PICTURE[useView()].controls;
   const strip: Frame[] = frames.length
     ? frames
     : [
@@ -59,14 +62,14 @@ export function Controls({
         },
       ];
   return (
-    <div className="controls" role="group" aria-label="Playback">
+    <div className="controls" role="group" aria-label={words.group}>
       <div className="transport">
         <button
           className="icon-button"
           onClick={() => onSeek(revealed - 1)}
           disabled={revealed <= 0}
-          aria-label="Step back"
-          title="Step back (←)"
+          aria-label={words.back}
+          title={words.backTitle}
         >
           <SkipBack size={18} aria-hidden="true" />
         </button>
@@ -74,8 +77,8 @@ export function Controls({
           <button
             className="icon-button primary"
             onClick={onReplay}
-            aria-label="Replay"
-            title="Replay"
+            aria-label={words.replay}
+            title={words.replay}
           >
             <RotateCcw size={20} aria-hidden="true" />
           </button>
@@ -83,8 +86,8 @@ export function Controls({
           <button
             className="icon-button primary"
             onClick={() => onPause(!paused)}
-            aria-label={paused ? "Play" : "Pause"}
-            title={paused ? "Play (Space)" : "Pause (Space)"}
+            aria-label={paused ? words.play : words.pause}
+            title={paused ? words.playTitle : words.pauseTitle}
             aria-pressed={!paused}
           >
             {paused ? (
@@ -98,8 +101,8 @@ export function Controls({
           className="icon-button"
           onClick={() => onSeek(revealed + 1)}
           disabled={revealed >= total}
-          aria-label="Step forward"
-          title="Step forward (→)"
+          aria-label={words.next}
+          title={words.nextTitle}
         >
           <SkipForward size={18} aria-hidden="true" />
         </button>
@@ -107,8 +110,8 @@ export function Controls({
           <button
             className="icon-button"
             onClick={onSkip}
-            aria-label="Skip to result"
-            title="Skip to result"
+            aria-label={words.skip}
+            title={words.skip}
           >
             <ChevronsRight size={18} aria-hidden="true" />
           </button>
@@ -141,12 +144,12 @@ export function Controls({
           step={1}
           value={Math.min(revealed, Math.max(total, 1))}
           onChange={(event) => onSeek(Number(event.target.value))}
-          aria-label="Scrub through the run"
+          aria-label={words.scrub}
           aria-valuetext={valueText}
         />
       </div>
 
-      <div className="speeds" role="group" aria-label="Speed">
+      <div className="speeds" role="group" aria-label={words.speed}>
         {SPEEDS.map((value) => (
           <button
             key={value}

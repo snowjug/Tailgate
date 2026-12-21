@@ -114,7 +114,7 @@
   padding: 0;
   list-style: none;
 }
-.lessons-list li {
+.lessons-list > li {
   display: grid;
   gap: 2px;
   padding-left: var(--space-3);
@@ -199,11 +199,171 @@
   justify-self: start;
 }
 
+/* ---- Plain: what Memory did in one sentence, and the lessons one tap away ---- */
+.memory-state[data-mode="plain"] {
+  align-items: flex-start;
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: var(--fs-4);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.memory-state[data-mode="plain"] svg {
+  flex: none;
+  margin-top: 3px;
+}
+.memory-summary {
+  margin: 0;
+  font-size: var(--fs-5);
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--text);
+}
+.memory-note,
+.memory-block[data-mode="plain"] > .memory-none {
+  margin: 0;
+  font-size: var(--fs-4);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.memory-details > summary,
+.pair-how > summary {
+  width: fit-content;
+  padding: 10px 0;
+  color: var(--violet-text);
+  font-size: var(--fs-4);
+  font-weight: 650;
+  cursor: pointer;
+}
+.memory-body {
+  display: grid;
+  gap: var(--space-4);
+}
+.memory-plain h3 {
+  font-size: var(--fs-5);
+}
+.memory-different-note {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.memory-plain .lesson-title {
+  align-items: flex-start;
+  font-size: var(--fs-4);
+  line-height: 1.45;
+}
+.memory-plain .lesson-title svg {
+  align-self: flex-start;
+  margin-top: 0.28em;
+}
+.memory-plain .lesson-meta,
+.memory-plain .lesson-match,
+.memory-plain .lesson-match p {
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.memory-plain .lesson-meta span {
+  display: inline;
+}
+.lesson-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-names li {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: var(--fs-3);
+  line-height: 1.4;
+}
+.lesson-match[data-match="plan"] .lesson-names li {
+  border-color: rgba(16, 185, 129, 0.5);
+}
+.lesson-ai {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.memory-technical {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hud-line);
+  font-size: var(--fs-3);
+  color: var(--text-2);
+}
+.memory-technical > summary {
+  width: fit-content;
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.memory-ai-lead {
+  margin: var(--space-2) 0;
+}
+.memory-skeleton {
+  min-height: 132px;
+  align-content: start;
+}
+.memory-skeleton .skeleton:nth-of-type(1) {
+  width: 40%;
+  height: 22px;
+}
+.memory-skeleton .skeleton:nth-of-type(2) {
+  width: 92%;
+  height: 18px;
+}
+.memory-skeleton .skeleton:nth-of-type(3) {
+  width: 70%;
+  height: 18px;
+}
+
+.pair-compare[data-mode="plain"] .pair-detail,
+.pair-compare[data-mode="plain"] .pair-table {
+  font-size: var(--fs-4);
+  line-height: 1.45;
+}
+.pair-names {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pair-how {
+  color: var(--text-2);
+  font-size: var(--fs-4);
+}
+.pair-how p {
+  margin: 0 0 var(--space-2);
+  line-height: 1.5;
+}
+.pair-compare[data-mode="plain"] .pair-foot .link-button {
+  font-size: var(--fs-4);
+  text-align: left;
+  white-space: normal;
+}
+
 @media (max-width: 699px) {
   .memory-block,
   .pair-compare {
     padding: var(--space-3);
     border-radius: 22px;
+  }
+  .pair-compare[data-mode="plain"] .pair-table th,
+  .pair-compare[data-mode="plain"] .pair-table td {
+    padding: var(--space-2);
+  }
+  .pair-compare[data-mode="plain"] .pair-table tbody th {
+    width: 38%;
+  }
+  .pair-compare[data-mode="plain"] .pair-foot {
+    justify-content: flex-start;
   }
   .changes-button span {
     display: none;

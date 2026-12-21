@@ -1,3 +1,4 @@
+import { getView, type ViewMode } from "../copy/view";
 import { describeRunError } from "./errors";
 import type { Pause } from "./events";
 import { formatTimeOfDay, formatWait } from "./format";
@@ -8,8 +9,16 @@ import type { RoundView, RunView } from "./runView";
 import type { Provider } from "../types";
 
 // One sentence about a pause for a provider's limits, shared by the status bar and the alert.
-export function pauseDetail(paused: Pause, source: Provider): string {
+export function pauseDetail(
+  paused: Pause,
+  source: Provider,
+  view: ViewMode = getView(),
+): string {
   const until = paused.until ? formatTimeOfDay(paused.until) : "";
+  if (view === "plain")
+    return until
+      ? `Everything proved so far is saved. The next request to the AI can go out from about ${until}.`
+      : `Everything proved so far is saved. ${limitCopy(source, view).resume}`;
   return until
     ? `Everything verified so far is saved. The next model request is possible from about ${until}.`
     : `Everything verified so far is saved. ${limitCopy(source).resume}`;

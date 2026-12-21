@@ -26,6 +26,8 @@ export interface MeasureCopy {
   label: string;
   should?: string;
   derive?: string;
+  // A word for a value that is a code and not a word (who owns the seat: "b"), by the value.
+  values?: Record<string, string>;
 }
 
 export interface ClauseCopy {
@@ -214,7 +216,13 @@ export function measuresOf(result: TestResult): MeasureRow[] {
     if (measure.derive) {
       const total = derived(measure.derive, result.evidence);
       value = total === null ? null : formatEvidenceValue(key, total);
-    } else if (key in values) value = String(values[key]);
+    } else if (key in values) {
+      const raw = result.evidence[key];
+      value =
+        typeof raw === "string" && measure.values && raw in measure.values
+          ? measure.values[raw]
+          : String(values[key]);
+    }
     if (value === null) continue;
     rows.push({
       key,

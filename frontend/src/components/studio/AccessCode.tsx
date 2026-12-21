@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { SHEET } from "../../copy/home";
+import { useView } from "../../copy/view";
 import { accessCode, saveAccessCode } from "../../lib/access";
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
 // per-visitor limits and allows what a visitor may not do; it is never shown back.
 export function AccessCode({ valid, onChanged }: Props) {
   const id = useId();
+  const plain = useView() === "plain";
+  const words = SHEET.access;
   const [value, setValue] = useState("");
   const [saved, setSaved] = useState(() => accessCode() !== "");
   const save = () => {
@@ -20,10 +24,11 @@ export function AccessCode({ valid, onChanged }: Props) {
     setValue("");
     onChanged();
   };
+  const clear = value.trim() === "" && saved;
   return (
     <>
       <label className="sheet-field" htmlFor={id}>
-        Have an access code?
+        {plain ? words.label : "Have an access code?"}
       </label>
       <div className="sheet-row access-row">
         <input
@@ -32,19 +37,39 @@ export function AccessCode({ valid, onChanged }: Props) {
           autoComplete="off"
           spellCheck={false}
           value={value}
-          placeholder={saved ? "Saved in this browser" : "Optional"}
+          placeholder={
+            saved
+              ? plain
+                ? words.saved
+                : "Saved in this browser"
+              : plain
+                ? words.placeholder
+                : "Optional"
+          }
           onChange={(event) => setValue(event.target.value)}
         />
         <button type="button" className="compact" onClick={save}>
-          {value.trim() === "" && saved ? "Clear" : "Save"}
+          {plain
+            ? clear
+              ? words.clear
+              : words.save
+            : clear
+              ? "Clear"
+              : "Save"}
         </button>
       </div>
       <p className="sheet-note" role="status">
         {saved
           ? valid
-            ? "Accepted. Your runs are not limited per visitor."
-            : "That code did not match this server's."
-          : "Only the site's owner has one."}
+            ? plain
+              ? words.accepted
+              : "Accepted. Your runs are not limited per visitor."
+            : plain
+              ? words.mismatch
+              : "That code did not match this server's."
+          : plain
+            ? words.owner
+            : "Only the site's owner has one."}
       </p>
     </>
   );

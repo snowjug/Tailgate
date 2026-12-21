@@ -191,7 +191,11 @@
     "life": "A cancelled ticket could come back to life, or a seat could end up with no owner.",
     "main": "booking_a",
     "measures": {
-      "seat": { "label": "Who owns the seat", "should": "the new booking" },
+      "seat": {
+        "label": "Who owns the seat",
+        "should": "the new booking",
+        "values": { "a": "the first booking", "b": "the new booking" }
+      },
       "booking_a": {
         "label": "State of the cancelled booking",
         "should": "cancelled"

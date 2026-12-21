@@ -1,0 +1,32 @@
+{
+  "capacity-overload": {
+    "title": "Too much at once",
+    "lesson": "Let in only as much work as the system can handle at one time.",
+    "life": "A busy shop can hold shoppers in a waiting line, so its payment system is never swamped."
+  },
+  "async-payment-after-reservation-expiry": {
+    "title": "Late arrivals",
+    "lesson": "When a payment or message arrives late, check that its hold is still there, and undo it if not.",
+    "life": "A ticket seller checks a late payment against its seat, and refunds it if the seat now belongs to someone else."
+  },
+  "duplicate-event": {
+    "title": "Repeat messages",
+    "lesson": "Handle the same message once, however many times it arrives.",
+    "life": "A shop can spot a payment message it has already seen, so one payment never makes two orders."
+  },
+  "concurrent-allocation": {
+    "title": "Double booking",
+    "lesson": "When two people go for the same thing at the same moment, only one of them may get it.",
+    "life": "A ticket seller can lock a seat while one customer books it, so the next customer sees it is taken."
+  },
+  "payment-without-resource": {
+    "title": "Half done",
+    "lesson": "If one half of a job happens and the other half fails, undo the first half automatically.",
+    "life": "If a customer pays but the seat cannot be booked, the money goes back to them without anyone asking."
+  },
+  "race": {
+    "title": "Clashing actions",
+    "lesson": "When two actions happen at nearly the same moment, the end result must still make sense.",
+    "life": "If one customer cancels a booking as another books the same seat, the seat must still end up with the right owner."
+  }
+}

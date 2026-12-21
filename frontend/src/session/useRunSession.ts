@@ -7,12 +7,16 @@ import {
   useState,
 } from "react";
 import { api } from "../api";
+import { useView } from "../copy/view";
+import { wordsFor } from "../copy/words";
 import { describeError } from "../lib/errors";
 import { domainLabel } from "../lib/labels";
 import { nowStatus, storyProgress } from "../lib/narrative";
 import { CHAPTER_HOLD_MS, isWaitingForModel, revealDelay } from "../lib/pacing";
+import { plainStatus } from "../lib/plainStatus";
 import { storyDecisions } from "../lib/scenarios";
 import { deriveRun } from "../lib/runView";
+import { narrate } from "../narrator/narrate";
 import { loadRecording, type Recording } from "../recordings";
 import {
   emptySession,
@@ -20,7 +24,7 @@ import {
   newChapter,
   sessionReducer,
 } from "../lib/session";
-import type { Decision, Provider } from "../types";
+import type { Decision, Domain, Provider } from "../types";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 import { followRun } from "./followRun";
 
@@ -34,6 +38,8 @@ export function useRunSession() {
   const reduced = usePrefersReducedMotion();
   const lastReveal = useRef(0);
   const chapter = session.chapters[session.active] ?? null;
+  const viewMode = useView();
+  const words = useMemo(() => wordsFor(viewMode), [viewMode]);
 
   const views = useMemo(
     () =>
@@ -41,15 +47,41 @@ export function useRunSession() {
     [session.chapters],
   );
   const view = views[session.active] ?? null;
-  const status = useMemo(
-    () =>
-      nowStatus(view, {
-        starting: chapter?.starting,
-        recorded: session.origin === "recorded",
-        notice: chapter?.notice,
-      }),
-    [view, chapter?.starting, chapter?.notice, session.origin],
+
+  // The story of the run on stage, told from the events shown so far, and how long each line of the
+  // whole record needs to be read (the reveal waits that long before it moves on).
+  const caseTests = view?.case?.plan.tests.length ?? null;
+  const recorded = session.origin === "recorded";
+  const narration = useMemo(
+    () => narrate(view?.events ?? [], words, { caseTests, recorded }),
+    [view, words, caseTests, recorded],
   );
+  const reading = useMemo(() => {
+    const whole = narrate(chapter?.record?.events ?? [], words, {
+      caseTests,
+      recorded,
+    });
+    return new Map(whole.lines.map((line) => [line.sequence, line.readMs]));
+  }, [chapter?.record?.events, words, caseTests, recorded]);
+
+  const status = useMemo(() => {
+    const context = {
+      starting: chapter?.starting,
+      recorded,
+      notice: chapter?.notice,
+    };
+    return viewMode === "plain"
+      ? plainStatus(view, narration, words, context)
+      : nowStatus(view, context);
+  }, [
+    view,
+    narration,
+    words,
+    viewMode,
+    chapter?.starting,
+    chapter?.notice,
+    recorded,
+  ]);
   const steps = useMemo(
     () => storyProgress(views, status.step),
     [views, status.step],
@@ -164,6 +196,34 @@ export function useRunSession() {
     [],
   );
 
+  // The example: one world of the recording, from its start to its result, told in words.
+  const startExample = useCallback((domain: Domain = "ecommerce") => {
+    const mine = ++began.current;
+    dispatch({
+      type: "begin",
+      origin: "recorded",
+      story: false,
+      chapters: [newChapter(domain, domainLabel(domain))],
+    });
+    dispatch({ type: "starting", index: 0 });
+    loadRecording("scripted")
+      .then((records) => {
+        if (began.current !== mine) return;
+        const record =
+          records.find((entry) => entry.request.domain === domain) ??
+          records[0];
+        dispatch({ type: "attach", index: 0, record });
+      })
+      .catch(() => {
+        if (began.current !== mine) return;
+        dispatch({
+          type: "notice",
+          index: 0,
+          message: "The example could not be loaded. Reload the page.",
+        });
+      });
+  }, []);
+
   const startRun = useCallback(
     (decision: Decision) => {
       began.current += 1;
@@ -258,7 +318,9 @@ export function useRunSession() {
   );
 
   // Pace the reveal: a scripted run is finished in about two seconds, so the viewer
-  // would otherwise see only the final state. Real-model events are never held back.
+  // would otherwise see only the final state. Real-model events are never held back. The Plain
+  // view also waits for each line of the story to be read; the Technical view keeps its own beat.
+  const waitForReading = viewMode === "plain" ? reading : undefined;
   useEffect(() => {
     if (!chapter?.record || session.paused) return;
     const { events } = chapter.record;
@@ -268,8 +330,13 @@ export function useRunSession() {
       return;
     }
     const delay =
-      revealDelay(events, chapter.revealed, lastReveal.current, Date.now()) /
-      session.speed;
+      revealDelay(
+        events,
+        chapter.revealed,
+        lastReveal.current,
+        Date.now(),
+        waitForReading,
+      ) / session.speed;
     const timer = window.setTimeout(() => {
       lastReveal.current = Date.now();
       dispatch({
@@ -286,6 +353,7 @@ export function useRunSession() {
     session.fast,
     session.speed,
     reduced,
+    waitForReading,
   ]);
 
   // Chain the story: when a chapter is fully shown, move on to the next one.
@@ -388,11 +456,14 @@ export function useRunSession() {
     view,
     views,
     status,
+    narration,
+    reading,
     steps,
     modelWait,
     advancing,
     revealedEverything,
     startRecorded,
+    startExample,
     startRun,
     startPair,
     startLiveStory,

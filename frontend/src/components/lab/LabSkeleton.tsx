@@ -1,10 +1,15 @@
-// What the Lab looks like while it loads, and while its code does: the shape of the screen,
-// shimmering, with no content to mistake for a measurement.
+import { LAB } from "../../copy/lab";
+import { useView } from "../../copy/view";
+
+// What the Lab looks like while it loads: the shape of the screen, shimmering, with no content to
+// mistake for a measurement. The Plain view's screen starts with the answer and the list of what was
+// measured, so those are the shapes it shows.
 export function LabSkeleton() {
+  const view = useView();
   return (
     <div className="lab" data-evidence="loading" aria-busy="true">
       <p className="sr-only" role="status">
-        Loading the benchmarks
+        {LAB[view].loading}
       </p>
       <div className="lab-head" aria-hidden="true">
         <span className="skeleton skeleton-line" />
@@ -14,7 +19,14 @@ export function LabSkeleton() {
         <span className="skeleton skeleton-chip" />
         <span className="skeleton skeleton-chip" />
       </div>
-      <div className="skeleton skeleton-verdict" aria-hidden="true" />
+      {view === "plain" ? (
+        <>
+          <div className="skeleton skeleton-answer" aria-hidden="true" />
+          <div className="skeleton skeleton-measures" aria-hidden="true" />
+        </>
+      ) : (
+        <div className="skeleton skeleton-verdict" aria-hidden="true" />
+      )}
       <div className="skeleton skeleton-race" aria-hidden="true" />
       <div className="skeleton skeleton-plots" aria-hidden="true" />
     </div>

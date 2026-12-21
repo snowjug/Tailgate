@@ -135,6 +135,8 @@
 }
 .vault .v-halo {
   opacity: 0.8;
+  /* A glow, not a target: a neighbour's glow must not take the click meant for the dot under it. */
+  pointer-events: none;
 }
 .vault .v-lesson:hover .v-orb,
 .vault .v-lesson:focus-visible .v-orb,
@@ -166,6 +168,16 @@
 .vault .v-tile-icon {
   color: var(--text-2);
   pointer-events: none;
+}
+.vault .v-tile-text {
+  fill: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.vault .v-tile:hover .v-tile-text,
+.vault .v-tile.is-selected .v-tile-text {
+  fill: var(--text);
 }
 .vault .v-tile:hover .v-glass,
 .vault .v-tile.is-selected .v-glass {

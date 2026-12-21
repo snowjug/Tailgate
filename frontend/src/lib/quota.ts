@@ -1,4 +1,6 @@
 import type { Quota } from "../types";
+import * as words from "../copy/system";
+import { getView, type ViewMode } from "../copy/view";
 
 // Groq's free tier keeps 15 daily requests in reserve for the demo. Gemini has no reserve: the same
 // margin is simply where a whole run (6 to 9 requests) may no longer fit under the daily cap.
@@ -28,6 +30,22 @@ export function formatWhen(value: string | number): string {
     : `${WHEN.format(date)} UTC`;
 }
 
+// A person reads the time where they are, with no zone to decode.
+function formatWhenLocal(value: string | number): string {
+  const date =
+    typeof value === "number" ? new Date(value * 1000) : parse(value);
+  return Number.isNaN(date.getTime())
+    ? "an unknown time"
+    : date.toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+}
+
 export function formatDuration(seconds: number): string {
   const total = Math.max(0, Math.round(seconds));
   const hours = Math.floor(total / 3600);
@@ -44,8 +62,15 @@ export function formatAgo(iso: string, now: number): string | null {
   return seconds < 10 ? "just now" : `${formatDuration(seconds)} ago`;
 }
 
-export function limitsText(quota: Quota | null | undefined): string | null {
+export function limitsText(
+  quota: Quota | null | undefined,
+  view: ViewMode = getView(),
+): string | null {
   if (!quota?.limit) return null;
+  if (view === "plain")
+    return `${number(quota.limit)} requests a day${
+      quota.per_minute ? `, ${number(quota.per_minute)} a minute` : ""
+    }`;
   const perMinute = quota.tokens_per_minute
     ? `, ${number(quota.tokens_per_minute)} tokens per minute`
     : quota.per_minute
@@ -57,15 +82,22 @@ export function limitsText(quota: Quota | null | undefined): string | null {
 // Gemini sends no limit headers: its numbers are the caps this app sets and counts itself.
 const ownCap = (quota: Quota) => (quota.provider ?? "groq") === "gemini";
 
-export function quotaLine(quota: Quota | null | undefined): string | null {
-  if (!quota) return null;
-  return ownCap(quota)
-    ? `Gemini daily cap: ${number(quota.remaining)} of ${number(quota.limit)} requests left`
-    : `Groq free tier: about ${number(quota.remaining)} of ${number(quota.limit)} requests left today`;
+export function quotaLine(
+  quota: Quota | null | undefined,
+  view: ViewMode = getView(),
+): string | null {
+  return quota ? words.quotaLine(view, quota) : null;
 }
 
-export function quotaDetail(quota: Quota | null | undefined): string | null {
+export function quotaDetail(
+  quota: Quota | null | undefined,
+  view: ViewMode = getView(),
+): string | null {
   if (!quota) return null;
+  if (view === "plain") {
+    const plainLimits = limitsText(quota, view);
+    return `The shared allowance of AI requests over the last 24 hours, as of ${formatWhenLocal(quota.as_of)}${plainLimits ? `. The limits are ${plainLimits}` : ""}.`;
+  }
   const limits = limitsText(quota);
   return ownCap(quota)
     ? `The cap this app sets for itself over the last 24 hours, not Google's quota, as of ${formatWhen(quota.as_of)}${limits ? `. Limits: ${limits}` : ""}.`
@@ -77,17 +109,7 @@ export function lowQuota(quota: Quota | null | undefined): boolean {
 }
 
 // Why a low count matters: the chip's tooltip, and what a screen reader says after its number.
-export function lowQuotaCopy(quota: Quota): { title: string; speech: string } {
-  const left = number(quota.remaining);
-  return ownCap(quota)
-    ? {
-        title: `Only ${left} of ${number(quota.limit)} requests are left under this app's daily Gemini cap, and a run may pause when it is reached. The scripted agents need no requests.`,
-        speech:
-          "Only a few Gemini requests are left under this app's daily cap; a run may pause when it is reached.",
-      }
-    : {
-        title: `About ${left} model requests remain, and the owner keeps a reserve for the demo. A real-model run may stop with a quota message. The scripted agents need no quota.`,
-        speech:
-          "Only a few model requests are left today; the owner keeps a reserve for the demo and a run may stop with a quota message.",
-      };
-}
+export const lowQuotaCopy = (
+  quota: Quota,
+  view: ViewMode = getView(),
+): { title: string; speech: string } => words.lowQuotaWords(view, quota);

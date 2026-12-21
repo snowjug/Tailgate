@@ -1,8 +1,16 @@
 import { Check } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
+import type { ViewMode } from "../../copy/view";
 import { SIZE, type Cluster } from "../../lib/constellation";
 import { classGlyph, domainGlyph } from "../../lib/glyphs";
 import type { Focus, Handlers } from "./scene";
+import {
+  chipAria,
+  classLabel,
+  lessonAria,
+  patternAria,
+  tileAria,
+} from "./words";
 
 interface NodeProps extends Focus, Handlers {
   id: string;
@@ -120,6 +128,7 @@ interface ClusterProps extends Focus, Handlers {
   gradients: string;
   // Pixels this cluster drifts against the pointer at most.
   depth: number;
+  view: ViewMode;
 }
 
 // One failure class: its glyph in the middle, lessons on the first ring, the observations Hindsight
@@ -129,9 +138,11 @@ export function ClusterView({
   cluster,
   gradients,
   depth,
+  view,
   ...rest
 }: ClusterProps) {
-  const { icon: CoreIcon, label } = classGlyph(cluster.failureClass);
+  const { icon: CoreIcon } = classGlyph(cluster.failureClass);
+  const label = classLabel(view, cluster.failureClass);
   const { transform } = {
     transform: `translate(${cluster.x + cluster.cx * cluster.scale}px, ${cluster.y + cluster.cy * cluster.scale}px) scale(${cluster.scale})`,
   };
@@ -172,12 +183,11 @@ export function ClusterView({
       </g>
       {cluster.lessons.map((node) => {
         const reused = node.lesson.reuse.length;
-        const domain = domainGlyph(node.lesson.domain).label;
         return (
           <SceneNode
             key={node.key}
             id={node.key}
-            label={`Lesson: ${node.lesson.text} ${domain}, ${label}.${reused ? ` Reused by ${reused} ${reused === 1 ? "run" : "runs"}.` : ""}`}
+            label={lessonAria(view, node.lesson, label)}
             x={node.x}
             y={node.y}
             hit={22}
@@ -210,7 +220,7 @@ export function ClusterView({
         <SceneNode
           key={chip.key}
           id={chip.key}
-          label={`Test ${chip.testId}, ${domainGlyph(chip.domain).label}`}
+          label={chipAria(view, chip.testId, chip.domain)}
           x={chip.x}
           y={chip.y}
           hit={SIZE.chipHeight / 2 + 4}
@@ -233,17 +243,17 @@ export function ClusterView({
             x={-chip.width / 2 + 20}
             dominantBaseline="central"
           >
-            {chip.testId}
+            {chip.label}
           </text>
         </SceneNode>
       ))}
       {cluster.tiles.map((tile) => {
-        const { icon: Icon, label: domain } = domainGlyph(tile.domain);
+        const { icon: Icon } = domainGlyph(tile.domain);
         return (
           <SceneNode
             key={tile.key}
             id={tile.key}
-            label={`${domain}, ${label}`}
+            label={tileAria(view, tile.domain, label)}
             x={tile.x}
             y={tile.y}
             hit={24}
@@ -261,6 +271,15 @@ export function ClusterView({
               fill={`url(#${gradients}-glass)`}
             />
             <Icon x={-10} y={-10} size={20} className="v-tile-icon" />
+            {tile.label && (
+              <text
+                className="v-tile-text"
+                y={tile.y < 0 ? -(SIZE.tile / 2 + 9) : SIZE.tile / 2 + 12}
+                textAnchor="middle"
+              >
+                {tile.label}
+              </text>
+            )}
           </SceneNode>
         );
       })}
@@ -268,7 +287,7 @@ export function ClusterView({
         <SceneNode
           key={node.key}
           id={node.key}
-          label={`Observation: ${node.observation.text}`}
+          label={patternAria(view, node.observation.text)}
           x={node.x}
           y={node.y}
           hit={14}

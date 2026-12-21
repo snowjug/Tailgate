@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Swords,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import {
   useEffect,
@@ -19,6 +20,10 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { LAB, type LabWords } from "../../copy/lab";
+import { fill } from "../../copy/template";
+import { useView } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import {
   HOLD_MS,
   START_MS,
@@ -35,26 +40,36 @@ import type { RepetitionSequence, SequenceAttack } from "../../types";
 import { Count } from "../Count";
 import { Tip } from "./Tip";
 
-const LANES: { lane: Lane; word: string; name: string }[] = [
-  { lane: "off", word: "OFF", name: "Memory OFF" },
-  { lane: "on", word: "ON", name: "Memory ON" },
-];
+type Words = LabWords["race"];
 
-// A test id, with what happened to it in the accessible name instead of in more words.
-function Attack({ attack }: { attack: SequenceAttack }) {
+// A test id, with what happened to it in the accessible name instead of in more words. In the
+// Plain view the box says the situation in words, and the id stays in a data attribute.
+function Attack({
+  attack,
+  words,
+  plain,
+}: {
+  attack: SequenceAttack;
+  words: Words;
+  plain: boolean;
+}) {
+  const title = plain
+    ? wordsFor("plain").test(attack.test_id).title
+    : attack.test_id;
   return (
     <li
       className="atk"
       data-passed={attack.passed}
       data-transferred={attack.transferred}
-      aria-label={`${attack.test_id}: ${attack.passed ? "held" : "failure proved"}${
-        attack.transferred ? ", transferred class" : ""
+      data-test-id={plain ? attack.test_id : undefined}
+      aria-label={`${title}: ${attack.passed ? words.held : words.broke}${
+        attack.transferred ? words.matched : ""
       }`}
     >
       <span className="atk-mark" aria-hidden="true">
         {attack.passed ? <Check size={14} /> : <X size={14} />}
       </span>
-      <span className="atk-id">{attack.test_id}</span>
+      <span className="atk-id">{title}</span>
       {attack.transferred && (
         <ArrowRightLeft size={14} className="atk-arrow" aria-hidden="true" />
       )}
@@ -62,32 +77,36 @@ function Attack({ attack }: { attack: SequenceAttack }) {
   );
 }
 
-const STATS = {
-  attacks: {
-    Icon: Swords,
-    label: "attacks",
-    hint: "Tests this lane chose to run.",
-  },
-  failures: {
-    Icon: Bug,
-    label: "failures proved",
-    hint: "Attacks where the Verifier proved a failure.",
-  },
-  transferred: {
-    Icon: ArrowRightLeft,
-    label: "transferred",
-    hint: "Attacks on the failure class learned in the other domain.",
-  },
-} as const;
+const STAT_ICON: Record<"attacks" | "failures" | "transferred", LucideIcon> = {
+  attacks: Swords,
+  failures: Bug,
+  transferred: ArrowRightLeft,
+};
 
-function Numeral({ stat, value }: { stat: keyof typeof STATS; value: number }) {
-  const { Icon, label, hint } = STATS[stat];
+function Numeral({
+  stat,
+  value,
+  words,
+  plain,
+}: {
+  stat: keyof typeof STAT_ICON;
+  value: number;
+  words: Words;
+  plain: boolean;
+}) {
+  const Icon = STAT_ICON[stat];
+  const { label, hint, short } = words.stats[stat];
   return (
     <li data-stat={stat}>
-      <Tip text={`${label}: ${hint}`} label={`${value} ${label}`} focusable>
+      <Tip
+        text={fill(words.statTip, { label, hint })}
+        label={`${value} ${label}`}
+        focusable
+      >
         <span className="lane-stat">
           <Icon size={14} aria-hidden="true" />
           <Count value={value} className="lane-stat-value" />
+          {plain && <span className="lane-stat-label">{short}</span>}
         </span>
       </Tip>
     </li>
@@ -95,12 +114,26 @@ function Numeral({ stat, value }: { stat: keyof typeof STATS; value: number }) {
 }
 
 // With no race (nothing measured yet) the lanes stay as empty tracks: no numerals, no cells.
-function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
+function Lanes({
+  race,
+  shown,
+  words,
+  plain,
+}: {
+  race: RaceModel | null;
+  shown: number;
+  words: Words;
+  plain: boolean;
+}) {
   const total = race?.columns.length ?? 0;
   const style = { "--rounds": Math.max(total, 1) } as CSSProperties;
+  const lanes: { lane: Lane; word: string; name: string }[] = [
+    { lane: "off", word: words.lane.off.head, name: words.lane.off.name },
+    { lane: "on", word: words.lane.on.head, name: words.lane.on.name },
+  ];
   return (
     <div className="race-grid" style={style} data-empty={race === null}>
-      {LANES.map(({ lane, word, name }) => {
+      {lanes.map(({ lane, word, name }) => {
         const now = race && laneStats(race, lane, shown);
         const end = race && laneStats(race, lane);
         return (
@@ -116,10 +149,28 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
                 {word}
               </h3>
               {now && (
-                <ul className="lane-stats" aria-label={`${name} totals`}>
-                  <Numeral stat="attacks" value={now.attacks} />
-                  <Numeral stat="failures" value={now.failures} />
-                  <Numeral stat="transferred" value={now.transferred} />
+                <ul
+                  className="lane-stats"
+                  aria-label={fill(words.totals, { name })}
+                >
+                  <Numeral
+                    stat="attacks"
+                    value={now.attacks}
+                    words={words}
+                    plain={plain}
+                  />
+                  <Numeral
+                    stat="failures"
+                    value={now.failures}
+                    words={words}
+                    plain={plain}
+                  />
+                  <Numeral
+                    stat="transferred"
+                    value={now.transferred}
+                    words={words}
+                    plain={plain}
+                  />
                 </ul>
               )}
             </header>
@@ -137,23 +188,32 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
                     className="cell"
                     data-column={index}
                     data-revealed={index < shown}
-                    aria-label={`Round ${column.round}`}
+                    aria-label={fill(words.round, { n: column.round })}
                   >
                     <span className="cell-round" aria-hidden="true">
-                      {lane === "off" ? column.round : ""}
+                      {plain
+                        ? fill(words.round, { n: column.round })
+                        : lane === "off"
+                          ? column.round
+                          : ""}
                     </span>
                     {end?.firstTransfer === column.round && (
                       <Tip
                         className="flag"
-                        text="First transfer: the first round that attacked the failure class learned in the other domain."
-                        label="First transfer"
+                        text={words.flagTip}
+                        label={words.flagLabel}
                       >
                         <CornerDownRight size={12} aria-hidden="true" />
                       </Tip>
                     )}
                     <ul className="cell-attacks">
                       {column[lane].map((attack, position) => (
-                        <Attack key={position} attack={attack} />
+                        <Attack
+                          key={position}
+                          attack={attack}
+                          words={words}
+                          plain={plain}
+                        />
                       ))}
                     </ul>
                   </li>
@@ -172,6 +232,9 @@ function Lanes({ race, shown }: { race: RaceModel | null; shown: number }) {
 // attack sequences the server published for that repetition, and it runs again after a pause
 // until it is paused (reduced motion shows the finished race and nothing else).
 export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
+  const view = useView();
+  const words = LAB[view].race;
+  const plain = view === "plain";
   const reduced = usePrefersReducedMotion();
   const [picked, setPicked] = useState(1);
   const repetition = sequences.some((entry) => entry.repetition === picked)
@@ -243,41 +306,67 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
 
   if (!sequence || !race)
     return (
-      <section className="lab-race glass" aria-label="The race">
+      <section className="lab-race glass" aria-label={words.region}>
         <div className="race-scroll">
-          <Lanes race={null} shown={0} />
+          <Lanes race={null} shown={0} words={words} plain={plain} />
         </div>
       </section>
     );
 
   return (
-    <section className="lab-race glass" aria-label="The race">
+    <section className="lab-race glass" aria-label={words.region}>
+      {plain && (
+        <div className="lab-section-head">
+          <h2>{words.heading}</h2>
+          <p>{words.caption}</p>
+        </div>
+      )}
       <header className="race-head">
         <Flag size={18} className="race-flag" aria-hidden="true" />
-        <div className="pager" role="group" aria-label="Repetition">
-          {sequences.map((entry) => (
-            <Tip
-              key={entry.repetition}
-              text={`Repetition ${entry.repetition}, seed ${entry.seed}`}
-            >
-              <button
-                type="button"
-                aria-pressed={entry.repetition === repetition}
-                aria-label={`Repetition ${entry.repetition}, seed ${entry.seed}`}
-                onClick={() => setPicked(entry.repetition)}
+        {plain && <span className="pager-label">{words.pagerShort}</span>}
+        <div className="pager" role="group" aria-label={words.pagerGroup}>
+          {sequences.map((entry) => {
+            const name = plain
+              ? fill(words.pagerLabel, { n: entry.repetition })
+              : fill(words.pagerLabel, {
+                  n: entry.repetition,
+                  seed: entry.seed,
+                });
+            return (
+              <Tip
+                key={entry.repetition}
+                text={
+                  plain ? (
+                    <>
+                      <span className="tip-line">{name}</span>
+                      <span className="tip-line" data-technical="true">
+                        seed {entry.seed}
+                      </span>
+                    </>
+                  ) : (
+                    name
+                  )
+                }
               >
-                {entry.repetition}
-              </button>
-            </Tip>
-          ))}
+                <button
+                  type="button"
+                  aria-pressed={entry.repetition === repetition}
+                  aria-label={name}
+                  onClick={() => setPicked(entry.repetition)}
+                >
+                  {entry.repetition}
+                </button>
+              </Tip>
+            );
+          })}
         </div>
         {!reduced && (
           <div className="race-controls">
-            <Tip text={current.playing ? "Pause" : "Play"}>
+            <Tip text={current.playing ? words.pause : words.play}>
               <button
                 type="button"
                 className="race-button"
-                aria-label={current.playing ? "Pause" : "Play"}
+                aria-label={current.playing ? words.pause : words.play}
                 onClick={() =>
                   setRun((previous) => ({
                     ...previous,
@@ -292,11 +381,11 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
                 )}
               </button>
             </Tip>
-            <Tip text="Replay">
+            <Tip text={words.replay}>
               <button
                 type="button"
                 className="race-button"
-                aria-label="Replay"
+                aria-label={words.replay}
                 onClick={replay}
               >
                 <RotateCcw size={16} aria-hidden="true" />
@@ -309,12 +398,12 @@ export function Race({ sequences }: { sequences: RepetitionSequence[] }) {
         className="race-scroll"
         ref={root}
         role="region"
-        aria-label="Race lanes"
+        aria-label={words.scroll}
         tabIndex={0}
         data-shown={shown}
         data-total={total}
       >
-        <Lanes race={race} shown={shown} />
+        <Lanes race={race} shown={shown} words={words} plain={plain} />
       </div>
     </section>
   );

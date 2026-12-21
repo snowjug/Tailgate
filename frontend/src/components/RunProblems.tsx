@@ -6,6 +6,8 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useState } from "react";
+import { RUN_PROBLEMS } from "../copy/errors";
+import { useView } from "../copy/view";
 import { describeRunError } from "../lib/errors";
 import { pauseDetail } from "../lib/narrative";
 import { limitCopy } from "../lib/providers";
@@ -31,6 +33,7 @@ interface StoppedProps {
 }
 
 function Stopped({ view, canResume, onResume, onRecorded }: StoppedProps) {
+  const plain = useView() === "plain";
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const failed = view.phase === "failed";
@@ -55,26 +58,28 @@ function Stopped({ view, canResume, onResume, onRecorded }: StoppedProps) {
       <div>
         <strong>
           {failed
-            ? "The run failed before it finished"
+            ? RUN_PROBLEMS.failed
             : paused
               ? limitCopy(view.source).pausedTitle
-              : "The run was interrupted"}
+              : RUN_PROBLEMS.interrupted}
         </strong>
         <p>
           {paused
             ? pauseDetail(paused, view.source)
-            : "Evidence executed before the stop is still shown and still valid. Nothing from an unfinished run is stored as a lesson."}
+            : plain
+              ? RUN_PROBLEMS.evidence
+              : "Evidence executed before the stop is still shown and still valid. Nothing from an unfinished run is stored as a lesson."}
         </p>
         {refusal && <p role="status">{refusal}</p>}
         <div className="alert-actions">
           {!failed && canResume && (
             <button className="compact" disabled={busy} onClick={resume}>
               <Play size={14} aria-hidden="true" />
-              Resume
+              {plain ? RUN_PROBLEMS.resume : "Resume"}
             </button>
           )}
           <button className="secondary compact" onClick={onRecorded}>
-            Watch the recorded demo
+            {plain ? RUN_PROBLEMS.example : "Watch the recorded demo"}
           </button>
         </div>
       </div>
@@ -90,6 +95,7 @@ export function RunProblems({
   onResume,
   onRecorded,
 }: Props) {
+  const plain = useView() === "plain";
   const stopped = view && ["failed", "interrupted"].includes(view.phase);
   return (
     <>
@@ -97,14 +103,20 @@ export function RunProblems({
         <div className="alert" role="alert">
           <WifiOff size={18} aria-hidden="true" />
           <div>
-            <strong>The connection to the backend was lost</strong>
+            <strong>
+              {plain
+                ? RUN_PROBLEMS.lostTitle
+                : "The connection to the backend was lost"}
+            </strong>
             <p>
-              The run is saved on the server. Reconnect to keep following it.
+              {plain
+                ? RUN_PROBLEMS.lostText
+                : "The run is saved on the server. Reconnect to keep following it."}
             </p>
             <div className="alert-actions">
               <button className="secondary compact" onClick={onReconnect}>
                 <RefreshCw size={14} aria-hidden="true" />
-                Reconnect
+                {RUN_PROBLEMS.reconnect}
               </button>
             </div>
           </div>

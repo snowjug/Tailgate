@@ -1,0 +1,15 @@
+{
+  "name": "Tailgate",
+  "short_name": "Tailgate",
+  "description": "An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#0A1019",
+  "theme_color": "#0A1019",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
+import { useView } from "../../copy/view";
 import {
   FIT_WORDS,
   WEAK_FIT_NOTE,
@@ -16,29 +17,13 @@ import type { CaseAnalysis, Health } from "../../types";
 import { CaseSource } from "../case/CaseSource";
 import { LevelTag } from "../case/LevelTag";
 import { CaseAssumptions } from "./CaseAssumptions";
+import { CaseCardPlain } from "./CaseCardPlain";
 import { MemoryControl } from "./MemoryControl";
 
 const proved: Level = "proved";
 const hypothetical: Level = "hypothetical";
 
-// The card before any run: what will be PROVED (the world, the failure classes, the catalog tests
-// that will run, and the numbers they will be run with), what cannot be tested here, what it
-// costs, and the way to start, change the case or pick a world instead. Nothing on it is a result:
-// nothing has run.
-export function CaseCard({
-  analysis,
-  answered,
-  health,
-  values,
-  onValue,
-  memory,
-  memoryReasons,
-  onMemory,
-  busy,
-  onStart,
-  onEdit,
-  onPickWorld,
-}: {
+export interface CardProps {
   analysis: CaseAnalysis;
   answered: number;
   health: Health | null;
@@ -51,23 +36,65 @@ export function CaseCard({
   onStart: () => void;
   onEdit: () => void;
   onPickWorld: () => void;
-}) {
+}
+
+// What both ways of drawing the card share: the ids, the heading that takes the focus, the
+// assumptions the first wrong box of which takes it, and the start that checks them first.
+export interface CardParts extends CardProps {
+  ids: string;
+  heading: RefObject<HTMLHeadingElement | null>;
+  assumptions: RefObject<HTMLElement | null>;
+  start: () => void;
+}
+
+// The card before any run. Technical: what will be PROVED (the world, the failure classes, the
+// catalog tests that will run, and the numbers they will be run with), what cannot be tested here,
+// what it costs, and the way to start, change the case or pick a world instead. Plain says the
+// same in everyday words (./CaseCardPlain). Nothing on it is a result: nothing has run.
+export function CaseCard(props: CardProps) {
   const ids = useId();
-  // The button that brought the visitor here is gone: focus goes to what is new.
+  const view = useView();
+  // The button that brought the visitor here is gone: focus goes to what is new. The heading is
+  // drawn by one of two components, so the switch between the views does not move the focus.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const assumptions = useRef<HTMLElement>(null);
   // A number that cannot be run is not sent: the first box that is wrong takes the focus, where its
   // reason is written, instead of a button that is switched off and says nothing.
   const start = () => {
-    if (assumptionsProblem(analysis, values)) {
+    if (assumptionsProblem(props.analysis, props.values)) {
       assumptions.current
         ?.querySelector<HTMLInputElement>('[aria-invalid="true"]')
         ?.focus();
       return;
     }
-    onStart();
+    props.onStart();
   };
+  const parts: CardParts = { ...props, ids, heading, assumptions, start };
+  return view === "plain" ? (
+    <CaseCardPlain {...parts} />
+  ) : (
+    <TechnicalCard {...parts} />
+  );
+}
+
+function TechnicalCard({
+  analysis,
+  answered,
+  health,
+  values,
+  onValue,
+  memory,
+  memoryReasons,
+  onMemory,
+  busy,
+  onEdit,
+  onPickWorld,
+  ids,
+  heading,
+  assumptions,
+  start,
+}: CardParts) {
   const { plan } = analysis;
   const weak = plan.fit === "weak";
   const words =

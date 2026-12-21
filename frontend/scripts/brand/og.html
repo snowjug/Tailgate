@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: "Inter";
+        font-weight: 500;
+        src: url("../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Inter";
+        font-weight: 700;
+        src: url("../../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Inter";
+        font-weight: 800;
+        src: url("../../node_modules/@fontsource/inter/files/inter-latin-800-normal.woff2")
+          format("woff2");
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        background: #0a1019;
+        font-family: "Inter", system-ui, sans-serif;
+        color: #e8eef7;
+      }
+      .card {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        padding: 72px 80px;
+        overflow: hidden;
+        background:
+          radial-gradient(
+            ellipse 700px 420px at 88% 8%,
+            rgba(34, 211, 238, 0.22),
+            transparent 70%
+          ),
+          radial-gradient(
+            ellipse 600px 380px at 4% 100%,
+            rgba(139, 92, 246, 0.2),
+            transparent 70%
+          ),
+          #0a1019;
+      }
+      .grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+        background-size: 60px 60px;
+        mask-image: linear-gradient(to bottom, transparent, black 40%, black);
+      }
+      .brand {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .mark {
+        width: 64px;
+        height: 64px;
+      }
+      .name {
+        font-size: 44px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+      .name i {
+        font-style: normal;
+        color: #22d3ee;
+      }
+      h1 {
+        position: relative;
+        margin: 96px 0 0;
+        font-size: 104px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.045em;
+      }
+      h1 span {
+        display: block;
+      }
+      h1 span:first-child {
+        color: #b9c5d6;
+      }
+      p {
+        position: relative;
+        margin: 40px 0 0;
+        max-width: 920px;
+        font-size: 33px;
+        font-weight: 500;
+        line-height: 1.35;
+        color: #b9c5d6;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="grid"></div>
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="10" fill="#22d3ee" />
+          <g
+            transform="translate(7 7) scale(0.75)"
+            fill="none"
+            stroke="#04222b"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <line x1="6" x2="6" y1="3" y2="15" />
+            <circle cx="18" cy="6" r="3" />
+            <circle cx="6" cy="18" r="3" />
+            <path d="M18 9a9 9 0 0 1-9 9" />
+          </g>
+        </svg>
+        <span class="name">tailgate<i>.</i></span>
+      </div>
+      <h1><span>Fail in simulation.</span><span>Win in reality.</span></h1>
+      <p>
+        An AI makes a plan. Another AI tries to break it. A referee program
+        checks what really happens.
+      </p>
+    </div>
+  </body>
+</html>

@@ -22,9 +22,9 @@ describe.each(WORLD_DOMAINS)("the result of a run in %s", (domain) => {
 
   it("gives a verdict in words and counts what was tried", () => {
     expect(card.verdict).toBe("all");
-    expect(card.headline).toBe("Everything we tried is handled.");
+    expect(card.headline).toBe("Nothing we tried breaks the plan now.");
     expect(card.summary).toMatch(
-      /^We tried \d+ situations? in 3 rounds\. (Both|All \d+|It) now holds?\.$/,
+      /^We tried \d+ situations? in 3 rounds\. (It never broke the plan\.|Neither broke the plan\.|None of them broke the plan\.|(It|Both|All \d+|\d+) broke the plan along the way\. The plan was changed until nothing broke it\.)$/,
     );
     expect(card.tried.titles.length).toBe(card.tried.situations);
   });
@@ -89,13 +89,15 @@ describe("the verdict is the Referee's, not a mood", () => {
     const card = resultOfRun(view as NonNullable<typeof view>, plain);
     expect(card.verdict).toBe("most");
     expect(card.headline).toMatch(
-      /^Most of it is handled, but 1 thing still breaks\.$/,
+      /^The plan still breaks in 1 of the \d+ situations we tried\.$/,
     );
     expect(card.stillBreaks).toHaveLength(1);
     expect(card.stillBreaks[0].text).toBe(
       "4 transfers went through for one payment. There should be 1.",
     );
-    expect(card.summary).toMatch(/4 now hold and 1 still breaks\.$/);
+    expect(card.summary).toMatch(
+      /4 no longer break the plan, and 1 still does\.$/,
+    );
   });
 
   it("gives no verdict for a run that has not finished", () => {
@@ -128,13 +130,27 @@ describe("what Memory did, in one sentence", () => {
       /^Hindsight had no earlier lessons/,
     );
   });
+
+  it("says when a recording was made, so that it is not read as what Memory holds now", () => {
+    expect(learnedLine(finished("ecommerce"), plain, true)).toBe(
+      "When this was recorded, on 17 December 2026, Memory had no earlier lessons for this, so the run started from scratch; 3 new lessons were saved.",
+    );
+    expect(resultOfRun(finished("ecommerce"), plain, true).learned).toMatch(
+      /^When this was recorded, /,
+    );
+    expect(resultOfRun(finished("ecommerce"), plain).learned).not.toMatch(
+      /recorded/,
+    );
+  });
 });
 
 describe("the summary a visitor can keep", () => {
   it("is Markdown with the technical record at the end", () => {
     const view = finished("logistics");
     const text = resultMarkdown(resultOfRun(view, plain), view, plain);
-    expect(text.startsWith("# Everything we tried is handled.")).toBe(true);
+    expect(text.startsWith("# Nothing we tried breaks the plan now.")).toBe(
+      true,
+    );
     expect(text).toContain("## What broke first");
     expect(text).toContain("## Technical details");
     expect(text.indexOf("## The limits")).toBeLessThan(

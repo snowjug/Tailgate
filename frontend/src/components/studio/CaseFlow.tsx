@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
+import { CARD, type ProblemKind } from "../../copy/cases";
+import { useView } from "../../copy/view";
 import {
   answerOf,
   assumptionsProblem,
@@ -8,13 +10,21 @@ import {
   casePrivacy,
   decisionForCase,
   expiresInMinutes,
+  problemKind,
   suggestedValues,
+  type CaseTrouble,
   type Given,
 } from "../../lib/cases";
-import { describeError, type FriendlyError } from "../../lib/errors";
+import { describeError } from "../../lib/errors";
 import { pairBlock, type MemoryChoice } from "../../lib/memoryModes";
 import { modelLabel, quotaOf } from "../../lib/providers";
-import type { CaseAnalysis, Decision, Health, RealProvider } from "../../types";
+import type {
+  CaseAnalysis,
+  Decision,
+  Health,
+  Provider,
+  RealProvider,
+} from "../../types";
 import { CaseCard } from "./CaseCard";
 import { CaseComposer, type Agents } from "./CaseComposer";
 import { CaseQuestions } from "./CaseQuestions";
@@ -55,12 +65,13 @@ export function CaseFlow({
   onPickWorld: () => void;
 }) {
   const limits = caseLimits(health);
+  const view = useView();
   const [stage, setStage] = useState<Stage>("write");
   const [analysis, setAnalysis] = useState<CaseAnalysis | null>(null);
   const [given, setGiven] = useState<Record<string, Given>>({});
   // What was typed in each assumption box (the analyst's proposals start there), as text.
   const [values, setValues] = useState<Record<string, string>>({});
-  const [problem, setProblem] = useState<FriendlyError | null>(null);
+  const [problem, setProblem] = useState<CaseTrouble | null>(null);
   const [slow, setSlow] = useState(false);
   const [chosenMemory, setChosenMemory] = useState<MemoryChoice | null>(null);
   // Back at the text from a later screen: its button is gone, so the text takes the focus.
@@ -80,27 +91,35 @@ export function CaseFlow({
     return () => window.clearTimeout(timer);
   }, [stage]);
 
-  const provider = agents === "real" && real ? real : "scripted";
-  const analyze = useCallback(() => {
-    const mine = ++latest.current;
-    setProblem(null);
-    setStage("reading");
-    api
-      .analyzeCase(text.trim(), provider)
-      .then((reading) => {
-        if (latest.current !== mine) return;
-        setAnalysis(reading);
-        setGiven({});
-        setValues(suggestedValues(reading));
-        setChosenMemory(null);
-        setStage(reading.questions.length ? "questions" : "card");
-      })
-      .catch((error: unknown) => {
-        if (latest.current !== mine) return;
-        setProblem(describeError(error, "run"));
-        setStage("write");
-      });
-  }, [provider, text]);
+  const provider: Provider = agents === "real" && real ? real : "scripted";
+  // `as` reads with other agents than the page has chosen yet: "Use the fixed script instead" asks
+  // the Home to switch and reads at once, before the switch has reached this screen.
+  const analyze = useCallback(
+    (as?: Provider) => {
+      const mine = ++latest.current;
+      setProblem(null);
+      setStage("reading");
+      api
+        .analyzeCase(text.trim(), as ?? provider)
+        .then((reading) => {
+          if (latest.current !== mine) return;
+          setAnalysis(reading);
+          setGiven({});
+          setValues(suggestedValues(reading));
+          setChosenMemory(null);
+          setStage(reading.questions.length ? "questions" : "card");
+        })
+        .catch((error: unknown) => {
+          if (latest.current !== mine) return;
+          setProblem({
+            error: describeError(error, "case"),
+            kind: problemKind(error),
+          });
+          setStage("write");
+        });
+    },
+    [provider, text],
+  );
 
   const edit = () => {
     latest.current += 1;
@@ -109,16 +128,33 @@ export function CaseFlow({
     setStage("write");
   };
 
+  // The one thing a refusal offers: each kind of trouble has the step that helps.
+  const recover = (kind: ProblemKind) => {
+    if (kind === "limit") onPickWorld();
+    else if (kind === "switch") {
+      onAgents("scripted");
+      analyze("scripted");
+    } else analyze();
+  };
+
   const memoryReady = health?.memory_configured === true;
   const remaining =
     provider !== "scripted" && real
       ? (quotaOf(health, real)?.remaining ?? null)
       : null;
-  const pairWhy = pairBlock(health, {
-    real: provider !== "scripted",
-    remaining,
-  });
-  const memoryWhy = memoryReady ? "" : "No Hindsight key on this server.";
+  const pairWhy = pairBlock(
+    health,
+    {
+      real: provider !== "scripted",
+      remaining,
+    },
+    view,
+  );
+  const memoryWhy = memoryReady
+    ? ""
+    : view === "plain"
+      ? CARD.noMemory
+      : "No Hindsight key on this server.";
   const wanted = chosenMemory ?? (memoryReady ? "on" : "off");
   const memory: MemoryChoice = !memoryReady
     ? "off"
@@ -130,12 +166,11 @@ export function CaseFlow({
     if (!analysis) return;
     if (assumptionsProblem(analysis, values)) return;
     if (expiresInMinutes(analysis, Date.now()) <= 0) {
-      setProblem(
-        describeError(
-          new ApiError(410, "The reading expired.", "case_gone"),
-          "run",
-        ),
-      );
+      const gone = new ApiError(410, "The reading expired.", "case_gone");
+      setProblem({
+        error: describeError(gone, "case"),
+        kind: problemKind(gone),
+      });
       setReturned(true);
       setStage("write");
       return;
@@ -203,12 +238,13 @@ export function CaseFlow({
       realName={real ? modelLabel(real, realModels.slice(0, 1)) : null}
       realDisabled={realDisabled}
       realTitle={realTitle}
-      privacy={casePrivacy(health, provider)}
+      privacy={casePrivacy(health, provider, view)}
       reading={stage === "reading"}
       slow={slow}
       problem={problem}
       returned={returned}
       onAnalyze={analyze}
+      onRecover={recover}
     />
   );
 }

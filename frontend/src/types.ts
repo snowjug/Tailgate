@@ -591,7 +591,8 @@ export interface BankSnapshot {
   bank: string;
   bank_exists: boolean;
   // Public mode only: whose bank this is, and whether the visitor has a bank of their own as well.
-  scope?: "curated" | "owner";
+  // "own" answers a request for the visitor's own bank (`?scope=own`).
+  scope?: "curated" | "owner" | "own";
   visitor?: {
     mode: MemoryMode;
     has_bank: boolean;

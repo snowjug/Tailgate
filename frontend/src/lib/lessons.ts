@@ -1,3 +1,5 @@
+import lessonCopy from "../copy/lessons.json";
+import { getView, type ViewMode } from "../copy/view";
 import type { Experience } from "../types";
 import type { RunView } from "./runView";
 
@@ -17,6 +19,32 @@ export interface LessonGroup {
   failureClass: string;
   lesson: string;
   domains: { domain: string; testIds: string[] }[];
+}
+
+export interface LessonWords {
+  // A few words that name the lesson ("Double booking").
+  title: string;
+  // What the lesson says, in one everyday sentence.
+  sentence: string;
+  // The same lesson in real life.
+  life: string;
+}
+
+const LESSON_COPY: Record<
+  string,
+  { title: string; lesson: string; life: string }
+> = lessonCopy;
+
+// What a lesson says in everyday words, found by its kind of problem. Null in the Technical view,
+// and for a kind of problem the copy does not know: the caller then shows the lesson as recorded.
+export function lessonWords(
+  failureClass: string,
+  view: ViewMode = getView(),
+): LessonWords | null {
+  const entry = view === "plain" ? LESSON_COPY[failureClass] : undefined;
+  return entry
+    ? { title: entry.title, sentence: entry.lesson, life: entry.life }
+    : null;
 }
 
 export function uniqueLessons(items: Experience[]): Experience[] {

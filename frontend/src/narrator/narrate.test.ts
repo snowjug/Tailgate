@@ -137,7 +137,7 @@ describe("the narrator cannot invent what the events do not say", () => {
           .passed;
         expect(line.tone).toBe(passed ? "good" : "bad");
         expect(line.text.includes("The plan broke")).toBe(!passed);
-        expect(line.text.includes("it holds")).toBe(passed);
+        expect(line.text.includes("the plan survives it")).toBe(passed);
       });
     }
   });
@@ -235,6 +235,75 @@ describe("every kind of event has a line and a reason", () => {
       eventsOf("banking").filter((entry) => entry.kind === "swarm").length,
     );
     expect(banking[0].text).toMatch(/each broken situation/);
+  });
+});
+
+describe("what a newcomer asked about, said in the line itself", () => {
+  const firstFailure = (
+    words: typeof plain,
+    mutate?: (text: string) => string,
+  ) => {
+    const events = structuredClone(eventsOf("ecommerce"));
+    if (mutate)
+      for (const entry of events)
+        if (entry.kind === "test_result") {
+          const result = entry.data.result as { violations: string[] };
+          result.violations = result.violations.map(mutate);
+        }
+    return narrate(events, words).lines.find(
+      (line) => line.kind === "test_result" && line.tone === "bad",
+    );
+  };
+
+  it("says what else went wrong, in plain words, instead of counting it", () => {
+    const line = firstFailure(plain);
+    expect(line?.text).toContain("Something else went wrong too:");
+    expect(line?.text).toContain("Shoppers tried again 9,000 times");
+    expect(line?.text).not.toMatch(/1 more thing/);
+  });
+
+  it("counts what it has no plain words for, and keeps the builders' sentence in Technical", () => {
+    const unknown = firstFailure(plain, (text) =>
+      text.replace("customer retries re-entered the system", "an odd thing"),
+    );
+    expect(unknown?.text).toContain("1 more thing went wrong too.");
+    expect(firstFailure(technical)?.text).toContain(
+      "Also: 9,000 customer retries re-entered the system",
+    );
+  });
+
+  it("says who the Crowd is where it first acts, and calls the first plan the decision as written", () => {
+    const story = narrate(eventsOf("ecommerce"), plain);
+    const acting = story.lines.find(
+      (line) => line.kind === "test_result" && line.tone === "bad",
+    );
+    expect(acting?.now).toContain("pretend customers, played by an AI");
+    const first = story.lines.find((line) => line.kind === "strategy");
+    expect(first?.text).toBe(
+      "The first plan is the decision as it was written. It has no protections yet.",
+    );
+  });
+
+  it("says who plays where the story begins, in Plain only", () => {
+    const first = (words: typeof plain) =>
+      narrate(eventsOf("ecommerce"), words).lines[0].text;
+    expect(first(plain)).toContain(
+      "A fixed script plays the Planner and the Attacker here, instead of AIs.",
+    );
+    expect(first(technical)).not.toMatch(/fixed script|instead of AIs/);
+  });
+
+  it("says that Memory held no lessons when the recording was made, not now", () => {
+    const empty = (recorded: boolean) =>
+      narrate(eventsOf("ecommerce"), plain, { recorded }).lines.find(
+        (line) => line.kind === "recalled",
+      )?.text;
+    expect(empty(true)).toBe(
+      "Memory looked in its notebook when this was recorded, but it held no lessons for this yet. The run started from scratch.",
+    );
+    expect(empty(false)).toBe(
+      "Memory looks in its notebook, but it holds no lessons for this yet. The run starts from scratch.",
+    );
   });
 });
 

@@ -14,6 +14,8 @@ export const SIZE = {
   observation: 8,
   glyph: 24,
   tile: 36,
+  // The row under (or over) a situation's tile that says its name in the Plain view.
+  tileLabel: 18,
   chipHeight: 24,
   chipChar: 7.2,
   chipPad: 20,
@@ -58,11 +60,15 @@ export interface PlacedTile extends Point {
   key: string;
   domain: string;
   failureClass: string;
+  // What the tile's name says beside it in the Plain view; empty in the Technical view.
+  label: string;
 }
 
 export interface PlacedChip extends Point {
   key: string;
   testId: string;
+  // What the chip says: the test id, or in the Plain view the test's plain title.
+  label: string;
   domain: string;
   failureClass: string;
   width: number;
@@ -129,6 +135,21 @@ function wrap(degrees: number): number {
 export function chipWidth(testId: string): number {
   return Math.round(testId.length * SIZE.chipChar + SIZE.chipPad);
 }
+
+// What a test chip says and how wide it is. The test id is monospace, so its width follows from its
+// length; a plain title is measured with the font it is drawn in (see components/vault/words.ts).
+// In the Plain view a situation's tile also has its name written under it (`tile`).
+export interface Wording {
+  chip: (testId: string) => string;
+  chipWidth: (label: string) => number;
+  tile: ((domain: string) => { label: string; width: number }) | null;
+}
+
+export const IDS: Wording = {
+  chip: (testId) => testId,
+  chipWidth,
+  tile: null,
+};
 
 interface Slice {
   domain: string;
@@ -298,6 +319,7 @@ function placeStations(
   slices: Slice[],
   tests: Map<string, string[]>,
   r2: number,
+  wording: Wording,
 ): Stations {
   const tiles: PlacedTile[] = [];
   const chips: PlacedChip[] = [];
@@ -309,7 +331,10 @@ function placeStations(
     const widths = row.map((slice) =>
       Math.max(
         SIZE.tile,
-        ...(tests.get(slice.domain) ?? []).map((id) => chipWidth(id)),
+        wording.tile?.(slice.domain).width ?? 0,
+        ...(tests.get(slice.domain) ?? []).map((id) =>
+          wording.chipWidth(wording.chip(id)),
+        ),
       ),
     );
     const total =
@@ -322,26 +347,33 @@ function placeStations(
       const ids = tests.get(domain) ?? [];
       let offset = r2 + STATION_GAP;
       for (const testId of ids) {
+        const label = wording.chip(testId);
         chips.push({
           key: chipKey(failureClass, testId),
           testId,
+          label,
           domain,
           failureClass,
-          width: chipWidth(testId),
+          width: wording.chipWidth(label),
           x: centre,
           y: direction * (offset + SIZE.chipHeight / 2),
         });
         offset += SIZE.chipHeight + 4;
       }
       offset += ids.length ? 2 : 0;
+      const named = wording.tile?.(domain);
       tiles.push({
         key: tileKey(failureClass, domain),
         domain,
         failureClass,
+        label: named?.label ?? "",
         x: centre,
         y: direction * (offset + SIZE.tile / 2),
       });
-      extent[side] = Math.max(extent[side], offset + SIZE.tile);
+      extent[side] = Math.max(
+        extent[side],
+        offset + SIZE.tile + (named ? SIZE.tileLabel : 0),
+      );
       left = Math.min(left, centre - widths[index] / 2);
       right = Math.max(right, centre + widths[index] / 2);
     });
@@ -361,6 +393,7 @@ function layoutCluster(
   lessons: VaultLesson[],
   observations: BankObservation[],
   domains: string[],
+  wording: Wording,
 ): Raw {
   const ordered = [...lessons].sort((a, b) =>
     (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
@@ -430,7 +463,7 @@ function layoutCluster(
     for (const reuse of lesson.reuse)
       for (const test of reuse.tests) addTest(reuse.domain, test.test_id);
   }
-  const stations = placeStations(failureClass, slices, tests, r2);
+  const stations = placeStations(failureClass, slices, tests, r2, wording);
 
   const tileOf = (domain: string) =>
     stations.tiles.find((tile) => tile.domain === domain);
@@ -566,7 +599,11 @@ export function observationsByClass(data: VaultData): {
   return { byClass, loose };
 }
 
-export function layoutConstellation(data: VaultData, width: number): Layout {
+export function layoutConstellation(
+  data: VaultData,
+  width: number,
+  wording: Wording = IDS,
+): Layout {
   const available = width > 0 ? width : DEFAULT_WIDTH;
   const domains = domainsOf(data);
   const classes = new Set(data.lessons.map((lesson) => lesson.failureClass));
@@ -577,6 +614,7 @@ export function layoutConstellation(data: VaultData, width: number): Layout {
       data.lessons.filter((lesson) => lesson.failureClass === failureClass),
       grouped.get(failureClass) ?? [],
       domains,
+      wording,
     ),
   );
 

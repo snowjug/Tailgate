@@ -9,7 +9,16 @@ import {
   X,
 } from "lucide-react";
 import { Count } from "../Count";
-import { domainLabel } from "../../lib/labels";
+import {
+  PICTURE,
+  chipLabel,
+  lessonFrom,
+  planTag,
+  recalledTitle,
+  roundLabel,
+} from "../../copy/picture";
+import { useView, type ViewMode } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import type { Scene, SceneTest, TestState } from "../../lib/scene";
 import { GLYPH_ICON, worldIcons } from "./glyphs";
 import { CHIPS_INSET, ringRadius, type Layout, type Point } from "./geometry";
@@ -22,14 +31,6 @@ const STATE_ICON: Record<TestState, typeof Check> = {
   passed: Check,
 };
 
-const STATE_WORD: Record<TestState, string> = {
-  running: "running",
-  failed: "failed",
-  fixed: "fixed",
-  unresolved: "still failing",
-  passed: "passed",
-};
-
 function place(layout: Layout, point: Point): React.CSSProperties {
   return {
     left: `${(point.x / layout.width) * 100}%`,
@@ -37,25 +38,31 @@ function place(layout: Layout, point: Point): React.CSSProperties {
   };
 }
 
-function chipLabel(test: SceneTest): string {
-  const detail = test.glyph?.value ? `, ${test.glyph.value}` : "";
-  return `${test.id}: ${STATE_WORD[test.state]}${detail}`;
-}
-
-function Chip({ test, fresh }: { test: SceneTest; fresh: boolean }) {
+function Chip({
+  test,
+  fresh,
+  view,
+}: {
+  test: SceneTest;
+  fresh: boolean;
+  view: ViewMode;
+}) {
+  const words = wordsFor(view);
   const State = STATE_ICON[test.state];
   const Glyph = test.glyph ? GLYPH_ICON[test.glyph.icon] : null;
+  const name = words.test(test.id).title;
+  const label = chipLabel(view, name, test.state, test.glyph?.value ?? null);
   return (
     <li
       className="test-chip"
       data-state={test.state}
       data-fresh={fresh}
       data-testid="scene-test"
-      aria-label={chipLabel(test)}
-      title={chipLabel(test)}
+      aria-label={label}
+      title={label}
     >
       <State size={14} aria-hidden="true" />
-      <span className="mono">{test.id}</span>
+      <span className={view === "plain" ? "chip-name" : "mono"}>{name}</span>
       {Glyph && test.state !== "passed" && (
         <span className="glyph" data-state={test.state}>
           <Glyph size={14} aria-hidden="true" />
@@ -65,7 +72,7 @@ function Chip({ test, fresh }: { test: SceneTest; fresh: boolean }) {
       {test.fromLesson && (
         <span
           className="from-lesson"
-          title={`Lesson from ${domainLabel(test.fromLesson)}`}
+          title={lessonFrom(view, words.world(test.fromLesson).title)}
         >
           <BookOpen size={13} aria-hidden="true" />
         </span>
@@ -85,6 +92,9 @@ export function Hud({
   layout: Layout;
   freshTest: string | null;
 }) {
+  const view = useView();
+  const words = wordsFor(view);
+  const picture = PICTURE[view];
   const offset = (point: Point, dy: number): Point => ({
     x: point.x,
     y: point.y + dy,
@@ -93,6 +103,8 @@ export function Hud({
   const version = scene.layers.length
     ? scene.layers[scene.layers.length - 1].plan
     : 1;
+  const plan = planTag(view, version);
+
   // The verdict is the final regression's, as in the Battle Room: a test picked in two rounds is
   // one test. A run with no final regression is counted by its rows.
   const passing = scene.final.total
@@ -110,14 +122,14 @@ export function Hud({
         data-tone="cyan"
         style={place(layout, offset(layout.strategist, layout.coreRadius + 36))}
       >
-        Strategist
+        {words.role("planner").short}
       </span>
       <span
         className="agent-label"
         data-tone="rose"
         style={place(layout, offset(layout.nemesis, layout.coreRadius + 36))}
       >
-        Nemesis
+        {words.role("attacker").short}
       </span>
       <span
         className="agent-label"
@@ -135,7 +147,7 @@ export function Hud({
               )
         }
       >
-        Hindsight
+        {words.role("memory").short}
       </span>
 
       <div
@@ -155,7 +167,11 @@ export function Hud({
           className="recalled"
           data-tone="violet"
           style={place(layout, offset(layout.nemesis, -layout.coreRadius - 34))}
-          title={`${scene.recalled.count} verified lessons recalled from ${scene.recalled.domains.map(domainLabel).join(", ")}`}
+          title={recalledTitle(
+            view,
+            scene.recalled.count,
+            scene.recalled.domains.map((domain) => words.world(domain).title),
+          )}
         >
           <WorldA size={14} aria-hidden="true" />
           <BookOpen size={14} aria-hidden="true" />
@@ -165,16 +181,19 @@ export function Hud({
 
       <div
         className="plan-pill"
+        title={plan.title}
         style={place(layout, offset(layout.shield, layout.baseRadius * 0.5))}
       >
         <Layers size={14} aria-hidden="true" />
-        <span className="mono">v{version}</span>
+        <span className={view === "plain" ? undefined : "mono"}>
+          {plan.text}
+        </span>
       </div>
 
       <div
         className="round-pips"
         role="img"
-        aria-label={`Round ${scene.round} of ${scene.rounds}`}
+        aria-label={roundLabel(view, scene.round, scene.rounds)}
         hidden={scene.phase === "completed"}
         style={
           layout.name === "wide"
@@ -210,29 +229,30 @@ export function Hud({
               }
             : place(layout, layout.chips)
         }
-        aria-label="Tests in this round"
+        aria-label={picture.chips}
       >
         {scene.current.map((test) => (
           <Chip
             key={`${test.round}:${test.id}`}
             test={test}
             fresh={freshTest === test.id}
+            view={view}
           />
         ))}
       </ul>
 
       {scene.phase === "completed" && scene.tests.length > 0 && (
         <div className="result-strip" data-testid="scene-result">
-          <span data-tone="emerald" title="Tests passing at the end">
+          <span data-tone="emerald" title={picture.strip.held}>
             <Check size={18} aria-hidden="true" />
             <Count value={passing} className="numeral-sm" />
             <i>/{total}</i>
           </span>
-          <span data-tone="rose" title="Failures the Verifier proved">
+          <span data-tone="rose" title={picture.strip.broke}>
             <X size={18} aria-hidden="true" />
             <Count value={broke} className="numeral-sm" />
           </span>
-          <span data-tone="violet" title="Lessons stored in Hindsight">
+          <span data-tone="violet" title={picture.strip.saved}>
             <BookOpen size={18} aria-hidden="true" />
             <Count value={scene.stored} className="numeral-sm" />
           </span>

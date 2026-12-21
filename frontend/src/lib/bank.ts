@@ -48,9 +48,10 @@ export interface VaultCounts {
 export interface VaultData {
   origin: "live" | "recorded";
   bank: string;
-  // Public mode only: whether this is the curated bank (read-only for a visitor) or the owner's,
-  // and what the visitor has of their own. Null on a local server and in a recording.
-  scope: "curated" | "owner" | null;
+  // Public mode only: whether this is the curated bank (read-only for a visitor), the owner's, or
+  // the visitor's own, and what the visitor has of their own. Null on a local server and in a
+  // recording.
+  scope: "curated" | "owner" | "own" | null;
   visitor: NonNullable<BankSnapshot["visitor"]> | null;
   lessons: VaultLesson[];
   observations: BankObservation[];

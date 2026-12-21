@@ -1,9 +1,18 @@
 import { ApiError } from "../api";
+import {
+  PLAIN_CODES,
+  PLAIN_RUN,
+  PLAIN_STATUS,
+  RESTART_HINT,
+  type PlainError,
+} from "../copy/errors";
+import { fill, type Fill } from "../copy/template";
+import { getView, type ViewMode } from "../copy/view";
 import type { Provider } from "../types";
 import { isReal, providerName } from "./providers";
 
 export type ErrorContext =
-  "run" | "memory" | "benchmark" | "health" | "evidence";
+  "run" | "case" | "forget" | "memory" | "benchmark" | "health" | "evidence";
 
 export interface FriendlyError {
   title: string;
@@ -41,6 +50,8 @@ const meanwhile = "The scripted agents and the recorded real run are open.";
 
 // Every `code` the server refuses with, in this interface's own words. A code that is not here
 // (an older or newer server) falls through to the status and the server's own sentence.
+export const ERROR_CODES = (): string[] => Object.keys(CODE_COPY);
+
 const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
   real_hourly_limit: (retry) => ({
     title: "That is this hour's real-model limit",
@@ -139,13 +150,78 @@ const CODE_COPY: Record<string, (retry: number | null) => FriendlyError> = {
     hint: "Read the case again: your text is still in the box.",
     offline: false,
   }),
+  forget_rate_limited: (retry) => ({
+    title: "That is a lot of requests to delete data",
+    message: `Wait ${waitWords(retry)} and try again.`,
+    hint: "The refused request deleted nothing.",
+    offline: false,
+  }),
+  run_in_progress: () => ({
+    title: "A run of yours is still going",
+    message: "Wait for it to finish, then delete your data.",
+    hint: "Nothing was deleted.",
+    offline: false,
+  }),
+  not_a_visitor: () => ({
+    title: "There is nothing of yours to delete here",
+    message: "Deleting your data is for visitors of the public site.",
+    hint: "",
+    offline: false,
+  }),
 };
+
+const asFriendly = (
+  copy: PlainError,
+  values: Fill = {},
+  offline = false,
+): FriendlyError => ({
+  title: copy.title,
+  message: fill(copy.message, values),
+  hint: copy.hint,
+  offline,
+});
+
+// The Plain view's version of a failed request: what happened, whether anything was lost, and what
+// to do next, in the words of copy/errors.ts.
+function describePlain(error: unknown, context: ErrorContext): FriendlyError {
+  const status = error instanceof ApiError ? error.status : -1;
+  const detail = error instanceof ApiError ? error.message : "";
+  const code = error instanceof ApiError ? error.code : "";
+  if (status === 0) return asFriendly(PLAIN_STATUS.unreachable, {}, true);
+  if (code === "unavailable" && context !== "run")
+    return asFriendly({
+      ...PLAIN_CODES.unavailable,
+      hint: RESTART_HINT[context] ?? RESTART_HINT.other,
+    });
+  if (Object.hasOwn(PLAIN_CODES, code))
+    return asFriendly(PLAIN_CODES[code], {
+      wait: waitWords(error instanceof ApiError ? error.retryAfter : null),
+    });
+  if (status === 429) return asFriendly(PLAIN_STATUS.slowDown);
+  if (/(GEMINI|GROQ)_API_KEY/.test(detail))
+    return asFriendly(PLAIN_STATUS.noAiKey);
+  if (/HINDSIGHT_API_KEY/.test(detail))
+    return asFriendly(PLAIN_STATUS.noMemoryKey);
+  if (context === "memory" && status === 503)
+    return asFriendly(PLAIN_STATUS.memoryDown);
+  if (context === "evidence" && status === 404)
+    return asFriendly(PLAIN_STATUS.evidenceMissing);
+  if (status === 404) return asFriendly(PLAIN_STATUS.notFound);
+  if (status === 422)
+    return {
+      ...asFriendly(PLAIN_STATUS.rejected),
+      message: detail || PLAIN_STATUS.rejected.message,
+    };
+  return asFriendly(PLAIN_STATUS.other);
+}
 
 // Backend details are shown as plain, actionable sentences; raw text never reaches the page.
 export function describeError(
   error: unknown,
   context: ErrorContext,
+  view: ViewMode = getView(),
 ): FriendlyError {
+  if (view === "plain") return describePlain(error, context);
   const status = error instanceof ApiError ? error.status : -1;
   const detail = error instanceof ApiError ? error.message : "";
   const code = error instanceof ApiError ? error.code : "";
@@ -249,11 +325,72 @@ export function readableWait(text: string): string {
 const clamp = (text: string, limit = 280) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
+// The Plain view's version of an error a run reported about one of its steps.
+function describePlainRun(message: string): FriendlyError {
+  const run = PLAIN_RUN;
+  if (/^Server restarted before this run finished/i.test(message))
+    return asFriendly({ ...run.restarted });
+  if (/reached its time limit/i.test(message))
+    return asFriendly({ ...run.timeLimit });
+  if (/^memory recall/i.test(message))
+    return asFriendly({ ...run.recallFailed });
+  if (/^memory retain/i.test(message)) return asFriendly({ ...run.saveFailed });
+  if (/^Run setup failed/i.test(message))
+    return asFriendly({ ...run.setupFailed, message });
+  if (/(Gemini|Groq) rejected the API key/i.test(message))
+    return asFriendly({ ...run.keyRefused });
+  const quota = /free-tier quota is used up(?:; about (\S+) until)?/i.exec(
+    message,
+  );
+  if (quota)
+    return asFriendly(
+      {
+        title: run.allowanceUsed.title,
+        message: quota[1]
+          ? run.allowanceUsed.messageWait
+          : run.allowanceUsed.messageNone,
+        hint: run.allowanceUsed.hint,
+      },
+      { wait: quota[1] ? `about ${readableWait(quota[1])}` : "" },
+    );
+  const limit =
+    /Gemini request limit reached \(([^)]+)\)(?:; about (\S+) until)?/i.exec(
+      message,
+    );
+  if (limit) {
+    const cause = limit[1];
+    const daily = /^daily cap of ([\d,]+) requests/.exec(cause);
+    const perMinute = /^([\d,]+) requests per minute/.exec(cause);
+    const first = daily
+      ? fill(run.limitReached.daily, { n: daily[1] })
+      : perMinute
+        ? fill(run.limitReached.perMinute, { n: perMinute[1] })
+        : /asked to pause/.test(cause)
+          ? run.limitReached.paused
+          : "";
+    const next = limit[2]
+      ? fill(run.limitReached.next, { wait: `about ${readableWait(limit[2])}` })
+      : run.limitReached.none;
+    return asFriendly({
+      title: run.limitReached.title,
+      message: `${first} ${next}`.trim(),
+      hint: run.limitReached.hint,
+    });
+  }
+  if (/still rate limited/i.test(message))
+    return asFriendly({ ...run.slowedDown });
+  if (/not available to this key/i.test(message))
+    return asFriendly({ ...run.notAvailable, message: clamp(message) });
+  return asFriendly({ ...run.step, message: clamp(message) });
+}
+
 // Run-level errors carry the failing stage, e.g. "memory recall: StepError".
 export function describeRunError(
   message: string,
   source?: Provider,
+  view: ViewMode = getView(),
 ): FriendlyError {
+  if (view === "plain") return describePlainRun(message);
   if (/^Server restarted before this run finished/i.test(message))
     return {
       title: "The server restarted during this run",

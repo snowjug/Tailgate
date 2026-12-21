@@ -47,8 +47,20 @@ async function playRecording(page) {
   await page.getByRole("button", { name: /^Launch/ }).click();
 }
 
+// The view the pictures are taken in: the builders' names (the screenshots of the README's Technical
+// sections) unless CAPTURE_VIEW says plain. The first-visit tour is out of the way in both.
+const view = process.env.CAPTURE_VIEW === "plain" ? "plain" : "technical";
+
 async function open(browser, viewport) {
   const context = await browser.newContext({ viewport });
+  await context.addInitScript((chosen) => {
+    try {
+      localStorage.setItem("tailgate.view", chosen);
+      localStorage.setItem("tailgate.tour", "done");
+    } catch {
+      // A page without storage keeps its defaults.
+    }
+  }, view);
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(`page error: ${error.message}`));
   page.on("console", (message) => {

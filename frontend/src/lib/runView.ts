@@ -57,6 +57,8 @@ export type RunPhase =
 
 export interface RunView {
   id: string;
+  // When the run was made, as the record says (an ISO time).
+  createdAt?: string;
   request: Decision;
   // Your own case: what was read, and the world it was run in. Null for a world picked at the gate.
   case: CaseContext | null;
@@ -284,6 +286,7 @@ export function deriveRun(
   if (complete || settled) errors.push(...record.errors);
   return {
     id: record.id,
+    createdAt: record.created_at,
     request: record.request,
     case: record.case ?? null,
     source: record.source,

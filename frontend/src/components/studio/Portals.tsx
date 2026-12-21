@@ -1,4 +1,7 @@
 import { useRef, type KeyboardEvent } from "react";
+import { HOME_WORDS } from "../../copy/home";
+import { useView } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import {
   domainLabel,
   failureClassLabel,
@@ -23,6 +26,8 @@ const GATE_ORDER: Gate[] = [
 // The gates on one radio group: arrow keys move the choice, one tab stop for the whole row. A
 // gate that cannot be chosen (the story and the recording fix their own worlds, and your own case
 // needs the live site) stays visible and says so; the arrows step over a gate that cannot be chosen.
+// In the Plain view each gate is a situation named for what happens in it, and the one picked is
+// described in a sentence under the row.
 export function Portals({
   value,
   onChange,
@@ -41,6 +46,9 @@ export function Portals({
   // The element that says it, so the gate can point to it.
   reasonId: string;
 }) {
+  const view = useView();
+  const plain = view === "plain";
+  const words = wordsFor(view);
   const nodes = useRef<Partial<Record<Gate, HTMLButtonElement | null>>>({});
   const blocked = (gate: Gate) =>
     disabled || (gate === "custom" && customBlocked !== "");
@@ -61,15 +69,23 @@ export function Portals({
     }
   }
 
+  const detail = words.world(value);
+  const customWords = wordsFor("plain").world("custom");
+
   return (
-    <div className="portals-cell">
-      <div className="portals" role="radiogroup" aria-label="Choose a world">
+    <div className="portals-cell" data-tour="situations">
+      <div
+        className="portals"
+        role="radiogroup"
+        aria-label={HOME_WORDS[view].situationsLabel}
+      >
         {GATE_ORDER.map((id, index) => {
           const world = id === "custom" ? null : id;
           const tests = world ? testsOfDomain(world) : [];
           const classes = [...new Set(tests.map((test) => test.failure_class))];
           const selected = value === id;
           const off = blocked(id);
+          const about = world ? words.world(world) : customWords;
           return (
             <button
               key={id}
@@ -89,15 +105,19 @@ export function Portals({
               data-selected={selected}
               data-lit={lit.includes(id)}
               aria-label={
-                world
-                  ? `${domainLabel(world)}, ${operationName(world)}, ${tests.length} tests`
-                  : "Your own case, bring your own, read before it runs"
+                plain
+                  ? `${about.title}. ${about.situation}`
+                  : world
+                    ? `${domainLabel(world)}, ${operationName(world)}, ${tests.length} tests`
+                    : "Your own case, bring your own, read before it runs"
               }
               title={
-                world
-                  ? classes.map(failureClassLabel).join(", ")
-                  : customBlocked ||
-                    "Describe a case none of the worlds fits. It is read once, and run in the closest world."
+                plain
+                  ? `${about.situation} ${about.analogy}`
+                  : world
+                    ? classes.map(failureClassLabel).join(", ")
+                    : customBlocked ||
+                      "Describe a case none of the worlds fits. It is read once, and run in the closest world."
               }
               onClick={() => !off && onChange(id)}
               onKeyDown={(event) => !disabled && onKeyDown(event, index)}
@@ -106,18 +126,31 @@ export function Portals({
                 <Vignette domain={id} />
               </span>
               <span className="portal-name">
-                {world ? domainLabel(world) : "Your own case"}
+                {plain
+                  ? about.title
+                  : world
+                    ? domainLabel(world)
+                    : "Your own case"}
               </span>
-              <span className="portal-sub">
-                {world ? operationName(world) : "Bring your own"}
-              </span>
+              {!plain && (
+                <span className="portal-sub">
+                  {world ? operationName(world) : "Bring your own"}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
+      {plain && (
+        <p className="portal-detail" aria-live="polite">
+          <strong>{detail.title}.</strong> {detail.situation}{" "}
+          <span>{detail.analogy}</span>
+        </p>
+      )}
       {customBlocked && (
         <p className="portal-note" id={reasonId}>
-          Your own case: {customBlocked}
+          {!plain && "Your own case: "}
+          {customBlocked}
         </p>
       )}
     </div>

@@ -54,6 +54,17 @@ describe("pacing", () => {
     expect(revealDelay(events, 0, 0, 5)).toBe(0);
     expect(revealDelay(events, events.length, 0, 5)).toBe(0);
   });
+
+  it("holds an event for as long as its line needs to be read, when that is longer than its beat", () => {
+    const shown = events[0];
+    const beat = dwell(shown, events[1]);
+    const long = new Map([[shown.sequence, beat + 4000]]);
+    const short = new Map([[shown.sequence, beat - 100]]);
+    expect(revealDelay(events, 1, 1000, 1000, long)).toBe(beat + 4000);
+    expect(revealDelay(events, 1, 1000, 3000, long)).toBe(beat + 2000);
+    expect(revealDelay(events, 1, 1000, 1000, short)).toBe(beat);
+    expect(revealDelay(events, 1, 1000, 1000)).toBe(beat);
+  });
 });
 
 describe("sessionReducer", () => {

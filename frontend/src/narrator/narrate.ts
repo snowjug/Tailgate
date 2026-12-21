@@ -62,6 +62,8 @@ export interface Narration {
 export interface NarrateContext {
   // How many tests the run may attack in all, when it is not the whole world's list (your own case).
   caseTests?: number | null;
+  // The run is a recording being played back: what Memory held is what it held then.
+  recorded?: boolean;
 }
 
 const READ_MIN_MS = 2500;
@@ -139,6 +141,21 @@ function brokenRule(words: Words, result: TestResult): string {
   return plainClause(result.test_id, first) ?? `${first}.`;
 }
 
+// What else went wrong in the same situation, said as it is when every one has plain words of its
+// own, and as a count when one does not.
+function alsoWrong(
+  words: Words,
+  result: TestResult,
+  extra: readonly string[],
+): string {
+  if (extra.length === 0) return "";
+  if (words.view === "technical") return ` Also: ${extra.join("; ")}.`;
+  const said = extra.map((clause) => plainClause(result.test_id, clause));
+  if (said.every((line): line is string => line !== null))
+    return ` ${extra.length === 1 ? "Something else went wrong too:" : "Other things went wrong too:"} ${said.join(" ")}`;
+  return ` ${extra.length} more ${plural(extra.length, "thing", "things")} went wrong too.`;
+}
+
 export function narrate(
   events: RunEvent[],
   words: Words,
@@ -200,7 +217,7 @@ export function narrate(
           scan.source === "scripted"
             ? technical
               ? `Scripted agents play ${planner.name} and ${attacker.name}; ${referee.name} is real.`
-              : `A fixed script plays ${planner.name} and ${attacker.name}, so no AI is used. ${capitalised(referee.name)} is the same real program either way.`
+              : `A fixed script plays ${planner.name} and ${attacker.name} instead of AIs. ${capitalised(referee.name)} is the same real program either way.`
             : technical
               ? `A real model plays ${planner.name} and ${attacker.name}; ${referee.name} is deterministic.`
               : `A real AI plays ${planner.name} and ${attacker.name}. ${capitalised(referee.name)} is still a program that no AI can talk around.`;
@@ -210,12 +227,21 @@ export function narrate(
             : `Here is the situation: ${world.situation}`
           : "A practice run begins.";
         const off = request && !request.memory;
+        // Who plays is said where the story begins, so that the headline's "an AI makes a plan" and a
+        // fixed script playing the example do not look like two different stories.
+        const who = technical
+          ? ""
+          : scan.source === "scripted"
+            ? ` A fixed script plays ${planner.name} and ${attacker.name} here, instead of AIs.`
+            : ` A real AI plays ${planner.name} and ${attacker.name}.`;
         push(event, {
           tone: "neutral",
           actor: "system",
-          text: off
-            ? `${intro} ${technical ? "Memory is off." : "Memory is off, so this run starts from scratch."}`
-            : intro,
+          text: `${intro}${who}${
+            off
+              ? ` ${technical ? "Memory is off." : "Memory is off, so this run starts from scratch."}`
+              : ""
+          }`,
           why: `${why} ${players}`,
           now: request?.memory
             ? `${capitalised(memory.name)} is looking in its notebook for lessons from earlier runs.`
@@ -232,7 +258,9 @@ export function narrate(
           text:
             count > 0
               ? `${capitalised(memory.name)} looks in its notebook for lessons from earlier runs, so the plan does not repeat old mistakes. It found ${count} that ${plural(count, "fits", "fit")}.`
-              : `${capitalised(memory.name)} looks in its notebook, but it holds no lessons for this yet. The run starts from scratch.`,
+              : context.recorded
+                ? `${capitalised(memory.name)} looked in its notebook when this was recorded, but it held no lessons for this yet. The run started from scratch.`
+                : `${capitalised(memory.name)} looks in its notebook, but it holds no lessons for this yet. The run starts from scratch.`,
           why,
           now: `${capitalised(planner.name)} is writing the first plan.`,
         });
@@ -248,7 +276,7 @@ export function narrate(
           actor: "planner",
           text:
             source === "baseline"
-              ? "The first plan is your decision, just as you wrote it. It has no protections yet."
+              ? "The first plan is the decision as it was written. It has no protections yet."
               : source === "degraded"
                 ? `${capitalised(planner.name)} could not answer, so the run starts from your decision as you wrote it.`
                 : names.length > 0
@@ -300,20 +328,13 @@ export function narrate(
           main && !technical
             ? ` ${main.label}: ${main.value}${main.should ? ", as it should be" : ""}.`
             : "";
-        const more = Math.max(
-          0,
-          (result.violations ?? []).filter(Boolean).length - 1,
-        );
+        const extra = (result.violations ?? []).filter(Boolean).slice(1);
         push(event, {
           tone: result.passed ? "good" : "bad",
           actor: "referee",
           text: result.passed
-            ? `${lead} Result: it holds.${held}`
-            : `${lead} Result: ${brokenRule(words, result)} The plan broke.${
-                more > 0
-                  ? ` ${more} more ${plural(more, "thing", "things")} went wrong too.`
-                  : ""
-              }`,
+            ? `${lead} Result: the plan survives it.${held}`
+            : `${lead} Result: ${brokenRule(words, result)} The plan broke.${alsoWrong(words, result, extra)}`,
           why: technical
             ? why
             : `${why}${copy.known ? ` The rule for this situation: ${copy.rule}` : ""}${
@@ -326,7 +347,7 @@ export function narrate(
               ? `${capitalised(referee.name)} is trying the next situation.`
               : scan.roundFailures > 0
                 ? scan.request?.swarm !== false
-                  ? `${capitalised(crowd.name)} is imagining how people would feel.`
+                  ? `${capitalised(crowd.name)} (pretend customers, played by an AI) is imagining how people would feel.`
                   : `${capitalised(planner.name)} is changing the plan to fix what broke.`
                 : `${capitalised(referee.name)} is running every earlier situation again.`,
         });
@@ -392,8 +413,8 @@ export function narrate(
           tone: allHold ? "good" : "bad",
           actor: "referee",
           text: allHold
-            ? `Same situations again, with the new plan. This time ${results.length === 1 ? "it holds" : results.length === 2 ? "both hold" : `all ${results.length} hold`}.`
-            : `Same situations again, with the new plan. ${passed} of ${results.length} hold. Still breaking: ${listOf(failing.map((result) => words.test(result.test_id).title))}.`,
+            ? `Same situations again, with the new plan. This time ${results.length === 1 ? "it does not break the plan" : results.length === 2 ? "neither breaks the plan" : `none of the ${results.length} breaks the plan`}.`
+            : `Same situations again, with the new plan. ${passed} of ${results.length} no longer ${plural(passed, "breaks", "break")} the plan. Still breaking: ${listOf(failing.map((result) => words.test(result.test_id).title))}.`,
           why,
           now: finished
             ? `That was the last round. ${capitalised(referee.name)} is wrapping up.`
@@ -409,8 +430,8 @@ export function narrate(
           tone: "good",
           actor: "referee",
           text: done
-            ? `All ${done.tests} situations on the list have now been tried, and they all hold. The run can stop early, after round ${done.round}.`
-            : "Every situation on the list has been tried, and they all hold.",
+            ? `All ${done.tests} situations on the list have now been tried, and none of them breaks the plan. The run can stop early, after round ${done.round}.`
+            : "Every situation on the list has been tried, and none of them breaks the plan.",
           why,
           now: scan.request?.memory
             ? `${capitalised(memory.name)} is saving what was proved.`
@@ -467,7 +488,7 @@ export function narrate(
           text: failed
             ? "The run stopped because something went wrong. Nothing here is made up: what is shown was proved before it stopped."
             : unresolved === 0
-              ? "The run is finished. Every situation that was tried now holds."
+              ? "The run is finished. Nothing that was tried breaks the plan now."
               : `The run is finished.${limit !== null && used >= limit ? ` ${limit} rounds is the limit.` : ""} ${unresolved} ${plural(unresolved, "situation still breaks", "situations still break")}. The plan needs more work there.`,
           why,
           now: null,

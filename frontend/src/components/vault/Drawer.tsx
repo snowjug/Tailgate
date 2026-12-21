@@ -7,6 +7,8 @@ interface Props {
   title: string;
   icon: LucideIcon;
   tone: "violet" | "cyan" | "emerald" | "rose" | "neutral";
+  // The whole sheet is technical details, opened from a "Technical details" section.
+  technical?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -17,6 +19,7 @@ export function Drawer({
   title,
   icon: Icon,
   tone,
+  technical = false,
   onClose,
   children,
 }: Props) {
@@ -34,6 +37,7 @@ export function Drawer({
       tabIndex={-1}
       ref={panel}
       data-testid="vault-drawer"
+      data-technical={technical ? "true" : undefined}
     >
       <header className="v-drawer-head">
         <span className={`v-drawer-icon v-tone-${tone}`} aria-hidden="true">

@@ -1,3 +1,5 @@
+import { worldWords } from "../copy/system";
+import { getView, type ViewMode } from "../copy/view";
 import { memoryLamp } from "./memoryModes";
 import { configuredProviders, modelLabel, modelsOf } from "./providers";
 import type { Connection, Health } from "../types";
@@ -9,6 +11,8 @@ export type WorldKind = "live" | "replay" | "offline" | "checking";
 export interface World {
   kind: WorldKind;
   word: string;
+  // A few plain words beside the word on a wide screen ("the app is ready").
+  note: string;
   // What it means, for the tooltip and the accessible name.
   sentence: string;
 }
@@ -17,35 +21,20 @@ export function worldOf(
   connection: Connection,
   health: Health | null,
   liveUrl: string,
+  view: ViewMode = getView(),
 ): World {
   if (connection === "static")
-    return {
-      kind: "replay",
-      word: "REPLAY",
-      sentence: liveUrl
-        ? "An offline replay of recorded runs and the published benchmarks: nothing runs here and no model is called. The live site runs a real model with memory."
-        : "An offline replay of recorded runs and the published benchmarks: nothing runs here and no model is called.",
-    };
+    return { kind: "replay", ...worldWords(view, "replay", { liveUrl }) };
   if (connection === "offline")
-    return {
-      kind: "offline",
-      word: "OFFLINE",
-      sentence:
-        "The backend cannot be reached, so nothing runs now. Recordings still play.",
-    };
+    return { kind: "offline", ...worldWords(view, "offline", {}) };
   if (connection === "checking" || health === null)
-    return {
-      kind: "checking",
-      word: "CONNECTING",
-      sentence: "Asking the backend what it can do.",
-    };
+    return { kind: "checking", ...worldWords(view, "checking", {}) };
   const real = configuredProviders(health)[0] ?? null;
-  const model = real
-    ? `Real model: ${modelLabel(real, modelsOf(health, real).slice(0, 1))}.`
-    : "No model key here: the agents are scripted.";
   return {
     kind: "live",
-    word: "LIVE",
-    sentence: `This server runs the agents now. ${model} Memory: ${memoryLamp(health)}.`,
+    ...worldWords(view, "live", {
+      model: real ? modelLabel(real, modelsOf(health, real).slice(0, 1)) : null,
+      memory: memoryLamp(health, view),
+    }),
   };
 }

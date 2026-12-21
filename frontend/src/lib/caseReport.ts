@@ -1,29 +1,51 @@
 import type {
+  AnalysisSource,
   CaseAnswer,
   CaseContext,
   Confidence,
+  Domain,
   Fit,
+  Provider,
   TestResult,
 } from "../types";
+import { getView, type ViewMode } from "../copy/view";
+import { measuresOf } from "../copy/words";
 import { countermeasureWords } from "./countermeasures";
 import {
   ASSUMPTION_SOURCE_WORDS,
   FIT_WORDS,
   LEVELS,
   assumedWords,
+  assumptionPhrase,
   sourceLine,
 } from "./cases";
+import { md, roundLabel, visible, withoutFigures } from "./caseText";
+import { plainMarkdown } from "./caseReportPlain";
 import { evidenceStats, type EvidenceStat } from "./explain";
 import { countermeasureLabel, domainLabel, failureClassLabel } from "./labels";
 import type { RunView } from "./runView";
 import { testsOfDomain } from "./scene";
 
+export { md, roundLabel, visible, withoutFigures };
+
 // The Case report: everything the page says about a visitor's own case after a run, as data. The
 // sheet draws it and the Markdown export prints it, so both say the same, labels included. Numbers
 // come only from the Verifier's events (`TestResult.evidence`); the words of the analyst, the
 // Nemesis and the Swarm are labelled as theirs, and the ones that are not executed carry no figures.
+// The Plain view says all of it again in everyday words from this same data (./caseReportPlain).
 
 export type Outcome = "fixed" | "unresolved" | "held" | "not-run";
+
+// One thing the Referee measured in a test, in the words of copy/tests.json, with what it should
+// have been. `after` is the same measurement in the final check, when the test broke first.
+export interface Measure {
+  key: string;
+  label: string;
+  before: string;
+  after: string | null;
+  should: string | null;
+  main: boolean;
+}
 
 export interface ProvedTest {
   testId: string;
@@ -32,10 +54,13 @@ export interface ProvedTest {
   outcome: Outcome;
   // The assumptions the Verifier ran this test under, in words ("3x load"); empty at the defaults.
   assumed: string[];
+  // The same, in everyday words, for the Plain view.
+  assumedPlain: string[];
   // What the Verifier executed first (the failing run when there was one) and in its final check.
   before: RunFacts | null;
   after: RunFacts | null;
   stats: EvidenceStat[];
+  measures: Measure[];
 }
 
 export interface RunFacts {
@@ -74,19 +99,30 @@ export interface CaseReport {
     restatement: string;
     source: string;
     answers: CaseAnswer[];
+    // Who read the case. The server says why a keyword list did when an AI was meant to only while the
+    // case is on the card, so the report says it did, not why.
+    sourceKind: AnalysisSource;
+    model: string;
   };
   tested: {
     world: string;
+    worldId: Domain;
     worldReason: string;
     fit: Fit;
+    analystFit: Fit;
     fitWords: string;
     fitNote: string;
     closestOnly: boolean;
     classes: ClassRow[];
     assumptions: AssumedRow[];
+    // The same numbers in everyday words, for the Plain view ("3 times the usual rush").
+    assumptionsPlain: { phrase: string; source: "suggested" | "visitor" }[];
   };
   proved: ProvedTest[];
   mapped: string;
+  // What the mapping rests on: how many kinds of problem the Referee ran, and whether the visitor
+  // stated numbers. The Plain view says the mapping from these.
+  mappedFrom: { kinds: number; stated: boolean };
   hypothetical: {
     hypotheses: { round: number; text: string }[];
     consequences: { round: number; stakeholder: string; text: string }[];
@@ -109,24 +145,11 @@ export interface CaseReport {
     agents: string;
     memory: string;
     rounds: number;
+    analysisId: string;
+    source: Provider;
+    model: string;
+    memoryOn: boolean;
   };
-}
-
-// Characters a person cannot see but a renderer obeys (bidirectional overrides, zero-width joiners,
-// controls) are dropped from what a model wrote: they could reorder or hide words in the sheet and
-// in the exported file. Whitespace of any kind becomes one space first.
-const HIDDEN = /[\p{Cf}\p{Cc}\p{Cs}\p{Co}]/gu;
-export const visible = (text: string): string =>
-  text.replace(/\s+/g, " ").replace(HIDDEN, "");
-
-// A model's sentence without its figures: a number a model wrote was not executed, so no number
-// of an unexecuted level reaches the report. Each token that holds a digit becomes an ellipsis.
-export function withoutFigures(text: string): string {
-  return visible(text)
-    .split(" ")
-    .filter(Boolean)
-    .map((word) => (/\d/.test(word) ? "…" : word))
-    .join(" ");
 }
 
 function facts(result: TestResult | null): RunFacts | null {
@@ -157,22 +180,25 @@ function unique<T extends object>(items: T[]): T[] {
   });
 }
 
-const ROUND_WORDS = [
-  "First",
-  "Second",
-  "Third",
-  "Fourth",
-  "Fifth",
-  "Sixth",
-  "Seventh",
-  "Eighth",
-  "Ninth",
-  "Tenth",
-];
-
-// The unexecuted level carries no digit at all, its round labels included: they are words.
-export const roundLabel = (round: number): string =>
-  `${ROUND_WORDS[round - 1] ?? "A later"} round`;
+// The Referee's measurements of a test with what each should have been, and the same numbers in its
+// final check. A test the copy does not know has none: its numbers are in `stats`.
+function measuresIn(
+  before: TestResult | null,
+  after: TestResult | null,
+): Measure[] {
+  if (!before) return [];
+  const later = new Map(
+    (after ? measuresOf(after) : []).map((row) => [row.key, row.value]),
+  );
+  return measuresOf(before).map((row) => ({
+    key: row.key,
+    label: row.label,
+    before: row.value,
+    after: later.get(row.key) ?? null,
+    should: row.should,
+    main: row.main,
+  }));
+}
 
 export function buildCaseReport(
   view: RunView,
@@ -219,10 +245,12 @@ export function buildCaseReport(
       failureClass: test.failure_class,
       description: test.description,
       outcome,
-      assumed: assumedWords(before ?? final, context),
+      assumed: assumedWords(before ?? final, context, "technical"),
+      assumedPlain: assumedWords(before ?? final, context, "plain"),
       before: facts(before),
       after: facts(after),
       stats: before ? evidenceStats(before, after, 3) : [],
+      measures: measuresIn(before, after),
     };
   });
 
@@ -263,13 +291,17 @@ export function buildCaseReport(
     provisional: view.phase !== "completed",
     yourCase: {
       restatement: context.restatement,
-      source: sourceLine(context.source, context.model),
+      source: sourceLine(context.source, context.model, "technical"),
       answers: context.answers,
+      sourceKind: context.source,
+      model: context.model,
     },
     tested: {
       world: domainLabel(plan.world),
+      worldId: plan.world,
       worldReason: plan.world_reason,
       fit: plan.fit,
+      analystFit: plan.analyst_fit,
       fitWords: FIT_WORDS[plan.fit],
       fitNote: plan.fit_note,
       closestOnly: plan.closest_only,
@@ -287,9 +319,14 @@ export function buildCaseReport(
         phrase: item.phrase,
         source: item.source,
       })),
+      assumptionsPlain: (context.assumptions ?? []).map((item) => ({
+        phrase: assumptionPhrase(item.knob, item.value, item.phrase, "plain"),
+        source: item.source,
+      })),
     },
     proved,
     mapped,
+    mappedFrom: { kinds: ran.length ? provedClasses.size : 0, stated },
     hypothetical: {
       hypotheses: view.rounds.flatMap((round) =>
         round.hypothesis
@@ -333,19 +370,15 @@ export function buildCaseReport(
       agents: agents(view),
       memory: view.request.memory ? "Memory ON" : "Memory OFF",
       rounds: view.rounds.length,
+      analysisId: context.analysis_id,
+      source: view.source,
+      model: view.model,
+      memoryOn: view.request.memory,
     },
   };
 }
 
 // -- Markdown, from the same data ------------------------------------------------------------------
-
-// Free text from a visitor or a model, made safe to put in a Markdown line: one line, and every
-// character that could start markup, a link, an image, a table or HTML is escaped.
-export function md(text: string): string {
-  return visible(text)
-    .trim()
-    .replace(/[\\`*_{}[\]()<>#+!|~&]/g, (char) => `\\${char}`);
-}
 
 const OUTCOME_WORDS: Record<Outcome, string> = {
   fixed: "failed first, and passed in the final check",
@@ -368,7 +401,7 @@ function numbers(item: ProvedTest): string[] {
   );
 }
 
-export function caseReportMarkdown(report: CaseReport): string {
+function technicalMarkdown(report: CaseReport): string {
   const lines: string[] = ["# Case report", ""];
   if (report.provisional)
     lines.push(
@@ -517,4 +550,15 @@ export function caseReportMarkdown(report: CaseReport): string {
     "",
   );
   return lines.join("\n");
+}
+
+// The file a visitor downloads or copies. Technical is the builders' report, word for word. Plain
+// says the same things in everyday words and ends with a "Technical details" appendix that holds the
+// whole Technical report, so nothing an expert needs is left out.
+export function caseReportMarkdown(
+  report: CaseReport,
+  view: ViewMode = getView(),
+): string {
+  const technical = technicalMarkdown(report);
+  return view === "plain" ? plainMarkdown(report, technical) : technical;
 }

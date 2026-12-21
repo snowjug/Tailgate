@@ -1,6 +1,7 @@
 import { BookOpen } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
-import { countermeasureLabel } from "../../lib/labels";
+import { useView } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import {
   classOfTest,
   glyphIconOf,
@@ -111,6 +112,7 @@ export function Scene({
   const strategist = useRef<SVGGElement>(null);
   const nemesis = useRef<SVGGElement>(null);
   const hindsight = useRef<SVGGElement>(null);
+  const words = wordsFor(useView());
   const beat = scene.beat;
   const layers = useMemo(
     () =>
@@ -340,7 +342,7 @@ export function Scene({
                         transform={`translate(${slot.x} ${slot.y})`}
                       >
                         <g className="item-body">
-                          <title>{countermeasureLabel(id)}</title>
+                          <title>{words.counter(id).name}</title>
                           <circle r={itemRadius} />
                           <Icon
                             x={-itemRadius * 0.62}

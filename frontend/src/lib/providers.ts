@@ -1,4 +1,6 @@
 import type { Health, Provider, Quota, RealProvider } from "../types";
+import { limitWords } from "../copy/system";
+import { getView, type ViewMode } from "../copy/view";
 
 export const PROVIDER_NAMES: Record<RealProvider, string> = {
   gemini: "Gemini",
@@ -47,23 +49,8 @@ export const shortModelName = (name: string | undefined): string =>
 
 // What a run says while its provider's limits hold it back. Groq's wording is the free tier's; a
 // run of any other source that gets this far (only a test makes a scripted run wait) keeps it.
-export function limitCopy(source: Provider) {
-  return source === "gemini"
-    ? {
-        pausedTitle: "Paused at the Gemini request limit",
-        resume: "Resume once the request limit allows it.",
-        waitingFor: "the Gemini request limit",
-        waitingDetail:
-          "A request limit holds the next request back. The run continues by itself.",
-      }
-    : {
-        pausedTitle: "Paused for the Groq free tier",
-        resume: "Resume once the free tier has refilled.",
-        waitingFor: "the Groq free tier",
-        waitingDetail:
-          "The free tier limits how fast requests may go. The run continues by itself.",
-      };
-}
+export const limitCopy = (source: Provider, view: ViewMode = getView()) =>
+  limitWords(view, source);
 
 // Who ran and on what, for a badge or a tooltip: "Gemini · gemini-3.5-flash-lite".
 export function modelLabel(provider: RealProvider, models: string[]): string {

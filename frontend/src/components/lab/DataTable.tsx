@@ -1,7 +1,10 @@
 import { memo } from "react";
+import { LAB } from "../../copy/lab";
+import { useView, type ViewMode } from "../../copy/view";
 import type { Analysis, Arm, ExploratoryRow, MetricRow } from "../../types";
 import {
   NO_VALUE,
+  directionNote,
   formatArm,
   formatSigned,
   formatValue,
@@ -20,9 +23,6 @@ interface Block {
   mean: number | null;
 }
 
-const higherLower = (row: MetricRow) =>
-  `${row.direction === "higher" ? "higher" : "lower"} is better`;
-
 // Subtracted here because the server only publishes differences for the registered metrics.
 const gaps = (row: ExploratoryRow) =>
   row.off.values.map((value, index) => {
@@ -30,12 +30,12 @@ const gaps = (row: ExploratoryRow) =>
     return value === null || other === null ? null : other - value;
   });
 
-function blocksOf(analysis: Analysis): Block[] {
+function blocksOf(analysis: Analysis, view: ViewMode): Block[] {
   return [
-    ...analysis.metrics.map((row) => ({
+    ...analysis.metrics.map((row: MetricRow) => ({
       key: row.key,
-      label: shortLabel(row.key, row.label),
-      note: higherLower(row),
+      label: shortLabel(row.key, row.label, view),
+      note: directionNote(row.direction, view),
       off: row.off,
       on: row.on,
       differences: row.differences,
@@ -46,8 +46,8 @@ function blocksOf(analysis: Analysis): Block[] {
       const known = differences.filter((d): d is number => d !== null);
       return {
         key: row.key,
-        label: shortLabel(row.key, row.label),
-        note: "exploratory",
+        label: shortLabel(row.key, row.label, view),
+        note: LAB[view].data.table.extra,
         off: row.off,
         on: row.on,
         differences,
@@ -73,31 +73,31 @@ function Cell({ metric, text }: { metric: string; text: string }) {
 
 // Every repetition, side by side: what Memory OFF got, what Memory ON got, and the difference.
 function Table({ analysis }: { analysis: Analysis }) {
+  const view = useView();
+  const words = LAB[view].data.table;
   const reps = analysis.sequences.length || analysis.pairs;
   const columns = Array.from({ length: reps }, (_, index) => index);
   return (
     <div
       className="data-table-wrap"
       role="region"
-      aria-label="Per-repetition values"
+      aria-label={words.region}
       tabIndex={0}
     >
       <table className="data-table">
-        <caption className="sr-only">
-          Memory OFF, Memory ON and the difference, for every repetition
-        </caption>
+        <caption className="sr-only">{words.caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Arm</th>
+            <th scope="col">{words.arm}</th>
             {columns.map((index) => (
               <th scope="col" key={index}>
                 {index + 1}
               </th>
             ))}
-            <th scope="col">Mean</th>
+            <th scope="col">{words.mean}</th>
           </tr>
         </thead>
-        {blocksOf(analysis).map((block) => {
+        {blocksOf(analysis, view).map((block) => {
           const Icon = metricIcon(block.key);
           const rows: [
             string,
@@ -105,13 +105,23 @@ function Table({ analysis }: { analysis: Analysis }) {
             (number | null)[],
             string,
           ][] = [
-            ["OFF", "off", block.off.values, formatArm(block.key, block.off)],
-            ["ON", "on", block.on.values, formatArm(block.key, block.on)],
             [
-              "Δ",
+              words.off,
+              "off",
+              block.off.values,
+              formatArm(block.key, block.off, view),
+            ],
+            [
+              words.on,
+              "on",
+              block.on.values,
+              formatArm(block.key, block.on, view),
+            ],
+            [
+              words.diff,
               "diff",
               block.differences,
-              formatSigned(block.key, block.mean),
+              formatSigned(block.key, block.mean, view),
             ],
           ];
           return (
@@ -126,7 +136,7 @@ function Table({ analysis }: { analysis: Analysis }) {
               {rows.map(([name, arm, values, mean]) => {
                 const show = (value: number | null) =>
                   arm === "diff"
-                    ? formatSigned(block.key, value)
+                    ? formatSigned(block.key, value, view)
                     : formatValue(block.key, value);
                 return (
                   <tr key={arm} data-arm={arm}>

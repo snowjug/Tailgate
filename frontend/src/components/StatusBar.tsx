@@ -14,15 +14,17 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Actor, NowStatus } from "../lib/narrative";
+import { PICTURE } from "../copy/picture";
+import { useView } from "../copy/view";
 
-const ACTORS: Record<Actor, { label: string; icon: LucideIcon }> = {
-  system: { label: "Tailgate", icon: Radio },
-  historian: { label: "Historian", icon: BookOpen },
-  strategist: { label: "Strategist", icon: Compass },
-  nemesis: { label: "Nemesis", icon: Swords },
-  verifier: { label: "Verifier", icon: ShieldCheck },
-  done: { label: "Complete", icon: CircleCheck },
-  problem: { label: "Problem", icon: TriangleAlert },
+const ICONS: Record<Actor, LucideIcon> = {
+  system: Radio,
+  historian: BookOpen,
+  strategist: Compass,
+  nemesis: Swords,
+  verifier: ShieldCheck,
+  done: CircleCheck,
+  problem: TriangleAlert,
 };
 
 interface Props {
@@ -50,12 +52,16 @@ export function StatusBar({
   onSkip,
   onReplay,
 }: Props) {
-  const { label, icon: Icon } = ACTORS[status.actor];
+  const view = useView();
+  const words = PICTURE[view].status;
+  const label = words.actors[status.actor];
+  const Icon = ICONS[status.actor];
+  const part = view === "plain" ? "Part" : "Chapter";
 
   return (
     <section
       className="status"
-      aria-label="Simulation status"
+      aria-label={words.region}
       data-actor={status.actor}
     >
       <div className="status-top">
@@ -78,11 +84,11 @@ export function StatusBar({
           {modelWait && !paused && (
             <span className="status-wait">
               <Clock size={13} aria-hidden="true" />
-              Waiting for the model
+              {words.waiting}
             </span>
           )}
           <span className="sr-only">
-            {chapter && `Chapter ${chapter.index + 1} of ${chapter.total}. `}
+            {chapter && `${part} ${chapter.index + 1} of ${chapter.total}. `}
             {status.detail} {status.place} {status.outcome?.text}
           </span>
         </div>
@@ -92,22 +98,24 @@ export function StatusBar({
               <button
                 className="secondary compact"
                 onClick={() => onPause(!paused)}
-                title={paused ? "Resume" : "Pause"}
+                title={paused ? words.resume : words.pause}
               >
                 {paused ? (
                   <Play size={15} aria-hidden="true" />
                 ) : (
                   <Pause size={15} aria-hidden="true" />
                 )}
-                <span className="btn-text">{paused ? "Resume" : "Pause"}</span>
+                <span className="btn-text">
+                  {paused ? words.resume : words.pause}
+                </span>
               </button>
               <button
                 className="secondary compact"
                 onClick={onSkip}
-                title="Skip to result"
+                title={words.skip}
               >
                 <SkipForward size={15} aria-hidden="true" />
-                <span className="btn-text">Skip to result</span>
+                <span className="btn-text">{words.skip}</span>
               </button>
             </>
           )}
@@ -115,10 +123,10 @@ export function StatusBar({
             <button
               className="secondary compact"
               onClick={onReplay}
-              title="Replay"
+              title={words.replay}
             >
               <RotateCcw size={15} aria-hidden="true" />
-              <span className="btn-text">Replay</span>
+              <span className="btn-text">{words.replay}</span>
             </button>
           )}
         </div>

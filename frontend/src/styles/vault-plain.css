@@ -1,0 +1,400 @@
+/* Memory screen in the Plain view (Phase 9): what the notebook is in two sentences, the lessons as
+   plain sentences, text that explains at 16 px, and every technical detail one step further down.
+   Brand tokens only. Rules under [data-view="plain"] leave the Technical view as it was. */
+
+/* ---- Both views: the switch between the shared notebook and the visitor's own ---- */
+.vault .v-scope-switch button {
+  width: auto;
+  min-width: 72px;
+  padding: 0 14px;
+  font-size: var(--fs-3);
+  font-weight: 600;
+}
+
+/* While the first read is under way the totals have a place, so nothing jumps in later. */
+.vault .v-counters-ghost {
+  display: flex;
+  gap: 28px;
+  margin-left: auto;
+}
+.vault .v-count-ghost {
+  width: 150px;
+  height: 44px;
+  border-radius: var(--radius);
+}
+
+.vault .v-lock-text {
+  font-size: var(--fs-3);
+  font-weight: 600;
+}
+@media (max-width: 699px) {
+  .vault .v-lock-text {
+    display: none;
+  }
+}
+
+/* ---- The header: a title and two sentences, the totals beside them, the controls above ---- */
+.vault[data-view="plain"] .v-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, auto);
+  grid-template-areas:
+    "title actions"
+    "title counters"
+    "more more";
+  align-items: start;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+}
+.vault[data-view="plain"] .v-title {
+  grid-area: title;
+  align-items: flex-start;
+}
+.vault[data-view="plain"] .v-title-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+.vault[data-view="plain"] .v-title-body h2,
+.vault[data-view="plain"] .v-title-body .v-intro {
+  flex-basis: 100%;
+}
+.vault[data-view="plain"] .v-actions {
+  grid-area: actions;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.vault[data-view="plain"] .v-counters,
+.vault[data-view="plain"] .v-counters-ghost {
+  grid-area: counters;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-left: 0;
+  gap: var(--space-1);
+  justify-self: end;
+  min-width: 250px;
+}
+.vault[data-view="plain"] .v-head-more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: more;
+  align-items: flex-start;
+  gap: var(--space-1) var(--space-6);
+}
+.vault .v-intro {
+  max-width: 80ch;
+  margin-top: var(--space-1);
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault[data-view="plain"] .v-bankline {
+  margin-top: 0;
+}
+.vault[data-view="plain"] .v-bankline:empty {
+  display: none;
+}
+.vault[data-view="plain"] .v-scope {
+  flex: 1 1 320px;
+  margin-top: 0;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault[data-view="plain"] .v-counter-label {
+  max-width: 11em;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.25;
+}
+.vault[data-view="plain"] .v-num {
+  font-size: 36px;
+}
+
+/* A disclosure under the totals: what the numbers mean. */
+.vault .v-numbers dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+.vault .v-numbers dt {
+  color: var(--text);
+  font-size: var(--fs-4);
+  font-weight: 650;
+}
+.vault .v-numbers dd {
+  max-width: 66ch;
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault[data-view="plain"] .v-more summary {
+  font-size: var(--fs-3);
+}
+
+/* Technical details: allowed to speak in code, kept in a quiet box one step down. */
+.vault .v-tech summary {
+  color: var(--muted);
+  font-size: var(--fs-3);
+  font-weight: 600;
+}
+.vault .v-tech-body {
+  display: grid;
+  gap: 16px;
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+.vault .v-tech-body code {
+  font-size: 13px;
+}
+
+/* ---- What Memory did in the run on show: one sentence, the calls inside the details ---- */
+.vault .v-ops-plain {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-5);
+}
+.vault .v-ops-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 32px;
+  color: var(--text);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault .v-ops-line svg {
+  flex: none;
+  color: var(--violet-text);
+}
+.vault .v-ops-calls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+}
+
+/* ---- The scene: a line that says what to press, and states with words ---- */
+.vault .v-hint {
+  padding: var(--space-3) var(--space-4);
+  padding-right: 220px;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault .v-hint + .v-list {
+  padding-top: var(--space-2);
+}
+@media (max-width: 699px) {
+  .vault .v-hint {
+    padding-right: 64px;
+  }
+}
+.vault .v-state h3 {
+  font-size: var(--fs-5);
+}
+.vault .v-state-text {
+  max-width: 36ch;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+/* The card stays short, so that its button is above the dock on a laptop screen. */
+.vault[data-view="plain"] .v-state {
+  gap: var(--space-3);
+  margin-block: var(--space-5);
+  padding: var(--space-5);
+}
+.vault[data-view="plain"] .v-state-icon {
+  width: 52px;
+  height: 52px;
+}
+
+/* A lesson on the map says its sentence in the hover card, and a test says its plain title. */
+.vault[data-view="plain"] .v-tip {
+  max-width: 300px;
+}
+.vault[data-view="plain"] .v-tip p {
+  font-size: var(--fs-4);
+}
+.vault[data-view="plain"] .v-tip span {
+  font-size: var(--fs-3);
+}
+.vault[data-view="plain"] .v-chip-text {
+  font-family: inherit;
+  font-weight: 500;
+}
+
+/* What an AI wrote is boxed and labelled wherever it appears. */
+.vault .v-tip[data-ai-notes="true"],
+.vault details.v-more[data-ai-notes="true"],
+.vault .v-ai {
+  border: 1px dashed var(--v-cyan-line);
+  background: var(--v-cyan-wash);
+}
+.vault details.v-more[data-ai-notes="true"],
+.vault .v-ai {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+}
+.vault .v-ai {
+  display: grid;
+  gap: var(--space-2);
+}
+.vault .v-ai h4 {
+  margin: 0;
+  color: var(--cyan);
+}
+.vault .v-ai h5 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  color: var(--text-2);
+  font-size: var(--fs-3);
+  font-weight: 650;
+}
+.vault .v-ai-lead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault .v-ai .v-quote {
+  border-left-color: var(--cyan);
+  background: transparent;
+}
+
+/* ---- The list of lessons ---- */
+.vault .v-row-main {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.vault .v-row-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--muted);
+  font-size: var(--fs-3);
+}
+.vault[data-view="plain"] .v-row-text {
+  font-size: var(--fs-4);
+  line-height: 1.4;
+}
+.vault[data-view="plain"] .v-list h3 {
+  font-size: var(--fs-4);
+}
+
+/* ---- The details sheet: plain sentences at 16 px ---- */
+.vault[data-view="plain"] .v-drawer-body p,
+.vault[data-view="plain"] .v-drawer-body dd,
+.vault[data-view="plain"] .v-drawer-body .v-quote,
+.vault[data-view="plain"] .v-drawer-body .v-reuse li,
+.vault[data-view="plain"] .v-drawer-body .v-picks .v-pick,
+.vault[data-view="plain"] .v-drawer-body .v-legend li {
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.vault[data-view="plain"] .v-drawer-body .v-reuse .v-outcome,
+.vault[data-view="plain"] .v-drawer-body .v-test-line {
+  font-size: var(--fs-4);
+}
+.vault[data-view="plain"] .v-drawer-body .v-tech-body .v-outcome,
+.vault[data-view="plain"] .v-drawer-body .v-tech-body .v-test-line {
+  font-size: var(--fs-2);
+}
+.vault[data-view="plain"] .v-drawer-body .v-tech-body p,
+.vault[data-view="plain"] .v-drawer-body .v-tech-body dd,
+.vault[data-view="plain"] .v-drawer-body .v-tech-body .v-reuse li,
+.vault[data-view="plain"] .v-drawer-body .v-tech-body .v-picks .v-pick {
+  font-size: var(--fs-3);
+  line-height: 1.5;
+}
+.vault[data-view="plain"] .v-drawer-body .v-tech-body .v-quote {
+  font-size: var(--fs-4);
+}
+.vault[data-view="plain"] .v-drawer h4 {
+  font-size: var(--fs-3);
+}
+.vault[data-view="plain"] .v-drawer {
+  max-height: min(62dvh, 560px);
+}
+.vault[data-view="plain"] .v-fact {
+  grid-template-columns: 180px minmax(0, 1fr);
+}
+.vault[data-view="plain"] .v-fact dt {
+  font-size: var(--fs-3);
+}
+.vault[data-view="plain"] .v-tech-body .v-fact {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+@media (max-width: 699px) {
+  .vault[data-view="plain"] .v-fact,
+  .vault[data-view="plain"] .v-tech-body .v-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.vault .v-life,
+.vault .v-explain {
+  color: var(--text-2);
+}
+.vault .v-life strong {
+  color: var(--text);
+}
+.vault .v-legend {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  list-style: disc;
+}
+.vault .v-legend li {
+  color: var(--text-2);
+}
+.vault .v-reuse .v-test-line {
+  color: var(--text-2);
+}
+
+/* ---- The Plain header on a phone: the controls and the totals go under the title ---- */
+@media (max-width: 699px) {
+  .vault[data-view="plain"] .v-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "actions" "counters" "more";
+    padding: var(--space-3) var(--space-4);
+  }
+  .vault[data-view="plain"] .v-mark {
+    display: none;
+  }
+  .vault[data-view="plain"] .v-actions {
+    justify-content: flex-start;
+  }
+  .vault .v-scope-switch button {
+    min-width: 0;
+    padding: 0 var(--space-3);
+  }
+  .vault[data-view="plain"] .v-counters,
+  .vault[data-view="plain"] .v-counters-ghost {
+    flex-direction: row;
+    justify-content: space-between;
+    justify-self: stretch;
+    min-width: 0;
+    gap: var(--space-3);
+  }
+  .vault[data-view="plain"] .v-counter-label {
+    max-width: none;
+    font-size: var(--fs-3);
+  }
+  .vault .v-count-ghost {
+    width: 30%;
+  }
+  .vault .v-ops-plain {
+    padding: var(--space-3) var(--space-4);
+  }
+}

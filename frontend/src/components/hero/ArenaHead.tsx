@@ -9,8 +9,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { PICTURE } from "../../copy/picture";
+import { useView } from "../../copy/view";
+import { wordsFor } from "../../copy/words";
 import type { StepId } from "../../lib/narrative";
 import { provenancesOf, realDetail } from "../../lib/provenance";
+import { isReal } from "../../lib/providers";
 import type { RunSession } from "../../session/useRunSession";
 import { Badge } from "../Badge";
 import { MemoryState } from "../memory/MemoryState";
@@ -41,6 +45,9 @@ export function ArenaHead({
   rail?: boolean;
 }) {
   const { view, session, steps } = run;
+  const mode = useView();
+  const picture = PICTURE[mode];
+  const words = wordsFor(mode);
   return (
     <header
       className="hero-head"
@@ -50,7 +57,9 @@ export function ArenaHead({
         <div
           className="chapter-row"
           role="group"
-          aria-label={session.pair ? "The two runs" : "Story chapters"}
+          aria-label={
+            session.pair ? picture.chapters.pair : picture.chapters.story
+          }
         >
           {session.chapters.map((entry, index) => {
             const domain =
@@ -61,18 +70,28 @@ export function ArenaHead({
             const [Icon] = session.pair
               ? [index === 0 ? BookX : BookOpen]
               : worldIcons(domain);
+            // A label is stored with the chapter in the builders' words; the Plain view names the
+            // situation (or the pair's two halves) from what the chapter holds.
+            const label =
+              mode === "technical"
+                ? entry.label
+                : session.pair
+                  ? picture.pairLabels[index]
+                  : entry.decision?.case
+                    ? picture.ownCase
+                    : words.world(domain).title;
             return (
               <button
                 key={entry.key}
                 className="chapter-chip"
                 aria-pressed={session.active === index}
-                aria-label={entry.label}
-                title={entry.label}
+                aria-label={label}
+                title={label}
                 disabled={!entry.record && !entry.starting}
                 onClick={() => run.select(index)}
               >
                 <Icon size={18} aria-hidden="true" />
-                <span>{entry.label}</span>
+                <span>{label}</span>
               </button>
             );
           })}
@@ -85,11 +104,17 @@ export function ArenaHead({
               detail={kind === "real" ? realDetail(view) : undefined}
             />
           ))}
+        {/* Who played a saved run is said beside "Recorded", so that an example played by a script is
+            not read as the work of the AIs that the first screen describes. */}
+        {view &&
+          mode === "plain" &&
+          session.origin === "recorded" &&
+          !isReal(view.source) && <Badge kind="scripted" />}
         {view && <MemoryState view={view} origin={session.origin ?? "live"} />}
       </div>
       {middle}
       {rail && (
-        <ol className="story-rail" aria-label="Story progress">
+        <ol className="story-rail" aria-label={picture.steps}>
           {steps.map((step) => {
             const Icon = STEP_ICON[step.id];
             return (

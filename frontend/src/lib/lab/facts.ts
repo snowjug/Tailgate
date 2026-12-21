@@ -1,8 +1,11 @@
+import { FACTS } from "../../copy/lab";
+import { fill } from "../../copy/template";
 import { modelsText, protocolTag } from "../evidence";
 import { formatDuration, formatWhen, limitsText } from "../quota";
 import type { Analysis, Manifest } from "../../types";
 
 export type FactId =
+  | "tries"
   | "models"
   | "temperature"
   | "protocol"
@@ -131,4 +134,77 @@ export function factsOf(manifest: Manifest, analysis: Analysis | null): Fact[] {
       value: manifest.nemesis_guidance,
     });
   return facts;
+}
+
+const LOCAL = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+// The Plain view tells the time on the visitor's own clock and does not name a zone.
+function localWhen(value: string): string {
+  const date = new Date(value.replace(/(\.\d{3})\d+/, "$1"));
+  return Number.isNaN(date.getTime()) ? "unknown time" : LOCAL.format(date);
+}
+
+// The facts the Plain Data drawer shows in the open: what a stranger can read. The model, the
+// settings, the seeds and the hashes are in factsOf, which the drawer keeps in its technical details.
+export function plainFactsOf(
+  manifest: Manifest,
+  analysis: Analysis | null,
+): Fact[] {
+  const { progress } = manifest;
+  const pairs = analysis?.pairs ?? manifest.pairs.length;
+  const target = analysis?.target ?? manifest.request.repetitions;
+  return [
+    {
+      id: "tries",
+      label: FACTS.tries.label,
+      value: fill(FACTS.tries.value, { pairs, target }),
+    },
+    said(
+      "rounds",
+      FACTS.rounds.label,
+      manifest.max_rounds && manifest.tests_per_round
+        ? fill(FACTS.rounds.value, {
+            rounds: manifest.max_rounds,
+            tests: manifest.tests_per_round,
+          })
+        : null,
+      FACTS.notRecorded,
+    ),
+    {
+      id: "requests",
+      label: FACTS.requests.label,
+      value: manifest.requests_used.toLocaleString("en-US"),
+    },
+    {
+      id: "discarded",
+      label: FACTS.discarded.label,
+      value: manifest.discarded.length.toLocaleString("en-US"),
+    },
+    {
+      id: "created",
+      label: FACTS.created.label,
+      value: localWhen(manifest.created_at),
+    },
+    said(
+      "completed",
+      FACTS.completed.label,
+      manifest.completed_at ? localWhen(manifest.completed_at) : null,
+      manifest.status === "completed" ? FACTS.notRecorded : FACTS.notFinished,
+    ),
+    said(
+      "waited",
+      FACTS.waited.label,
+      progress?.waited_seconds === undefined
+        ? null
+        : formatDuration(progress.waited_seconds),
+      FACTS.notRecorded,
+    ),
+  ];
 }

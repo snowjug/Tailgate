@@ -19,6 +19,8 @@ import "./styles/hero.css";
 import "./styles/stage.css";
 import "./styles/presenter.css";
 import "./styles/case.css";
+import "./styles/plain.css";
+import "./styles/vault-plain.css";
 import App from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

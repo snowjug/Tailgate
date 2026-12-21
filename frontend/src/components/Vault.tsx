@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -18,10 +19,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { vaultWords } from "../copy/vault";
+import { fill } from "../copy/template";
+import { useView } from "../copy/view";
 import { fromRecording } from "../lib/bank";
 import { opsOf, opsState, type StepTarget } from "../lib/memoryOps";
 import type { RunView } from "../lib/runView";
-import { useBank } from "../session/useBank";
+import { useBank, type BankScope } from "../session/useBank";
 import { Constellation } from "./vault/Constellation";
 import { ConstellationList } from "./vault/ConstellationList";
 import { describeSelection } from "./vault/details";
@@ -56,11 +60,21 @@ export function Vault({
   onStudio,
   onOpenStep,
 }: Props) {
+  const lang = useView();
+  const plain = lang === "plain";
+  const words = vaultWords(lang);
   const live = !replay && online;
   const settled = view
     ? ["completed", "failed", "interrupted"].includes(view.phase)
     : false;
-  const { state, refresh } = useBank(live, `${view?.id ?? ""}:${settled}`);
+  // Mine draws the visitor's own bank; the shared one is the default for everyone.
+  const [scope, setScope] = useState<BankScope>("curated");
+  const {
+    state,
+    refresh,
+    visitor: known,
+  } = useBank(live, `${view?.id ?? ""}:${settled}`, scope);
+  const visitor = live ? known : null;
   const recorded = useMemo(() => fromRecording(views), [views]);
   const rows = useMemo(() => opsOf(view?.events ?? []), [view]);
   const [mode, setMode] = useState<SceneMode>("constellation");
@@ -69,6 +83,12 @@ export function Vault({
   const [lift, setLift] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
+
+  // A server that stops offering a bank of their own takes the visitor back to the shared one.
+  useEffect(() => {
+    if (scope === "own" && known && known.mode !== "per-visitor")
+      setScope("curated");
+  }, [scope, known]);
 
   const data = replay
     ? recorded
@@ -125,6 +145,7 @@ export function Vault({
         bank,
         rows,
         view,
+        lang,
         onSelect: openPlain,
         onOpenStep,
       })
@@ -135,13 +156,14 @@ export function Vault({
   // styles and tokens.
   const sheet = described
     ? createPortal(
-        <div className="vault v-portal">
+        <div className="vault v-portal" data-view={lang}>
           <div className="v-scrim" aria-hidden="true" onClick={close} />
           <Drawer
             selection={selection ?? ""}
             title={described.title}
             icon={described.icon}
             tone={described.tone}
+            technical={plain && described.technical}
             onClose={close}
           >
             {described.body}
@@ -150,50 +172,66 @@ export function Vault({
         document.body,
       )
     : null;
+  const howTo = (kind: string) => () => setSelection(`howto:${kind}`);
+  // The button says what it shows (the name of the rule), so its name begins with what is said on
+  // it: a name that leaves out the visible words fails a person who speaks to the page.
+  const lockName = plain
+    ? words.lock.label
+    : `${words.lock.label}: ${directive ? directive.name : words.lock.none}`;
+  const states = words.states;
   const stage = (() => {
-    if (replay && !recorded.lessons.length)
+    if (replay && !recorded.lessons.length) {
+      // A saved example that finished and saved lessons: the Results said so, so this says why
+      // the notebook is not here to look at.
+      const saved = plain
+        ? views.reduce(
+            (sum, item) =>
+              sum + (item?.phase === "completed" ? item.retained.length : 0),
+            0,
+          )
+        : 0;
       return (
         <VaultState
           icon={Orbit}
-          title="No lessons yet"
-          action={{ label: "Replay the story", onClick: onRecorded }}
+          words={
+            saved > 0
+              ? {
+                  ...states.replaySaved,
+                  text: fill(states.replaySaved.text, { n: saved }),
+                }
+              : states.replayEmpty
+          }
+          onAction={onRecorded}
         />
       );
+    }
     if (!replay && checking && !online) return <VaultSkeleton />;
     if (!replay && !online)
-      return staticPage ? (
+      return (
         <VaultState
-          icon={Orbit}
-          title="No lessons yet"
-          note="No live bank on this page"
-          action={{
-            label: "Open recorded demo",
-            onClick: onRecorded,
-            icon: Play,
-          }}
-        />
-      ) : (
-        <VaultState
-          icon={CloudOff}
-          title="Backend offline"
-          action={{
-            label: "Open recorded demo",
-            onClick: onRecorded,
-            icon: Play,
-          }}
+          icon={staticPage ? Orbit : CloudOff}
+          words={staticPage ? states.staticPage : states.offline}
+          onAction={onRecorded}
+          actionIcon={Play}
         />
       );
     if (!replay && state.phase === "loading" && !data) return <VaultSkeleton />;
     if (!replay && state.phase === "unavailable")
-      return (
+      return scope === "own" ? (
         <VaultState
           icon={KeyRound}
-          title="Memory not configured"
-          action={{
-            label: "How to enable",
-            onClick: () => setSelection("howto:unconfigured"),
-          }}
-          secondary={{ label: "Watch demo", onClick: onRecorded, icon: Play }}
+          words={states.unavailableOwn}
+          onAction={() => setScope("curated")}
+        />
+      ) : (
+        <VaultState
+          icon={KeyRound}
+          words={states.unavailable}
+          onAction={plain ? onRecorded : howTo("unconfigured")}
+          actionIcon={plain ? Play : undefined}
+          onSecondary={onRecorded}
+          secondaryIcon={Play}
+          onInfo={howTo("unconfigured")}
         />
       );
     if (!replay && state.phase === "failed")
@@ -201,38 +239,37 @@ export function Vault({
         <VaultState
           icon={ServerOff}
           tone="rose"
-          title="Hindsight did not answer"
-          note="Nothing invented"
-          action={{ label: "Try again", onClick: refresh, icon: RefreshCw }}
-          secondary={{ label: "Watch demo", onClick: onRecorded, icon: Play }}
+          words={states.failed}
+          onAction={refresh}
+          actionIcon={RefreshCw}
+          onSecondary={onRecorded}
+          secondaryIcon={Play}
         />
       );
     if (!data)
-      return (
+      return scope === "own" ? (
         <VaultState
           icon={PackageOpen}
-          title="No bank yet"
-          action={{
-            label: "Run with Memory ON",
-            onClick: onStudio,
-            icon: Play,
-          }}
-          info={{
-            label: "Why there is no bank",
-            onClick: () => setSelection("howto:nobank"),
-          }}
+          words={states.emptyOwn}
+          onAction={onStudio}
+          actionIcon={Play}
+        />
+      ) : (
+        <VaultState
+          icon={PackageOpen}
+          words={states.noBank}
+          onAction={onStudio}
+          actionIcon={Play}
+          onInfo={howTo("nobank")}
         />
       );
     if (!data.lessons.length)
       return (
         <VaultState
           icon={Orbit}
-          title="No lessons yet"
-          action={{
-            label: "Run with Memory ON",
-            onClick: onStudio,
-            icon: Play,
-          }}
+          words={scope === "own" ? states.emptyOwn : states.empty}
+          onAction={onStudio}
+          actionIcon={Play}
         />
       );
     return mode === "list" ? (
@@ -248,17 +285,25 @@ export function Vault({
   })();
 
   return (
-    <div className="vault" ref={root} onKeyDown={onKeyDown}>
+    <div className="vault" ref={root} onKeyDown={onKeyDown} data-view={lang}>
       <VaultHeader
-        data={data}
+        // A saved example that left no lessons to look at shows no totals in Plain: three zeros would
+        // read as an empty notebook beside the Results, which said lessons were saved.
+        data={plain && replay && !recorded.lessons.length ? null : data}
         bank={bank}
         provenance={
           replay ? "recorded" : state.phase === "ready" ? "live" : null
         }
         source={view?.source ?? null}
         refreshing={state.phase === "ready" && state.refreshing}
+        loading={
+          !replay && (live ? state.phase === "loading" : checking && !online)
+        }
         mode={mode}
         onMode={setMode}
+        scope={scope}
+        visitor={visitor}
+        onScope={setScope}
         onAbout={() => setSelection("about")}
         onReads={() => setSelection("reads")}
         onRefresh={live ? refresh : null}
@@ -274,14 +319,19 @@ export function Vault({
       />
       <div className="v-stage">
         <div className="v-scene">
+          {plain && data && data.lessons.length > 0 && (
+            <p className="v-hint">
+              {mode === "list" ? words.hintList : words.hint}
+            </p>
+          )}
           {stage}
           {data && data.origin === "live" && (
             <button
               type="button"
               className="v-lock"
               data-opener="lock"
-              aria-label="Directive and missions"
-              title="Directive and missions"
+              aria-label={lockName}
+              title={lockName}
               onClick={(event) => open("lock", event.currentTarget)}
             >
               {directive ? (
@@ -289,7 +339,11 @@ export function Vault({
               ) : (
                 <LockOpen size={16} aria-hidden="true" />
               )}
-              <code>{directive ? directive.name : "no directive"}</code>
+              {plain ? (
+                <span className="v-lock-text">{words.lock.label}</span>
+              ) : (
+                <code>{directive ? directive.name : words.lock.none}</code>
+              )}
             </button>
           )}
         </div>

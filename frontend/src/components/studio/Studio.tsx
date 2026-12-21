@@ -10,6 +10,20 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import {
+  HOME_LEAD,
+  MODE_LABEL,
+  MODE_WORDS,
+  SHEET,
+  START,
+  WHO_LABEL,
+  WHO_WORDS,
+  whatHappens,
+  whyNot,
+} from "../../copy/home";
+import { pairCost } from "../../copy/system";
+import { FORGET } from "../../copy/privacy";
+import { useView } from "../../copy/view";
 import { caseBlock } from "../../lib/cases";
 import {
   configuredProviders,
@@ -48,8 +62,11 @@ import {
 } from "../../lib/memoryModes";
 import { LIVE_URL } from "../../static";
 import { useModal } from "../../session/useModal";
+import { TourInvite } from "../shell/TourInvite";
 import { AccessCode } from "./AccessCode";
 import type { Agents } from "./CaseComposer";
+import { ChoiceList } from "./ChoiceList";
+import { HowItWorks, TrustStrip } from "./Explain";
 import { MemoryControl } from "./MemoryControl";
 import { Portals, type Gate } from "./Portals";
 
@@ -60,27 +77,23 @@ const loadCaseFlow = () => import("./CaseFlow");
 const CaseFlow = lazy(() =>
   loadCaseFlow().then((module) => ({ default: module.CaseFlow })),
 );
-
-const CASE_OPENING = (
-  <section
-    className="case-composer"
-    aria-label="Your own case"
-    aria-busy="true"
-  >
-    <p className="launch-note" role="status">
-      Opening your own case…
-    </p>
-  </section>
+// "Forget my data" is opened rarely, so it loads when it is asked for.
+const ForgetData = lazy(() =>
+  import("./ForgetData").then((module) => ({ default: module.ForgetData })),
 );
 
 interface Props {
   health: Health | null;
   connection: Connection;
   busy: boolean;
+  // Counts the asks, from a result, to open your own case: each one chooses that gate.
+  caseRequest?: number;
   onLaunch: (decision: Decision) => void;
   // "Both": the same decision twice, Memory OFF and Memory ON, side by side.
   onLaunchPair: (decision: Decision) => void;
   onRecorded: () => void;
+  // The short recorded example, told in words: one world, from its start to its result.
+  onExample?: () => void;
   // Offered only when a run of the real model has been recorded and committed.
   onRealRecording?: () => void;
   // The guided story, played by the scripted agents or by the real provider chosen here.
@@ -88,6 +101,9 @@ interface Props {
   onRetryConnection: () => void;
   // The owner's access code was saved or cleared: ask the server what it makes of it.
   onAccessChanged?: () => void;
+  // A first visit is offered the tour as a line under the headline (Plain view); null once it was
+  // taken, declined or left.
+  tourInvite?: { onShow: () => void; onDismiss: () => void } | null;
   // Where the live product runs, which the replay points to; tests pass their own.
   liveUrl?: string;
 }
@@ -126,27 +142,45 @@ const STORY_WORLDS: Domain[] = ["ecommerce", "ticketing"];
 
 // The way in: one headline, six gates (five worlds and your own case), one launch. Every choice
 // that changes who plays is a control at the launch bar; every field of the decision is one tap
-// away in the sheet.
+// away in the sheet. The Plain view says what the app is first, then offers a situation, a Start
+// button and a recorded example; how it runs and who plays wait under Options.
 export function Studio({
   health,
   connection,
   busy,
+  caseRequest = 0,
   onLaunch,
   onLaunchPair,
   onRecorded,
+  onExample,
   onRealRecording,
   onLiveStory,
   onRetryConnection,
   onAccessChanged,
+  tourInvite = null,
   liveUrl = LIVE_URL,
 }: Props) {
   const ids = useId();
+  const viewMode = useView();
+  const plain = viewMode === "plain";
   const sheet = useRef<HTMLDialogElement>(null);
   const home = useRef<HTMLDivElement>(null);
   const [domain, setDomain] = useState<Domain>("ecommerce");
   const [decision, setDecision] = useState(SCENARIOS.ecommerce);
   const [objectives, setObjectives] = useState(DEFAULT_OBJECTIVES.ecommerce);
-  const [constraints, setConstraints] = useState(DEFAULT_CONSTRAINTS);
+  const [constraints, setConstraints] = useState(
+    plain ? SHEET.defaultRules : DEFAULT_CONSTRAINTS,
+  );
+  // A sentence nobody has touched follows the view; one that was written or edited stays as it is.
+  useEffect(() => {
+    setConstraints((now) =>
+      now === DEFAULT_CONSTRAINTS || now === SHEET.defaultRules
+        ? plain
+          ? SHEET.defaultRules
+          : DEFAULT_CONSTRAINTS
+        : now,
+    );
+  }, [plain]);
   const [chosenMode, setChosenMode] = useState<Mode | null>(null);
   const [chosenAgents, setChosenAgents] = useState<Agents | null>(null);
   const [choice, setChoice] = useState<RealProvider | null>(null);
@@ -178,29 +212,47 @@ export function Studio({
   const provider: Provider = agents === "real" && real ? real : "scripted";
   const realRecordingReady = Boolean(onRealRecording);
 
-  const liveReason = !online
+  // Why a live run cannot start now: the kind of reason decides the words of either view.
+  const whyKind = !online
     ? connection === "checking"
-      ? "Checking the backend…"
+      ? "checking"
       : staticPage
-        ? `This page replays committed records. ${LIVE_ONLY}`
-        : "The backend is offline, so live runs are unavailable."
+        ? "static"
+        : "offline"
     : agents === "real" && real === null
-      ? "The real model is unavailable on this server."
+      ? "no-ai"
       : mode === "story" && !health.memory_configured
-        ? "The story needs a Hindsight key."
-        : "";
+        ? "no-memory"
+        : null;
+  const liveReason = plain
+    ? whyKind
+      ? whyNot(whyKind).long
+      : ""
+    : !online
+      ? connection === "checking"
+        ? "Checking the backend…"
+        : staticPage
+          ? `This page replays committed records. ${LIVE_ONLY}`
+          : "The backend is offline, so live runs are unavailable."
+      : agents === "real" && real === null
+        ? "The real model is unavailable on this server."
+        : mode === "story" && !health.memory_configured
+          ? "The story needs a Hindsight key."
+          : "";
   const reason = mode === "recording" ? "" : liveReason;
   const reasonShort = !reason
     ? ""
-    : !online
-      ? connection === "checking"
-        ? "Checking"
-        : staticPage
-          ? "Static demo"
-          : "Offline"
-      : agents === "real" && real === null
-        ? "No model key"
-        : "No memory key";
+    : plain && whyKind
+      ? whyNot(whyKind).short
+      : !online
+        ? connection === "checking"
+          ? "Checking"
+          : staticPage
+            ? "Static demo"
+            : "Offline"
+        : agents === "real" && real === null
+          ? "No model key"
+          : "No memory key";
   const low =
     mode !== "recording" &&
     agents === "real" &&
@@ -215,17 +267,27 @@ export function Studio({
   useEffect(() => {
     if (customWhy === "") void loadCaseFlow();
   }, [customWhy]);
+  // A result's "Try your own situation" opens that gate.
+  useEffect(() => {
+    if (caseRequest > 0 && customWhy === "") setCustom(true);
+  }, [caseRequest, customWhy]);
 
   // Memory is a choice only for a single live run. The story and a recording decide it themselves
   // (both are Memory ON), and without a backend there is nothing to choose.
   const memoryWhy = !online
-    ? connection === "checking"
-      ? "Checking the backend…"
-      : staticPage
-        ? LIVE_ONLY
-        : "Unavailable while the backend is not reached."
+    ? plain
+      ? whyKind
+        ? whyNot(whyKind).long
+        : ""
+      : connection === "checking"
+        ? "Checking the backend…"
+        : staticPage
+          ? LIVE_ONLY
+          : "Unavailable while the backend is not reached."
     : !health.memory_configured
-      ? "No Hindsight key on this server."
+      ? plain
+        ? "Memory is not set up on this server."
+        : "No Hindsight key on this server."
       : "";
   const pairWhy = pairBlock(health, {
     real: provider !== "scripted",
@@ -242,16 +304,23 @@ export function Studio({
   const memoryShown: MemoryChoice = mode === "run" ? memoryChoice : "on";
   const memoryCopy = !memoryLocked
     ? memoryWhy
-      ? `Memory is off here: ${memoryWhy}`
+      ? plain
+        ? `Memory is off here. ${memoryWhy}`
+        : `Memory is off here: ${memoryWhy}`
       : memoryCaption(memoryChoice, health)
     : mode === "story"
-      ? "The story always uses memory: what e-commerce stores, ticket booking recalls."
+      ? plain
+        ? "The story always uses Memory: what the flash sale saves, ticket booking looks up."
+        : "The story always uses memory: what e-commerce stores, ticket booking recalls."
       : mode === "recording"
-        ? "Recorded with Memory ON: the second chapter recalls what the first stored."
+        ? plain
+          ? "Recorded with Memory on: the second part looks up what the first saved."
+          : "Recorded with Memory ON: the second chapter recalls what the first stored."
         : memoryWhy;
 
   // The sheet is a native modal dialog: focus trap, Escape and the return of focus come with it.
   const [customizing, setCustomizing] = useState(false);
+  const [forgetOpen, setForgetOpen] = useState(false);
   useModal(sheet, customizing);
 
   function chooseDomain(value: Domain) {
@@ -307,8 +376,17 @@ export function Studio({
     }
   }
 
-  const realTitle =
-    mode === "recording"
+  const realTitle = plain
+    ? mode === "recording"
+      ? realRecordingReady
+        ? "A saved run of a real AI."
+        : "No run of a real AI has been recorded."
+      : staticPage
+        ? "Live runs need the server."
+        : modelUnavailable
+          ? whyNot("no-ai").long
+          : "A real AI plays the Planner and the Attacker. To save requests, the Crowd stays quiet when a real AI plays."
+    : mode === "recording"
       ? realRecordingReady
         ? "A saved run of a real model."
         : "No real-model run has been recorded."
@@ -327,13 +405,310 @@ export function Studio({
           real: provider !== "scripted",
           memory: mode === "story" || memoryChoice !== "off",
         });
+  // A visitor of the public site can have what it keeps of theirs deleted, from the line that says
+  // how long it is kept. The owner has nothing of that kind: the owner's data is the server's.
+  const canForget =
+    online && Boolean(health.public_mode) && health.access?.valid !== true;
+  const privacyNote = privacy && (
+    <p className="launch-note">
+      {privacy}
+      {canForget && (
+        <>
+          {" "}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => setForgetOpen(true)}
+          >
+            {FORGET.open}
+          </button>
+        </>
+      )}
+    </p>
+  );
+
+  const memoryControl = (
+    <MemoryControl
+      name={`${ids}-memory`}
+      value={memoryShown}
+      reasons={{
+        on: memoryWhy,
+        both: memoryWhy || pairWhy || undefined,
+      }}
+      locked={memoryLocked}
+      caption={memoryCopy}
+      bothCost={
+        provider === "gemini"
+          ? plain
+            ? pairCost("plain")
+            : PAIR_COST
+          : undefined
+      }
+      onChange={setChosenMemory}
+    />
+  );
+  const quotaChip = low && realQuota && (
+    <span className="chip rose" title={lowQuotaCopy(realQuota).title}>
+      <TriangleAlert size={14} aria-hidden="true" />
+      {plain
+        ? `${Math.round(realQuota.remaining)} AI requests left`
+        : `${Math.round(realQuota.remaining)} left`}
+      <span className="sr-only">. {lowQuotaCopy(realQuota).speech}</span>
+    </span>
+  );
+  const retry = connection === "offline" && (
+    <button type="button" className="link-button" onClick={onRetryConnection}>
+      {START.retry}
+    </button>
+  );
+
+  const plainControls = (
+    <>
+      <button
+        className="launch"
+        type="submit"
+        data-tour="start"
+        disabled={busy || Boolean(reason)}
+        aria-describedby={`${ids}-why`}
+      >
+        {busy ? (
+          <Loader size={26} className="spin" aria-hidden="true" />
+        ) : (
+          <Play size={26} aria-hidden="true" />
+        )}
+        <span>{busy ? START.running : START.start}</span>
+      </button>
+      <p className="start-note">{START.startNote}</p>
+
+      <button
+        type="button"
+        className="example"
+        data-tour="example"
+        disabled={busy}
+        title={START.exampleTitle}
+        onClick={onExample ?? onRecorded}
+      >
+        <Clapperboard size={22} aria-hidden="true" />
+        <span>
+          <strong>{START.example}</strong>
+          <small>{START.exampleNote}</small>
+        </span>
+      </button>
+
+      {memoryControl}
+
+      <details className="options">
+        <summary>
+          <span>{START.options}</span>
+          <small>{START.optionsHint}</small>
+        </summary>
+        <ChoiceList
+          name={`${ids}-mode`}
+          legend={MODE_LABEL}
+          value={mode}
+          onChange={(value) => setChosenMode(value)}
+          choices={MODES.map(({ id, icon }) => ({
+            id,
+            icon,
+            label: MODE_WORDS[id].name,
+            does: MODE_WORDS[id].does,
+          }))}
+        />
+        <ChoiceList
+          name={`${ids}-agents`}
+          legend={WHO_LABEL}
+          value={realChosen ? "real" : "scripted"}
+          onChange={(value) => setChosenAgents(value)}
+          choices={[
+            {
+              id: "scripted",
+              icon: Bot,
+              label: WHO_WORDS.scripted.name,
+              does: WHO_WORDS.scripted.does,
+            },
+            {
+              id: "real",
+              icon: BrainCircuit,
+              label:
+                staticPage || mode === "recording"
+                  ? "A saved run of a real AI"
+                  : WHO_WORDS.real.name,
+              does: WHO_WORDS.real.does,
+              reason: realDisabled ? realTitle : undefined,
+            },
+          ]}
+        />
+        <button
+          type="button"
+          className="customize"
+          aria-haspopup="dialog"
+          onClick={() => setCustomizing(true)}
+        >
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          {START.edit}
+        </button>
+      </details>
+
+      <p className="launch-line" id={`${ids}-why`}>
+        {reason ? (
+          <span
+            className="launch-why"
+            data-tone={
+              connection === "static" || connection === "checking"
+                ? "info"
+                : "error"
+            }
+          >
+            {reason}
+          </span>
+        ) : (
+          whatHappens(mode, agents)
+        )}
+        {quotaChip}
+        {retry}
+      </p>
+      {privacyNote}
+      {staticPage && liveUrl && (
+        <p className="launch-note replay-note">
+          {START.replayNote}{" "}
+          <a href={liveUrl} target="_blank" rel="noopener noreferrer">
+            {START.openLive}
+          </a>{" "}
+          {START.replayTail}
+        </p>
+      )}
+    </>
+  );
+
+  const technicalControls = (
+    <>
+      <div className="segmented" role="radiogroup" aria-label="Mode">
+        {MODES.map(({ id, label, icon: Icon }) => (
+          <label key={id} data-checked={mode === id}>
+            <input
+              type="radio"
+              name={`${ids}-mode`}
+              checked={mode === id}
+              onChange={() => setChosenMode(id)}
+            />
+            <Icon size={18} aria-hidden="true" />
+            {label}
+          </label>
+        ))}
+      </div>
+
+      <div className="segmented" role="radiogroup" aria-label="Agents">
+        <label data-checked={agents === "scripted"}>
+          <input
+            type="radio"
+            name={`${ids}-agents`}
+            checked={agents === "scripted"}
+            onChange={() => setChosenAgents("scripted")}
+          />
+          <Bot size={18} aria-hidden="true" />
+          Scripted
+        </label>
+        <label
+          data-checked={realChosen}
+          data-disabled={realDisabled}
+          title={realTitle}
+        >
+          <input
+            type="radio"
+            name={`${ids}-agents`}
+            checked={realChosen}
+            disabled={realDisabled}
+            onChange={() => setChosenAgents("real")}
+          />
+          <BrainCircuit size={18} aria-hidden="true" />
+          {staticPage || mode === "recording"
+            ? "Recorded real model"
+            : "Real model"}
+          {online && real && mode !== "recording" && (
+            <small className="mono">
+              {modelLabel(real, realModels.slice(0, 1))}
+            </small>
+          )}
+        </label>
+      </div>
+
+      {memoryControl}
+
+      <button
+        className="launch"
+        type="submit"
+        disabled={busy || Boolean(reason)}
+        aria-describedby={`${ids}-why`}
+      >
+        {busy ? (
+          <Loader size={26} className="spin" aria-hidden="true" />
+        ) : (
+          <Play size={26} aria-hidden="true" />
+        )}
+        <span>{busy ? "Running" : "Launch"}</span>
+      </button>
+
+      <button
+        type="button"
+        className="customize"
+        aria-haspopup="dialog"
+        onClick={() => setCustomizing(true)}
+      >
+        <SlidersHorizontal size={18} aria-hidden="true" />
+        Customize
+      </button>
+
+      <p className="launch-line" id={`${ids}-why`}>
+        {reason ? (
+          <span
+            className="launch-why"
+            data-tone={
+              connection === "static" || connection === "checking"
+                ? "info"
+                : "error"
+            }
+            title={reason}
+          >
+            <span aria-hidden="true">{reasonShort}</span>
+            <span className="sr-only">{reason}</span>
+          </span>
+        ) : (
+          caption(mode, agents)
+        )}
+        {quotaChip}
+        {retry}
+      </p>
+      {privacyNote}
+      {staticPage && liveUrl && (
+        <p className="launch-note replay-note">
+          An offline replay of recorded runs.{" "}
+          <a href={liveUrl} target="_blank" rel="noopener noreferrer">
+            Open the live site
+          </a>{" "}
+          to run a real model with memory.
+        </p>
+      )}
+    </>
+  );
 
   return (
-    <div className="home" data-testid="studio" data-mode={mode} ref={home}>
+    <div
+      className="home"
+      data-testid="studio"
+      data-mode={mode}
+      data-view={viewMode}
+      ref={home}
+    >
       <h1 className="hero-title" tabIndex={-1} data-page-title>
         <span>Fail in simulation.</span>
         <span>Win in reality.</span>
       </h1>
+      {plain && (
+        <div className="home-intro">
+          <p className="home-lead">{HOME_LEAD}</p>
+          {tourInvite && <TourInvite {...tourInvite} />}
+        </div>
+      )}
 
       <Portals
         value={gate}
@@ -345,7 +720,19 @@ export function Studio({
       />
 
       {customOn ? (
-        <Suspense fallback={CASE_OPENING}>
+        <Suspense
+          fallback={
+            <section
+              className="case-composer"
+              aria-label={plain ? START.ownCase : "Your own case"}
+              aria-busy="true"
+            >
+              <p className="launch-note" role="status">
+                {plain ? START.opening : "Opening your own case…"}
+              </p>
+            </section>
+          }
+        >
           <CaseFlow
             health={health}
             text={caseText}
@@ -366,169 +753,40 @@ export function Studio({
       ) : (
         <form
           className="launchbar"
-          aria-label="Launch"
+          aria-label={plain ? START.start : "Launch"}
           onSubmit={(event) => {
             event.preventDefault();
             launch();
           }}
         >
-          <div className="segmented" role="radiogroup" aria-label="Mode">
-            {MODES.map(({ id, label, icon: Icon }) => (
-              <label key={id} data-checked={mode === id}>
-                <input
-                  type="radio"
-                  name={`${ids}-mode`}
-                  checked={mode === id}
-                  onChange={() => setChosenMode(id)}
-                />
-                <Icon size={18} aria-hidden="true" />
-                {label}
-              </label>
-            ))}
-          </div>
-
-          <div className="segmented" role="radiogroup" aria-label="Agents">
-            <label data-checked={agents === "scripted"}>
-              <input
-                type="radio"
-                name={`${ids}-agents`}
-                checked={agents === "scripted"}
-                onChange={() => setChosenAgents("scripted")}
-              />
-              <Bot size={18} aria-hidden="true" />
-              Scripted
-            </label>
-            <label
-              data-checked={realChosen}
-              data-disabled={realDisabled}
-              title={realTitle}
-            >
-              <input
-                type="radio"
-                name={`${ids}-agents`}
-                checked={realChosen}
-                disabled={realDisabled}
-                onChange={() => setChosenAgents("real")}
-              />
-              <BrainCircuit size={18} aria-hidden="true" />
-              {staticPage || mode === "recording"
-                ? "Recorded real model"
-                : "Real model"}
-              {online && real && mode !== "recording" && (
-                <small className="mono">
-                  {modelLabel(real, realModels.slice(0, 1))}
-                </small>
-              )}
-            </label>
-          </div>
-
-          <MemoryControl
-            name={`${ids}-memory`}
-            value={memoryShown}
-            reasons={{
-              on: memoryWhy,
-              both: memoryWhy || pairWhy || undefined,
-            }}
-            locked={memoryLocked}
-            caption={memoryCopy}
-            bothCost={provider === "gemini" ? PAIR_COST : undefined}
-            onChange={setChosenMemory}
-          />
-
-          <button
-            className="launch"
-            type="submit"
-            disabled={busy || Boolean(reason)}
-            aria-describedby={`${ids}-why`}
-          >
-            {busy ? (
-              <Loader size={26} className="spin" aria-hidden="true" />
-            ) : (
-              <Play size={26} aria-hidden="true" />
-            )}
-            <span>{busy ? "Running" : "Launch"}</span>
-          </button>
-
-          <button
-            type="button"
-            className="customize"
-            aria-haspopup="dialog"
-            onClick={() => setCustomizing(true)}
-          >
-            <SlidersHorizontal size={18} aria-hidden="true" />
-            Customize
-          </button>
-
-          <p className="launch-line" id={`${ids}-why`}>
-            {reason ? (
-              <span
-                className="launch-why"
-                data-tone={
-                  connection === "static" || connection === "checking"
-                    ? "info"
-                    : "error"
-                }
-                title={reason}
-              >
-                <span aria-hidden="true">{reasonShort}</span>
-                <span className="sr-only">{reason}</span>
-              </span>
-            ) : (
-              caption(mode, agents)
-            )}
-            {low && realQuota && (
-              <span className="chip rose" title={lowQuotaCopy(realQuota).title}>
-                <TriangleAlert size={14} aria-hidden="true" />
-                {Math.round(realQuota.remaining)} left
-                <span className="sr-only">
-                  . {lowQuotaCopy(realQuota).speech}
-                </span>
-              </span>
-            )}
-            {connection === "offline" && (
-              <button
-                type="button"
-                className="link-button"
-                onClick={onRetryConnection}
-              >
-                Try again
-              </button>
-            )}
-          </p>
-          {privacy && <p className="launch-note">{privacy}</p>}
-          {staticPage && liveUrl && (
-            <p className="launch-note replay-note">
-              An offline replay of recorded runs.{" "}
-              <a href={liveUrl} target="_blank" rel="noopener noreferrer">
-                Open the live site
-              </a>{" "}
-              to run a real model with memory.
-            </p>
-          )}
+          {plain ? plainControls : technicalControls}
         </form>
       )}
+
+      {plain && <HowItWorks />}
+      {plain && <TrustStrip />}
 
       <dialog
         ref={sheet}
         className="sheet"
-        aria-label="Customize the run"
+        aria-label={plain ? SHEET.title : "Customize the run"}
         onClose={() => setCustomizing(false)}
         onClick={(event) => {
           if (event.target === sheet.current) setCustomizing(false);
         }}
       >
         <div className="sheet-head">
-          <h2>Customize</h2>
+          <h2>{plain ? SHEET.title : "Customize"}</h2>
           <button
             className="icon-button"
             onClick={() => setCustomizing(false)}
-            aria-label="Close"
+            aria-label={plain ? SHEET.close : "Close"}
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
         <label className="sheet-field" htmlFor={`${ids}-decision`}>
-          Decision
+          {plain ? SHEET.decision : "Decision"}
         </label>
         <textarea
           id={`${ids}-decision`}
@@ -541,10 +799,10 @@ export function Studio({
           onChange={(event) => setDecision(event.target.value)}
         />
         <p className="sheet-note under-field" id={`${ids}-decision-scope`}>
-          {DECISION_SCOPE}
+          {plain ? SHEET.scope : DECISION_SCOPE}
         </p>
         <label className="sheet-field" htmlFor={`${ids}-objectives`}>
-          Success
+          {plain ? SHEET.success : "Success"}
         </label>
         <textarea
           id={`${ids}-objectives`}
@@ -554,7 +812,7 @@ export function Studio({
           onChange={(event) => setObjectives(event.target.value)}
         />
         <label className="sheet-field" htmlFor={`${ids}-constraints`}>
-          Guardrails
+          {plain ? SHEET.rules : "Guardrails"}
         </label>
         <textarea
           id={`${ids}-constraints`}
@@ -568,14 +826,22 @@ export function Studio({
             <div
               className="segmented mini"
               role="radiogroup"
-              aria-label="Real model provider"
-              title="Which real model runs. Gemini is the default."
+              aria-label={plain ? SHEET.provider : "Real model provider"}
+              title={
+                plain
+                  ? SHEET.providerHint
+                  : "Which real model runs. Gemini is the default."
+              }
             >
-              {available.map((name) => (
+              {available.map((name, index) => (
                 <label
                   key={name}
                   data-checked={realChosen && real === name}
-                  title={modelLabel(name, modelsOf(health, name).slice(0, 1))}
+                  title={
+                    plain
+                      ? undefined
+                      : modelLabel(name, modelsOf(health, name).slice(0, 1))
+                  }
                 >
                   <input
                     type="radio"
@@ -586,7 +852,11 @@ export function Studio({
                       setChosenAgents("real");
                     }}
                   />
-                  {providerName(name)}
+                  {plain
+                    ? index === 0
+                      ? SHEET.main
+                      : SHEET.backup
+                    : providerName(name)}
                 </label>
               ))}
             </div>
@@ -609,6 +879,15 @@ export function Studio({
           />
         )}
       </dialog>
+      {canForget && forgetOpen && (
+        <Suspense fallback={null}>
+          <ForgetData
+            open
+            onClose={() => setForgetOpen(false)}
+            onDone={onAccessChanged}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

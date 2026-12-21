@@ -1,16 +1,16 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  CircleSlash,
-  Equal,
-  FlaskConical,
-  TrendingDown,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, FlaskConical } from "lucide-react";
 import { Fragment, useCallback, useId } from "react";
-import { CENSORING_KEY, hasCensored } from "../../lib/lab/censoring";
+import { LAB, type LabWords } from "../../copy/lab";
+import { fill } from "../../copy/template";
+import { useView, type ViewMode } from "../../copy/view";
+import {
+  anyCensored,
+  censoringKey,
+  hasCensored,
+} from "../../lib/lab/censoring";
 import {
   REGISTERED,
+  directionSentence,
   formatArm,
   formatP,
   formatValue,
@@ -19,12 +19,14 @@ import {
 import { PLOT, plotModel, type PlotModel } from "../../lib/lab/plot";
 import type { Analysis, Arm, Direction, Outcome, SignTest } from "../../types";
 import { Count } from "../Count";
-import { metricIcon } from "./icons";
+import { metricIcon, OUTCOME_ICON } from "./icons";
 import { Tip } from "./Tip";
 
 interface RowData {
   key: string;
   label: string;
+  // The server's own name, for the Plain view's tooltip.
+  technical: string;
   direction: Direction | null;
   off: Arm | null;
   on: Arm | null;
@@ -33,18 +35,12 @@ interface RowData {
   exploratory: boolean;
 }
 
-const OUTCOME_ICON = {
-  better: TrendingUp,
-  equal: Equal,
-  worse: TrendingDown,
-  unmeasurable: CircleSlash,
-};
-
-function rowsOf(analysis: Analysis | null): RowData[] {
+function rowsOf(analysis: Analysis | null, view: ViewMode): RowData[] {
   if (!analysis)
     return REGISTERED.map((key) => ({
       key,
-      label: shortLabel(key, key),
+      label: shortLabel(key, key, view),
+      technical: key,
       direction: null,
       off: null,
       on: null,
@@ -55,7 +51,8 @@ function rowsOf(analysis: Analysis | null): RowData[] {
   return [
     ...analysis.metrics.map((row): RowData => ({
       key: row.key,
-      label: shortLabel(row.key, row.label),
+      label: shortLabel(row.key, row.label, view),
+      technical: row.label,
       direction: row.direction,
       off: row.off,
       on: row.on,
@@ -65,7 +62,8 @@ function rowsOf(analysis: Analysis | null): RowData[] {
     })),
     ...analysis.exploratory.map((row): RowData => ({
       key: row.key,
-      label: shortLabel(row.key, row.label),
+      label: shortLabel(row.key, row.label, view),
+      technical: row.label,
       direction: null,
       off: row.off,
       on: row.on,
@@ -76,28 +74,54 @@ function rowsOf(analysis: Analysis | null): RowData[] {
   ];
 }
 
-function explain(row: RowData, axis: string | null): string[] {
-  if (!row.off || !row.on) return ["Not measured yet."];
-  const lines: string[] = [];
+// A line of a row's tooltip. What only an expert needs is marked, and a screen reader's hidden
+// description leaves it out in the Plain view.
+interface Line {
+  text: string;
+  technical?: boolean;
+}
+
+function explain(row: RowData, axis: string | null, view: ViewMode): Line[] {
+  const words = LAB[view].plots;
+  const plain = view === "plain";
+  if (!row.off || !row.on) return [{ text: words.notMeasured }];
+  const lines: Line[] = [];
   if (row.direction)
-    lines.push(`${row.direction === "higher" ? "Higher" : "Lower"} is better.`);
-  if (axis) lines.push(axis);
+    lines.push({ text: directionSentence(row.direction, view) });
+  if (axis) lines.push({ text: axis });
   if (row.sign) {
     const { pairs, positive, negative, ties, p_value, smallest_possible_p } =
       row.sign;
-    lines.push(
-      `Sign test, ties dropped: ${pairs} ${pairs === 1 ? "pair" : "pairs"}.`,
-      `Memory ON higher in ${positive}, lower in ${negative}, tied in ${ties}.`,
-      p_value === null
-        ? "p is undefined: no pair could be compared."
-        : `p = ${formatP(p_value)}, smallest possible p = ${formatP(smallest_possible_p)}.`,
-    );
+    // The sign test's own words are the Technical view's; the Plain view keeps them as a technical line.
+    const tech = LAB.technical.plots;
+    const head = {
+      text: fill(tech.signHead, { pairs }),
+      technical: plain,
+    };
+    const counts = {
+      text: fill(words.signCounts, { positive, negative, ties }),
+    };
+    const p = {
+      text:
+        p_value === null
+          ? tech.pUndefined
+          : fill(tech.pValue, {
+              p: formatP(p_value),
+              smallest: formatP(smallest_possible_p),
+            }),
+      technical: plain,
+    };
+    lines.push(...(plain ? [counts, head, p] : [head, counts, p]));
   }
   if (hasCensored(row.off.values) || hasCensored(row.on.values))
-    lines.push(CENSORING_KEY);
-  if (row.exploratory)
-    lines.push("Exploratory: not one of the registered metrics.");
-  lines.push("Descriptive, small sample.");
+    lines.push({ text: censoringKey(view) });
+  if (row.exploratory) lines.push({ text: words.extraNote });
+  lines.push({ text: words.small });
+  if (plain)
+    lines.push({
+      text: fill(words.technicalName, { name: row.technical }),
+      technical: true,
+    });
   return lines;
 }
 
@@ -226,15 +250,17 @@ function Dumbbell({ model }: { model: PlotModel }) {
 }
 
 // A mean exists only when every repetition has a value; an arm with one that did not finish says
-// how many did, in words, and nothing is averaged over the rest.
+// how many did, in words, and nothing is averaged over the rest. The Plain view names the side.
 function Mean({
   rowKey,
   arm,
   side,
+  view,
 }: {
   rowKey: string;
   arm: Arm | null;
   side: "off" | "on";
+  view: ViewMode;
 }) {
   const format = useCallback((n: number) => formatValue(rowKey, n), [rowKey]);
   if (arm === null) return null;
@@ -244,8 +270,11 @@ function Mean({
       data-arm={side}
       data-censored={arm.mean === null}
     >
+      {view === "plain" && (
+        <span className="mean-side">{LAB.plain.arms[side]}</span>
+      )}
       {arm.mean === null ? (
-        formatArm(rowKey, arm)
+        formatArm(rowKey, arm, view)
       ) : (
         <Count value={arm.mean} format={format} />
       )}
@@ -253,33 +282,40 @@ function Mean({
   );
 }
 
-function OutcomeChip({ outcome }: { outcome: Outcome }) {
+function OutcomeChip({ outcome, view }: { outcome: Outcome; view: ViewMode }) {
   const Icon = OUTCOME_ICON[outcome];
+  const words = LAB[view].outcome[outcome];
   return (
     <span
       className="lab-outcome"
       data-outcome={outcome}
       role="img"
-      aria-label={
-        outcome === "unmeasurable" ? "Not compared" : `Memory ON was ${outcome}`
-      }
+      aria-label={words.chip}
     >
       <Icon size={16} aria-hidden="true" />
+      {view === "plain" && <span className="outcome-word">{words.word}</span>}
     </span>
   );
 }
 
-function PlotRow({ row }: { row: RowData }) {
+function PlotRow({ row, view }: { row: RowData; view: ViewMode }) {
   const Icon = metricIcon(row.key);
   const detail = useId();
+  const words: LabWords["plots"] = LAB[view].plots;
+  const plain = view === "plain";
   const model =
     row.off && row.on ? plotModel(row.direction, row.off, row.on) : null;
   const lines = explain(
     row,
     model?.axis
-      ? `Axis from ${formatValue(row.key, model.axis.lo)} to ${formatValue(row.key, model.axis.hi)}.`
+      ? fill(words.axis, {
+          lo: formatValue(row.key, model.axis.lo),
+          hi: formatValue(row.key, model.axis.hi),
+        })
       : null,
+    view,
   );
+  const Arrow = row.direction === "higher" ? ArrowUp : ArrowDown;
   return (
     <li
       className="plot-row"
@@ -290,23 +326,33 @@ function PlotRow({ row }: { row: RowData }) {
         className="row-tip"
         focusable
         group
-        label={row.exploratory ? `${row.label}, exploratory` : row.label}
+        label={
+          row.exploratory
+            ? fill(words.extraRow, { label: row.label })
+            : row.label
+        }
         describedBy={detail}
         text={lines.map((line) => (
-          <span key={line} className="tip-line">
-            {line}
+          <span
+            key={line.text}
+            className="tip-line"
+            data-technical={line.technical ? "true" : undefined}
+          >
+            {line.text}
           </span>
         ))}
       >
         <span className="row-label">
           <Icon size={16} aria-hidden="true" />
           <span className="row-name">{row.label}</span>
-          {row.direction &&
-            (row.direction === "higher" ? (
-              <ArrowUp size={13} className="row-dir" aria-hidden="true" />
-            ) : (
-              <ArrowDown size={13} className="row-dir" aria-hidden="true" />
-            ))}
+          {row.direction && (
+            <Arrow size={13} className="row-dir" aria-hidden="true" />
+          )}
+          {plain && row.direction && (
+            <span className="row-dir-note">
+              {row.direction === "higher" ? words.arrowMore : words.arrowFewer}
+            </span>
+          )}
         </span>
         <span className="row-plot">
           {model ? (
@@ -329,14 +375,17 @@ function PlotRow({ row }: { row: RowData }) {
           )}
         </span>
         <span className="row-means">
-          <Mean rowKey={row.key} arm={row.off} side="off" />
-          <Mean rowKey={row.key} arm={row.on} side="on" />
+          <Mean rowKey={row.key} arm={row.off} side="off" view={view} />
+          <Mean rowKey={row.key} arm={row.on} side="on" view={view} />
         </span>
         <span className="row-outcome">
-          {row.outcome && <OutcomeChip outcome={row.outcome} />}
+          {row.outcome && <OutcomeChip outcome={row.outcome} view={view} />}
         </span>
         <span id={detail} hidden>
-          {lines.join(" ")}
+          {lines
+            .filter((line) => !line.technical)
+            .map((line) => line.text)
+            .join(" ")}
         </span>
       </Tip>
     </li>
@@ -348,23 +397,32 @@ function PlotRow({ row }: { row: RowData }) {
 // Cyan and violet are the lanes' colours above; the line colours are the outcome chip's.
 // With nothing measured the rows keep their names and show no value at all.
 export function Plots({ analysis }: { analysis: Analysis | null }) {
-  const rows = rowsOf(analysis);
+  const view = useView();
+  const words = LAB[view].plots;
+  const rows = rowsOf(analysis, view);
   const exploratory = rows.findIndex((row) => row.exploratory);
   return (
-    <section className="lab-plots glass" aria-label="Paired results">
-      {analysis === null && (
-        <p className="plots-empty">Nothing measured yet.</p>
+    <section className="lab-plots glass" aria-label={words.region}>
+      {view === "plain" && (
+        <div className="lab-section-head">
+          <h2>{words.heading}</h2>
+          <p>
+            {words.caption}
+            {analysis && anyCensored(analysis) && ` ${words.captionUnfinished}`}
+          </p>
+        </div>
       )}
+      {analysis === null && <p className="plots-empty">{words.empty}</p>}
       <ol className="plot-rows">
         {rows.map((row, index) => (
           <Fragment key={row.key}>
             {index === exploratory && (
               <li className="plot-divider">
                 <FlaskConical size={14} aria-hidden="true" />
-                Exploratory
+                {words.extra}
               </li>
             )}
-            <PlotRow row={row} />
+            <PlotRow row={row} view={view} />
           </Fragment>
         ))}
       </ol>

@@ -94,6 +94,20 @@ if [ $edge = 1 ]; then
   else
     fail "index.html references a built script"
   fi
+  expect "the page names its share image and favicon, with no placeholder left" bash -c "grep -q 'property=\"og:image\" content=\"https\\?://[^\"]*/og.png\"' '$work/index.html' && grep -q 'rel=\"icon\"' '$work/index.html' && ! grep -q '%SITE%' '$work/index.html'"
+  for pair in "/favicon.svg:image/svg+xml" "/og.png:image/png" "/apple-touch-icon.png:image/png" "/manifest.json:application/json" "/robots.txt:text/plain"; do
+    path="${pair%%:*}"; want="${pair#*:}"
+    http -D "$work/s.head" -o "$work/s.body" "$base$path"
+    got="$(header_of "$work/s.head" content-type)"
+    if [ "$(status_of "$work/s.head")" = "200" ] && [[ "$got" == "$want"* ]]; then
+      pass "$path is served as $want"
+    else
+      fail "$path is served as $want" "got status '$(status_of "$work/s.head")', type '$got'"
+    fi
+  done
+  http -D "$work/s.head" -o "$work/s.body" "$base/og.png"
+  signature="$(head -c 8 "$work/s.body" | od -An -tx1 | tr -d ' \n')"
+  [ "$signature" = "89504e470d0a1a0a" ] && pass "/og.png is a PNG file" || fail "/og.png is a PNG file" "starts with $signature"
   http -D "$work/d.head" -o "$work/docs.body" "$base/openapi.json"
   if grep -q '"openapi"' "$work/docs.body"; then fail "/openapi.json is not served"; else pass "/openapi.json is not served"; fi
   http -D "$work/d.head" -o "$work/docs.body" "$base/docs"

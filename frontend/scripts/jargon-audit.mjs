@@ -19,6 +19,8 @@ import { bannedPatterns } from "./plain-language.mjs";
 //   AUDIT_VIEW     plain (default) or technical: the view the interface is put in
 //   AUDIT_VIEWPORTS  comma list of WxH (default 1280x720,390x844)
 //   AUDIT_ONLY     comma list of state-name prefixes to run
+//   AUDIT_SECTIONS comma list of sections to run: home, example (Plain only), worlds, case,
+//                  recording, configured, refusals, offline, replay (default: all)
 //   AUDIT_SEED=1   use the built-in seed list (the first inventory); without it the banned terms
 //                  come from docs/PLAIN_LANGUAGE.md and a hit in the Plain view fails the run
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -33,6 +35,7 @@ const out = resolve(
 );
 const view = process.env.AUDIT_VIEW ?? "plain";
 const only = process.env.AUDIT_ONLY?.split(",").filter(Boolean);
+const sections = process.env.AUDIT_SECTIONS?.split(",").filter(Boolean);
 const seedMode = process.env.AUDIT_SEED === "1";
 const sizes = (process.env.AUDIT_VIEWPORTS ?? "1280x720,390x844")
   .split(",")
@@ -139,7 +142,7 @@ function readPage() {
       text: clean,
       kind,
       where: trail(element),
-      technical: Boolean(element.closest("[data-technical]")),
+      technical: Boolean(element.closest("[data-technical], [data-ai-notes]")),
     });
   };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -216,6 +219,10 @@ async function snap(page, name, size, { expand = true } = {}) {
 }
 
 async function guarded(label, work) {
+  // AUDIT_SECTIONS picks whole sections (home, worlds, case, recording, configured, refusals, offline,
+  // replay); the steps inside a section are never skipped on their own.
+  const top = /^\d+x\d+ (\w+)$/.exec(label);
+  if (top && sections && !sections.includes(top[1])) return;
   try {
     await work();
   } catch (error) {
@@ -249,7 +256,10 @@ async function open(size, { offline = false, route, url = base, tag } = {}) {
     if (
       message.type() === "error" &&
       !offline &&
-      !(label.includes("refusals") && /status of [45]\d\d/.test(message.text()))
+      !(
+        (label.includes("refusals") || label.includes("configured")) &&
+        /status of [45]\d\d/.test(message.text())
+      )
     )
       problems.push(`${label}: console error: ${message.text()}`);
   });
@@ -260,38 +270,85 @@ async function open(size, { offline = false, route, url = base, tag } = {}) {
   return { context, page };
 }
 
-const lamps = (page, state) =>
+const lamps = (page) =>
   page
-    .getByRole("button", { name: new RegExp(`^System status: ${state}`) })
+    .getByRole("button", {
+      name: /^(System status: Backend connected|Status: Server ready|System status: Backend offline|Status: Server cannot be reached)/,
+    })
     .waitFor();
 
+// The dock names a place for what it is for, with the product's name after it in the Plain view.
 async function place(page, name) {
-  await page.getByRole("button", { name, exact: true }).first().click();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: new RegExp(`${name}\\)?$`) })
+    .click();
   await page.waitForTimeout(1300);
 }
 
-// The Home's launch bar: who plays, and how, then go.
+const technical = view === "technical";
+// What each choice is called in the view the audit is in. "A saved run" must not also match the
+// replay's "A saved run of a real AI".
+const MODE_NAME = {
+  Run: /^One run/,
+  Story: /^A two-part story/,
+  Recording: /^A saved run(?! of a real)/,
+};
+const WHO_NAME = {
+  Scripted: /^A fixed script/,
+  "Real model": /^A real AI/,
+};
+
+// The Home's launch controls: how, and who plays, then go. The Plain view keeps the first two under
+// Options and the button is called Start.
 async function launch(page, mode, agents) {
-  await page.getByRole("radio", { name: mode, exact: true }).check();
-  await page.getByRole("radio", { name: agents, exact: true }).check();
-  await page.getByRole("button", { name: /^Launch/ }).click();
+  if (technical) {
+    await page.getByRole("radio", { name: mode, exact: true }).check();
+    await page.getByRole("radio", { name: agents, exact: true }).check();
+    await page.getByRole("button", { name: /^Launch/ }).click();
+    return;
+  }
+  const options = page.locator("details.options");
+  if ((await options.getAttribute("open")) === null)
+    await options.locator("summary").click();
+  await page.getByRole("radio", { name: MODE_NAME[mode] }).check();
+  await page.getByRole("radio", { name: WHO_NAME[agents] }).check();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
 }
 
 const chooseWorld = (page, pattern) =>
   page
-    .getByRole("radiogroup", { name: "Choose a world" })
+    .getByRole("radiogroup", { name: /^Choose a (world|situation)$/ })
     .getByRole("radio", { name: pattern })
     .click();
 
+// The sheet with the decision's own words: Customize in the builders' view, behind Options in Plain.
+async function openDetails(page) {
+  if (technical) {
+    await page.getByRole("button", { name: /Customize/ }).click();
+    return;
+  }
+  const options = page.locator("details.options");
+  if ((await options.getAttribute("open")) === null)
+    await options.locator("summary").click();
+  await page.getByRole("button", { name: "Edit the details" }).click();
+}
+
+// A run is over when the result card (Plain) or the "Run complete" status (Technical) says so.
 const finished = (page) =>
   page
-    .locator("[data-testid=arena-hero] [role=status]")
-    .filter({ hasText: /Run complete/ })
-    .waitFor({ timeout: 90_000 });
+    .locator("[data-testid=result-panel]")
+    .or(
+      page
+        .locator("[data-testid=arena-hero] [role=status]")
+        .filter({ hasText: /Run complete/ }),
+    )
+    .first()
+    .waitFor({ timeout: 120_000 });
 
 async function skip(page) {
   await page
-    .getByRole("button", { name: "Skip to result" })
+    .getByRole("button", { name: /^Skip to (result|the end)/ })
     .click({ timeout: 5000 })
     .catch(() => undefined);
   await page.waitForTimeout(1600);
@@ -305,30 +362,56 @@ async function playWorld(page, size, world, pattern, { deep }) {
   await launch(page, "Run", "Scripted");
   await page.waitForTimeout(2200);
   await snap(page, `arena-running-${world}`, size);
+  if (!technical && deep) {
+    await guarded(`${size.name} story list ${world}`, async () => {
+      const story = page.getByRole("button", { name: /^The story so far/ });
+      if (await story.count()) await story.click();
+      await snap(page, `arena-story-${world}`, size);
+    });
+    await guarded(`${size.name} who is who ${world}`, async () => {
+      await page.getByRole("button", { name: "Who's who" }).click();
+      await snap(page, `arena-who-${world}`, size);
+      await page.getByRole("button", { name: "Close" }).click();
+    });
+  }
   await skip(page);
   await finished(page);
-  await snap(page, `arena-complete-${world}`, size);
+  // The head's buttons come first: a snapshot opens every <details>, and on a phone the open card
+  // then covers the head.
   if (deep) {
     await guarded(`${size.name} what changed ${world}`, async () => {
-      await page.getByRole("button", { name: "What changed" }).click();
+      await page
+        .getByRole("button", { name: "What changed", exact: true })
+        .click();
       await page.getByRole("dialog").waitFor();
       await snap(page, `arena-what-changed-${world}`, size);
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "hidden" });
     });
-    await guarded(`${size.name} inspect ${world}`, async () => {
-      await page.getByRole("button", { name: "Inspect", exact: true }).click();
-      await page.waitForTimeout(600);
-      await snap(page, `arena-inspect-${world}`, size);
-      await page.locator('[id^="node-test-"]').first().click();
-      await page.waitForTimeout(500);
-      await snap(page, `arena-inspector-${world}`, size);
-      await page.getByRole("button", { name: "Scene", exact: true }).click();
+  }
+  await snap(page, `arena-complete-${world}`, size);
+  if (!technical)
+    await guarded(`${size.name} whole result ${world}`, async () => {
+      await page.getByRole("button", { name: "Read the whole result" }).click();
+      await snap(page, `arena-result-open-${world}`, size);
     });
+  if (deep) {
+    if (technical)
+      await guarded(`${size.name} inspect ${world}`, async () => {
+        await page
+          .getByRole("button", { name: "Inspect", exact: true })
+          .click();
+        await page.waitForTimeout(600);
+        await snap(page, `arena-inspect-${world}`, size);
+        await page.locator('[id^="node-test-"]').first().click();
+        await page.waitForTimeout(500);
+        await snap(page, `arena-inspector-${world}`, size);
+        await page.getByRole("button", { name: "Scene", exact: true }).click();
+      });
   }
   await place(page, "Battle Room");
   await snap(page, `battle-${world}`, size);
-  if (deep)
+  if (deep && technical)
     await guarded(`${size.name} round sheet ${world}`, async () => {
       await page.getByRole("button", { name: "Details of round 1" }).click();
       await page.getByRole("dialog").waitFor();
@@ -347,6 +430,23 @@ async function memoryRoutes(page, health, bank) {
   await page.route("**/api/memory/bank", (request) =>
     request.fulfill({ json: bank }),
   );
+}
+
+// A visitor's own bank, as the server answers `?scope=own`: nothing saved yet, or the lessons.
+function ownBank(bank, filled) {
+  const lessons = filled ? bank.lessons : [];
+  return {
+    ...bank,
+    scope: "own",
+    bank_exists: filled,
+    lessons,
+    visitor: {
+      mode: "per-visitor",
+      has_bank: filled,
+      lessons: lessons.length,
+      idle_hours: 24,
+    },
+  };
 }
 
 async function liveFixtures() {
@@ -436,7 +536,7 @@ for (const size of sizes) {
     await lamps(page, "Backend connected");
     await snap(page, "home", size);
     await guarded("customize", async () => {
-      await page.getByRole("button", { name: /Customize/ }).click();
+      await openDetails(page);
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(500);
       await snap(page, "home-customize", size);
@@ -444,15 +544,18 @@ for (const size of sizes) {
       await page.getByRole("dialog").waitFor({ state: "hidden" });
     });
     await guarded("palette", async () => {
-      await page
-        .getByRole("button", { name: "Open the command palette" })
-        .click();
+      const palette = page.getByRole("button", {
+        name: /^Open (the command palette|quick actions)$/,
+      });
+      // A phone has no keyboard and no button for it.
+      if (!(await palette.isVisible())) return;
+      await palette.click();
       await page.getByRole("dialog").waitFor();
       await snap(page, "palette", size);
       await page.keyboard.press("Escape");
     });
     await guarded("lamps", async () => {
-      await page.getByRole("button", { name: /^System status/ }).click();
+      await page.getByRole("button", { name: /^(System )?[Ss]tatus/ }).click();
       await page.waitForTimeout(500);
       await snap(page, "lamps-open", size);
       await page.keyboard.press("Escape");
@@ -463,9 +566,7 @@ for (const size of sizes) {
         .locator('.lab:not([data-evidence="loading"])')
         .waitFor({ timeout: 20_000 });
       await snap(page, "lab", size);
-      const chips = page
-        .getByRole("radiogroup", { name: "Benchmark" })
-        .getByRole("radio");
+      const chips = page.locator(".lab-picker [role=radio]");
       const count = await chips.count();
       for (let index = 1; index < count; index++) {
         await chips.nth(index).click();
@@ -486,6 +587,45 @@ for (const size of sizes) {
     await snap(page, "battle-empty", size);
     await context.close();
   });
+
+  // The example a newcomer is offered first (Plain view only): told in words from its first beat to
+  // its result, then the Results screen and the Memory of that run.
+  if (!technical)
+    await guarded(`${size.name} example`, async () => {
+      const { context, page } = await open(size, {
+        tag: `${size.name} example`,
+      });
+      await lamps(page, "Backend connected");
+      await page.getByRole("button", { name: /Watch an example/ }).click();
+      await page.waitForTimeout(1800);
+      await snap(page, "example-start", size);
+      await page.waitForTimeout(5000);
+      await snap(page, "example-middle", size);
+      await guarded("example story list", async () => {
+        const story = page.getByRole("button", { name: /^The story so far/ });
+        if (await story.count()) await story.click();
+        await snap(page, "example-story", size);
+      });
+      await guarded("example who is who", async () => {
+        await page.getByRole("button", { name: "Who's who" }).click();
+        await snap(page, "example-who", size);
+        await page.getByRole("button", { name: "Close" }).click();
+      });
+      await skip(page);
+      await finished(page);
+      await snap(page, "example-complete", size);
+      await guarded("example whole result", async () => {
+        await page
+          .getByRole("button", { name: "Read the whole result" })
+          .click();
+        await snap(page, "example-result-open", size);
+      });
+      await place(page, "Battle Room");
+      await snap(page, "example-battle", size);
+      await place(page, "Memory Vault");
+      await snap(page, "example-vault", size);
+      await context.close();
+    });
 
   // The five worlds, played by the scripted agents (no model, no memory, nothing spent).
   await guarded(`${size.name} worlds`, async () => {
@@ -509,31 +649,43 @@ for (const size of sizes) {
   await guarded(`${size.name} case`, async () => {
     const { context, page } = await open(size, { tag: `${size.name} case` });
     await lamps(page, "Backend connected");
-    await chooseWorld(page, /^Your own case/);
+    await chooseWorld(page, /^Your own (case|situation)/);
     await snap(page, "case-composer", size);
-    await page.getByRole("radio", { name: "Scripted", exact: true }).check();
+    if (technical)
+      await page.getByRole("radio", { name: "Scripted", exact: true }).check();
     await page.getByRole("textbox").first().fill(CASE_TEXT);
-    await page.getByRole("button", { name: /^Analyze my case/ }).click();
     await page
-      .getByRole("button", { name: /^Launch|^Run it|^Start/ })
-      .first()
-      .waitFor({ timeout: 30_000 });
-    await snap(page, "case-card", size);
-    await page
-      .getByRole("button", { name: /^Launch|^Run it|^Start/ })
-      .first()
+      .getByRole("button", { name: /^(Analyze my case|Read my case)/ })
       .click();
+    const check = page
+      .getByRole("button", { name: /^(Check my case|Launch|Run it)/ })
+      .first();
+    const skipQuestions = page.getByRole("button", {
+      name: "Skip the questions",
+    });
+    await check.or(skipQuestions).first().waitFor({ timeout: 30_000 });
+    if (await skipQuestions.count()) {
+      await snap(page, "case-questions", size);
+      await skipQuestions.click();
+    }
+    await check.waitFor({ timeout: 30_000 });
+    await snap(page, "case-card", size);
+    await check.click();
     await page.waitForTimeout(2200);
     await skip(page);
     await finished(page);
-    await snap(page, "case-arena-complete", size);
+    // The report first: a snapshot opens every <details>, which can cover the head on a phone.
     await guarded("case report", async () => {
-      await page.getByRole("button", { name: "Case report" }).click();
+      await page
+        .getByRole("button", { name: "Case report", exact: true })
+        .click();
       await page.getByRole("dialog").waitFor();
       await page.waitForTimeout(700);
       await snap(page, "case-report", size);
       await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
     });
+    await snap(page, "case-arena-complete", size);
     await place(page, "Battle Room");
     await snap(page, "case-battle", size);
     await context.close();
@@ -547,16 +699,15 @@ for (const size of sizes) {
     });
     await lamps(page, "Backend connected");
     await launch(page, "Recording", "Scripted");
-    await page.waitForTimeout(1500);
-    await snap(page, "recording-start", size);
-    await page.waitForTimeout(4500);
-    await snap(page, "recording-middle", size);
+    // The kill cam lasts a few seconds, about twenty seconds in: it is waited for first, because a
+    // snapshot of the page takes long enough to miss it.
     await guarded("kill cam", async () => {
       await page
         .locator('.killcam[data-on="true"] .killcam-reading')
-        .waitFor({ timeout: 30_000 });
+        .waitFor({ timeout: 90_000 });
       await snap(page, "recording-closeup", size);
     });
+    await snap(page, "recording-middle", size);
     await skip(page);
     await snap(page, "recording-complete", size);
     await place(page, "Battle Room");
@@ -585,8 +736,44 @@ for (const size of sizes) {
       });
       await lamps(page, "Backend connected");
       await snap(page, "home-configured", size);
+      // Forget my data: what it says first, and how each answer is told.
+      await guarded("forget my data", async () => {
+        for (const [name, status, json] of [
+          ["done", 200, { notebook: "deleted", runs: 2, analyses: 1 }],
+          ["failed", 200, { notebook: "failed", runs: 1, analyses: 0 }],
+          [
+            "busy",
+            409,
+            { detail: "x", code: "run_in_progress", retry_after: null },
+          ],
+          [
+            "limited",
+            429,
+            { detail: "x", code: "forget_rate_limited", retry_after: 1800 },
+          ],
+        ]) {
+          await page.unroute("**/api/visitor/data");
+          await page.route("**/api/visitor/data", (request) =>
+            request.fulfill({
+              status,
+              json,
+              headers: status === 429 ? { "retry-after": "1800" } : {},
+            }),
+          );
+          await page.getByRole("button", { name: "Forget my data" }).click();
+          await page.getByRole("dialog", { name: "Forget my data" }).waitFor();
+          if (name === "done") await snap(page, "forget-ask", size);
+          await page.getByRole("button", { name: "Delete my data" }).click();
+          await page.waitForTimeout(600);
+          await snap(page, `forget-${name}`, size);
+          await page.keyboard.press("Escape");
+          await page
+            .getByRole("dialog", { name: "Forget my data" })
+            .waitFor({ state: "hidden" });
+        }
+      });
       await guarded("customize configured", async () => {
-        await page.getByRole("button", { name: /Customize/ }).click();
+        await openDetails(page);
         await page.getByRole("dialog").waitFor();
         await page.waitForTimeout(500);
         await snap(page, "home-customize-configured", size);
@@ -602,6 +789,24 @@ for (const size of sizes) {
         await snap(page, "vault-configured-lesson", size);
         await page.keyboard.press("Escape");
       });
+      // The visitor's own notebook beside the shared one: first with nothing saved, then with lessons.
+      for (const [name, filled] of [
+        ["empty", false],
+        ["lessons", true],
+      ])
+        await guarded(`configured vault mine ${name}`, async () => {
+          await page.unroute("**/api/memory/bank?scope=own");
+          await page.route("**/api/memory/bank?scope=own", (request) =>
+            request.fulfill({ json: ownBank(fixtures.bank, filled) }),
+          );
+          await page.getByRole("button", { name: "Mine", exact: true }).click();
+          await page.waitForTimeout(1500);
+          await snap(page, `vault-mine-${name}`, size);
+          await page
+            .getByRole("button", { name: /^(Curated|Shared)$/ })
+            .click();
+          await page.waitForTimeout(600);
+        });
       await context.close();
     });
 

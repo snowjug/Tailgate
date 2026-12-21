@@ -10,8 +10,8 @@ import type { TestResult } from "../types";
 
 // The result of a finished run, in words a stranger can act on. Everything here is read from the run:
 // the Referee's final checks, the report, the plan, the notebook calls. Nothing is guessed, and the
-// card never says a protection fixed a thing the run cannot show: it says what the plan now holds,
-// and that the situations which broke held once the protections were in.
+// card never says a protection fixed a thing the run cannot show: it says what the plan now includes,
+// and that nothing broke it once the protections were in.
 
 export type Verdict = "all" | "most" | "work" | "open";
 export type Tone = "good" | "mixed" | "bad" | "neutral";
@@ -68,7 +68,27 @@ export const LIMITS_PLAIN =
 export const LIMITS_TECHNICAL =
   "A synthetic, deterministic model: it shows how this class of failure behaves, not a guarantee about a production system.";
 
-export function learnedLine(view: RunView, words: Words): string {
+const day = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+// A run that is played back says when it was made, from its own record, so that what Memory held then
+// is not read as what it holds now.
+export function learnedLine(
+  view: RunView,
+  words: Words,
+  recorded = false,
+): string {
+  const line = learnedNow(view, words);
+  if (!recorded) return line;
+  const made = view.createdAt ? new Date(view.createdAt) : null;
+  const on =
+    made && !Number.isNaN(made.getTime()) ? `, on ${day.format(made)},` : "";
+  return `When this was recorded${on} ${line}`;
+}
+
+function learnedNow(view: RunView, words: Words): string {
   const memory = words.role("memory");
   const name = capitalised(memory.name);
   if (!view.request.memory)
@@ -88,7 +108,11 @@ export function learnedLine(view: RunView, words: Words): string {
   return `${used}; ${saved} new ${plural(saved, "lesson was", "lessons were")} saved.`;
 }
 
-export function resultOfRun(view: RunView, words: Words): ResultCard {
+export function resultOfRun(
+  view: RunView,
+  words: Words,
+  recorded = false,
+): ResultCard {
   const finals = view.finalRegression;
   const unresolvedIds: string[] = Array.isArray(view.report?.unresolved)
     ? (view.report?.unresolved as string[])
@@ -125,21 +149,49 @@ export function resultOfRun(view: RunView, words: Words): ResultCard {
           ? "most"
           : "work";
 
+  // The words are about breaking, which is what a stranger watched happen, not about holding.
+  const of = (count: number, total: number): string =>
+    count !== total
+      ? String(count)
+      : total === 1
+        ? "It"
+        : total === 2
+          ? "Both"
+          : `All ${total}`;
+  const situations = plural(seen.length, "situation", "situations");
+  const brokeAtFirst = new Set(
+    view.rounds.flatMap((round) =>
+      round.tests
+        .filter((row) => row.result && !row.result.passed)
+        .map((row) => row.testId),
+    ),
+  ).size;
+
   const headline = {
-    all: "Everything we tried is handled.",
-    most: `Most of it is handled, but ${broke} ${plural(broke, "thing still breaks", "things still break")}.`,
-    work: `The plan needs more work: ${broke} ${plural(broke, "thing still breaks", "things still break")}.`,
+    all: "Nothing we tried breaks the plan now.",
+    most: `The plan still breaks in ${broke} of the ${seen.length} ${situations} we tried.`,
+    work: `The plan needs more work: it still breaks in ${broke} of the ${seen.length} ${situations} we tried.`,
     open: "There is no verdict yet, because the run did not finish.",
   }[verdict];
 
+  const middle =
+    broke === 0
+      ? brokeAtFirst === 0
+        ? seen.length === 1
+          ? "It never broke the plan."
+          : seen.length === 2
+            ? "Neither broke the plan."
+            : "None of them broke the plan."
+        : `${of(brokeAtFirst, seen.length)} broke the plan along the way. The plan was changed until nothing broke it.`
+      : held === 0
+        ? seen.length === 1
+          ? "It still breaks the plan."
+          : `All ${seen.length} still break the plan.`
+        : `${held} no longer ${plural(held, "breaks", "break")} the plan, and ${broke} still ${plural(broke, "does", "do")}.`;
   const summary =
     verdict === "open"
       ? "Everything the Referee proved before it stopped is saved and shown here."
-      : `We tried ${seen.length} ${plural(seen.length, "situation", "situations")} in ${rounds} ${plural(rounds, "round", "rounds")}. ${
-          broke === 0
-            ? `${seen.length === 1 ? "It" : seen.length === 2 ? "Both" : `All ${seen.length}`} now ${plural(seen.length, "holds", "hold")}.`
-            : `${held} now ${plural(held, "holds", "hold")} and ${broke} still ${plural(broke, "breaks", "break")}.`
-        }`;
+      : `We tried ${seen.length} ${situations} in ${rounds} ${plural(rounds, "round", "rounds")}. ${middle}`;
 
   const caseTests = view.case?.plan.tests.map((test) => test.id) ?? null;
   const reportUntested: string[] = Array.isArray(view.report?.untested)
@@ -165,7 +217,7 @@ export function resultOfRun(view: RunView, words: Words): ResultCard {
     protections,
     stillBreaks,
     notTried: untested.map((id) => words.test(id).title),
-    learned: learnedLine(view, words),
+    learned: learnedLine(view, words, recorded),
     limits: words.view === "plain" ? LIMITS_PLAIN : LIMITS_TECHNICAL,
   };
 }
