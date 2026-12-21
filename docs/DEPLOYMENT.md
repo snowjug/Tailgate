@@ -117,7 +117,7 @@ recalls and nothing is stored, and the run says so (`memory_readonly`).
 ```
 deploy/install.sh                       # data folders, web root, the units; again after a deploy that changed one
 deploy/deploy.sh <commit>               # or: make deploy COMMIT=<commit>
-deploy/smoke.sh https://<host>          # or: make smoke   (59 checks through the edge, 41 on the bare unit; three scripted runs, one for e-commerce, banking and logistics, and one reading by the keyword table, nothing else is written)
+deploy/smoke.sh https://<host>          # or: make smoke   (66 checks through the edge, 41 on the bare unit; three scripted runs, one for e-commerce, banking and logistics, and one reading by the keyword table, nothing else is written)
 deploy/deploy.sh --rollback             # the release that was live before the last deploy
 deploy/nginx/install-edge.sh <host>     # the public nginx file: the ONLY way it changes
 make status                             # one screen: services, version, limits, Gemini window, nginx, certificate
@@ -174,7 +174,8 @@ touched, and nothing under `/etc/letsencrypt`. Try a change first on the stand-i
 runs the exact `tailgate.conf` on a private nginx (port 8443, a throwaway certificate, no sudo) in front of the unit and
 prints the four binding lines (port, two certificate paths, web root) that differ from the template;
 `SMOKE_CURL_OPTS="--cacert /tmp/tailgate-nginx-test/cert.pem" deploy/smoke.sh https://localhost:8443` runs the same
-59 checks on it; `deploy/nginx/local-test.sh install` runs the installer on it, and
+66 checks on it (its throwaway certificate is good for three days: when every check fails with "certificate has expired",
+stop the instance, delete `cert.pem` and `key.pem` in `/tmp/tailgate-nginx-test` and start it again); `deploy/nginx/local-test.sh install` runs the installer on it, and
 `TAILGATE_NGINX_TEST_BREAK=syntax` (or `site`) makes the file bad on purpose, to see the installer put the old one back.
 `frontend/scripts/live-check.mjs --base https://localhost:8443 --insecure` drives the Home to a finished run in a real
 browser and records every console message and CSP violation. The edge's own limits, per address, in front of the

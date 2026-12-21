@@ -428,20 +428,24 @@ and the inspector stay in Technical).
   happened, why it matters, what is going on now, with a longer "Why?" for each. It makes no model call, quotes nothing an AI wrote
   (a test compares the Planner's reasons, the Attacker's guesses and the Crowd's feelings with the lines), and every number in a
   line must be in the run's events. It narrates the recorded example and the replay too, because it needs nothing but events.
-  `components/narrator/` shows it: one large caption (at least 16 px), "The story so far", "Who's who" and an optional read-aloud
-  (`session/useReadAloud.ts`, the browser's own speech: nothing is sent anywhere).
+  `components/narrator/` shows it: one large caption (at least 16 px; a line longer than 200 characters is set at 16 px so that its
+  panel keeps the controls under it in view), "The story so far", "Who's who" and an optional read-aloud
+  (`session/useReadAloud.ts`, the browser's own speech: nothing is sent anywhere). In the Plain view the story waits for each line
+  to be read (`readMs` of each line, 2.5 to 6.5 seconds, held by `useRunSession.ts` through `revealDelay`); the Technical view keeps
+  the beat it always had, so the judges' path is as long as it was.
 - **The result** is a card anyone can read (`lib/result.ts`, `components/result/ResultCardView.tsx`): the verdict in words, what
   broke first with an example of what it could mean, the protections the plan ended with, what still breaks or was not tried, what
   Memory did, the limits and what to do next. The Results screen tells each round as a small story (`lib/roundStory.ts`). The
   card has a Markdown form the visitor can keep.
 - **The Home for a newcomer** says what the product is in one sentence, why to trust it (a referee program, not an AI, in a
-  practice world) and offers the one thing to press: "Watch an example", a single recorded world told by the narrator (about a
-  minute and a half at reading pace, said on the button). A first visit gets a five-step tour (`components/shell/Tour.tsx`,
-  loaded only when it is shown). The choices of mode, who plays and Memory sit under Options in everyday words.
+  practice world) and offers the one thing to press: "Watch an example", a single recorded world told by the narrator (under two
+  minutes at reading pace, 95 to 113 seconds for the five worlds, said on the button). A first visit is offered a five-step tour in a line of the page
+  (`components/shell/TourInvite.tsx`), and the tour itself (`Tour.tsx`) is loaded only when it is asked for. The choices of mode,
+  who plays and Memory sit under Options in everyday words.
 - **Errors and refusals** say what happened, whether anything was lost and the one thing to do next (`copy/errors.ts`,
   `lib/errors.ts`; a test fails for a server `code` that has no plain words, and a restart is told differently for a run, a case
   and a request to delete data).
-- **The other screens** have plain forms of their own: the Vault ("What the app has learned", a Mine | Curated switch that draws
+- **The other screens** have plain forms of their own: the Vault ("What the app has learned", a Mine | Shared switch that draws
   the visitor's own bank beside the shared one), the Lab (a short, honest answer first, built from the same verdict data and never
   more than the evidence says; then what was measured, then the detail) and your own case (a plain composer, questions, card,
   report and Markdown). The Technical view of each is unchanged.
@@ -449,7 +453,8 @@ and the inspector stay in Technical).
 The gates that keep it true: the copy gate above, the narrator tests (an event kind without a line, a number not in the events, or
 a model call fails them), the stranger-path test (`frontend/e2e/stranger.spec.ts`: from a first visit with nothing stored, in at
 most two actions, to the example and its result card, at 390 and 1280 px, in plain, readable, large-enough words), the Plain gate
-(`frontend/e2e/plain.spec.ts`: no banned term through the example of each of the five worlds, axe at four widths) and the jargon
+(`frontend/e2e/plain.spec.ts`: no banned term through the example of each of the five worlds, every control of the story panel in view
+at every line of every example at 1280 x 720, axe at four widths) and the jargon
 audit (`frontend/scripts/jargon-audit.mjs`), which drives every state in a real browser and lists every string a person can see
 or hear.
 

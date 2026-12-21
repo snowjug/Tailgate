@@ -149,16 +149,18 @@ Every test the Referee can run has a plain title, a two-sentence story, a plain 
 | `atomic_stock_update` | Update stock in one step |
 | `compensating_backorder` | An automatic back-order |
 
-## The first audit
+## The audits, before and after
 
-`frontend/scripts/jargon-audit.mjs` drove every place and state of the product in a real browser (Home with and without a server's keys, the five worlds, your own case, the Arena running and finished, the Battle Room and its round sheet, the Vault with the public site's real notebook, the Lab and its Data drawer, eight kinds of refusal, offline, and the replay build) at 1280 x 720 and 390 x 844, in the interface as it was at the start of Phase 9 (the commit `0bbb8db`), with the seed list of terms of the brief. It listed every string a person can see or hear: the text, the names and tooltips, and the text that is only read aloud.
+`frontend/scripts/jargon-audit.mjs` drove every place and state of the product in a real browser (Home with and without a server's keys, the five worlds, your own case, the Arena running and finished, the Battle Room and its round sheet, the Vault with the public site's real notebook, the Lab and its Data drawer, eight kinds of refusal, offline, and the replay build) at 1280 x 720 and 390 x 844, first in the interface as it was at the start of Phase 9 (the commit `0bbb8db`, with the seed list of terms of the brief) and then in the Plain view as it is now. It listed every string a person can see or hear: the text, the names and tooltips, and the text that is only read aloud.
 
-| | Before (the interface at `0bbb8db`) |
-|---|---|
-| States visited | 123 |
-| Strings listed (the same string on two screens counts twice) | 10,863 |
-| Strings with builders' language (the 58 banned patterns of this page) | 3,275 |
-| Different strings | 935 |
-| Different strings with builders' language | 425 |
+| | Before (the interface at `0bbb8db`) | After (the Plain view, 21 December 2026) |
+|---|---|---|
+| States visited | 123 | 166 |
+| Strings listed, outside "Technical details" (the same string on two screens counts twice) | 10,863 | 15,905 |
+| Strings with builders' language (the 58 banned patterns of this page) | 3,275 | 0 |
+| Different strings | 935 | 1,074 |
+| Different strings with builders' language | 425 | 0 |
 
-The first scan used only the seed list of the brief (it found 2,726 of the 10,863 strings, and 355 of the 935 different ones); the table above grew from what it found, and the numbers in the table here are the same strings counted with the table's own patterns (`AUDIT_RESCAN=results/demo/phase9-check/jargon-audit-before.json node frontend/scripts/jargon-audit.mjs`), so that before and after are counted alike. The raw list, with where each string was found, is `results/demo/phase9-check/jargon-audit-before.json`. The result after the rewrite is added to this page when it is measured.
+The first scan used only the seed list of the brief (it found 2,726 of the 10,863 strings, and 355 of the 935 different ones); the table above grew from what it found, and the numbers in the table here are the same strings counted with the table's own patterns (`AUDIT_RESCAN=results/demo/phase9-check/jargon-audit-before.json node frontend/scripts/jargon-audit.mjs`), so that before and after are counted alike. The raw list, with where each string was found, is `results/demo/phase9-check/jargon-audit-before.json`.
+
+The audit after is `results/demo/phase9-check/jargon-audit-after-plain.json`, from a private server with no model or memory key (every run in it is scripted and costs nothing) and the replay build. It read the banned patterns from this page, so a hit in the Plain view fails the run; none was found, and the run reported no problem of its own. The 166 states have 217 more strings (27 different) inside "Technical details", where the builders' names are meant to be, and they are not counted above. Nothing in the audit says that the words are clear to a person: that is what the simulated reviews (`results/demo/phase9-check/clarity/`) tried to find, and what `docs/CLARITY_TEST.md` asks real people.
