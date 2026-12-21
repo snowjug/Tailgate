@@ -1,0 +1,284 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EVENT_WHY, wordsFor } from "../copy/words";
+import { gradeOf, longestSentence } from "../copy/readability";
+import { WORLD_DOMAINS, worldRun } from "../testing/worldRuns";
+import type { Domain, RunEvent } from "../types";
+import { narrate, readingTime } from "./narrate";
+
+const plain = wordsFor("plain");
+const technical = wordsFor("technical");
+
+const eventsOf = (domain: Domain): RunEvent[] => worldRun(domain).events;
+
+afterEach(() => vi.restoreAllMocks());
+
+const event = (
+  kind: string,
+  data: Record<string, unknown>,
+  sequence = 99,
+): RunEvent => ({
+  sequence,
+  kind,
+  timestamp: "2026-12-21T10:00:00+00:00",
+  data,
+});
+
+describe.each(WORLD_DOMAINS)("the story of a run in %s", (domain) => {
+  const events = eventsOf(domain);
+  const story = narrate(events, plain);
+
+  it("tells every step, from the situation to the end, in order", () => {
+    const kinds = story.lines.map((line) => line.kind);
+    expect(kinds[0]).toBe("started");
+    expect(kinds.at(-1)).toBe("completed");
+    expect(kinds).toContain("attack");
+    expect(kinds).toContain("test_result");
+    expect(kinds).toContain("revision");
+    expect(kinds).toContain("regression");
+    const sequences = story.lines.map((line) => line.sequence);
+    expect(sequences).toEqual([...sequences].sort((a, b) => a - b));
+    expect(new Set(story.lines.map((line) => line.id)).size).toBe(
+      story.lines.length,
+    );
+  });
+
+  it("gives every line a reason, a time to read it and the round it is in", () => {
+    for (const line of story.lines) {
+      expect(line.why.length, `${line.kind} has a reason`).toBeGreaterThan(20);
+      expect(line.readMs).toBeGreaterThanOrEqual(2000);
+      expect(line.readMs).toBeLessThanOrEqual(6500);
+    }
+    expect(story.rounds).toBe(3);
+    expect(story.round).toBeGreaterThanOrEqual(1);
+    const attack = story.lines.find((line) => line.kind === "attack");
+    expect(attack?.round).toBe(1);
+  });
+
+  it("names what the Referee proved in words, never in test ids or code", () => {
+    const text = story.lines
+      .map((line) => `${line.text} ${line.why} ${line.now ?? ""}`)
+      .join("\n");
+    expect(text).not.toMatch(/[A-Z]{2}-[A-Z]+-[A-Z]/);
+    expect(text).not.toMatch(/\b[a-z]+_[a-z]+\b/);
+    expect(text).not.toMatch(
+      /\bplan v\d|\bseed\b|Strategist|Nemesis|Verifier|Hindsight|Swarm/,
+    );
+    expect(text).toContain("the Referee");
+  });
+
+  it("is easy to read: short sentences and a low grade", () => {
+    const texts = story.lines.flatMap((line) => [line.text, line.why]);
+    const average =
+      texts.reduce((total, text) => total + gradeOf(text), 0) / texts.length;
+    expect(average).toBeLessThanOrEqual(8);
+    for (const text of texts)
+      expect(longestSentence(text).words).toBeLessThanOrEqual(25);
+  });
+
+  it("uses only numbers that are in the run's events, or that the test's own rule states", () => {
+    const rule = JSON.stringify(wordsFor("plain").test("EC-LOAD-TIMEOUT")); // a sample of authored numbers
+    void rule;
+    const arrays = (value: unknown): number[] =>
+      Array.isArray(value)
+        ? [value.length, ...value.flatMap(arrays)]
+        : value && typeof value === "object"
+          ? Object.values(value).flatMap(arrays)
+          : [];
+    for (const line of story.lines) {
+      const upTo = events.filter((entry) => entry.sequence <= line.sequence);
+      const supplied = new Set<string>([
+        ...(JSON.stringify(upTo).match(/\d[\d,.]*/g) ?? []).map((n) =>
+          n.replace(/,/g, ""),
+        ),
+        ...arrays(upTo).map(String),
+      ]);
+      const said = (line.text.match(/\d[\d,.]*\d|\d/g) ?? []).map((n) =>
+        n.replace(/,/g, ""),
+      );
+      for (const number of said) {
+        // "1" and "1%" are the rule's own ("only 1 should"); every other number must come from the run.
+        if (number === "1") continue;
+        expect(supplied, `"${number}" in "${line.text}"`).toContain(number);
+      }
+    }
+  });
+});
+
+describe("the narrator cannot invent what the events do not say", () => {
+  it("changes a sentence when the number in the Referee's evidence changes", () => {
+    const events = eventsOf("ecommerce");
+    const original = narrate(events, plain).lines.find(
+      (line) => line.kind === "test_result",
+    );
+    const changed = structuredClone(events);
+    for (const entry of changed)
+      if (entry.kind === "test_result")
+        (entry.data.result as { violations: string[] }).violations = (
+          entry.data.result as { violations: string[] }
+        ).violations.map((violation) => violation.replace("90.0%", "37.5%"));
+    const after = narrate(changed, plain).lines.find(
+      (line) => line.kind === "test_result",
+    );
+    expect(original?.text).toContain("90.0%");
+    expect(after?.text).toContain("37.5%");
+    expect(after?.text).not.toContain("90.0%");
+  });
+
+  it("says the plan held only for a test that passed, and broke only for one that failed", () => {
+    for (const domain of WORLD_DOMAINS) {
+      const events = eventsOf(domain);
+      const lines = narrate(events, plain).lines.filter(
+        (line) => line.kind === "test_result",
+      );
+      const results = events.filter((entry) => entry.kind === "test_result");
+      expect(lines).toHaveLength(results.length);
+      lines.forEach((line, index) => {
+        const passed = (results[index].data.result as { passed: boolean })
+          .passed;
+        expect(line.tone).toBe(passed ? "good" : "bad");
+        expect(line.text.includes("The plan broke")).toBe(!passed);
+        expect(line.text.includes("it holds")).toBe(passed);
+      });
+    }
+  });
+
+  it("calls no model and does not touch the network", () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    for (const domain of WORLD_DOMAINS) narrate(eventsOf(domain), plain);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("never quotes what an AI wrote: the Planner's reasons, the Attacker's guesses, the Crowd's feelings", () => {
+    const events = eventsOf("ecommerce");
+    const said = narrate(events, plain)
+      .lines.map((line) => `${line.text} ${line.why}`)
+      .join("\n");
+    const written: string[] = [];
+    for (const entry of events) {
+      const data = entry.data as Record<string, unknown>;
+      const plan = (data.plan ?? {}) as Record<string, unknown>;
+      const attack = (data.attack ?? {}) as Record<string, unknown>;
+      const impact = (data.impact ?? {}) as {
+        stakeholders?: { consequence: string }[];
+      };
+      for (const text of [
+        plan.rationale,
+        plan.plan_summary,
+        attack.rationale,
+        attack.hypothesis,
+        ...(impact.stakeholders ?? []).map((entryOf) => entryOf.consequence),
+      ])
+        if (typeof text === "string" && text.length > 25) written.push(text);
+    }
+    expect(written.length).toBeGreaterThan(3);
+    for (const text of written) expect(said).not.toContain(text.slice(0, 40));
+  });
+});
+
+describe("every kind of event has a line and a reason", () => {
+  it("covers each kind the orchestrator emits", () => {
+    const ecommerce = eventsOf("ecommerce");
+    const sample = (kind: string) =>
+      ecommerce.find((entry) => entry.kind === kind);
+    const synthetic: Record<string, RunEvent> = {
+      waiting: event("waiting", { seconds: 12, reason: "provider limits" }),
+      paused: event("paused", {
+        reason: "quota",
+        wait_seconds: 600,
+        rounds_done: 1,
+        message: "x",
+      }),
+      resumed: event("resumed", { rounds_done: 1 }),
+      error: event("error", {
+        stage: "Strategist",
+        message: "Strategist: StepError",
+      }),
+      memory_readonly: event("memory_readonly", { discovered: 2 }),
+    };
+    const start = sample("started");
+    expect(start).toBeDefined();
+    for (const kind of Object.keys(EVENT_WHY)) {
+      const subject = sample(kind) ?? synthetic[kind];
+      expect(subject, `no sample event for ${kind}`).toBeDefined();
+      const out = narrate([start as RunEvent, subject], plain);
+      expect(out.caption, `${kind} has no line`).not.toBeNull();
+      expect(out.caption?.kind).toBe(kind);
+      expect(out.caption?.why.length, `${kind} has no reason`).toBeGreaterThan(
+        20,
+      );
+    }
+  });
+
+  it("keeps a wait or a call to Memory out of the story, and shows it as the caption", () => {
+    const events = [
+      ...eventsOf("ecommerce").slice(0, 3),
+      event("waiting", { seconds: 12 }, 50),
+    ];
+    const out = narrate(events, plain);
+    expect(out.caption?.kind).toBe("waiting");
+    expect(out.caption?.passing).toBe(true);
+    expect(out.lines.some((line) => line.kind === "waiting")).toBe(false);
+    expect(out.caption?.text).toMatch(/Waiting/);
+  });
+
+  it("counts lessons saved in a row, and Crowd reactions in a row, as one line each", () => {
+    const events = eventsOf("ecommerce");
+    const retained = narrate(events, plain).lines.filter(
+      (line) => line.kind === "retained",
+    );
+    expect(retained).toHaveLength(1);
+    expect(retained[0].text).toMatch(/saves 3 lessons/);
+    const banking = narrate(eventsOf("banking"), plain).lines.filter(
+      (line) => line.kind === "swarm",
+    );
+    expect(banking.length).toBeLessThan(
+      eventsOf("banking").filter((entry) => entry.kind === "swarm").length,
+    );
+    expect(banking[0].text).toMatch(/each broken situation/);
+  });
+});
+
+describe("what is going on now", () => {
+  it("says what the next step is while a run is in the middle, and nothing at the end", () => {
+    const events = eventsOf("ecommerce");
+    const upToAttack = events.slice(
+      0,
+      events.findIndex((entry) => entry.kind === "attack") + 1,
+    );
+    const mid = narrate(upToAttack, plain);
+    expect(mid.caption?.kind).toBe("attack");
+    expect(mid.caption?.now).toMatch(/Referee is trying/);
+    expect(narrate(events, plain).caption?.now).toBeNull();
+  });
+
+  it("knows the round and the limit", () => {
+    const events = eventsOf("ecommerce");
+    const second = events.findIndex(
+      (entry) => entry.kind === "attack" && entry.data.round === 2,
+    );
+    const out = narrate(events.slice(0, second + 1), plain);
+    expect(out.round).toBe(2);
+    expect(out.rounds).toBe(3);
+  });
+
+  it("reads a long line for longer, within bounds", () => {
+    expect(readingTime("Short.")).toBe(2500);
+    expect(
+      readingTime(Array.from({ length: 60 }, () => "word").join(" ")),
+    ).toBe(6500);
+    expect(
+      readingTime(Array.from({ length: 14 }, () => "word").join(" ")),
+    ).toBe(3920);
+  });
+});
+
+describe("the Technical view keeps the builders' names", () => {
+  it("says Verifier and the test id, and the Referee's own sentence", () => {
+    const out = narrate(eventsOf("ecommerce"), technical);
+    const text = out.lines.map((line) => line.text).join("\n");
+    expect(text).toContain("Verifier executed EC-LOAD-TIMEOUT");
+    expect(text).toContain("90.0% of 10,000 payments timed out (limit 1%)");
+    expect(text).toContain("Nemesis picks EC-LOAD-TIMEOUT");
+    expect(text).not.toContain("the Referee");
+  });
+});

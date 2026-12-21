@@ -1,0 +1,38 @@
+{
+  "ecommerce": {
+    "title": "A flash sale",
+    "situation": "A shop starts a big sale and a huge crowd tries to pay at the same moment.",
+    "analogy": "It is like a shop with one till and a very long queue.",
+    "technical": "E-commerce · Operation Flash Sale"
+  },
+  "ticketing": {
+    "title": "Booking tickets",
+    "situation": "Customers hold a seat while they pay, and two people go for the last seat.",
+    "analogy": "It is like two people grabbing the last seat in a cinema.",
+    "technical": "Ticket booking · The reservation dilemma"
+  },
+  "devops": {
+    "title": "Releasing software",
+    "situation": "Engineers send out a new version of a live system, and two of them change the same thing.",
+    "analogy": "It is like two engineers editing the same live system at the same time.",
+    "technical": "DevOps · The release gauntlet"
+  },
+  "banking": {
+    "title": "Moving money",
+    "situation": "A bank settles its transfers overnight, and the same instruction can arrive twice.",
+    "analogy": "It is like a cashier who processes the same cheque twice.",
+    "technical": "Banking · The midnight settlement"
+  },
+  "logistics": {
+    "title": "Shipping stock",
+    "situation": "Warehouses promise stock to customers, and two of them promise the very same last item.",
+    "analogy": "It is like two warehouses promising the same last pallet.",
+    "technical": "Logistics · The last pallet"
+  },
+  "custom": {
+    "title": "Your own situation",
+    "situation": "Describe your own system in a few sentences. Tailgate reads it once and picks the closest practice world.",
+    "analogy": "It is like telling a friend what worries you, and having them find the nearest thing they can test.",
+    "technical": "Your own case"
+  }
+}

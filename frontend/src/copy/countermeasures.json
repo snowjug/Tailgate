@@ -1,0 +1,102 @@
+{
+  "idempotency_keys": {
+    "name": "A unique ID on every request",
+    "does": "Give every request a unique ID, so a repeat is recognised and ignored."
+  },
+  "dedupe_events": {
+    "name": "Ignore repeated messages",
+    "does": "Throw away a message that has already been seen."
+  },
+  "reservation_validation": {
+    "name": "Check the hold first",
+    "does": "Check that a hold is still valid before a late payment is applied to it."
+  },
+  "payment_reconciliation": {
+    "name": "Match payments to holds",
+    "does": "Compare payments with holds, and refund any payment whose hold has run out."
+  },
+  "state_transition_rules": {
+    "name": "Only allow changes that make sense",
+    "does": "Allow only sensible changes, so something that has ended (cancelled, refunded, rolled back) cannot come back."
+  },
+  "waiting_queue": {
+    "name": "A waiting line",
+    "does": "Line people up when every worker is busy, instead of turning them away."
+  },
+  "capacity_increase": {
+    "name": "More workers for the rush",
+    "does": "Add more workers, so the system can handle the rush."
+  },
+  "atomic_reservation_updates": {
+    "name": "Take an item in one step",
+    "does": "Change who owns an item in one step that cannot be cut in half, so two workers cannot both take it."
+  },
+  "atomic_seat_updates": {
+    "name": "Book a seat in one step",
+    "does": "Change who owns a seat in one step that cannot be cut in half, so two customers cannot both book it."
+  },
+  "compensating_refund": {
+    "name": "An automatic refund",
+    "does": "Refund a payment automatically when what was paid for could not be delivered."
+  },
+  "lease_validation": {
+    "name": "Check the lock first",
+    "does": "Check that a lock is still valid before a release goes live."
+  },
+  "deploy_reconciliation": {
+    "name": "Match releases to records",
+    "does": "Compare what went live with the release records, and correct any mismatch."
+  },
+  "release_state_machine": {
+    "name": "Only allow release changes that make sense",
+    "does": "Allow only sensible changes to a release, so a rolled-back release stays rolled back."
+  },
+  "atomic_environment_lock": {
+    "name": "Take the lock in one step",
+    "does": "Take the lock on a system in one step that cannot be cut in half, so only one pipeline holds it."
+  },
+  "compensating_unpublish": {
+    "name": "Take back what has no record",
+    "does": "Take a file back down when its record could not be saved."
+  },
+  "hold_validation": {
+    "name": "Check the money hold first",
+    "does": "Check that the hold on the money is still valid before a late settlement is applied to it."
+  },
+  "settlement_reconciliation": {
+    "name": "Match settlements to holds",
+    "does": "Compare settlements with holds on the money, and reverse any settlement whose hold has run out."
+  },
+  "ledger_state_machine": {
+    "name": "Only allow ledger changes that make sense",
+    "does": "Allow only sensible changes, so a reversed payment or a declined withdrawal cannot come back."
+  },
+  "atomic_ledger_update": {
+    "name": "Write the ledger in one step",
+    "does": "Update a ledger entry in one step that cannot be cut in half, so two writers cannot both succeed."
+  },
+  "compensating_reversal": {
+    "name": "An automatic reversal",
+    "does": "Put the money back automatically when it was taken out but could not be paid in."
+  },
+  "slot_validation": {
+    "name": "Check the loading slot first",
+    "does": "Check that a loading slot reservation is still valid before a late pickup notice is applied to it."
+  },
+  "pickup_reconciliation": {
+    "name": "Match pickups to loading slots",
+    "does": "Compare pickup notices with loading slot reservations, and book a shipment again when its reservation has run out."
+  },
+  "shipment_state_machine": {
+    "name": "Only allow shipment changes that make sense",
+    "does": "Allow only sensible changes, so a shipment booked again or a cancelled pick cannot come back."
+  },
+  "atomic_stock_update": {
+    "name": "Update stock in one step",
+    "does": "Change a stock record in one step that cannot be cut in half, so two scanners or two warehouses cannot overwrite each other."
+  },
+  "compensating_backorder": {
+    "name": "An automatic back-order",
+    "does": "Put an order on back-order, or refund it, automatically when no unit can be shipped."
+  }
+}

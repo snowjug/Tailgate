@@ -1,0 +1,32 @@
+{
+  "planner": {
+    "technical": "Strategist",
+    "name": "the Planner",
+    "short": "Planner",
+    "job": "Writes the plan, then fixes it each time something breaks."
+  },
+  "attacker": {
+    "technical": "Nemesis",
+    "name": "the Attacker",
+    "short": "Attacker",
+    "job": "Picks the nastiest situations it can think of, to try to break the plan."
+  },
+  "referee": {
+    "technical": "Verifier",
+    "name": "the Referee",
+    "short": "Referee",
+    "job": "A program, not an AI. It tries each situation on a computer model and says whether the plan held. It cannot be talked into a verdict."
+  },
+  "crowd": {
+    "technical": "Swarm",
+    "name": "the Crowd",
+    "short": "Crowd",
+    "job": "Pretend customers. An AI guesses how real people would feel when something breaks. It is a guess and it is never tested."
+  },
+  "memory": {
+    "technical": "Hindsight",
+    "name": "Memory",
+    "short": "Memory",
+    "job": "A notebook of lessons that were proven. The next plan starts smarter."
+  }
+}

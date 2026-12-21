@@ -2284,3 +2284,45 @@ second review's fixes, 10 in Part 3, 7 in the third review's fixes and 2 in the 
   assistant does it).
 - Everything of Phases 6 and 7 still stands: `sudo certbot renew --dry-run` once, a reboot of the VM at a quiet moment followed by `make status`, and the design question about
   Google's per-model quotas.
+
+## Phase 9: explain it to anyone
+
+Mission (`phase9-brief.md`): the owner's friend said the design is good and could not tell what was going on, so the owner asked for the interface to be redesigned "in such a way it
+should be understood by common person also". Someone who has never written code and has never heard of AI agents must understand, without help, what Tailgate is, what is happening on
+screen at every moment, why, and what the result means for their own decision. Parts 0 to 7: an inventory of the builders' language, a plain-language layer, a narrator, a Home for a
+newcomer, a result anyone can read, the other screens in plain words, privacy and sharing, and proof of clarity (simulated newcomer reviews, a stranger-path test, a protocol for real
+people). `main` was `0bbb8db` and clean, in step with `origin/main`. **Phase 8's gates all held at the start:** CI and Pages were green on `0bbb8db` on the public Actions API,
+`deploy/status.sh` said "Nothing needs attention" (four units active and enabled, version `0bbb8db252b4`, the certificate 87 days from expiry, the Gemini window at 23 of 400), so there
+was nothing to fix first; the live site was already on the commit that holds the Home layout fix that Phase 8 listed as not deployed. The VM is 16 vCPU, 64 GB and 128 GB since
+2026-12-21 (`AGENTS.md` said 8 and 32 and was corrected); its load stayed between 7 and 13 all morning because of the owner's two other projects, so `make verify` takes about 15 to
+25 minutes. This phase may make at most three deploys and spend at most 40 real Gemini requests, never the last 100 of the window. No `Co-authored-by` trailer is added (the brief says
+the VM hook strips it).
+
+### Log
+
+- 2026-12-21 10:55 to 11:45 UTC, **Part 0 (the inventory) and the foundations of Parts 1 and 2.** Baseline first: `make verify` green on `0bbb8db` (1060 offline Python tests, 730 unit
+  tests in 67 files, 55 live and 8 static browser tests; 14 minutes and a half). *Part 0:* `frontend/scripts/jargon-audit.mjs` drives every place and state in a real browser (Home with and
+  without a server's keys, the five worlds played by the scripted agents, your own case, the Arena running and finished, the Battle Room and its round sheet, the Vault with the public
+  site's real notebook, the Lab, eight kinds of refusal, offline and the replay build) at 1280 x 720 and 390 x 844 and lists every string a person can see or hear: the text, the names
+  and tooltips, and the text that is only read aloud, each with where it was found. It runs on a private stack (a backend on 8010 with no model or memory key, so every run is scripted and
+  costs nothing, a Vite server on 5183, the replay build on 4180), never on the owner's demo. The first audit, of the interface as it was: **123 states, 10,863 strings, 935 different
+  ones; with the 58 banned patterns of `docs/PLAIN_LANGUAGE.md`, 3,275 strings (30%) and 425 different strings (45%) speak the builders' language** (the brief's seed list alone found
+  2,726 and 355). `docs/PLAIN_LANGUAGE.md` is the worklist, the glossary and the banned-term list in one: its last column is read by the audit and by the unit test over the copy tables
+  (`frontend/scripts/plain-language.mjs`), so the list a reader sees is the list that is enforced. *Part 1, the foundation:* `frontend/src/copy/` holds the authored words as data
+  (`roles.json`, `worlds.json`, `tests.json` for the 23 tests, `countermeasures.json`, `events.json`) and a small typed layer (`template.ts`, whose placeholders take a sentence's numbers
+  from a run's own data and never from the sentence; `view.ts`, the Plain | Technical store, remembered, `?view=technical` for one page load; `words.ts`, one vocabulary object per view; and
+  the Referee's own sentences about a broken rule rewritten in everyday words, with each measurement named and shown next to what it should have been). Each test has a plain title, a
+  two-sentence story, a plain rule, one "in real life" example and words for every number it measures; derived numbers (such as "files left online with no record") are computed from the
+  numbers the Verifier reported. *Tests that fail when words are missing:* `tests/test_catalog_export.py` (seven new tests) takes the ids from the backend catalog and fails when a test, a
+  measurement it observes, a rule it can report broken (every violation sentence of every test, under many countermeasure sets, two seeds and a visitor's numbers, has a plain rewrite), a
+  countermeasure of any world, a world, a role or a kind of event the orchestrator emits has no plain words; `frontend/src/copy/copy.test.ts` holds the copy to grade 8 on average (no text
+  above grade 12), no sentence over 25 words, no code, no number a run did not supply, and rewrites 32 real violation sentences. The gates found real faults at once (two rules at grade
+  12.3, one reason of 28 words), which were fixed in the words, not in the gates. *Part 2, the narrator, as a pure function:* `frontend/src/narrator/narrate.ts` turns a run's events into
+  story lines (the situation, Memory's notebook, the first plan, each attack, each verdict in the Referee's numbers with what it should have been, each fix, the re-check, the early
+  finish, the lessons saved, the end), each with a "Why?" of two or three sentences, what is happening now, the round of at most N and a reading time; it makes no model call and never
+  quotes what an AI wrote (a test compares the Planner's reasons, the Attacker's guesses and the Crowd's feelings with the lines), every number in a line must come from the run's events
+  (a test fails on any other), and a test feeds it a run of each of the five worlds. `frontend/src/lib/result.ts` builds the Result card (the verdict in words, what was tried, what broke
+  first with an example of what it could mean, the protections the plan ended with, what still breaks or was not tried, what Memory did, the limits) and its Markdown. *Process slips:*
+  one edit of `tests.json` (three clause wordings) was made by a Python script instead of the edit tool, and the first `make verify` was started before `make lint`, which ruff failed on
+  (line length in the new tests); both repaired. The DevOps world had no
+  committed scripted run, so `results/demo/world-devops.json` was recorded from the private stack (scripted, Memory OFF), as the banking and logistics ones are.

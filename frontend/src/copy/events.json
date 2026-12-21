@@ -1,0 +1,53 @@
+{
+  "started": {
+    "why": "Tailgate plays your situation on a computer model. Nothing real is touched, so it is safe to break things."
+  },
+  "recalled": {
+    "why": "A plan that forgets old mistakes repeats them. Memory only keeps lessons that the Referee proved, never guesses."
+  },
+  "strategy": {
+    "why": "Every run starts from a first plan, so there is something to attack. The Planner will improve it each time the Referee proves a problem."
+  },
+  "attack": {
+    "why": "The Attacker can only pick from a fixed list of known problems for this situation. It cannot make things up."
+  },
+  "test_result": {
+    "why": "The Referee is a program, not an AI. It plays the same situation the same way every time, so its answer is a fact about the model, not an opinion."
+  },
+  "swarm": {
+    "why": "The Crowd is an AI's guess about how people would feel. It adds colour, but it is never used to decide whether the plan held."
+  },
+  "revision": {
+    "why": "The Planner may only add protections from a fixed list, and only after the Referee has proved that something broke."
+  },
+  "regression": {
+    "why": "A fix for one problem can break something that worked before. So after every fix the Referee runs every earlier situation again."
+  },
+  "converged": {
+    "why": "When every situation on the list has been tried and holds, there is nothing left to attack, so the run can finish early."
+  },
+  "memory_readonly": {
+    "why": "Memory can be read in this run but nothing is written, so a run that cannot be fully trusted never adds to the notebook."
+  },
+  "retained": {
+    "why": "Only a failure that the Referee really ran is saved, together with what fixed it. A guess made by an AI is never saved as a lesson."
+  },
+  "completed": {
+    "why": "The Referee has run its last check. What follows is a summary of what was tried, what broke, what fixed it and what is still open."
+  },
+  "waiting": {
+    "why": "AI services only answer so many questions in a minute. The run waits its turn instead of skipping a step."
+  },
+  "paused": {
+    "why": "The AI service asked this run to stop for a while. Everything the Referee proved is saved, and the run can carry on later."
+  },
+  "resumed": {
+    "why": "A run that was stopped can pick up where it left off, because everything proved so far was saved."
+  },
+  "error": {
+    "why": "One step did not work, for example an AI gave an answer that could not be used. The run carries on with what it has, and the Referee still decides what held."
+  },
+  "memory_op": {
+    "why": "Memory is a notebook kept by a separate service. Each time the run reads from it or writes to it, the call is logged here."
+  }
+}

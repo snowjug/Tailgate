@@ -1,0 +1,615 @@
+{
+  "EC-LOAD-TIMEOUT": {
+    "title": "Too many people pay at once",
+    "story": "A big sale starts and thousands of shoppers press Pay in the same minute. The payment system can only handle so many at a time, so some payments run out of time.",
+    "rule": "Almost every payment should go through, and shoppers should not have to try again and again.",
+    "life": "Shoppers could see error pages at checkout and leave without buying.",
+    "main": "timeout_rate",
+    "measures": {
+      "orders": { "label": "Orders in the rush" },
+      "capacity": { "label": "Payments the system can handle at once" },
+      "timeout_rate": {
+        "label": "Payments that timed out",
+        "should": "at most 1%"
+      },
+      "retries": { "label": "Times shoppers tried again", "should": "none" }
+    },
+    "clauses": [
+      {
+        "match": "^([\\d.]+%) of ([\\d,]+) payments timed out \\(limit 1%\\)$",
+        "plain": "{1} of {2} payments timed out. No more than 1% should have."
+      },
+      {
+        "match": "^([\\d,]+) customer retries re-entered the system$",
+        "plain": "Shoppers tried again {1} times, which piled even more work onto the system."
+      }
+    ]
+  },
+  "EC-RESERVATION-EXPIRY": {
+    "title": "A payment arrives after the item was given away",
+    "story": "A shopper's hold on the last item runs out while their payment is still on its way. The shop sells the item to someone else, and then the first payment arrives.",
+    "rule": "Only one shopper may own the item, and a payment that comes too late should be refunded.",
+    "life": "Two shoppers could each think they bought the last item, and one of them would lose out.",
+    "main": "holders",
+    "measures": {
+      "holders": { "label": "Shoppers who own the same item", "should": "1" },
+      "expired_payer_holds_unit": {
+        "label": "Late payer took the item back",
+        "should": "no"
+      },
+      "refunded": { "label": "Late payment refunded", "should": "yes" },
+      "payment_state": {
+        "label": "State of the late payment",
+        "should": "refunded"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) customers hold the same stock unit \\(limit 1\\)$",
+        "plain": "{1} shoppers own the same item. Only 1 should."
+      },
+      {
+        "match": "^the late payment re-claimed a stock unit after its inventory hold expired$",
+        "plain": "The late payment took the item back after the hold had run out."
+      },
+      {
+        "match": "^the payment for an expired inventory hold was never refunded$",
+        "plain": "The late payment was never refunded."
+      },
+      {
+        "match": "^payment state is '(.+)' but its reservation expired \\(expected 'refunded'\\)$",
+        "plain": "The late payment still shows as {1}. It should show as refunded."
+      }
+    ]
+  },
+  "EC-DUPLICATE-CALLBACK": {
+    "title": "The same payment is counted more than once",
+    "story": "The payment company sends the same \"payment received\" message again and again, and several workers handle it at the same moment. Each worker thinks the message is new.",
+    "rule": "One payment should make one order and take one item from stock.",
+    "life": "A customer could pay once and be sent several orders.",
+    "main": "claims",
+    "measures": {
+      "payments": { "label": "Payments that arrived" },
+      "claims": { "label": "Orders made from that payment", "should": "1" },
+      "holders": {
+        "label": "Items taken from stock for that payment",
+        "should": "1"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) orders were created for (\\d+) payment$",
+        "plain": "{1} orders were made from {2} payment. There should be {2}."
+      },
+      {
+        "match": "^(\\d+) stock unit allocations were made for one payment \\(expected 1\\)$",
+        "plain": "{1} items were taken from stock for one payment. It should be 1."
+      }
+    ]
+  },
+  "TK-PAY-AFTER-EXPIRY": {
+    "title": "A payment arrives after the seat was given away",
+    "story": "A customer holds a seat while they pay. The hold runs out, the seat goes to someone else, and then the first payment arrives.",
+    "rule": "Only one customer may own the seat, and a payment that comes too late should be refunded.",
+    "life": "Two people could turn up with a ticket for the same seat.",
+    "main": "holders",
+    "measures": {
+      "holders": { "label": "Customers who own the same seat", "should": "1" },
+      "expired_payer_holds_unit": {
+        "label": "Late payer took the seat back",
+        "should": "no"
+      },
+      "refunded": { "label": "Late payment refunded", "should": "yes" },
+      "payment_state": {
+        "label": "State of the late payment",
+        "should": "refunded"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) customers hold the same seat \\(limit 1\\)$",
+        "plain": "{1} customers own the same seat. Only 1 should."
+      },
+      {
+        "match": "^the late payment re-claimed a seat after its seat hold expired$",
+        "plain": "The late payment took the seat back after the hold had run out."
+      },
+      {
+        "match": "^the payment for an expired seat hold was never refunded$",
+        "plain": "The late payment was never refunded."
+      },
+      {
+        "match": "^payment state is '(.+)' but its reservation expired \\(expected 'refunded'\\)$",
+        "plain": "The late payment still shows as {1}. It should show as refunded."
+      }
+    ]
+  },
+  "TK-DUP-ALLOCATION": {
+    "title": "Two people book the last seat",
+    "story": "Several customers press Book on the same free seat at the same moment. The system checks the seat for each of them before any booking is saved.",
+    "rule": "Exactly one customer should get the seat.",
+    "life": "Two people would be sold the very same seat.",
+    "main": "bookings",
+    "measures": {
+      "customers": { "label": "Customers trying for the seat" },
+      "bookings": { "label": "Bookings saved for the seat", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) bookings were committed for one seat \\(limit 1\\)$",
+        "plain": "{1} bookings were saved for one seat. There should be 1."
+      },
+      {
+        "match": "^no customer obtained the available seat$",
+        "rare": true,
+        "plain": "Nobody got the free seat."
+      }
+    ]
+  },
+  "TK-REPEATED-CALLBACK": {
+    "title": "The same payment message arrives again",
+    "story": "The payment company sends the same \"payment received\" message more than once, as these systems sometimes do. The booking system treats each copy as a new payment.",
+    "rule": "One payment should make one booking.",
+    "life": "A customer could end up with several tickets for one payment.",
+    "main": "claims",
+    "measures": {
+      "payments": { "label": "Payments that arrived" },
+      "claims": { "label": "Bookings made from that payment", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) bookings were created for (\\d+) payment$",
+        "plain": "{1} bookings were made from {2} payment. There should be {2}."
+      }
+    ]
+  },
+  "TK-PAID-NO-SEAT": {
+    "title": "A customer pays but gets no seat",
+    "story": "A customer pays, but the seat can no longer be reserved. The money has been taken and nothing is given in return.",
+    "rule": "A customer who pays should get the seat, or get the money back automatically.",
+    "life": "A customer could lose their money and still have no ticket.",
+    "main": "refunded",
+    "measures": {
+      "paid": { "label": "Customer paid" },
+      "booked": { "label": "Customer got the seat" },
+      "refunded": {
+        "label": "Customer got the money back",
+        "should": "yes, when there is no seat"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^the customer paid but received neither a seat nor a refund$",
+        "plain": "The customer paid but got no seat and no refund."
+      }
+    ]
+  },
+  "TK-CANCEL-BOOK-RACE": {
+    "title": "A cancel and a new booking collide",
+    "story": "One customer cancels a booking. At the same moment another customer books the seat, and a late message about the first booking arrives.",
+    "rule": "A cancelled booking should stay cancelled, and the seat should belong to the new booking.",
+    "life": "A cancelled ticket could come back to life, or a seat could end up with no owner.",
+    "main": "booking_a",
+    "measures": {
+      "seat": { "label": "Who owns the seat", "should": "the new booking" },
+      "booking_a": {
+        "label": "State of the cancelled booking",
+        "should": "cancelled"
+      },
+      "booking_b": {
+        "label": "State of the new booking",
+        "should": "confirmed"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^seat ownership is '(.*)' although booking B was confirmed$",
+        "plain": "The seat shows {1} as its owner, even though the new booking was confirmed."
+      },
+      {
+        "match": "^cancelled booking A is '(.+)' after a late confirmation$",
+        "plain": "The cancelled booking came back as {1} after a late message."
+      }
+    ]
+  },
+  "DO-RETRIED-JOB": {
+    "title": "The same release step runs twice",
+    "story": "A release job is sent to a server twice, once by the system and once by an automatic retry. The server runs it every time it arrives.",
+    "rule": "A release job should be applied once.",
+    "life": "A change could be pushed to customers more than once, and things could break.",
+    "main": "deployments",
+    "measures": {
+      "jobs": { "label": "Release jobs" },
+      "deployments": { "label": "Times the job was applied", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) deployments were applied for (\\d+) pipeline job \\(expected (\\d+)\\)$",
+        "plain": "The job was applied {1} times. It should have been {3}."
+      }
+    ]
+  },
+  "DO-STALE-LEASE": {
+    "title": "A slow release finishes after its lock ran out",
+    "story": "A release takes a lock, so nobody else can change the live system. The lock runs out, another release takes over, and then the slow one finishes anyway.",
+    "rule": "Only one release may change the live system, and a release whose lock ran out should be rolled back.",
+    "life": "Two versions of a program could end up mixed together on a live system.",
+    "main": "environment_owners",
+    "measures": {
+      "missed_renewals": { "label": "Times the lock was not renewed in time" },
+      "environment_owners": {
+        "label": "Releases changing the system",
+        "should": "1"
+      },
+      "stale_deploy_applied": {
+        "label": "Slow release went live after its lock ran out",
+        "should": "no"
+      },
+      "rolled_back": { "label": "Slow release rolled back", "should": "yes" },
+      "release_state": {
+        "label": "State of the slow release",
+        "should": "rolled back"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) pipelines deploy to the same environment \\(limit 1\\)$",
+        "plain": "{1} releases are changing the same live system. Only 1 should."
+      },
+      {
+        "match": "^the deploy applied its release after its lock lease expired$",
+        "plain": "A release went live after its lock had run out."
+      },
+      {
+        "match": "^the deploy that outlived its lock lease was never rolled back$",
+        "plain": "The release that outlived its lock was never rolled back."
+      },
+      {
+        "match": "^release state is '(.+)' but its lock lease expired \\(expected 'rolled back'\\)$",
+        "plain": "The slow release still shows as {1}. It should show as rolled back."
+      }
+    ]
+  },
+  "DO-ENV-CLAIM": {
+    "title": "Two releases grab the same system",
+    "story": "Two release pipelines both see a free system and both claim it at the same moment.",
+    "rule": "Only one pipeline may hold the lock on a system at a time.",
+    "life": "Two teams could overwrite each other's changes on a live system.",
+    "main": "lock_holders",
+    "measures": {
+      "pipelines": { "label": "Pipelines trying to claim it" },
+      "lock_holders": { "label": "Pipelines holding the lock", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) pipelines hold the same environment lock \\(limit 1\\)$",
+        "plain": "{1} pipelines hold the lock on the same system. Only 1 should."
+      },
+      {
+        "match": "^no pipeline obtained the free environment$",
+        "rare": true,
+        "plain": "No pipeline got the free system."
+      }
+    ]
+  },
+  "DO-ARTIFACT-NO-RECORD": {
+    "title": "A file goes out but is never written down",
+    "story": "A release file is published for people to download, but saving its record fails. The file is out there and nobody knows about it.",
+    "rule": "Every published file should have a record, or be taken back down.",
+    "life": "Nobody could say which version is live, or remove a faulty one.",
+    "main": "stranded",
+    "measures": {
+      "published": { "label": "Files published" },
+      "recorded": { "label": "Files with a record" },
+      "unpublished": { "label": "Files taken back down" },
+      "stranded": {
+        "label": "Files left online with no record",
+        "should": "none",
+        "derive": "published - recorded - unpublished"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) of (\\d+) published artifacts remain available without a release record$",
+        "plain": "{1} of {2} published files {1|is|are} still online with no record."
+      }
+    ]
+  },
+  "DO-ROLLBACK-RACE": {
+    "title": "A rollback and a new release collide",
+    "story": "A bad release is rolled back while a newer release goes out, and a late \"finished\" message arrives for the old one.",
+    "rule": "The live system should run the newest confirmed release, and a rolled-back release should stay rolled back.",
+    "life": "A bad version could come back to life on a live system.",
+    "main": "live_release",
+    "measures": {
+      "live_release": {
+        "label": "Release running now",
+        "should": "{latest_deployed}"
+      },
+      "latest_deployed": { "label": "Newest confirmed release" },
+      "faulty_release_state": {
+        "label": "State of the rolled-back release",
+        "should": "rolled back"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^the environment runs '(.*)' although the deploy of '(.*)' was confirmed$",
+        "plain": "The live system runs {1}, even though {2} was confirmed."
+      },
+      {
+        "match": "^the rolled-back release is '(.+)' after a late completion$",
+        "plain": "The rolled-back release came back as {1} after a late message."
+      }
+    ]
+  },
+  "BK-DOUBLE-POSTING": {
+    "title": "The same transfer is recorded twice",
+    "story": "The payment network sends a transfer instruction twice, and a retry by the bank's staff sends it again. The bank records every copy.",
+    "rule": "A transfer instruction should be recorded once.",
+    "life": "A customer's money could be taken several times for one payment.",
+    "main": "postings",
+    "measures": {
+      "instructions": { "label": "Transfer instructions" },
+      "postings": { "label": "Entries made in the ledger", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) ledger postings were made for (\\d+) transfer instruction \\(expected (\\d+)\\)$",
+        "plain": "{1} entries were made in the ledger for {2} transfer instruction. There should be {3}."
+      }
+    ]
+  },
+  "BK-LATE-SETTLEMENT": {
+    "title": "A payment settles after its money was spent",
+    "story": "A payment should settle by the cutoff, but it arrives late. By then its money was held for someone else, who has spent it.",
+    "rule": "The same money may be spent only once, and a late settlement should be reversed.",
+    "life": "A bank could pay out money that is no longer there.",
+    "main": "spenders",
+    "measures": {
+      "spenders": {
+        "label": "Payments that spent the same money",
+        "should": "1"
+      },
+      "expired_hold_spends_funds": {
+        "label": "Late payment spent the money again",
+        "should": "no"
+      },
+      "reversed": { "label": "Late payment reversed", "should": "yes" },
+      "payment_state": {
+        "label": "State of the late payment",
+        "should": "reversed"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) payments spent the same funds \\(limit 1\\)$",
+        "plain": "{1} payments spent the same money. Only 1 should."
+      },
+      {
+        "match": "^the late settlement spent the funds again after its hold expired$",
+        "plain": "The late payment spent the money again after its hold had run out."
+      },
+      {
+        "match": "^the settlement of an expired funds hold was never reversed$",
+        "plain": "The late payment was never reversed."
+      },
+      {
+        "match": "^payment state is '(.+)' but its funds hold expired \\(expected 'reversed'\\)$",
+        "plain": "The late payment still shows as {1}. It should show as reversed."
+      }
+    ]
+  },
+  "BK-DUPLICATE-TRANSFER": {
+    "title": "Two copies of a transfer both go through",
+    "story": "Two copies of the same transfer arrive at the same moment. Both pass the check for repeats before either one is saved.",
+    "rule": "Only one transfer should be made for each payment reference.",
+    "life": "A customer could be charged twice for one payment.",
+    "main": "transfers",
+    "measures": {
+      "submissions": { "label": "Times the transfer was sent" },
+      "transfers": { "label": "Transfers that went through", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) transfers were executed for one payment reference \\(limit 1\\)$",
+        "plain": "{1} transfers went through for one payment. There should be 1."
+      },
+      {
+        "match": "^no transfer was executed for the payment reference$",
+        "rare": true,
+        "plain": "No transfer went through."
+      }
+    ]
+  },
+  "BK-PARTIAL-FAILURE": {
+    "title": "Money leaves one account and never arrives",
+    "story": "A transfer takes money out of one account, but putting it into the other account fails. The money has gone and nobody has it.",
+    "rule": "Money taken out should arrive, or be put back.",
+    "life": "A customer's money could vanish between two accounts.",
+    "main": "stranded",
+    "measures": {
+      "debited": { "label": "Amounts taken out" },
+      "credited": { "label": "Amounts that arrived" },
+      "reversals": { "label": "Amounts given back" },
+      "stranded": {
+        "label": "Amounts that never arrived and were not given back",
+        "should": "none",
+        "derive": "debited - credited - reversals"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) of (\\d+) debits remain without a credit or a reversal$",
+        "plain": "{1} of {2} amounts taken out never arrived and were not given back."
+      }
+    ]
+  },
+  "BK-OVERDRAFT-RACE": {
+    "title": "Two withdrawals use the same balance",
+    "story": "Two withdrawals read the same balance at the same moment, and then a late confirmation arrives. Each one believes there is enough money.",
+    "rule": "The balance should match the ledger and never go below zero, and a declined withdrawal should stay declined.",
+    "life": "A customer could spend money they do not have.",
+    "main": "ledger_balance",
+    "measures": {
+      "opening_balance": { "label": "Balance at the start" },
+      "withdrawal_amount": { "label": "Amount of each withdrawal" },
+      "approved": { "label": "Withdrawals approved" },
+      "balance": { "label": "Balance shown" },
+      "ledger_balance": {
+        "label": "What the ledger adds up to",
+        "should": "the same as the balance shown ({balance})"
+      },
+      "declined_reopened": {
+        "label": "Declined withdrawal went through later",
+        "should": "no"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^the account balance is (-?[\\d,]+) but its ledger adds up to (-?[\\d,]+)$",
+        "plain": "The balance shows {1}, but the ledger adds up to {2}. They should match."
+      },
+      {
+        "match": "^(\\d+) withdrawals of ([\\d,]+) were approved against an opening balance of ([\\d,]+)$",
+        "plain": "{1} withdrawals of {2} were approved from a balance of {3}."
+      },
+      {
+        "match": "^a declined withdrawal was posted after a late confirmation$",
+        "plain": "A withdrawal that was declined went through after a late message."
+      }
+    ]
+  },
+  "LG-DUPLICATE-SHIPMENT": {
+    "title": "The same dispatch makes several shipments",
+    "story": "A carrier reports a dispatch twice, and the warehouse system retries it again. Each copy creates a new shipment.",
+    "rule": "One dispatch should make one shipment.",
+    "life": "A customer could be sent the same parcel several times.",
+    "main": "shipments",
+    "measures": {
+      "dispatches": { "label": "Dispatches reported" },
+      "shipments": { "label": "Shipments created", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) shipments were created for (\\d+) carrier dispatch \\(expected (\\d+)\\)$",
+        "plain": "{1} shipments were created for {2} dispatch. There should be {3}."
+      }
+    ]
+  },
+  "LG-LATE-PICKUP-NOTICE": {
+    "title": "A pickup notice arrives after the loading slot was given away",
+    "story": "A carrier reserves a loading slot, but its pickup notice arrives after the reservation ran out. The slot has gone to another carrier.",
+    "rule": "A loading slot may be used by one carrier, and a late shipment should be booked again.",
+    "life": "Two trucks could turn up at the same loading bay.",
+    "main": "slot_users",
+    "measures": {
+      "slot_users": {
+        "label": "Carriers using the same loading slot",
+        "should": "1"
+      },
+      "expired_carrier_uses_slot": {
+        "label": "Late carrier took the slot back",
+        "should": "no"
+      },
+      "rebooked": { "label": "Late shipment booked again", "should": "yes" },
+      "shipment_state": {
+        "label": "State of the late shipment",
+        "should": "rebooked"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) carriers use the same dock slot \\(limit 1\\)$",
+        "plain": "{1} carriers use the same loading slot. Only 1 should."
+      },
+      {
+        "match": "^the late pickup notice re-claimed the dock slot after its reservation expired$",
+        "plain": "The late notice took the loading slot back after the reservation had run out."
+      },
+      {
+        "match": "^the shipment of an expired dock slot reservation was never rebooked$",
+        "plain": "The late shipment was never booked again."
+      },
+      {
+        "match": "^shipment state is '(.+)' but its dock slot reservation expired \\(expected 'rebooked'\\)$",
+        "plain": "The late shipment still shows as {1}. It should show as rebooked."
+      }
+    ]
+  },
+  "LG-DOUBLE-ALLOCATION": {
+    "title": "Two warehouses promise the last item",
+    "story": "Several warehouses see one unit left, and each one promises it to a different order at the same moment.",
+    "rule": "The last unit should go to one order only.",
+    "life": "A customer could be told their order is on its way when the item is already gone.",
+    "main": "allocations",
+    "measures": {
+      "warehouses": { "label": "Warehouses promising the last unit" },
+      "allocations": { "label": "Orders given the last unit", "should": "1" }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) warehouses allocated the last unit \\(limit 1\\)$",
+        "plain": "{1} warehouses promised the last unit. Only 1 should."
+      },
+      {
+        "match": "^no warehouse allocated the last unit$",
+        "rare": true,
+        "plain": "No warehouse promised the last unit."
+      }
+    ]
+  },
+  "LG-STOCK-SYNC-LAG": {
+    "title": "An order is confirmed for an empty shelf",
+    "story": "The stock count is behind, so the system confirms an order for an item that is no longer on the shelf.",
+    "rule": "A confirmed order should be packed, or put on back-order.",
+    "life": "A customer could wait for an order that will never ship.",
+    "main": "stranded",
+    "measures": {
+      "confirmed": { "label": "Orders confirmed" },
+      "picked": { "label": "Orders packed" },
+      "backordered": { "label": "Orders put on back-order" },
+      "stranded": {
+        "label": "Orders that were neither packed nor put on back-order",
+        "should": "none",
+        "derive": "confirmed - picked - backordered"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^(\\d+) of (\\d+) confirmed orders were neither picked nor backordered$",
+        "plain": "{1} of {2} confirmed orders {1|was|were} neither packed nor put on back-order."
+      }
+    ]
+  },
+  "LG-LOST-STOCK-UPDATE": {
+    "title": "Two scanners overwrite each other",
+    "story": "Two scanners update the same stock record at the same moment, and a late scan confirms a pick that was cancelled.",
+    "rule": "The stock record should match the units that moved, and a cancelled pick should stay cancelled.",
+    "life": "The shelf count would be wrong, so items could be sold that are not there.",
+    "main": "stock_recorded",
+    "measures": {
+      "opening_stock": { "label": "Stock at the start" },
+      "units_removed": { "label": "Units taken off the shelf" },
+      "stock_recorded": {
+        "label": "Stock the record shows",
+        "should": "{stock_expected}"
+      },
+      "stock_expected": { "label": "Stock there should be" },
+      "cancelled_pick_reopened": {
+        "label": "Cancelled pick confirmed again",
+        "should": "no"
+      }
+    },
+    "clauses": [
+      {
+        "match": "^the stock record shows (-?\\d+) units although (\\d+) were removed from (\\d+) \\(expected (-?\\d+)\\)$",
+        "plain": "The record shows {1} units. {2} were taken from {3}, so it should show {4}."
+      },
+      {
+        "match": "^a cancelled pick was confirmed again by a late scan$",
+        "plain": "A cancelled pick was confirmed again by a late message."
+      }
+    ]
+  }
+}

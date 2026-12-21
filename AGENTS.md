@@ -16,7 +16,7 @@ Read `README.md` for the pitch and `docs/BUILD_PLAN.md` for the engineering plan
 
 ## Environment
 
-- Linux VM (Ubuntu 24.04), 8 vCPU, 32 GB RAM (it was 2 vCPU and 8 GB until 2026-12-18) that also hosts two other projects: be a good neighbour (`nice`, one heavy command at a time, never kill a process by name). Python 3.12 with a venv in `.venv`; Node 22 and npm.
+- Linux VM (Ubuntu 24.04), 16 vCPU, 64 GB RAM and a 128 GB disk (it was 8 vCPU and 32 GB until 2026-12-21, and 2 vCPU and 8 GB until 2026-12-18) that also hosts two other projects: be a good neighbour (`nice`, one heavy command at a time, never kill a process by name). Python 3.12 with a venv in `.venv`; Node 22 and npm.
 - Secrets are exported into the environment before you start: `HINDSIGHT_API_URL`, `HINDSIGHT_API_KEY` and possibly `GROQ_API_KEY`. Check with `[ -n "$GROQ_API_KEY" ]`; never print their values.
 - Hindsight Cloud API: `https://api.hindsight.ai` (python package `hindsight-client`). Docs: https://hindsight.ai/oss
 - Groq is OpenAI-compatible (`https://api.groq.com/openai/v1`). Preferred model `openai/gpt-oss-120b`, fallback `openai/gpt-oss-20b` (`qwen/qwen3-32b` does not exist for this key; models that return `model_not_found` are skipped). The free tier allows about 100 requests per day and 8,000 tokens per minute, so the client paces itself. The agent code must tolerate function-calling and JSON errors (validate, repair, retry, then fall back).
