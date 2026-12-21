@@ -1,0 +1,158 @@
+Skip to content
+tailgate.
+LIVE
+running on a real server now
+Recorded
+Plain
+Technical
+K
+Results
+Everything we tried is handled.
+
+We tried 3 situations in 3 rounds. All 3 now hold.
+
+How is this decided?
+WHAT BROKE FIRST
+
+Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have.
+
+In real life this could mean: shoppers could see error pages at checkout and leave without buying. (an example, not a prediction)
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+More workers for the rush
+Ignore repeated messages
+A unique ID on every request
+Match payments to holds
+Check the hold first
+Only allow changes that make sense
+A waiting line
+What each one does
+
+These protections were in the plan when the situations that broke held. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had no earlier lessons for this, so the run started from scratch; 3 new lessons were saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+See the story again
+Run it live
+Try your own case
+Try another situation
+Download the summary
+Technical details
+Round by round
+
+In each round the Attacker picks situations, the Referee tries them, and the Planner may change the plan.
+
+Round 1
+
+The situation broke the plan.
+
+Broke, then held after the change:
+Too many people pay at once
+
+90.0% of 10,000 payments timed out. No more than 1% should have.
+
+After the change it holds (Payments that timed out: 0%).
+
+The Planner then added 2 protections: More workers for the rush and A waiting line.
+
+What the Crowd might say
+Technical details
+Round 2
+
+The situation broke the plan.
+
+Broke, then held after the change:
+A payment arrives after the item was given away
+
+2 shoppers own the same item. Only 1 should.
+
+After the change it holds (Shoppers who own the same item: 1).
+
+The Planner then added 3 protections: Match payments to holds, Check the hold first and Only allow changes that make sense.
+
+What the Crowd might say
+Technical details
+Round 3
+
+The situation broke the plan.
+
+Broke, then held after the change:
+The same payment is counted more than once
+
+5 orders were made from 1 payment. There should be 1.
+
+After the change it holds (Orders made from that payment: 1).
+
+The Planner then added 3 protections: Take an item in one step, Ignore repeated messages and A unique ID on every request.
+
+What the Crowd might say
+Technical details
+Memory
+Recorded: Memory found no earlier lessons and saved 3 new ones.
+
+Memory found no earlier lessons: its notebook had nothing for this situation.
+
+See each lesson
+Lessons this run saved
+
+3 new lessons were saved when the run ended.
+
+Saved: Too much at once
+
+Saved with a fix that was checked.
+
+Saved: Late arrivals
+
+Saved with a fix that was checked.
+
+Saved: Repeat messages
+
+Saved with a fix that was checked.
+
+Technical details
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+LIVE running on a real server now. This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+Status: Server ready, Memory not set up on this server, AI no AI set up: a fixed script plays, Allowance not reported
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+Change who owns an item in one step that cannot be cut in half, so two workers cannot both take it.
+Add more workers, so the system can handle the rush.
+Throw away a message that has already been seen.
+Give every request a unique ID, so a repeat is recognised and ignored.
+Compare payments with holds, and refund any payment whose hold has run out.
+Check that a hold is still valid before a late payment is applied to it.
+Allow only sensible changes, so something that has ended (cancelled, refunded, rolled back) cannot come back.
+Line people up when every worker is busy, instead of turning them away.
+What to do next
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

@@ -1,0 +1,56 @@
+Skip to content
+LIVE
+Simulation Arena
+Recorded
+Recorded with Memory ON, nothing recalled, stored 3
+Strategist
+Nemesis
+Hindsight
+3
+v4
+EC-DUPLICATE-CALLBACK
+5
+
+Verifier is assembling the final report
+
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+Simulation scene
+Story chapters
+E-commerce
+Ticket booking
+A replay of committed records. Nothing here is computed now, and nothing was invented.
+Playback
+Step back
+Step back (←)
+Pause
+Pause (Space)
+Step forward
+Step forward (→)
+Skip to result
+Scrub through the run
+What changed
+View
+Scene
+Inspect
+Inspect every node
+Present
+Present (P)
+Round 3 of 3
+Tests in this round
+EC-DUPLICATE-CALLBACK: fixed, 5
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

@@ -1,0 +1,52 @@
+Skip to content
+LIVE
+Synthetic sandbox
+Sandbox
+Fail in simulation.
+Win in reality.
+A few questions
+Scripted
+. SCRIPTED: the keyword table read the case, no model
+
+The questions are asked once, and every answer is optional. Nothing is searched on the web.
+
+How many people could claim the same item at the same moment?
+Two
+A handful
+Hundreds
+Not sure
+Can a cancellation and a new booking happen at nearly the same moment?
+Yes
+Rarely
+No
+Not sure
+What would hurt most if this went wrong?
+Lost money
+Wrong data
+Unhappy customers
+Downtime
+Not sure
+Continue
+Skip the questions
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+A few questions
+SCRIPTED: the keyword table read the case, no model
+Your own answer to: How many people could claim the same item at the same moment?
+Your own answer to: Can a cancellation and a new booking happen at nearly the same moment?
+Your own answer to: What would hurt most if this went wrong?
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

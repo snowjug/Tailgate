@@ -1,0 +1,100 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Practice world: nothing real is touched
+Practice world: nothing real is touched
+Plain
+Technical
+K
+Fail in simulation.
+Win in reality.
+
+An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.
+
+New here? A 30-second tour shows the five things worth knowing.
+
+Show me around
+No thanks
+A flash sale
+Booking tickets
+Releasing software
+Moving money
+Shipping stock
+Your own situation
+
+A flash sale. A shop starts a big sale and a huge crowd tries to pay at the same moment. It is like a shop with one till and a very long queue.
+
+Start
+
+Runs the situation you picked, now.
+
+Watch an example
+Free and recorded. About a minute and a half.
+Learn from earlier runs
+Compare with and without
+Runs twice, once each way, so you can compare the two. It uses about 10 to 20 AI requests from the shared allowance.
+
+Before round 1, Memory looks up lessons from the shared notebook (which you can only read) and from your own. Any new lesson the Referee proves goes in your own notebook.
+
+Options
+How it runs, and who plays
+
+A real AI plays the Planner and the Attacker. The Referee is a program that judges.
+
+Your text is sent to an AI service run by Google and Memory's notebook service and kept 14 days. Forget my data
+
+HOW IT WORKS
+1. Plan
+The Planner writes a plan for your decision.
+2. Attack
+The Attacker picks the nastiest situations it can think of.
+3. Prove
+The Referee tries each one and says whether it breaks the plan.
+4. Remember
+Lessons that were proven go into Memory, so the next plan starts smarter.
+WHY TRUST IT?
+The referee is a program. It is not an AI, so it cannot be talked into a verdict.
+Every number was measured. Each one comes from a test that was actually run.
+Guesses are labelled. Anything an AI only guessed says so, and is never counted as a result.
+
+This is a practice world with simplified rules, so nothing real is touched.
+
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+Everything runs on a computer model with simplified rules, so nothing real is touched. It shows how a kind of problem behaves, not a guarantee about your real system.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+A tour is on offer
+Choose a situation
+A flash sale. A shop starts a big sale and a huge crowd tries to pay at the same moment.
+A shop starts a big sale and a huge crowd tries to pay at the same moment. It is like a shop with one till and a very long queue.
+Booking tickets. Customers hold a seat while they pay, and two people go for the last seat.
+Customers hold a seat while they pay, and two people go for the last seat. It is like two people grabbing the last seat in a cinema.
+Releasing software. Engineers send out a new version of a live system, and two of them change the same thing.
+Engineers send out a new version of a live system, and two of them change the same thing. It is like two engineers editing the same live system at the same time.
+Moving money. A bank settles its transfers overnight, and the same instruction can arrive twice.
+A bank settles its transfers overnight, and the same instruction can arrive twice. It is like a cashier who processes the same cheque twice.
+Shipping stock. Warehouses promise stock to customers, and two of them promise the very same last item.
+Warehouses promise stock to customers, and two of them promise the very same last item. It is like two warehouses promising the same last pallet.
+Your own situation. Describe your own system in a few sentences. Tailgate reads it once and picks the closest practice world.
+Describe your own system in a few sentences. Tailgate reads it once and picks the closest practice world. It is like telling a friend what worries you, and having them find the nearest thing they can test.
+Start
+Plays a saved run with every step explained. Nothing is worked out while you watch.
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

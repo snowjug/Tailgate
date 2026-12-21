@@ -1,0 +1,71 @@
+Skip to content
+tailgate.
+ONLINE
+Recorded
+Fail in simulation.
+Win in reality.
+
+An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.
+
+A few questions
+Read by a fixed script
+. A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+
+Every question is optional, and we ask them only once. Nothing is looked up on the web.
+
+Your answers are added to your case and shown in the report. They do not change which situations are tried.
+
+A fixed keyword list picked these questions.
+
+How many people could claim the same item at the same moment?
+Two
+A handful
+Hundreds
+Not sure
+Can a cancellation and a new booking happen at nearly the same moment?
+Yes
+Rarely
+No
+Not sure
+What would hurt most if this went wrong?
+Lost money
+Wrong data
+Unhappy customers
+Downtime
+Not sure
+Continue
+Skip the questions
+HOW IT WORKS
+Show how it works
+WHY TRUST IT?
+The referee is a program. It is not an AI, so it cannot be talked into a verdict.
+Every number was measured. Each one comes from a test that was actually run.
+Guesses are labelled. Anything an AI only guessed says so, and is never counted as a result.
+
+This is a practice world with simplified rules, so nothing real is touched.
+
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+A few questions
+A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+Your own answer to: How many people could claim the same item at the same moment?
+Your own answer to: Can a cancellation and a new booking happen at nearly the same moment?
+Your own answer to: What would hurt most if this went wrong?
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

@@ -1,0 +1,61 @@
+Skip to content
+LIVE
+Simulation Arena
+Recorded
+Recorded with Memory ON, recalled 3, stored 4
+Strategist
+Nemesis
+Hindsight
+4
+×3
+v3
+TK-CANCEL-BOOK-RACE
+5
+/5
+4
+4
+
+Run complete · plan v3 passes 5 of 5 executed checks
+
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+Simulation scene
+Story chapters
+E-commerce
+Ticket booking
+A replay of committed records. Nothing here is computed now, and nothing was invented.
+Playback
+Step back
+Step back (←)
+Replay
+Step forward
+Step forward (→)
+Scrub through the run
+What changed
+View
+Scene
+Inspect
+Inspect every node
+Present
+Present (P)
+3 verified lessons recalled from E-commerce
+Tests in this round
+TK-CANCEL-BOOK-RACE: passed
+Tests passing at the end
+Failures the Verifier proved
+Lessons stored in Hindsight
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

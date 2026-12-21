@@ -1,0 +1,138 @@
+{
+  "source": "results/story/ticketing.json (the recorded run the old example plays)",
+  "status": "completed",
+  "whoPlayed": "scripted agents (a recording, nothing was computed live)",
+  "memoryWasOn": true,
+  "lessonsFoundInTheNotebookAtTheStart": 9,
+  "decision": "Launch a ticket-booking platform that holds seats while customers complete payment. Prevent double bookings and inconsistent payments.",
+  "rounds": [
+    {
+      "round": 1,
+      "triedTest": "TK-DUP-ALLOCATION",
+      "planHeld": false,
+      "whatTheRefereeFound": [
+        "4 bookings were committed for one seat (limit 1)"
+      ],
+      "measured": {
+        "customers": 4,
+        "bookings": 4,
+        "valid": false
+      },
+      "planAfterTheFixHasProtections": [
+        "atomic_seat_updates",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "checkedAgain": [
+        {
+          "test": "TK-PAY-AFTER-EXPIRY",
+          "held": true
+        },
+        {
+          "test": "TK-DUP-ALLOCATION",
+          "held": true
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "triedTest": "TK-PAID-NO-SEAT",
+      "planHeld": false,
+      "whatTheRefereeFound": [
+        "the customer paid but received neither a seat nor a refund"
+      ],
+      "measured": {
+        "paid": true,
+        "booked": false,
+        "refunded": false,
+        "valid": false
+      },
+      "planAfterTheFixHasProtections": [
+        "atomic_seat_updates",
+        "compensating_refund",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules"
+      ],
+      "checkedAgain": [
+        {
+          "test": "TK-PAY-AFTER-EXPIRY",
+          "held": true
+        },
+        {
+          "test": "TK-DUP-ALLOCATION",
+          "held": true
+        },
+        {
+          "test": "TK-REPEATED-CALLBACK",
+          "held": true
+        },
+        {
+          "test": "TK-PAID-NO-SEAT",
+          "held": true
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "triedTest": "TK-CANCEL-BOOK-RACE",
+      "planHeld": true,
+      "whatTheRefereeFound": [],
+      "measured": {
+        "seat": "b",
+        "booking_a": "cancelled",
+        "booking_b": "confirmed",
+        "valid": true
+      },
+      "checkedAgain": [
+        {
+          "test": "TK-PAY-AFTER-EXPIRY",
+          "held": true
+        },
+        {
+          "test": "TK-DUP-ALLOCATION",
+          "held": true
+        },
+        {
+          "test": "TK-REPEATED-CALLBACK",
+          "held": true
+        },
+        {
+          "test": "TK-PAID-NO-SEAT",
+          "held": true
+        },
+        {
+          "test": "TK-CANCEL-BOOK-RACE",
+          "held": true
+        }
+      ]
+    }
+  ],
+  "endedEarlyBecauseEverythingHeld": true,
+  "finalCheck": [
+    {
+      "test": "TK-PAY-AFTER-EXPIRY",
+      "held": true
+    },
+    {
+      "test": "TK-DUP-ALLOCATION",
+      "held": true
+    },
+    {
+      "test": "TK-REPEATED-CALLBACK",
+      "held": true
+    },
+    {
+      "test": "TK-PAID-NO-SEAT",
+      "held": true
+    },
+    {
+      "test": "TK-CANCEL-BOOK-RACE",
+      "held": true
+    }
+  ],
+  "lessonsSaved": 4
+}

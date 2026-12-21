@@ -1,0 +1,126 @@
+{
+  "source": "results/story/ecommerce.json (the recorded run the Watch-an-example button plays)",
+  "status": "completed",
+  "whoPlayed": "scripted agents (a recording, nothing was computed live)",
+  "memoryWasOn": true,
+  "lessonsFoundInTheNotebookAtTheStart": 0,
+  "decision": "Launch a festival flash sale on our existing payment and inventory infrastructure. Protect the customer experience when demand spikes.",
+  "rounds": [
+    {
+      "round": 1,
+      "triedTest": "EC-LOAD-TIMEOUT",
+      "planHeld": false,
+      "whatTheRefereeFound": [
+        "90.0% of 10,000 payments timed out (limit 1%)",
+        "9,000 customer retries re-entered the system"
+      ],
+      "measured": {
+        "orders": 10000,
+        "capacity": 1000,
+        "timeout_rate": 0.9,
+        "retries": 9000,
+        "valid": false
+      },
+      "planAfterTheFixHasProtections": [
+        "capacity_increase",
+        "waiting_queue"
+      ],
+      "checkedAgain": [
+        {
+          "test": "EC-LOAD-TIMEOUT",
+          "held": true
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "triedTest": "EC-RESERVATION-EXPIRY",
+      "planHeld": false,
+      "whatTheRefereeFound": [
+        "2 customers hold the same stock unit (limit 1)",
+        "the late payment re-claimed a stock unit after its inventory hold expired",
+        "the payment for an expired inventory hold was never refunded",
+        "payment state is 'paid' but its reservation expired (expected 'refunded')"
+      ],
+      "measured": {
+        "holders": 2,
+        "expired_payer_holds_unit": true,
+        "refunded": false,
+        "payment_state": "paid",
+        "valid": false
+      },
+      "planAfterTheFixHasProtections": [
+        "capacity_increase",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "checkedAgain": [
+        {
+          "test": "EC-LOAD-TIMEOUT",
+          "held": true
+        },
+        {
+          "test": "EC-RESERVATION-EXPIRY",
+          "held": true
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "triedTest": "EC-DUPLICATE-CALLBACK",
+      "planHeld": false,
+      "whatTheRefereeFound": [
+        "5 orders were created for 1 payment",
+        "3 stock unit allocations were made for one payment (expected 1)"
+      ],
+      "measured": {
+        "payments": 1,
+        "claims": 5,
+        "holders": 3,
+        "valid": false
+      },
+      "planAfterTheFixHasProtections": [
+        "atomic_reservation_updates",
+        "capacity_increase",
+        "dedupe_events",
+        "idempotency_keys",
+        "payment_reconciliation",
+        "reservation_validation",
+        "state_transition_rules",
+        "waiting_queue"
+      ],
+      "checkedAgain": [
+        {
+          "test": "EC-LOAD-TIMEOUT",
+          "held": true
+        },
+        {
+          "test": "EC-RESERVATION-EXPIRY",
+          "held": true
+        },
+        {
+          "test": "EC-DUPLICATE-CALLBACK",
+          "held": true
+        }
+      ]
+    }
+  ],
+  "endedEarlyBecauseEverythingHeld": true,
+  "finalCheck": [
+    {
+      "test": "EC-LOAD-TIMEOUT",
+      "held": true
+    },
+    {
+      "test": "EC-RESERVATION-EXPIRY",
+      "held": true
+    },
+    {
+      "test": "EC-DUPLICATE-CALLBACK",
+      "held": true
+    }
+  ],
+  "lessonsSaved": 3
+}

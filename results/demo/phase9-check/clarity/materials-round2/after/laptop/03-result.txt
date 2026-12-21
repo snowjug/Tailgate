@@ -1,0 +1,85 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Plain
+Technical
+K
+Watch
+A flash sale
+Recorded
+Recorded: Memory found no earlier lessons and saved 3 new ones.
+What changed
+Planner
+Attacker
+Memory
+3
+Plan 4
+The same payment is counted more than once
+5
+3
+/3
+3
+3
+
+Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+Nothing we tried breaks the plan now.
+
+We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have.
+
+WHAT WAS LEARNED
+
+When this was recorded, Memory had no earlier lessons for this, so the run started from scratch; 3 new lessons were saved.
+
+Read the whole result
+
+WHAT TO DO NEXT
+
+See every round
+See the story again
+Run it now
+See what changed
+Run it again with Memory off, to compare
+Try your own situation
+Try another situation
+Save the summary as a file
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+The picture of the run
+The parts of the story
+A flash sale
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+What changed
+Present
+Presentation mode (P)
+The plan as it stands now: version 4
+The situations tried in this round
+The same payment is counted more than once: now fixed
+Situations that did not break the plan at the end
+Situations that broke the plan at some point
+Lessons saved in Memory
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

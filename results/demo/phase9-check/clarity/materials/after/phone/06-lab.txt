@@ -1,0 +1,321 @@
+Skip to content
+LIVE
+Practice world: nothing real is touched
+Practice
+Does it work?
+
+Anyone can check here whether Memory really helps the Planner and the Attacker, using the tests we ran.
+
+Third round of tests
+Finished
+Second round of tests
+Finished
+First round of tests
+Finished
+Data
+Does Memory help?
+
+We tested it 5 times each way. The honest answer: Memory was not better on 5 of the 7 measures.
+
+It did better on 2, made no difference on 3, did worse on 2, and could not be compared on 0.
+
+This is a small test. It shows a direction, not a guarantee, and it covers only the situations we tried.
+
+Showing the third round of tests.
+
+2
+better
+3
+no difference
+2
+worse
+0
+could not be compared
+How is this worked out?
+What we measured
+
+We compared 7 measures. Each one was counted with Memory off and with Memory on.
+
+Weak spots found
+
+How many different situations broke the plan, counting each situation once. More is better.
+
+That is because the Attacker's job is to find weak spots.
+
+Memory off
+2.8
+Memory on
+2.8
+
+No difference
+
+Attacks that broke it
+
+The share of the Attacker's situations that broke the plan. More is better.
+
+Memory off
+52.6%
+Memory on
+46.6%
+
+Memory did worse
+
+Same failure again
+
+How many times the plan broke again in a situation it had already failed, with the same protections. Fewer is better.
+
+Memory off
+0
+Memory on
+0
+
+No difference
+
+Situations tried
+
+How many situations the Attacker picked and the Referee really ran. More is better.
+
+A situation picked twice counts twice, so repeats raise this number.
+
+Memory off
+5.4
+Memory on
+6.4
+
+Memory did better
+
+Still held at the end
+
+How many earlier situations the final plan still held against, when the Referee checked them all again. More is better.
+
+Memory off
+5
+Memory on
+5
+
+No difference
+
+Rounds needed
+
+How many rounds it took to try every situation on the list, with the plan holding against all of them. Fewer is better.
+
+A try that never got there has no number, so we say how many tries finished instead.
+
+Memory off
+3.2
+Memory on
+3.6
+
+Memory did worse
+
+Lessons carried over
+
+In round 1, how many situations broke the plan and matched a lesson Memory learned in another kind of situation. More is better.
+
+Memory off starts with no lessons, so it always scores 0. This measure checks that Memory's lessons were used, not that they helped.
+
+Memory off
+0
+Memory on
+1
+
+Memory did better
+
+Technical details
+At a glance
+
+Each tile is one measure. The top bar is Memory off and the lower bar is Memory on. A tile with no bars could not be compared.
+
+Real AI
+Planned in advance
+5 tries
+Weak spots found
+No difference
+Attacks that broke it
+Memory did worse
+Same failure again
+No difference
+Situations tried
+Memory did better
+Still held at the end
+No difference
+Rounds needed
+Memory did worse
+Lessons carried over
+Memory did better
+Watch one try
+
+Pick a try. Each box is a situation the Attacker picked. A tick means the plan held. A cross means it broke.
+
+Try
+1
+2
+3
+4
+5
+Memory off
+2
+tried
+2
+broke it
+1
+matched a lesson
+Round 1
+A payment arrives after the seat was given away
+Two people book the last seat
+Round 2
+Round 3
+Round 4
+Memory on
+2
+tried
+2
+broke it
+1
+matched a lesson
+Round 1
+A payment arrives after the seat was given away
+Two people book the last seat
+Round 2
+Round 3
+Round 4
+Every try, compared
+
+Each line is one try. It joins the Memory off dot (light blue) to the Memory on dot (purple). The line is green when Memory did better, red when worse, and grey when the same. The tall marks show each side's average.
+
+Weak spots found
+More is better
+Memory off
+2.8
+Memory on
+2.8
+No difference
+Attacks that broke it
+More is better
+Memory off
+52.6%
+Memory on
+46.6%
+Memory did worse
+Same failure again
+Fewer is better
+Memory off
+0
+Memory on
+0
+No difference
+Situations tried
+More is better
+Memory off
+5.4
+Memory on
+6.4
+Memory did better
+Still held at the end
+More is better
+Memory off
+5
+Memory on
+5
+No difference
+Rounds needed
+Fewer is better
+Memory off
+3.2
+Memory on
+3.6
+Memory did worse
+Lessons carried over
+More is better
+Memory off
+0
+Memory on
+1
+Memory did better
+Extra measures
+Situations picked again
+Memory off
+0.4
+Memory on
+1.4
+Different situations picked
+Memory off
+5
+Memory on
+5
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+LIVE running on a real server now. This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+Everything runs on a computer model with simplified rules, so nothing real is touched. It shows how a kind of problem behaves, not a guarantee about your real system.
+Status: Server ready, Memory not set up on this server, AI no AI set up: a fixed script plays, Allowance not reported
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Choose a round of tests
+At a glance
+Real AI
+Planned in advance
+5 tries. A small test.
+What happened on each measure
+Weak spots found: No difference
+Attacks that broke it: Memory did worse
+Same failure again: No difference
+Situations tried: Memory did better
+Still held at the end: No difference
+Rounds needed: Memory did worse
+Lessons carried over: Memory did better
+One try, side by side
+Choose a try
+Try 1
+Try 2
+Try 3
+Try 4
+Try 5
+Pause
+Replay
+Both lanes, round by round
+Memory off
+Memory off: totals
+2 situations tried
+2 broke the plan
+1 matched a lesson
+Round 1
+First match
+A payment arrives after the seat was given away: the plan broke, matches a lesson
+Two people book the last seat: the plan broke
+Round 2
+A customer pays but gets no seat: the plan held
+A cancel and a new booking collide: the plan held
+Round 3
+The same payment message arrives again: the plan held, matches a lesson
+Round 4
+Memory on
+Memory on: totals
+The same payment message arrives again: the plan broke, matches a lesson
+A payment arrives after the seat was given away: the plan held, matches a lesson
+Two people book the last seat: the plan held
+Every try, compared
+Weak spots found
+No difference
+Attacks that broke it
+Memory did worse
+Same failure again
+Situations tried
+Memory did better
+Still held at the end
+Rounds needed
+Lessons carried over
+Situations picked again, an extra measure
+Different situations picked, an extra measure
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

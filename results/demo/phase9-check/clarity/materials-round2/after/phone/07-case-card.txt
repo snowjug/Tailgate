@@ -1,0 +1,118 @@
+Skip to content
+tailgate.
+ONLINE
+Recorded
+Fail in simulation.
+Win in reality.
+
+An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.
+
+Here is how we read your case
+Read by a fixed script
+. A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+
+Nothing has run yet. Look at what we will check, then press “Check my case”.
+
+Your case, in your own words
+
+In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.
+What we will check
+We will test this
+
+We will try 2 situations on a practice world. That is a computer model with simplified rules, so nothing real is touched.
+
+Two people book the last seat
+The rule: Exactly one customer should get the seat.
+A cancel and a new booking collide
+The rule: A cancelled booking should stay cancelled, and the seat should belong to the new booking.
+Why these situations
+How close a match is the nearest practice world?
+We will compare it with a similar situation
+
+The nearest practice world is Booking tickets. Customers hold a seat while they pay, and two people go for the last seat.
+
+A partial match. The practice world is only partly like your case, or some kinds of problem we found have no test in it.
+
+2 of the 2 kinds of problem we found have a test here.
+
+The tests use the words of that world, not yours. Read each one as the nearest thing in your case.
+
+Why this match?
+What we cannot check
+We never touch your real system. Everything runs on a practice world with simplified rules.
+
+From the fixed keyword list. Nothing here is an AI's guess.
+
+Things we could not tell from your text:
+
+How your real traffic, data volumes and limits compare with the simulator's.
+How your providers and services behave under stress.
+What your team already does by hand that the text does not say.
+
+Things that cannot be tested here:
+
+Your actual code, configuration and dependencies.
+Speed on your real hardware and network.
+People, process and security. We only test the kinds of problem in our list.
+The numbers we assumed
+
+These are the numbers the practice world will use. Type your own to change one, or leave a box empty to keep the practice world's number. They are your assumptions, not measurements of your system. The report lists each one you set.
+
+How many act at once
+at once
+The practice world's own number
+
+How many customers, releases or workers go for the same thing at the same moment. The practice world picks its own number each time, from 2 to 4. Allowed: 2 to 100, whole numbers only. Used by: Two people book the last seat.
+
+No answers will be added to your case. A fixed script plays, so no AI requests are used. Comparing runs your case twice.
+
+Memory
+
+Memory is a notebook of lessons the Referee proved. Turn it on, turn it off, or run both and compare.
+
+Learn from earlier runs
+Compare with and without
+Runs twice, once each way, so you can compare the two.
+
+Before round 1, Memory looks up lessons from the shared notebook (which you can only read) and from your own. Any new lesson the Referee proves goes in your own notebook.
+
+Check my case
+
+You will watch the run, one step at a time.
+
+Change my text
+Pick a ready-made situation instead
+Technical details
+HOW IT WORKS
+Show how it works
+WHY TRUST IT?
+The referee is a program. It is not an AI, so it cannot be talked into a verdict.
+Every number was measured. Each one comes from a test that was actually run.
+Guesses are labelled. Anything an AI only guessed says so, and is never counted as a result.
+
+This is a practice world with simplified rules, so nothing real is touched.
+
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Your case, before anything runs
+A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+The Referee will run it on a practice world, and the numbers will come from that run.
+Your case matches a kind of problem we can test in the nearest practice world. The run will show how that kind of problem behaves there, not how your system behaves.
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

@@ -1,0 +1,88 @@
+Simulated review: an AI playing a newcomer (not user research, and not evidence that real people understood the site).
+
+**Character:** Ms Okafor, 48, bank branch manager, formerly an operations officer. Knows payments, refunds, reconciliation, ledgers, audit trails, risk, controls and regulators. Has never programmed. Reads on a laptop, for accountability (who decided, how it was checked, could it be audited, what could go wrong if I relied on it).
+**Viewing size:** laptop, 1280 by 720.
+**Files read (view tool only; no command run, nothing listed or searched, no other file opened):** in /tmp/p9/clarity-view/b/laptop/, the .txt and the .png of 01-home-first-visit, 01-home, 02-example-in-progress, 03-result, 03-result-whole, 04-battle-room, 05-vault, 06-lab, 07-case-box, 07-case-questions, 07-case-card.
+
+## Screen 1 (first visit with the guide card, then after closing it)
+- **What is this:** A start page called "tailgate." with the promise "Fail in simulation. Win in reality." Six picture cards (a flash sale, booking tickets, releasing software, moving money, shipping stock, your own situation), a big "Start", a "Watch an example" button and a four-step "How it works" strip. On the first visit a small card "1 of 5 / Pick a situation" lies over it.
+- **What is happening and why:** It wants me to pick a kind of problem and press Start. It says "An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched." I read it as a rehearsal of a risky process before the real thing. The card is a tour ("Skip the tour" / "Next").
+- **Next:** "Watch an example" ("Free and recorded. About a minute and a half."). I want to see an outcome before I believe a promise, and it says nothing live is used.
+- **Did not understand:** "Planner", "Attacker", "Referee program" (a verdict-giver, I guess; I would not know what it is made of), "AI" (I would not know what it does here), "practice world", "Memory" and "lessons", "Learn from earlier runs", "Compare with and without" (without what?), "Options: How it runs, and who plays", "A fixed script plays the Planner and the Attacker", "Plain / Technical", the "K" button, four small dots at the top, the hover names "Decision Studio" and "Simulation Arena" (different from the labels Start and Watch), and what "Fail in simulation. Win in reality." promises.
+- **Afraid to click:** "Start" and the "LIVE running on a real server now" badge: "real server" beside "nothing real is touched" leaves me unsure whether Start does anything real. A hover hint says Start "Plays a saved run... Nothing is worked out while you watch", so I cannot tell how it differs from "Watch an example". Also "Your own situation": I would not want my real material read.
+- **Looks wrong or hidden:** In the picture the big headline is scrolled out of sight under the top bar, the "tailgate." logo sits on top of the words "HOW IT WORKS", and the bottom navigation bar covers the "WHY TRUST IT?" text (same after the card is closed). The page contradicts itself: "An AI makes a plan. Another AI tries to break it" against "so no AI is used".
+
+## Screen 2 (the example, about 22 seconds in)
+- **What is this:** A moving picture titled "Watch": a huge red "90%" beside "Plan 1" and a shopping cart, the words "Too many people pay at once", and a panel on the right that reads each step out.
+- **What is happening and why:** "Round 1 of at most 3. The Referee tries 'Too many people pay at once' on the computer model. Result: 90.0% of 10,000 payments timed out. No more than 1% should have. The plan broke. 1 more thing went wrong too." So a plan was tested against a limit and failed. "Right now: The Crowd is imagining how people would feel."
+- **Next:** "Next", to see what is done about the failure; I would press "Why?" once to see how 90.0% is justified.
+- **Did not understand:** "Plan 1" (a plan for what is never said), "The Crowd" (appears with no introduction), "computer model", "1 more thing went wrong too" (what thing?), "Memory found no earlier lessons", "What changed", "Presentation mode (P)", "Who's who", "The first plan is your decision, just as you wrote it. It has no protections yet." (I wrote nothing.)
+- **Afraid to click:** "Read aloud" (my office is open plan) and "Skip to the end" (I would lose the steps I need for accountability). Nothing frightening: the badge says "Recorded".
+- **Looks wrong or hidden:** The side labels are cut at the screen edges ("er", "At"). The panel is crowded: under the buttons a half-hidden line ("more than 1% should have. The plan broke...") repeats the headline. The "LIVE running on a real server" badge sits beside "Recorded" and "A saved run, played back. Nothing is worked out now, and nothing was made up", which look opposed.
+
+## Screen 3 (result, then "Read the whole result")
+- **What is this:** A verdict card: "Everything we tried is handled. We tried 3 situations in 3 rounds. All 3 now hold." with "WHAT BROKE FIRST", "WHAT WAS LEARNED" and eight buttons. The whole version adds "WHAT THE PLAN NOW INCLUDES" (eight protections), "WHAT STILL BREAKS: Nothing still breaks.", "WHAT WAS NOT TRIED: Every situation on the list was tried." and "THE LIMITS".
+- **What is happening and why:** The recorded story is over: three things broke the plan one after another, protections were added, and each now passes. "3 new lessons were saved." Beside the shopper sentence it says "(an example, not a prediction)", which I valued.
+- **Next:** "See every round", to get the evidence behind "All 3 now hold".
+- **Did not understand:** "hold" ("All 3 now hold"; also "Match payments to holds", "Check the hold first": a reservation? I would not know this), "More workers for the rush" (staff or machines? I would not know this), "A unique ID on every request", "messages", "cannot be cut in half", "rolled back", "How is this decided?", "Run it live", "What each one does", the wordless counters at the foot of the picture (tick 3, cross 3, book 3, and a "5").
+- **Afraid to click:** "Run it live" ("live" sounds real, and elsewhere there is a limit on requests), "Try your own case" (am I pasting something real?), "Download the summary" (what is in it, is it dated?).
+- **Looks wrong or hidden:** The card sits over the scene and half hides the counters; the bottom bar cuts the last line of the whole view ("The run does not show which one did the work"). "Everything we tried is handled" is a strong headline for three situations. The page admits "The run does not show which one did the work", so I cannot see what fixed what.
+
+## Screen 4 (Results, hover name "Battle Room")
+- **What is this:** The same verdict as a full page, then "Round by round" and "Memory".
+- **What is happening and why:** Round 1 "90.0% of 10,000 payments timed out"; after the change "Payments that timed out: 0%", with "2 protections: More workers for the rush and A waiting line". Round 2 "2 shoppers own the same item. Only 1 should." became 1 (3 protections). Round 3 "5 orders were made from 1 payment. There should be 1." became 1 (3 protections). Three lessons are "Saved with a fix that was checked".
+- **Next:** "Technical details" under Round 1, hunting for the record behind 90.0%: who ran it, when, on what. That is my audit trail question.
+- **Did not understand:** "What the Crowd might say", "Technical details", "Saved: Too much at once" (saved where, kept how?), "Saved with a fix that was checked" (checked by whom?), "Recorded", "Battle Room".
+- **Afraid to click:** "Run it live" and "Try your own case", for the same reasons as before.
+- **Looks wrong or hidden:** No date, no run number, no name of who started or approved this anywhere. "Every situation on the list was tried" does not say who wrote the list. The bottom bar covers "THE LIMITS" and the buttons in the picture.
+
+## Screen 5 (Memory, hover name "Memory Vault")
+- **What is this:** "What the app has learned": "Memory is the app's notebook, with one lesson for each problem the Referee has proven." Counters "18 Lessons", "28 Patterns an AI noticed", "216 Times lessons were used", a "Mine / Curated" switch and a map of glowing dots grouped under "Too much at once", "Late arrivals", "Repeat messages", "Double booking", "Half done", across flash sale, moving money, booking tickets.
+- **What is happening and why:** A read-only shared notebook ("You have no notebook of your own yet"). A lesson reads: "When a payment or message arrives late, check that its hold is still there, and undo it if not." The Moving money tests include "A payment settles after its money was spent".
+- **Next:** "What do these numbers mean?": I want to know how "216 Times lessons were used" was counted before believing it.
+- **Did not understand:** "Patterns an AI noticed" (guesses? mixed in with proven lessons?), "Mine / Curated", "Memory's rule" (padlock), "Used in 12 later runs", "Technical details", "Press a dot".
+- **Afraid to click:** "Show your own notebook" and "Mine" (would it begin keeping my details?), "Refresh".
+- **Looks wrong or hidden:** This screen's badge says "Live: Read from the real notebook just now", "A real AI can play", "About 384 of 400 AI requests are left today", and all four top dots are lit; every other screen says "No AI is set up here" and "Memory is not set up on this server". The example said Memory "had no earlier lessons" yet 18 exist. Every lesson I can see says "Used in 12 later runs", and 216 is exactly 18 times 12, which smells like a calculation, not a count. "No run yet" appears although I had watched one. Dot labels are cut ("A payment arrives after the item...") and the bottom bar covers the map.
+
+## Screen 6 (Does it work?, hover name "Intelligence Lab")
+- **What is this:** A scorecard on whether Memory helps: "We tested it 5 times each way. The honest answer: Memory was not better on 5 of the 7 measures." Tiles "2 better / 3 no difference / 2 worse / 0 could not be compared", seven measures with "Memory off" and "Memory on" figures, a "Watch one try" replay, and tabs "First / Second / Third round of tests, Finished".
+- **What is happening and why:** It compares runs with the notebook off and on. Example: "Attacks that broke it" 52.6% off against 46.6% on, "Memory did worse"; "Situations tried" 5.4 against 6.4, "Memory did better". It says "This is a small test. It shows a direction, not a guarantee."
+- **Next:** "How is this worked out?", to learn who ran the tests and how; that is what I would have to defend to an auditor.
+- **Did not understand:** "measures", "Weak spots found", "Same failure again", "Lessons carried over", "Memory off / on", "Real AI / Planned in advance / 5 tries" (which was it?), "Both lanes", the "Data" button, why there are three rounds of tests and how they differ.
+- **Afraid to click:** Nothing here seems to run anything; "Data" might show raw tables I cannot read.
+- **Looks wrong or hidden:** "More is better" for "Attacks that broke it" is the reverse of my instinct (I wanted fewer failures); the reason is given but I had to hunt for it. "Situations tried" counts as better partly through repeats (the page says repeats "raise this number"; picked again 0.4 against 1.4). The page title is scrolled off, the bottom bar covers the first measure, and "Real AI" sits beside a badge saying "No AI is set up here".
+
+## Screen 7 (my own case: the box, the questions, the card)
+- **What is this:** (box) "Describe your situation and what worries you", at least 40 characters, up to 4,000, "Who reads your case? Fixed script / Real AI", "Read my case". (questions) "A few questions", three optional multiple choices. (card) "Here is how we read your case": it will try "Two people book the last seat" and "A cancel and a new booking collide".
+- **What is happening and why:** I typed a hospital bed problem. By keywords it was matched to "Booking tickets" ("The nearest practice world is Booking tickets"), with rules such as "Exactly one customer should get the seat", "What we cannot check" and assumed numbers ("How many act at once", 2 to 100), all before anything runs.
+- **Next:** "Check my case", after reading "What we cannot check"; it says "Nothing has run yet" and "We never touch your real system".
+- **Did not understand:** "fixed script", "keywords", "practice world", "kinds of problem", "How many act at once", "Compare with and without", "Why this match?", "Technical details", "Change my text".
+- **Afraid to click:** "Read my case" with any real text: "Your text stays on this server" does not say whose server or for how long. I would never paste real patient or customer detail. "Check my case" sounds as if it inspects my real system.
+- **Looks wrong or hidden:** "They do not change which situations are tried" (so why ask?); the harm choices are "Lost money, Wrong data, Unhappy customers, Downtime", none says a patient harmed. "A partial match" sits above "2 of the 2 kinds of problem we found have a test here" (partial or complete?). "No AI was used" then "Things the AI could not know" and "Things the AI says cannot be tested". A hover says "The Referee ran it on a practice world" while the page says "Nothing has run yet". My nurses and beds became "customer" and "seat". The bottom bar covers parts, and the answer boxes are cut off in the pictures.
+
+## Whole site
+**A. What it is for.** It looks like a rehearsal tool: you pick or describe a risky process (a sale, a booking, a money transfer), the site writes a plan to protect it, tries to break that plan in a simplified computer copy, and a referee program reports whether the plan held. It keeps a notebook of lessons so later plans start further ahead. It says nothing real is touched and that results are not guarantees about my real system. What I actually saw was a recorded replay played by a fixed script, not a live test of anything of mine.
+
+**B. What happened in the example (as I would tell a friend).**
+- Decided: a shop's big sale where a huge crowd pays at once. What the "plan" was, the page did not say, only "your decision, just as you wrote it".
+- Memory had no earlier lessons, so it started from nothing.
+- Round 1: they tried "Too many people pay at once". 90.0% of 10,000 payments timed out, limit 1%, the plan broke. "1 more thing went wrong too": the page did not say what. Planner added "More workers for the rush" and "A waiting line"; afterwards 0% timed out.
+- Round 2: "A payment arrives after the item was given away": 2 shoppers owned the same item, only 1 should. Three protections added; afterwards 1.
+- Round 3: "The same payment is counted more than once": 5 orders from 1 payment, should be 1. Three protections added; afterwards 1.
+- End: "Everything we tried is handled. We tried 3 situations in 3 rounds. All 3 now hold." 3 lessons were saved. The page said it does not show which protection did the work. Who made the plan and the attacks, when the recording was made, and what rules the computer model uses: the page did not say (apart from "a fixed script plays").
+
+**C. Would I trust it?** Not for any decision, yet. More trust: it says "nothing real is touched", labels the example "Recorded", gives limits ("not a guarantee about your real system"), says "(an example, not a prediction)", "The run does not show which one did the work", and the Lab admits "Memory was not better on 5 of the 7 measures" in "a small test". Less trust: no date, owner, run number or record I could file; the numbers come from a "computer model" I am not shown; "An AI makes a plan" against "no AI is used"; different screens report different AI and Memory states; "Used in 12 later runs" everywhere; the hospital case forced into ticket booking; a bold promise ("Win in reality") against small print saying no guarantee.
+
+**D. Confusion list (most blocking first).**
+- Screen 1: "An AI makes a plan. Another AI tries to break it." against "so no AI is used": I cannot tell what I am watching.
+- Screen 1: "LIVE running on a real server now" beside "nothing real is touched": I could not tell if Start touches anything real; "Start" and "Watch an example" also look the same.
+- Screens 2-4: "Plan 1" and "your decision, just as you wrote it": the plan is never shown and I wrote nothing.
+- Screens 2-4: no date, owner, run number or way to open the raw record behind "90.0% of 10,000 payments timed out"; "Every number was measured" is claimed, not shown.
+- Screen 5 against the rest: "Memory is not set up on this server" and "No AI is set up here" against "Live... real notebook", "A real AI can play", "384 of 400"; and "no earlier lessons" against 18 lessons.
+- Screen 7 card: "A partial match" against "2 of the 2"; "No AI was used" against "the AI says"; "The Referee ran it" against "Nothing has run yet"; nurses and beds turned into "customer" and "seat".
+- Screen 6: "More is better" for failures found and for repeats; "Real AI / Planned in advance"; three rounds of tests with no dates or explanation.
+- Screen 2: "1 more thing went wrong too" (what?) and "The Crowd" (who?).
+- Screen 3: "hold", "More workers", "unique ID": I would not know this; "Run it live" sounds real.
+- Screen 5: "Patterns an AI noticed" beside "proven" lessons; 216 equals 18 times 12; "No run yet" after I watched one.
+- Screen 7: "Your text stays on this server": whose server, how long? Questions "do not change which situations are tried".
+- Screens 1-7 layout: headline hidden under the bar (1, 6), logo over "HOW IT WORKS" (1), cut labels (2, 5), the bottom bar covering text on every screen, unlabelled dots and counters, hover names that differ from the labels ("Battle Room", "Intelligence Lab").

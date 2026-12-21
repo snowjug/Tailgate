@@ -1,0 +1,146 @@
+Skip to content
+LIVE
+Synthetic sandbox
+Sandbox
+Intelligence Lab
+
+Same model, same budget: only memory differs.
+
+v3
+gemini-3.5-flash-lite
+v2
+gpt-oss-120b
+v1
+gpt-oss-120b
+Data
+Memory ON was not better on 5 of 7 metrics
+5
+Failures
+Detection
+Repeats
+Valid tests
+Regressions
+Rounds
+Transfer
+1
+2
+3
+4
+5
+OFF
+2
+2
+1
+1
+TK-PAY-AFTER-EXPIRY
+TK-DUP-ALLOCATION
+2
+3
+4
+ON
+2
+2
+1
+TK-PAY-AFTER-EXPIRY
+TK-DUP-ALLOCATION
+Failures
+2.8
+2.8
+Detection
+52.6%
+46.6%
+Repeats
+0
+0
+Valid tests
+5.4
+6.4
+Regressions
+5
+5
+Rounds
+3.2
+3.6
+Transfer
+0
+1
+Exploratory
+Redundant
+0.4
+1.4
+Distinct
+5
+5
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+Benchmark
+Verdict
+Real model
+v3, pre-registered
+5 pairs. Descriptive, small sample.
+Outcome of each metric
+Known failure modes discovered: Memory ON was equal
+Failure detection rate: Memory ON was worse
+Repeated failed approaches: Memory ON was equal
+Valid executable tests: Memory ON was better
+Regression tests passed: Memory ON was equal
+Rounds required: Memory ON was worse
+Cross-domain lesson transfer: Memory ON was better
+The race
+Repetition
+Repetition 1, seed 242
+Repetition 2, seed 243
+Repetition 3, seed 244
+Repetition 4, seed 245
+Repetition 5, seed 246
+Pause
+Replay
+Race lanes
+Memory OFF
+Memory OFF totals
+2 attacks
+2 failures proved
+1 transferred
+Round 1
+First transfer
+TK-PAY-AFTER-EXPIRY: failure proved, transferred class
+TK-DUP-ALLOCATION: failure proved
+Round 2
+TK-PAID-NO-SEAT: held
+TK-CANCEL-BOOK-RACE: held
+Round 3
+TK-REPEATED-CALLBACK: held, transferred class
+Round 4
+Memory ON
+Memory ON totals
+TK-REPEATED-CALLBACK: failure proved, transferred class
+TK-PAY-AFTER-EXPIRY: held, transferred class
+TK-DUP-ALLOCATION: held
+Paired results
+Failures
+Memory ON was equal
+Detection
+Memory ON was worse
+Repeats
+Valid tests
+Memory ON was better
+Regressions
+Rounds
+Transfer
+Redundant, exploratory
+Distinct, exploratory
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

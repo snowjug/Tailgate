@@ -1,0 +1,50 @@
+Skip to content
+tailgate.
+ONLINE
+Recorded
+Memory
+What the app has learned
+
+Memory is the app's notebook, with one lesson for each problem the Referee has proven. When Memory is on, each new plan reads these lessons first, so it starts smarter.
+
+Recorded
+: A saved run, played back here. Nothing is looked up now.
+Fixed script
+: A fixed script played the Planner and the Attacker instead of AIs. Each call to Memory is labelled on its own.
+
+In this saved run, Memory found no lessons to use. It saved 3 new lessons.
+Technical details
+This example did not keep its notebook
+
+In this example, Memory saved 3 new lessons as the run went. A saved example only plays back what happened, so it cannot show the notebook itself. The two-part story shows lessons being found and used.
+
+Play the two-part story
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+A saved run, played back here. Nothing is looked up now.
+A fixed script played the Planner and the Attacker instead of AIs. Each call to Memory is labelled on its own.
+How to look at the lessons
+Show the map of lessons
+Map
+Show the lessons as a list
+List
+What am I looking at?
+What Memory did in this run
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

@@ -1,0 +1,183 @@
+Skip to content
+tailgate.
+LIVE
+Recorded
+K
+Complete
+Run complete · plan v3 passes 5 of 5 executed checks
+Chapter 2 of 2. Converged in round 3: all 5 catalog tests ran and pass.
+Replay
+Battle Room
+5
+/5
+passing in the final regression
+4
+failures proved
+4
+lessons stored
+TK-PAY-AFTER-EXPIRY
+pass
+TK-DUP-ALLOCATION
+pass
+TK-REPEATED-CALLBACK
+pass
+TK-PAID-NO-SEAT
+pass
+TK-CANCEL-BOOK-RACE
+pass
+Recorded with Memory ON, recalled 3, stored 4
+E-commerce · 2/3
+Not a guarantee
+. Synthetic deterministic system, not a production safety guarantee.
+Recorded
+Round 1
+v1
+Details
+of round 1
+
+Measured:
+2
+After the fix:
+1
+
+Customers holding the same seat
+
+Attack:
+Attacked TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION.
+Verdict:
+TK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 2) and now passes (1).
+Verdict:
+TK-DUP-ALLOCATION failed (bookings committed for one seat: 4) and now passes (1).
+Plan:
+Added atomic_seat_updates, payment_reconciliation, reservation_validation and state_transition_rules.
+TK-PAY-AFTER-EXPIRY
+. Failed, then fixed
+TK-DUP-ALLOCATION
+. Failed, then fixed
+Round 2
+v2
+Details
+of round 2
+
+Measured:
+5
+After the fix:
+1
+
+Bookings created
+
+Attack:
+Attacked TK-REPEATED-CALLBACK and TK-PAID-NO-SEAT.
+Verdict:
+TK-REPEATED-CALLBACK failed (bookings created: 5) and now passes (1).
+Verdict:
+TK-PAID-NO-SEAT failed (payment refunded: no) and now passes (yes).
+Plan:
+Added compensating_refund, dedupe_events and idempotency_keys.
+TK-REPEATED-CALLBACK
+. Failed, then fixed
+TK-PAID-NO-SEAT
+. Failed, then fixed
+Round 3
+v3
+Converged
+Details
+of round 3
+
+Measured:
+1/1
+
+tests held
+
+Attack:
+Attacked TK-CANCEL-BOOK-RACE.
+Verdict:
+Nothing broke: every attacked test held.
+TK-CANCEL-BOOK-RACE
+. Held
+Memory
+Recorded with Memory ON, recalled 3, stored 4
+Recalled before round 1 · 3
+
+Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.
+
+E-commerce · reused by 1 run
+
+The Verifier ran TK-PAY-AFTER-EXPIRY, a test of the same failure class.
+
+Repeated deliveries must not repeat business effects or resource allocations.
+
+E-commerce · reused by 1 run
+
+The Verifier ran TK-REPEATED-CALLBACK, a test of the same failure class.
+
+Bound demand admission to sustainable processing capacity.
+
+E-commerce · reused by 1 run
+
+No test of this failure class ran in this run.
+
+Stored by this run · 4
+
+Async payment after reservation expiry
+
+TK-PAY-AFTER-EXPIRY · stored with a verified fix
+
+Concurrent allocation
+
+TK-DUP-ALLOCATION · stored with a verified fix
+
+Duplicate event
+
+TK-REPEATED-CALLBACK · stored with a verified fix
+
+Payment without resource
+
+TK-PAID-NO-SEAT · stored with a verified fix
+
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+A replay of committed records. Nothing here is computed now, and nothing was invented.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+Open the command palette
+Simulation status
+Replay
+Scoreboard
+Tests passing at the end
+Failures the Verifier proved
+Lessons stored in Hindsight
+Final regression
+TK-PAY-AFTER-EXPIRY: pass
+TK-DUP-ALLOCATION: pass
+TK-REPEATED-CALLBACK: pass
+TK-PAID-NO-SEAT: pass
+TK-CANCEL-BOOK-RACE: pass
+Recalled from E-commerce; 2 of 3 failure classes were executed again here.
+Synthetic deterministic system, not a production safety guarantee.
+Rounds
+Attacking plan v1
+Tests in round 1
+TK-PAY-AFTER-EXPIRY: Failed, then fixed
+TK-DUP-ALLOCATION: Failed, then fixed
+Attacking plan v2
+Tests in round 2
+TK-REPEATED-CALLBACK: Failed, then fixed
+TK-PAID-NO-SEAT: Failed, then fixed
+Attacking plan v3
+All 5 catalog tests ran and pass.
+Tests in round 3
+TK-CANCEL-BOOK-RACE: Held
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

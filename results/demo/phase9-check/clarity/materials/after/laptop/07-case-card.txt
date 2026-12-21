@@ -1,0 +1,131 @@
+Skip to content
+tailgate.
+LIVE
+running on a real server now
+Practice world: nothing real is touched
+Practice world: nothing real is touched
+Plain
+Technical
+K
+Fail in simulation.
+Win in reality.
+
+An AI makes a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is touched.
+
+Here is how we read your case
+Read by a fixed script
+. A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+
+Nothing has run yet. Look at what we will check, then press “Check my case”.
+
+Your case, in your own words
+
+In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.
+What we will check
+We will test this
+
+We will try 2 situations on a practice world. That is a computer model with simplified rules, so nothing real is touched.
+
+Two people book the last seat
+The rule: Exactly one customer should get the seat.
+A cancel and a new booking collide
+The rule: A cancelled booking should stay cancelled, and the seat should belong to the new booking.
+Why these situations
+How close a match is the nearest practice world?
+We will compare it with a similar situation
+
+The nearest practice world is Booking tickets. Customers hold a seat while they pay, and two people go for the last seat.
+
+A partial match. At least half of the kinds of problem we found have a test here. The others are not tested.
+
+2 of the 2 kinds of problem we found have a test here.
+
+Why this match?
+What we cannot check
+We never touch your real system. Everything runs on a practice world with simplified rules.
+
+From the fixed keyword list. Nothing here is an AI's guess.
+
+Things the AI could not know from your text:
+
+How your real traffic, data volumes and limits compare with the simulator's.
+How your providers and services behave under stress.
+What your team already does by hand that the text does not say.
+
+Things the AI says cannot be tested here:
+
+Your actual code, configuration and dependencies.
+Speed on your real hardware and network.
+People, process and security. We only test the kinds of problem in our list.
+The numbers we assumed
+
+These are the numbers the practice world will use. Type your own to change one, or leave a box empty to keep the practice world's number. They are your assumptions, not measurements of your system. The report lists each one you set.
+
+How many act at once
+at once
+The practice world's own number
+
+How many customers, releases or workers go for the same thing at the same moment. The practice world picks its own number each time, from 2 to 4. Allowed: 2 to 100, whole numbers only. Used by: Two people book the last seat.
+
+No answers will be added to your case. A fixed script plays, so no AI requests are used. Comparing runs your case twice.
+
+Memory
+
+Memory is a notebook of lessons the Referee proved. Turn it on, turn it off, or run both and compare.
+
+Learn from earlier runs
+Compare with and without
+Runs twice, once each way, so you can compare the two.
+
+Starts blank: Memory is not used and nothing is saved.
+
+Check my case
+
+You will watch the run, one step at a time.
+
+Change my text
+Pick a ready-made situation instead
+Technical details
+HOW IT WORKS
+1. Plan
+The Planner writes a plan for your decision.
+2. Attack
+The Attacker picks the nastiest situations it can think of.
+3. Prove
+The Referee tries each one and says whether the plan held.
+4. Remember
+Lessons that were proven go into Memory, so the next plan starts smarter.
+WHY TRUST IT?
+The referee is a program. It is not an AI, so it cannot be talked into a verdict.
+Every number was measured. Each one comes from a test that was actually run.
+Guesses are labelled. Anything an AI only guessed says so, and is never counted as a result.
+
+This is a practice world with simplified rules, so nothing real is touched.
+
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+LIVE running on a real server now. This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+This server is running Tailgate now. No AI is set up here, so a fixed script plays. Memory: not set up on this server.
+Everything runs on a computer model with simplified rules, so nothing real is touched. It shows how a kind of problem behaves, not a guarantee about your real system.
+Status: Server ready, Memory not set up on this server, AI no AI set up: a fixed script plays, Allowance not reported
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+Your case, before anything runs
+A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+The Referee ran it on a practice world, and the numbers come from that run.
+Your case matches a kind of problem we tested in the nearest practice world. This shows how that kind of problem behaves there, not how your system behaves.
+Memory is not set up on this server.
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

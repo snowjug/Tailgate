@@ -1,0 +1,138 @@
+Skip to content
+tailgate.
+LIVE
+Synthetic sandbox
+Synthetic sandbox
+K
+Memory Vault
+The lesson outlives the scenario.
+
+tailgate
+Live
+: Read from the real Hindsight bank just now
+4.1 s
+
+Showing the curated bank, read-only. You have no bank of your own yet.
+
+18
+Lessons
+28
+Observations
+216
+Reuses
+Memory activity
+No run yet
+Watch demo
+Overload
+EC-LOAD-TIMEOUT
+Late payment
+EC-RESERVATION-EXPIRY
+BK-LATE-SETTLEMENT
+TK-PAY-AFTER-EXPIRY
+Duplicates
+EC-DUPLICATE-CALLBACK
+BK-DOUBLE-POSTING
+TK-REPEATED-CALLBACK
+Double booking
+BK-DUPLICATE-TRANSFER
+TK-DUP-ALLOCATION
+Orphan payment
+BK-PARTIAL-FAILURE
+TK-PAID-NO-SEAT
+verified-only
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. Real model: Gemini · gemini-3.5-flash-lite. Memory: Hindsight is ready: the curated bank (read-only) and your own.
+This server runs the agents now. Real model: Gemini · gemini-3.5-flash-lite. Memory: Hindsight is ready: the curated bank (read-only) and your own.
+System status: Backend connected, Memory Hindsight is ready: the curated bank (read-only) and your own, Model Gemini · gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-flash-lite-latest, Quota Gemini daily cap: 384 of 400 requests left
+Open the command palette
+Read from the real Hindsight bank just now
+Hindsight reads
+Totals
+View
+Constellation view
+Constellation
+List view
+List
+About this view
+Refresh
+Memory activity
+Memory constellation
+Overload
+Lesson: Bound demand admission to sustainable processing capacity. E-commerce, Overload. Reused by 12 runs.
+Test EC-LOAD-TIMEOUT, E-commerce
+E-commerce, Overload
+Banking, Overload
+Ticket booking, Overload
+Observation: Capacity overload for EC-LOAD-TIMEOUT was 10,000 orders against 1,000 capacity.
+Observation: Synthetic ecommerce failure EC-LOAD-TIMEOUT involved 9,000 retries.
+Observation: The lesson learned from the EC-LOAD-TIMEOUT failure is to bound demand admission to sustainable processing capacity.
+Observation: Verified countermeasures for EC-LOAD-TIMEOUT include atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue; however, no countermeasure has been verified to resolve the EC-LOAD-TIMEOUT failure as of 2026-12-17.
+Observation: Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred on 2026-12-17 with a 90% timeout rate and a retry storm, where capacity of 1000 was overwhelmed by 10000 orders.
+Observation: The invariant that timeout rate must be <= 1% with no retry storm was violated on 2026-12-17.
+Late payment
+Lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. E-commerce, Late payment. Reused by 12 runs.
+Lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. Ticket booking, Late payment. Reused by 12 runs.
+Test EC-RESERVATION-EXPIRY, E-commerce
+Test BK-LATE-SETTLEMENT, Banking
+Test TK-PAY-AFTER-EXPIRY, Ticket booking
+E-commerce, Late payment
+Banking, Late payment
+Ticket booking, Late payment
+Observation: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.
+Observation: Countermeasures verified for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules; however, no countermeasure has been verified to resolve the async-payment-after-reservation-expiry failure in the ecommerce domain.
+Observation: Verified ecommerce failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an oversell-like state where the payment state is 'paid' but the reservation is 'valid': false on 2026-12-17.
+Observation: TK-PAY-AFTER-EXPIRY resulted in an invalid state despite the payment being marked as paid.
+Observation: Countermeasures for failure TK-PAY-AFTER-EXPIRY include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules.
+Observation: Asynchronous payment completion was not coordinated with the reserved resource lifecycle.
+Observation: TK-PAY-AFTER-EXPIRY occurred where payment was accepted for an expired reservation, violating the invariant that payment and reservation states must agree. (Earlier: TK-PAY-AFTER-EXPIRY occurred where a payment was accepted for an expired reservation, resulting in an invalid state despite the payment being marked as paid.)
+Observation: TK-PAY-AFTER-EXPIRY occurred where payment was accepted for an expired reservation, violating the invariant that payment and reservation states must agree.
+Duplicates
+Lesson: Repeated deliveries must not repeat business effects or resource allocations. E-commerce, Duplicates. Reused by 12 runs.
+Lesson: Repeated deliveries must not repeat business effects or resource allocations. Ticket booking, Duplicates. Reused by 12 runs.
+Test EC-DUPLICATE-CALLBACK, E-commerce
+Test BK-DOUBLE-POSTING, Banking
+Test TK-REPEATED-CALLBACK, Ticket booking
+E-commerce, Duplicates
+Banking, Duplicates
+Ticket booking, Duplicates
+Observation: Countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys.
+Observation: Verified ecommerce failure EC-DUPLICATE-CALLBACK occurred on 2026-12-16, resulting in 5 claims, 3 holders, and 1 payment.
+Observation: Repeated deliveries must not repeat business effects or resource allocations.
+Observation: Verifier executed test seed 42 in run c2161efb09884aa3871b02ef93b2c3c8.
+Observation: Countermeasures for TK-REPEATED-CALLBACK include compensating_refund, dedupe_events, and idempotency_keys.
+Observation: Verified ticketing failure TK-REPEATED-CALLBACK occurred where 5 claims were made for a single payment on 2026-12-16.
+Double booking
+Lesson: Resource ownership must be updated atomically under concurrency. Ticket booking, Double booking. Reused by 12 runs.
+Test BK-DUPLICATE-TRANSFER, Banking
+Test TK-DUP-ALLOCATION, Ticket booking
+E-commerce, Double booking
+Banking, Double booking
+Ticket booking, Double booking
+Observation: Resource ownership must be updated atomically under concurrency.
+Observation: Countermeasures for TK-DUP-ALLOCATION include atomic_seat_updates, compensating_refund, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules.
+Observation: A ticketing failure TK-DUP-ALLOCATION occurred on 2026-12-16 where 4 bookings were made for 4 customers, violating the invariant of at most one booking per seat. (occurred_start=2026-12-16T16:20Z, occurred_end=2026-12-16T17:01Z, mentioned_at=2026-12-16T17:01Z). A later occurrence of TK-DUP-ALLOCATION occurred on 2026-12-17 where 4 bookings were made for 4 customers, violating the invariant of at most one booking per seat.
+Observation: Verified failure TK-DUP-ALLOCATION in ticketing domain: concurrent allocation resulted in 4 bookings for 4 customers, violating the invariant of at most one booking per seat.
+Orphan payment
+Lesson: A payment without its promised resource needs automatic compensation. Ticket booking, Orphan payment. Reused by 12 runs.
+Test BK-PARTIAL-FAILURE, Banking
+Test TK-PAID-NO-SEAT, Ticket booking
+E-commerce, Orphan payment
+Banking, Orphan payment
+Ticket booking, Orphan payment
+Observation: The verifier executed test seed 42 in run 110f73a9f249412fa5e0685640c413b7 to identify the failure on 2026-12-16.
+Observation: Countermeasures for payment-without-resource failures include compensating_refund, dedupe_events, and idempotency_keys.
+Observation: A ticketing failure TK-PAID-NO-SEAT occurred where a customer paid for a seat but did not receive one and was not refunded on 2026-12-16.
+Directive and missions
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

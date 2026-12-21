@@ -1,0 +1,126 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Plain
+Technical
+K
+Watch
+A flash sale
+Recorded
+Recorded: Memory found no earlier lessons and saved 3 new ones.
+What changed
+Planner
+Attacker
+Memory
+3
+Plan 4
+The same payment is counted more than once
+5
+3
+/3
+3
+3
+
+Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+Nothing we tried breaks the plan now.
+
+We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have.
+
+In real life this could mean: shoppers could see error pages at checkout and leave without buying. (an example, not a prediction)
+
+WHAT WE TRIED
+
+Too many people pay at once, A payment arrives after the item was given away and The same payment is counted more than once.
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+More capacity for the rush
+Ignore repeated messages
+A unique number on every request
+Match payments to reservations
+Check the reservation first
+Only allow changes that make sense
+A waiting line
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+When this was recorded, on 17 December 2026, Memory had no earlier lessons for this, so the run started from scratch; 3 new lessons were saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+Show less
+
+WHAT TO DO NEXT
+
+See every round
+See the story again
+Run it now
+See what changed
+Run it again with Memory off, to compare
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+The story so far
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+ONLINE the app is ready. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+The picture of the run
+The parts of the story
+A flash sale
+A saved run, played back. Nothing is worked out now, and nothing was made up.
+What changed
+Present
+Presentation mode (P)
+The plan as it stands now: version 4
+The situations tried in this round
+The same payment is counted more than once: now fixed
+Situations that did not break the plan at the end
+Situations that broke the plan at some point
+Lessons saved in Memory
+Change who owns an item in a single step that nothing can interrupt, so two buyers cannot both take it.
+Add more capacity, so the system can handle the rush.
+Throw away a message that has already been seen.
+Give every request its own number, so a repeat is recognised and ignored.
+Compare payments with reservations, and refund any payment whose reservation has run out.
+Check that a reservation is still valid before a late payment is applied to it.
+Allow only sensible changes, so something that has ended (cancelled, refunded or undone) cannot come back.
+Line people up when the system is full, instead of turning them away.
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)

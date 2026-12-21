@@ -1,0 +1,85 @@
+Skip to content
+LIVE
+Synthetic sandbox
+Sandbox
+Fail in simulation.
+Win in reality.
+Your case, as we read it
+Scripted
+. SCRIPTED: the keyword table read the case, no model
+In your words: A hospital bed reservation system where two nurses can assign the last free bed at the same moment, and a transfer can be cancelled while an admission is being confirmed.
+PROVED
+What will be run
+
+Ticket booking, the closest of the five worlds. Fit: partial. At least half of the failure classes named for your case have a test here.
+
+The text mentions bookings, appointments or slots, the terms of this world.
+
+Concurrent allocation
+MEDIUM
+The text mentions things happening at the same time and claiming a scarce resource.
+TK-DUP-ALLOCATION
+Race
+MEDIUM
+The text mentions cancellations or rollbacks and conflicting updates.
+TK-CANCEL-BOOK-RACE
+TK-DUP-ALLOCATION
+Two customers concurrently attempt to book the same available seat.
+TK-CANCEL-BOOK-RACE
+Cancellation, new booking and delayed confirmation interleave.
+Assumptions you can change
+
+Each number you state is run as stated, inside the range shown, and the report says so next to the result. Leave a box empty to keep the simulator's own default.
+
+Concurrent actors
+DEFAULT
+
+How many customers, pipelines or workers act on the same resource at the same moment. Default 2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment); range 2 to 100, whole numbers. Changes TK-DUP-ALLOCATION.
+
+HYPOTHETICAL
+Cannot be tested here
+
+Said from the keyword table; none of it was executed.
+
+How your real traffic, data volumes and limits compare with the simulator's.
+How your providers and services behave under stress.
+What your team already does by hand that the text does not say.
+Your actual code, configuration and dependencies.
+Speed on your real hardware and network.
+People, process and security: only failure classes of the catalog are tested.
+
+No answers will be added. No model requests: the scripted agents are free. Both runs it twice.
+
+Off
+On
+Both
+
+Starts blank. Nothing is recalled and nothing is stored.
+
+Start the run
+Edit my case
+Pick a world instead
+Studio
+Arena
+Battle
+Vault
+Lab
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the Decision Studio
+LIVE. This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+This server runs the agents now. No model key here: the agents are scripted. Memory: no Hindsight key.
+System status: Backend connected, Memory no Hindsight key, Model no model key: scripted agents only, Quota not reported
+Your case, before any run
+SCRIPTED: the keyword table read the case, no model
+The Verifier executed it in a simulator; the numbers come from that execution.
+Tests that will run
+Model reasoning that was not executed. It carries no numbers and is never stored in memory.
+Memory
+No Hindsight key on this server.
+Main navigation
+Decision Studio
+Simulation Arena
+Battle Room
+Memory Vault
+Intelligence Lab

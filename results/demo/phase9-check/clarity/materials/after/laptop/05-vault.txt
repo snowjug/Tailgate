@@ -1,0 +1,142 @@
+Skip to content
+tailgate.
+LIVE
+running on a real server now
+Practice world: nothing real is touched
+Practice world: nothing real is touched
+Plain
+Technical
+K
+Memory
+What the app has learned
+
+Memory is the app's notebook, with one lesson for each problem the Referee has proven. When Memory is on, each new plan reads these lessons first, so it starts smarter.
+
+Live
+: Read from the real notebook just now.
+
+Showing the shared notebook, which you can only read. You have no notebook of your own yet.
+
+18
+Lessons
+28
+Patterns an AI noticed
+216
+Times lessons were used
+Mine
+Curated
+What do these numbers mean?
+Technical details
+No run yet. Start one, and what Memory does in it shows here.
+Watch an example
+
+Each glowing dot is one lesson. Press a dot to read it and see where it came from.
+
+Too much at once
+Too many people pay at once
+A flash sale
+Moving money
+Booking tickets
+Late arrivals
+A payment arrives after the item…
+A payment settles after its money…
+A payment arrives after the seat…
+A flash sale
+Moving money
+Booking tickets
+Repeat messages
+The same payment is counted…
+The same transfer is recorded…
+The same payment message…
+A flash sale
+Moving money
+Booking tickets
+Double booking
+Two copies of a transfer both go…
+Two people book the last seat
+A flash sale
+Moving money
+Booking tickets
+Half done
+Money leaves one account and…
+A customer pays but gets no seat
+A flash sale
+Moving money
+Booking tickets
+Memory's rule
+Start
+Watch
+Results
+Memory
+Does it work?
+
+--- names and tooltips on this screen ---
+Tailgate. Go to the start page
+LIVE running on a real server now. This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+This server is running Tailgate now. A real AI can play. Memory: ready: the shared notebook (read-only) and your own.
+Everything runs on a computer model with simplified rules, so nothing real is touched. It shows how a kind of problem behaves, not a guarantee about your real system.
+Status: Server ready, Memory ready: the shared notebook (read-only) and your own, AI a real AI can play, Allowance About 384 of 400 AI requests are left today.
+Words
+Plain uses everyday words. Technical shows the builders' names, such as test ids.
+Take a tour
+Open quick actions
+Read from the real notebook just now.
+What the notebook holds
+Which notebook to show
+Show your own notebook
+Show the shared notebook
+How to look at the lessons
+Show the map of lessons
+Map
+Show the lessons as a list
+List
+What am I looking at?
+Refresh
+What Memory did in this run
+Map of lessons
+Too much at once
+Lesson: Let in only as much work as the system can handle at one time. Situation: A flash sale. Kind of problem: Too much at once. Used in 12 later runs.
+Test: Too many people pay at once. Situation: A flash sale.
+Situation: A flash sale. Kind of problem: Too much at once.
+Situation: Moving money. Kind of problem: Too much at once.
+Situation: Booking tickets. Kind of problem: Too much at once.
+A pattern an AI noticed. Press to read it.
+Late arrivals
+Lesson: When a payment or message arrives late, check that its hold is still there, and undo it if not. Situation: A flash sale. Kind of problem: Late arrivals. Used in 12 later runs.
+Lesson: When a payment or message arrives late, check that its hold is still there, and undo it if not. Situation: Booking tickets. Kind of problem: Late arrivals. Used in 12 later runs.
+Test: A payment arrives after the item was given away. Situation: A flash sale.
+Test: A payment settles after its money was spent. Situation: Moving money.
+Test: A payment arrives after the seat was given away. Situation: Booking tickets.
+Situation: A flash sale. Kind of problem: Late arrivals.
+Situation: Moving money. Kind of problem: Late arrivals.
+Situation: Booking tickets. Kind of problem: Late arrivals.
+Repeat messages
+Lesson: Handle the same message once, however many times it arrives. Situation: A flash sale. Kind of problem: Repeat messages. Used in 12 later runs.
+Lesson: Handle the same message once, however many times it arrives. Situation: Booking tickets. Kind of problem: Repeat messages. Used in 12 later runs.
+Test: The same payment is counted more than once. Situation: A flash sale.
+Test: The same transfer is recorded twice. Situation: Moving money.
+Test: The same payment message arrives again. Situation: Booking tickets.
+Situation: A flash sale. Kind of problem: Repeat messages.
+Situation: Moving money. Kind of problem: Repeat messages.
+Situation: Booking tickets. Kind of problem: Repeat messages.
+Double booking
+Lesson: When two people go for the same thing at the same moment, only one of them may get it. Situation: Booking tickets. Kind of problem: Double booking. Used in 12 later runs.
+Test: Two copies of a transfer both go through. Situation: Moving money.
+Test: Two people book the last seat. Situation: Booking tickets.
+Situation: A flash sale. Kind of problem: Double booking.
+Situation: Moving money. Kind of problem: Double booking.
+Situation: Booking tickets. Kind of problem: Double booking.
+Half done
+Lesson: If one half of a job happens and the other half fails, undo the first half automatically. Situation: Booking tickets. Kind of problem: Half done. Used in 12 later runs.
+Test: Money leaves one account and never arrives. Situation: Moving money.
+Test: A customer pays but gets no seat. Situation: Booking tickets.
+Situation: A flash sale. Kind of problem: Half done.
+Situation: Moving money. Kind of problem: Half done.
+Situation: Booking tickets. Kind of problem: Half done.
+Memory's rule
+Main navigation
+Start (Decision Studio)
+Watch (Simulation Arena)
+Results (Battle Room)
+Memory (Memory Vault)
+Does it work? (Intelligence Lab)
