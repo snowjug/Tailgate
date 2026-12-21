@@ -236,7 +236,8 @@
     align-self: stretch;
     width: auto;
     max-height: none;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     justify-content: flex-start;
     transform: none;
   }
@@ -313,6 +314,9 @@ html[data-view="plain"] .camera[data-closeup="true"] .agent-label {
   font-weight: 600;
   line-height: 1.45;
   color: var(--text);
+}
+.narrator-text[data-long="true"] {
+  font-size: 16px;
 }
 .narrator-now,
 .narrator-wait,

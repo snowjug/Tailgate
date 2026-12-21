@@ -293,6 +293,94 @@ describe("what a newcomer asked about, said in the line itself", () => {
     expect(first(technical)).not.toMatch(/fixed script|instead of AIs/);
   });
 
+  it("says that a case of your own is tried on the nearest practice world, in Plain only", () => {
+    const first = (words: typeof plain, context?: { caseTests: number }) =>
+      narrate(eventsOf("ecommerce"), words, context).lines[0].text;
+    const world = plain.world("ecommerce");
+    expect(first(plain, { caseTests: 1 })).toContain(
+      `Your own situation is being tried on the nearest practice world, ${world.title}. ${world.situation}`,
+    );
+    expect(first(plain)).toContain(`Here is the situation: ${world.situation}`);
+    expect(first(technical, { caseTests: 1 })).not.toMatch(
+      /Your own situation/,
+    );
+  });
+
+  it("says what the check found in words that fit one situation, two or many, and that nothing stopped breaking", () => {
+    const [load, expiry, duplicate] = [
+      "EC-LOAD-TIMEOUT",
+      "EC-RESERVATION-EXPIRY",
+      "EC-DUPLICATE-CALLBACK",
+    ];
+    const check = (outcomes: [string, boolean][]) =>
+      narrate(
+        [
+          event(
+            "regression",
+            {
+              round: 1,
+              results: outcomes.map(([test_id, passed]) => ({
+                test_id,
+                passed,
+                evidence: {},
+                trace: [],
+                violations: [],
+              })),
+            },
+            1,
+          ),
+        ],
+        plain,
+      ).lines[0].text;
+    expect(check([[load, true]])).toBe(
+      "Same situation again, with the new plan. This time it does not break the plan.",
+    );
+    expect(check([[load, false]])).toBe(
+      "Same situation again, with the new plan. It still breaks the plan.",
+    );
+    expect(
+      check([
+        [load, false],
+        [expiry, false],
+      ]),
+    ).toBe(
+      "Same situations again, with the new plan. Both still break the plan.",
+    );
+    expect(
+      check([
+        [load, false],
+        [expiry, false],
+        [duplicate, false],
+      ]),
+    ).toBe(
+      "Same situations again, with the new plan. All 3 still break the plan.",
+    );
+    expect(
+      check([
+        [load, true],
+        [expiry, false],
+        [duplicate, false],
+      ]),
+    ).toBe(
+      "Same situations again, with the new plan. 1 of 3 no longer breaks the plan. Still breaking: A payment arrives after the item was given away and The same payment is counted more than once.",
+    );
+  });
+
+  it("says that every situation was tried in words that fit one, two or many", () => {
+    const converged = (tests: number) =>
+      narrate([event("converged", { round: 2, tests }, 1)], plain).lines[0]
+        .text;
+    expect(converged(1)).toBe(
+      "The only situation on the list has now been tried, and it does not break the plan. The run can stop early, after round 2.",
+    );
+    expect(converged(2)).toBe(
+      "Both situations on the list have now been tried, and neither breaks the plan. The run can stop early, after round 2.",
+    );
+    expect(converged(5)).toBe(
+      "All 5 situations on the list have now been tried, and none of them breaks the plan. The run can stop early, after round 2.",
+    );
+  });
+
   it("says that Memory held no lessons when the recording was made, not now", () => {
     const empty = (recorded: boolean) =>
       narrate(eventsOf("ecommerce"), plain, { recorded }).lines.find(

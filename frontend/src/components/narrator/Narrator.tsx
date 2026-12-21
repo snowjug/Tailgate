@@ -22,6 +22,9 @@ import { StoryList } from "./StoryList";
 import { WhoIsWho } from "./WhoIsWho";
 import { ROLE_ICON } from "./roleIcons";
 
+// A line longer than this is set smaller, so that its panel keeps the controls under it in view.
+const LONG_LINE = 200;
+
 // The story of the run, told in words as it happens: one large caption (what has just happened and
 // why it matters), what is going on right now, a "Why?" for two or three sentences more, and the
 // story so far to scroll back through. Everything it says is derived from the run's events by
@@ -146,6 +149,7 @@ export function Narrator({
 
       <p
         className="narrator-text"
+        data-long={caption.text.length > LONG_LINE ? "true" : undefined}
         // The builders' view keeps the one status line it always had (the Arena's headline); the
         // narrator is a live region where it is the story, in the Plain view.
         role={viewMode === "plain" ? "status" : undefined}

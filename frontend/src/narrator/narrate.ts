@@ -213,6 +213,9 @@ export function narrate(
             ? event.data.source
             : "scripted";
         const world = request ? words.world(request.domain) : null;
+        // A case of your own is tried on the nearest practice world: the line says whose situation
+        // it is, and the world's own words come after.
+        const own = context.caseTests != null;
         const players =
           scan.source === "scripted"
             ? technical
@@ -224,7 +227,9 @@ export function narrate(
         const intro = world?.situation
           ? technical
             ? `${world.title}. ${world.situation}`
-            : `Here is the situation: ${world.situation}`
+            : own
+              ? `Your own situation is being tried on the nearest practice world, ${world.title}. ${world.situation}`
+              : `Here is the situation: ${world.situation}`
           : "A practice run begins.";
         const off = request && !request.memory;
         // Who plays is said where the story begins, so that the headline's "an AI makes a plan" and a
@@ -409,12 +414,16 @@ export function narrate(
         const allHold = failing.length === 0;
         const everyTried =
           total() !== null && scan.seen.size >= (total() ?? Infinity);
+        const again = `${results.length === 1 ? "Same situation" : "Same situations"} again, with the new plan.`;
+        const progress = allHold
+          ? `This time ${results.length === 1 ? "it does not break the plan" : results.length === 2 ? "neither breaks the plan" : `none of the ${results.length} breaks the plan`}.`
+          : passed === 0
+            ? `${results.length === 1 ? "It still breaks" : results.length === 2 ? "Both still break" : `All ${results.length} still break`} the plan.`
+            : `${passed} of ${results.length} no longer ${plural(passed, "breaks", "break")} the plan. Still breaking: ${listOf(failing.map((result) => words.test(result.test_id).title))}.`;
         push(event, {
           tone: allHold ? "good" : "bad",
           actor: "referee",
-          text: allHold
-            ? `Same situations again, with the new plan. This time ${results.length === 1 ? "it does not break the plan" : results.length === 2 ? "neither breaks the plan" : `none of the ${results.length} breaks the plan`}.`
-            : `Same situations again, with the new plan. ${passed} of ${results.length} no longer ${plural(passed, "breaks", "break")} the plan. Still breaking: ${listOf(failing.map((result) => words.test(result.test_id).title))}.`,
+          text: `${again} ${progress}`,
           why,
           now: finished
             ? `That was the last round. ${capitalised(referee.name)} is wrapping up.`
@@ -430,7 +439,7 @@ export function narrate(
           tone: "good",
           actor: "referee",
           text: done
-            ? `All ${done.tests} situations on the list have now been tried, and none of them breaks the plan. The run can stop early, after round ${done.round}.`
+            ? `${done.tests === 1 ? "The only situation on the list has" : done.tests === 2 ? "Both situations on the list have" : `All ${done.tests} situations on the list have`} now been tried, and ${done.tests === 1 ? "it does not break" : done.tests === 2 ? "neither breaks" : "none of them breaks"} the plan. The run can stop early, after round ${done.round}.`
             : "Every situation on the list has been tried, and none of them breaks the plan.",
           why,
           now: scan.request?.memory

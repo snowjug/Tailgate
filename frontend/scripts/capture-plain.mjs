@@ -102,13 +102,14 @@ async function exampleThrough(page, mobile) {
 }
 
 try {
-  // The Home, as a first visit has it (with the tour) and then without it.
+  // The Home, as a first visit has it (the offer of a tour, in the page) and the tour once asked for.
   {
     const { context, page } = await open(desktop, { tour: true });
+    await page.getByTestId("tour-invite").waitFor({ timeout: 10_000 });
+    await shoot(page, "plain-home", { settle: 700 });
+    await page.getByRole("button", { name: "Show me around" }).click();
     await page.getByTestId("tour").waitFor({ timeout: 10_000 });
     await shoot(page, "plain-home-tour", { settle: 900 });
-    await page.keyboard.press("Escape");
-    await shoot(page, "plain-home", { settle: 700 });
     await context.close();
   }
 

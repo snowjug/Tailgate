@@ -141,6 +141,57 @@ for (const [world, title] of WORLDS)
     expect(errors).toEqual([]);
   });
 
+// The longest line of an example runs to 400 characters: the panel beside the picture must still
+// show every control under it, and must not need to scroll, in a laptop's window.
+for (const [world, title] of WORLDS)
+  test(`the story panel keeps its controls in view, line by line, in the ${world} example`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await serve(page, () => WORLD_RECORDS[world]);
+    await page.goto("/");
+    await chooseWorld(page, title);
+    await page.getByRole("button", { name: /Watch an example/ }).click();
+    const panel = page.getByTestId("narrator");
+    await expect(panel).toBeVisible({ timeout: 20_000 });
+    await panel.getByRole("button", { name: "Pause" }).click();
+    const text = panel.locator(".narrator-text");
+    const next = panel.getByRole("button", { name: "Next" });
+    const trouble: string[] = [];
+    let lines = 0;
+    let longest = 0;
+    let last = "";
+    for (let guard = 0; guard < 80; guard += 1) {
+      // The story ends in the result card, which takes the panel's place.
+      if ((await text.count()) === 0) break;
+      const line = await text.innerText();
+      if (line !== last) {
+        last = line;
+        lines += 1;
+        longest = Math.max(longest, line.length);
+        const frame = await panel.boundingBox();
+        for (const control of await panel
+          .locator(".narrator-tools button")
+          .all()) {
+          const box = await control.boundingBox();
+          if (!frame || !box || box.y + box.height > frame.y + frame.height + 1)
+            trouble.push(
+              `${line.length} characters: ${await control.innerText()} is cut off`,
+            );
+        }
+        if (await panel.evaluate((el) => el.scrollHeight > el.clientHeight + 1))
+          trouble.push(`${line.length} characters: the panel scrolls`);
+      }
+      if (!(await next.isEnabled())) break;
+      await next.click();
+      await page.waitForTimeout(150);
+    }
+    expect(lines, "the story was told line by line").toBeGreaterThan(15);
+    expect(longest, "it met a long line").toBeGreaterThan(300);
+    expect(trouble).toEqual([]);
+  });
+
 for (const size of SIZES) {
   test(`the Home, the example and the result pass axe at ${size.width} px`, async ({
     page,

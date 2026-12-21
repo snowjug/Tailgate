@@ -49,6 +49,16 @@ const viewport = {
   height: Number(args.get("height") ?? 720),
 };
 const context = await browser.newContext({ viewport });
+// The steps below are written in the builders' names: the Technical view, with the first-visit offer
+// of a tour out of the way. (The replay in Plain words is held by e2e-static/plain.spec.ts.)
+await context.addInitScript(() => {
+  try {
+    localStorage.setItem("tailgate.view", "technical");
+    localStorage.setItem("tailgate.tour", "done");
+  } catch {
+    // A page without storage keeps its defaults.
+  }
+});
 const page = await context.newPage();
 const seen = {
   base,
