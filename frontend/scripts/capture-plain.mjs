@@ -6,9 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // The screenshots of the Plain view (the default one) for the README and docs/SCREENSHOTS.md, taken
 // from a running app in a real browser: what a stranger sees on each screen, at a laptop's size and
 // a phone's. Nothing here starts a real-model run: the example and the saved story are recordings,
-// and your own case is read by the keyword table (no model).
+// and your own case is read by the keyword table (no model): a fixed script is chosen before it is
+// written, which is what keeps this true on a server that has a key, the public site included.
 //
-//   TAILGATE_URL  the app, with a backend of its own (default http://127.0.0.1:5183)
+//   TAILGATE_URL  the app (default http://127.0.0.1:5183, a private server of your own)
 //   CAPTURE_OUT   the folder to write (default docs/screenshots)
 //   LIVE_SITE     where the public site's health is read for the Forget-my-data picture
 const root = new URL("../../", import.meta.url);
@@ -160,6 +161,12 @@ try {
   // Your own case: the card that reads it, and the report.
   {
     const { context, page } = await open(desktop);
+    // Who plays is chosen while a world is chosen, and stays when your own situation is: a fixed
+    // script reads the case and plays the run, so that no AI request is spent on a server that has a key.
+    await page.locator("details.options > summary").click();
+    await page.getByRole("radio", { name: /^A fixed script/ }).check();
+    const learn = page.getByRole("switch", { name: /Learn from earlier runs/ });
+    if (await learn.isChecked()) await learn.click();
     await page
       .getByRole("radiogroup", { name: "Choose a situation" })
       .getByRole("radio", { name: /^Your own situation/ })

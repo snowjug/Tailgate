@@ -399,6 +399,23 @@ try {
     );
   });
 
+  await step("the lab", async () => {
+    await place("Does it work");
+    await page
+      .locator('.lab:not([data-evidence="loading"])')
+      .waitFor({ timeout: 30_000 });
+    await page.waitForTimeout(1200);
+    await shot("11-lab");
+    await words("11-lab");
+  });
+
+  await step("the technical view", async () => {
+    await page.getByRole("button", { name: "Technical", exact: true }).click();
+    await page.waitForTimeout(1000);
+    seen.technicalRail = flat(await page.locator("header").first().innerText());
+    await shot("12-technical");
+  });
+
   await step("the record", async () => {
     seen.healthAfter = await health();
     if (!runId) return;

@@ -59,7 +59,7 @@ export const START = {
   startNote: "Runs the situation you picked, now.",
   running: "Running",
   example: "Watch an example",
-  exampleNote: "Free and recorded. About a minute and a half.",
+  exampleNote: "Free and recorded. Under two minutes.",
   exampleTitle:
     "Plays a saved run with every step explained. Nothing is worked out while you watch.",
   options: "Options",

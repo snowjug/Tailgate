@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { START } from "../copy/home";
 import { EVENT_WHY, wordsFor } from "../copy/words";
 import { gradeOf, longestSentence } from "../copy/readability";
+import { dwell } from "../lib/pacing";
 import { WORLD_DOMAINS, worldRun } from "../testing/worldRuns";
 import type { Domain, RunEvent } from "../types";
 import { narrate, readingTime } from "./narrate";
@@ -426,6 +428,32 @@ describe("what is going on now", () => {
     expect(
       readingTime(Array.from({ length: 14 }, () => "word").join(" ")),
     ).toBe(3920);
+  });
+
+  it("tells each of the five examples in under two minutes at reading pace, as the button says", () => {
+    expect(START.exampleNote).toMatch(/Under two minutes/);
+    for (const domain of WORLD_DOMAINS) {
+      const events = eventsOf(domain);
+      const reading = new Map(
+        narrate(events, plain, { recorded: true }).lines.map((line) => [
+          line.sequence,
+          line.readMs,
+        ]),
+      );
+      const total = events
+        .slice(0, -1)
+        .reduce(
+          (sum, event, index) =>
+            sum +
+            Math.max(
+              dwell(event, events[index + 1]),
+              reading.get(event.sequence) ?? 0,
+            ),
+          0,
+        );
+      expect(total, `the ${domain} example`).toBeLessThan(120_000);
+      expect(total, `the ${domain} example`).toBeGreaterThan(60_000);
+    }
   });
 });
 
