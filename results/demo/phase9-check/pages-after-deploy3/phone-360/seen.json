@@ -1,0 +1,151 @@
+{
+  "base": "https://snowjug.github.io/Tailgate/",
+  "live": "https://tailgate-live.centralindia.cloudapp.azure.com/",
+  "viewport": {
+    "width": 360,
+    "height": 740
+  },
+  "console": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "apiRequests": [],
+  "screens": {
+    "home": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "arena": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "what changed": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "battle room": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "vault": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v3 gemini-3.5-flash-lite": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v2 gpt-oss-120b": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab v1 gpt-oss-120b": {
+      "sideways": false,
+      "lampsHidden": false
+    },
+    "lab data drawer": {
+      "sideways": false,
+      "lampsHidden": false
+    }
+  },
+  "steps": [
+    {
+      "name": "home",
+      "ms": 640
+    },
+    {
+      "name": "play the recording",
+      "ms": 944
+    },
+    {
+      "name": "what changed",
+      "ms": 989
+    },
+    {
+      "name": "battle room",
+      "ms": 856
+    },
+    {
+      "name": "vault",
+      "ms": 872
+    },
+    {
+      "name": "lab",
+      "ms": 5264
+    }
+  ],
+  "world": {
+    "name": "REPLAY. An offline replay of recorded runs and the published benchmarks: nothing runs here and no model is called. The live site runs a real model with memory. Open the live site.",
+    "text": "REPLAY",
+    "href": "https://tailgate-live.centralindia.cloudapp.azure.com/",
+    "target": "_blank",
+    "rel": "noopener noreferrer"
+  },
+  "homeNote": "An offline replay of recorded runs. Open the live site to run a real model with memory.",
+  "homeChoices": {
+    "Mode": [
+      {
+        "choice": "Run",
+        "checked": false,
+        "disabled": false
+      },
+      {
+        "choice": "Story",
+        "checked": false,
+        "disabled": false
+      },
+      {
+        "choice": "Recording",
+        "checked": true,
+        "disabled": false
+      }
+    ],
+    "Agents": [
+      {
+        "choice": "Scripted",
+        "checked": true,
+        "disabled": false
+      },
+      {
+        "choice": "Recorded real model",
+        "checked": false,
+        "disabled": false
+      }
+    ],
+    "Memory": [
+      {
+        "choice": "Off",
+        "checked": false,
+        "disabled": true
+      },
+      {
+        "choice": "On",
+        "checked": true,
+        "disabled": true
+      },
+      {
+        "choice": "Both",
+        "checked": false,
+        "disabled": true
+      }
+    ]
+  },
+  "final": "Run complete · plan v3 passes 5 of 5 executed checks",
+  "memoryState": "Recorded with Memory ON, recalled 3, stored 4",
+  "changes": "What changed Memory Recorded with Memory ON, recalled 3, stored 4 Recalled before round 1 · 3 Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource. E-commerce · reused by 1 run The Verifier ran TK-PAY-AFTER-EXPIRY, a test of the same failure class. Repeated deliveries must not repeat business effects or resource allocations. E-commerce · reused by 1 run The Verifier ran TK-REPEATED-CALLBACK, a test of the same failure class. Bound demand admission to sustainable processing capacity. E-commerce · reused by 1 run No test of this failure class ran in this run. Stored by this run · 4 Async payment after reservation expiry TK-PAY-AFTER-EXPIRY · stored with a verified fix Concurrent allocation TK-DUP-ALLOCATION · stored with a verified fix Duplicate event TK-REPEATED-CALLBACK · stored with a verified fix Payment without resource TK-PAID-NO-SEAT · stored with a verified fix Round 1 Attack: Attacked TK-PAY-AFTER-EXPIRY and TK-DUP-ALLOCATION. Verdict: TK-PAY-AFTER-EXPIRY failed (customers holding the same seat: 2) and now passes (1). Verdict: TK-DUP-ALLOCATION failed (bookings committed for one seat: 4) and now passes (1). Plan: Added atomic_seat_updates, payment_reconciliation, reservation_validation and state_transition_rules. Round 2 Attack: Attacked TK-REPEATED-CALLBACK and TK-PAID-NO-SEAT. Verdict: TK-REPEATED-CALLBACK failed (bookings created: 5) and now passes (1). Verdict: TK-PAID-NO-SEAT failed (payment refunded: no) and now passes (yes). Plan: Added compensating_refund, dedupe_events and idempotency_keys. Round 3 Attack: Attacked TK-CANCEL-BOOK-RACE. Verdict: Nothing broke: every attacked test held.",
+  "lab": {
+    "chips": [
+      "v3 gemini-3.5-flash-lite",
+      "v2 gpt-oss-120b",
+      "v1 gpt-oss-120b"
+    ],
+    "verdicts": {
+      "v3 gemini-3.5-flash-lite": "Memory ON was not better on 5 of 7 metrics",
+      "v2 gpt-oss-120b": "Memory ON was not better on 4 of 7 metrics",
+      "v1 gpt-oss-120b": "Memory ON was not better on 5 of 7 metrics"
+    }
+  },
+  "verify": "All 15 records match the manifest",
+  "failed": "",
+  "placeholder": [],
+  "clean": true
+}

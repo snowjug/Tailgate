@@ -2461,3 +2461,93 @@ the VM hook strips it).
   picks the case and stops, before any run, when a script was asked for and a model read the case; the free drive was redone with it (the reading and the run `scripted`, 0 requests, the ledger unchanged at 506
   lines). *A gap the slip exposed, not changed:* a visitor of the public site who picks "Your own situation" first cannot choose a fixed script at that point, so reading the case spends one request of the
   shared allowance (the card says "Reading your case uses 1 AI request" before the button is pressed).
+
+- 2026-12-21, 21:45 to 22:45 UTC, **The final audit, Deploy 3 (the last), the screenshots, and a slip that broke the owner's Technical graph.** *Before Deploy 3:* the example's note said "About a minute and a half" and
+  the five examples take 95 to 113 seconds at reading pace (computed from the holds the page itself uses: e-commerce 102, ticket booking 113, DevOps 96, banking 95, logistics 95), so it says **"Under two minutes."**;
+  a unit test computes each example's length the same way and fails if one reaches two minutes (or falls under one), so the sentence stays true. The final full Plain audit
+  (`results/demo/phase9-check/jargon-audit-after-plain.json`, on that tree, with the replay build rebuilt first): **166 states, 15,905 strings outside "Technical details", 1,074 of them different, none with
+  builders' language** (the 58 banned patterns of `docs/PLAIN_LANGUAGE.md`; before: 123 states, 10,863 strings, 3,275 with a banned term, 935 different, 425 of those), and no problem of the audit's own (the first
+  attempt of the audit was stopped half way to change that string and had truncated the committed result: it was restored from git before the second run). A full `make verify` on that tree was green: **1,109 Python
+  tests, 1,319 unit tests in 83 files, 79 live browser tests (12.7 minutes) and 13 static ones (3.5 minutes)**; the build's entry chunk is 136.3 kB gzip of 137 and all scripts 1,239.5 kB of 1,250. *Deploy 3:*
+  `deploy/deploy.sh 042bd53`: the unit answers `042bd53b8d9b` (before: `efd0c5f76c1d`; before the phase: `0bbb8db252b4`), its smoke test **41 of 41**, `deploy/smoke.sh` on the public name **66 of 66**, `deploy/status.sh`
+  "Nothing needs attention" (the Gemini window at 40 of 400); CI took 16 minutes and Pages 3, both green on `042bd53` (the CI run of `efd0c5f` was cancelled by the push after it, as the workflow's concurrency rule
+  does). *On the final site, in a real browser, with nothing stored and a fixed script:* the Home, **Start**, the narrated run, the result, Results, Memory, **Does it work?** and the switch to Technical, for a world and
+  for the bakery case (`results/demo/phase9-check/live-after-deploy3/`): both completed with nothing in the console, no Content-Security-Policy violation, no failed request and **0 requests to Gemini** (the reading of
+  the case and its run both `scripted`; the ledger stayed at 506 lines); the published replay passed `pages-check.mjs` at 1280 and 360 px (`pages-after-deploy3/`: console 0, page errors 0, failed requests 0, no `/api`
+  request). **Lighthouse and axe of the final site** (`lighthouse-after-*.json`, `axe-after.json`; the machine was quiet this time, the CPU benchmark reading 1457 and 1031; the Deploy 1 records are kept as `-after-deploy1-`):
+  mobile **93 performance, 100 accessibility, 100 best practices, 100 SEO** (before: 79, 100, 100, 91), desktop **100, 100, 100, 100** (before: 100, 100, 100, 91); First Contentful Paint 2.6 s on mobile is the one
+  score below 90 (65) and was not changed; **axe 4.14.1 over the five places at four widths: 0 violations** (before: 1 serious). *Screenshots* (`docs/screenshots/`): the 22 Plain pictures are taken from the final public
+  site by `npm run capture:plain` (a fixed script is chosen before the case is written, so it spent nothing: the ledger stayed at 506), the 29 Technical ones by `npm run capture` against the owner's keyed
+  stack; `docs/SCREENSHOTS.md` has a Plain section, the README shows three of them, and `docs/DEMO_SCRIPT.md` has a newcomer's walk that was walked on the final site. **A slip with an effect on the owner's demo:** the
+  Technical capture failed at the Inspect step on the owner's stack because the **Graph view there rendered a blank page** ("Invalid hook call", a second copy of React under `<ReactFlowProvider>`), and it had been
+  broken since about 15:54 UTC. The cause was mine: the private Vite dev server I ran on 5183 for the audits and the owner's `make demo` Vite on 5173 keep their pre-bundled dependencies in the same
+  `frontend/node_modules/.vite`, and whichever did not write last serves two versions of React for the lazily loaded graph chunk. The Plain default, the public site and every test (each uses its own preview
+  server) were not affected, and only the Technical Inspect and Graph views of the owner's dev server were (the graph is the one chunk that uses React Flow). I stopped every server of mine and made the owner's Vite restart in place by touching
+  `frontend/vite.config.ts` (its log: "vite.config.ts changed, restarting server... server restarted."), and a probe of the owner's stack then ran a scripted Technical run to the end, pressed Inspect and found
+  Graph and List; the demo (5173 and 8000, tmux window `app`) was never stopped. `docs/SCREENSHOTS.md` says how to avoid it. *Seen and not changed:* in the Technical Arena at 1280 x 720 the narrator's
+  panel (it is in both views) covers the lower part of the scene, the Strategist's name and the Hindsight counter among it; the Plain view gives the story a column of its own and does not.
+
+## Phase 9 final summary
+
+**The mission:** the owner's friend said the design was good and could not tell what was going on, so the interface was rebuilt so that someone who has never written code and has never heard of AI agents can say what
+Tailgate is, what is happening on screen and why, and what a result means for their own decision. The site now opens in plain words; the builders' names are one click away.
+
+**What changed**
+
+- **A Plain view, the default, and a Plain | Technical switch** (remembered; `?view=technical` for one page load). The words are authored in one place, `frontend/src/copy/`, and held by tests: every world, test, countermeasure,
+  role and kind of event has plain words, no sentence is over 25 words, the text is held to a reading level, and the banned terms come from the last column of `docs/PLAIN_LANGUAGE.md`, so the list a reader sees is the list that is enforced.
+- **The narrator** (`frontend/src/narrator/narrate.ts`): a pure function from a run's events to story lines (what has just happened, why it matters, what is going on now, a longer "Why?"). It makes no model call, quotes
+  nothing an AI wrote, uses only numbers that are in the events, and narrates the recorded example and the replay too. The Plain view waits for each line to be read; the Technical view keeps its own beat.
+- **A Home for a newcomer** (what it is in one sentence, a tour offered in the page, the four steps, five situations and your own, **Start** and **Watch an example**), **a result card in both views** (what broke first, what stopped
+  it, what was learned, the limits, what to do next), and plain forms of Results, Memory, **Does it work?**, your own situation and every refusal and error.
+- **Privacy and sharing:** `DELETE /api/visitor/data` ("Forget my data": a visitor's own notebook, runs and case readings and nothing else; security-reviewed, four LOW findings fixed with tests); a favicon, a share card, a
+  manifest and a `robots.txt` that the site really serves, checked by `deploy/smoke.sh`.
+- **Gates and tools:** `frontend/scripts/jargon-audit.mjs` (every state in a real browser), `e2e/stranger.spec.ts` (a first visit, two actions to the example and its result card, at 390 and 1280 px), `e2e/plain.spec.ts` (no
+  banned term through each world's example, every control of the story panel in view at every line, axe at four widths), `e2e/share.spec.ts`, `e2e-static/plain.spec.ts` (the replay), the clarity capture and the live drivers
+  (`clarity-capture.mjs`, `live-plain.mjs`, `capture-plain.mjs`). **Budgets raised, each with its reason beside the number:** the entry chunk 135 to 137 kB gzip (it is 136.3: the Plain words are on the first screen),
+  all scripts 1,020 to 1,250 kB (1,239.5: almost all of the growth is in chunks that load when a place or a sheet is opened), the visible words of each place (Plain: Home 220, Arena 155, Results 255, Memory 150, Lab 215) and
+  the Technical Arena 50 to 125 (a finished run now ends in the result card in both views).
+- **Docs:** README (plain-words section, three Plain pictures, Roadmap), ARCHITECTURE (the interface and the narrator), API (the new route), DEPLOYMENT (66 checks, the stand-in's certificate), SCREENSHOTS (a Plain section and the
+  29 Technical pictures retaken), DEMO_SCRIPT (a newcomer's walk), PLAIN_LANGUAGE (the glossary and the audits before and after), CLARITY_TEST (the protocol for real people).
+
+**Evidence** (every number is in a committed record; `results/demo/phase9-check/` and `results/real-test/phase9/`)
+
+| | at the start of the phase | at the end |
+| --- | --- | --- |
+| Python tests | 1,060 | 1,109 |
+| Unit tests | 730 in 67 files | 1,319 in 83 files |
+| Live browser tests | 55 | 79 |
+| Static (replay) browser tests | 8 | 13 |
+| Smoke checks, public name / bare unit | 59 / 41 | 66 / 41 |
+| Strings of the builders' language (the audit's 58 patterns) | 3,275 of 10,863 (123 states) | 0 of 15,905 outside "Technical details" (166 states) |
+| Lighthouse mobile (performance, accessibility, best practices, SEO) | 79, 100, 100, 91 | 93, 100, 100, 100 |
+| Lighthouse desktop | 100, 100, 100, 91 | 100, 100, 100, 100 |
+| axe serious or critical violations, 5 places at 4 widths | 1 | 0 |
+
+- **Commits:** `ca812ad`, `c024d3b`, `345e612`, `73c7a0a`, `efd0c5f`, `a8891cd`, `a20cc01`, `042bd53` and the one that holds this summary, on top of `8ebdd3c`. **Deploys (three of three):** `345e612`, `efd0c5f` and `042bd53`; the unit answers
+  `042bd53b8d9b`, its smoke test passed 41 of 41 and the public name 66 of 66 each time; CI and Pages are green on `042bd53`. The three frozen benchmark records (v1, v2, v3) validate untouched, and no prompt, protocol or
+  recorded result changed. `make verify` was green on the tree that was deployed.
+- **Simulated newcomer reviews** (an AI playing a shop owner of 60, a 16-year-old on a phone, a bank manager and a reader of English through a translator; **simulated, not user research**, and not evidence that real people
+  understood it; three rounds, graded against the facts of the run they were shown): the page was understood as a plan, an attack and a check by 4 of 4 characters in every round, the example was found unaided by 3, 4, 4 and 4
+  of 4 (before the rewrite, then the three rounds), and what is happening in the middle of the example was said right by 0, 3, 4 and 2 of 4 (the last is a screenshot that caught an earlier beat). Different graders were
+  different in strictness, so the counts of facts are not comparable between rounds. They led to the fixes listed in `results/demo/phase9-check/clarity/README.md`, which also lists what was accepted and why.
+- **Real-model runs through the finished interface** (`results/real-test/phase9/`): three, **24 requests of the 40 allowed** (6 answered 503 and were retried). The flash sale, with a real AI and Memory on, did **not** end well and the
+  page said so ("The plan still breaks in 1 of the 3 situations we tried"); a case of the visitor's own held after two rounds with a partial fit said before the run. They found four things that nothing earlier had (a cut-off row
+  of controls in the story panel in every world's example, and three sentences), fixed in Deploy 2; one unplanned run is recorded as a slip.
+- **Process slips, all recorded above:** probes and one temporary mutation written with the shell or a Python script instead of the edit tool; edits made while a verify was running (so that verify was repeated on the final
+  tree); the driver that ignored `--agents scripted` for a case (5 real requests that were not planned); a half-run audit that truncated a committed result (restored from git); and a private Vite dev server that shared a
+  dependency cache with the owner's and broke the Technical graph of the owner's demo for about six and a half hours (fixed in place, nothing stopped).
+
+**What is not done, and what is not claimed**
+
+- Nobody who has never seen the product has used it. The reviews above are simulated; `docs/CLARITY_TEST.md` is the test that is evidence, and it has not been run.
+- The example takes 95 to 113 seconds at reading pace, not the 40 the brief aimed for; the button says "Under two minutes", and "Skip to the end" is on the page.
+- A real model does not always fix a plan, and one run each of two cases says nothing about how often it does.
+- Reading a case of your own on the public site spends one request of the shared allowance unless a fixed script was chosen first, while a world was chosen (the card says so before the button is pressed).
+- In the Technical Arena at 1280 x 720 the narrator's panel covers the lower part of the scene.
+- First Contentful Paint is 2.6 s on a simulated phone (score 65); nothing was changed for it.
+- The owner's local `make demo` API still runs the commit from before this phase (its health says `0bbb8db252b4`): the changes in the backend matter only in public mode, so it was not restarted to avoid stopping the demo. Restart `make demo` to pick them up.
+- No author or owner is named on the site (the owner's call).
+
+**What the owner must still do:** run `docs/CLARITY_TEST.md` with five real people and fix what two of them stumble on; rotate the Hindsight, Groq and Gemini keys; choose a LICENSE; name an owner or author on the site if
+wanted; have the explainer video re-rendered from the final interface by the owner's assistant; restart `make demo` when the demo may be interrupted.

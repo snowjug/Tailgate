@@ -622,6 +622,25 @@ The API is served on `http://localhost:8888` and the memory UI on `http://localh
 
 Five surfaces, from putting a decision in to measuring whether memory helped.
 
+**The site opens in plain words.** What a newcomer sees first, from the public site (the five surfaces below are drawn in the Technical view, with the builders' names, which is one click away; [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) has every picture of both):
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+<a href="docs/screenshots/plain-home.png"><img src="docs/screenshots/plain-home.png" alt="The first screen in plain words: what this is, the four steps, Start and Watch an example" width="100%"></a>
+<br><sub><b>The first screen.</b> One sentence on what it is, an offer of a 30-second tour, Start, and a free recorded example.</sub>
+</td>
+<td width="33%" align="center" valign="top">
+<a href="docs/screenshots/plain-example.png"><img src="docs/screenshots/plain-example.png" alt="Watching the example: the picture on the left, the story with a Why? on the right" width="100%"></a>
+<br><sub><b>The story.</b> What is happening and why, one short paragraph at a time; pause, step back or skip to the end.</sub>
+</td>
+<td width="33%" align="center" valign="top">
+<a href="docs/screenshots/plain-result.png"><img src="docs/screenshots/plain-result.png" alt="The result card: what broke first, what was learned and what to do next" width="100%"></a>
+<br><sub><b>The result.</b> What broke first, what was learned, and what to press next.</sub>
+</td>
+</tr>
+</table>
+
 | 🧪 Decision Studio | 🕸️ Simulation Arena | ⚔️ Battle Room | 🧠 Memory Vault | 🔬 Intelligence Lab |
 |:---:|:---:|:---:|:---:|:---:|
 | Enter a business decision, objectives and constraints, and pick a world to attack it in, or describe a system of your own | Watch agents interact, explore alternative decisions and discover failures in an interactive branching graph | Observe Nemesis challenge the Strategist over multiple rounds, with countermeasures and regression tests | Visualize retained experiences, historical failures, verified solutions and cross-domain connections | Compare Memory ON vs OFF, inspect real test results and see how history shaped each decision |
@@ -771,6 +790,8 @@ The fourth and fifth domains are **banking** (a ledger, funds holds, settlements
 - [x] A production deployment (nginx installed by a script that rolls back, a sandboxed systemd unit in public mode with a health watchdog, pinned Python packages, per-visitor memory banks, limits that fail kindly; `deploy/` and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)): the live site
 - [x] A second real model, Gemini, for live runs, tested end to end with real Hindsight memory ([docs/REAL_TEST.md](docs/REAL_TEST.md))
 - [x] **Your own case:** describe a system of your own; a Case Analyst reads it (a model, or a labelled keyword table), you answer a few optional questions, a card says what will be PROVED and what cannot be tested and lets you restate the numbers the simulators use (load, workers, the confirmation time against the hold, repeated deliveries, actors at once; each bounded and run as stated), the Verifier runs it in the closest world, and a Case report keeps PROVED, MAPPED and HYPOTHETICAL apart, names your numbers beside the results they changed, and exports as Markdown ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#your-own-case))
+- [x] **Explain it to anyone:** the site opens in plain words, with the builders' names one click away (Plain | Technical); a narrator tells each step of a run and why, from the run's events and with no model call; the result card says what broke, what stopped it and what to do next; every screen has a plain form; a visitor can delete what the site keeps for them. Held by a banned-term audit (3,275 of 10,863 strings spoke the builders' language before, none of 15,905 do now), a first-visit browser test and the same checks in the replay. Simulated newcomer reviews found places to fix and are not evidence that real people understand it: [docs/CLARITY_TEST.md](docs/CLARITY_TEST.md) is the test that is
+- [ ] Run [docs/CLARITY_TEST.md](docs/CLARITY_TEST.md) with five real people, and fix what two of them stumble on
 - [ ] More domains: software engineering, aviation, business strategy
 
 <img src="docs/assets/divider.svg" alt="" width="100%">

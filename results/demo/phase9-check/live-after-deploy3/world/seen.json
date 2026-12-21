@@ -1,0 +1,1120 @@
+{
+  "base": "https://tailgate-live.centralindia.cloudapp.azure.com",
+  "flow": "world",
+  "agents": "scripted",
+  "memory": null,
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "startedAt": "2026-12-21T22:11:20.459Z",
+  "console": [],
+  "pageErrors": [],
+  "cspViolations": [],
+  "failedRequests": [],
+  "api": [
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs",
+      "status": 202,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}/events",
+      "status": 200,
+      "type": "text/event-stream; charset=utf-8"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/bank",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/bank",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/bank",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evidence",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "status": 200,
+      "type": "application/json"
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/{id}",
+      "status": 200,
+      "type": "application/json"
+    }
+  ],
+  "steps": [
+    {
+      "name": "first visit",
+      "ms": 579
+    },
+    {
+      "name": "choose and set",
+      "ms": 561
+    },
+    {
+      "name": "start",
+      "ms": 145
+    },
+    {
+      "name": "watch the story",
+      "ms": 136219
+    },
+    {
+      "name": "the result",
+      "ms": 2740
+    },
+    {
+      "name": "results page",
+      "ms": 1718
+    },
+    {
+      "name": "memory page",
+      "ms": 9490
+    },
+    {
+      "name": "the lab",
+      "ms": 2981
+    },
+    {
+      "name": "the technical view",
+      "ms": 1139
+    },
+    {
+      "name": "the record",
+      "ms": 32
+    }
+  ],
+  "narration": [
+    {
+      "seconds": 4.364,
+      "line": "Here is the situation: A shop starts a big sale and a huge crowd tries to pay at the same moment. A fixed script plays the Planner and the Attacker here, instead of AIs."
+    },
+    {
+      "seconds": 13.59,
+      "line": "Memory is setting up a notebook for this visit."
+    },
+    {
+      "seconds": 14.305,
+      "line": "Memory is searching its notebook."
+    },
+    {
+      "seconds": 16.579,
+      "line": "Memory looks in its notebook for lessons from earlier runs, so the plan does not repeat old mistakes. It found 18 that fit."
+    },
+    {
+      "seconds": 22.952,
+      "line": "The first plan is the decision as it was written. It has no protections yet."
+    },
+    {
+      "seconds": 27.197,
+      "line": "The Attacker picks a situation to try: Too many people pay at once."
+    },
+    {
+      "seconds": 30.785,
+      "line": "The Referee tries “Too many people pay at once” on the computer model. Result: 90.0% of 10,000 payments timed out. No more than 1% should have. The plan broke. Something else went wrong too: Shoppers tried again 9,000 times, which piled even more work onto the system."
+    },
+    {
+      "seconds": 37.186,
+      "line": "The Crowd imagines how people would feel about this. It is an AI's guess, and it was not tested."
+    },
+    {
+      "seconds": 38.813,
+      "line": "The Planner adds 2 protections: More capacity for the rush and A waiting line."
+    },
+    {
+      "seconds": 43.097,
+      "line": "Same situation again, with the new plan. This time it does not break the plan."
+    },
+    {
+      "seconds": 47.38,
+      "line": "The Attacker picks a situation to try: A payment arrives after the item was given away."
+    },
+    {
+      "seconds": 51.681,
+      "line": "The Referee tries “A payment arrives after the item was given away” on the computer model. Result: 2 shoppers own the same item. Only 1 should. The plan broke. Other things went wrong too: The late payment took the item back after the hold had run out. The late payment was never refunded. The late payment still shows as paid. It should show as refunded."
+    },
+    {
+      "seconds": 58.107,
+      "line": "The Crowd imagines how people would feel about this. It is an AI's guess, and it was not tested."
+    },
+    {
+      "seconds": 60.243,
+      "line": "The Planner adds 3 protections: Match payments to reservations, Check the reservation first and Only allow changes that make sense."
+    },
+    {
+      "seconds": 65.508,
+      "line": "Same situations again, with the new plan. This time neither breaks the plan."
+    },
+    {
+      "seconds": 69.799,
+      "line": "The Attacker picks a situation to try: The same payment is counted more than once."
+    },
+    {
+      "seconds": 73.362,
+      "line": "The Referee tries “The same payment is counted more than once” on the computer model. Result: 5 orders were made from 1 payment. There should be 1. The plan broke. Something else went wrong too: 3 items were taken from stock for one payment. It should be 1."
+    },
+    {
+      "seconds": 80.527,
+      "line": "The Crowd imagines how people would feel about this. It is an AI's guess, and it was not tested."
+    },
+    {
+      "seconds": 81.952,
+      "line": "The Planner adds 3 protections: Take an item in one step, Ignore repeated messages and A unique number on every request."
+    },
+    {
+      "seconds": 88.386,
+      "line": "Same situations again, with the new plan. This time none of the 3 breaks the plan."
+    },
+    {
+      "seconds": 92.651,
+      "line": "All 3 situations on the list have now been tried, and none of them breaks the plan. The run can stop early, after round 3."
+    },
+    {
+      "seconds": 99.09,
+      "line": "Memory is writing a lesson in its notebook."
+    },
+    {
+      "seconds": 99.801,
+      "line": "Memory saves a lesson that was proved, so the next plan starts smarter: Too many people pay at once."
+    },
+    {
+      "seconds": 100.514,
+      "line": "Memory is writing a lesson in its notebook."
+    },
+    {
+      "seconds": 101.222,
+      "line": "Memory saves 2 lessons that were proved, so the next plan starts smarter."
+    },
+    {
+      "seconds": 101.933,
+      "line": "Memory is writing a lesson in its notebook."
+    },
+    {
+      "seconds": 102.641,
+      "line": "Memory saves 3 lessons that were proved, so the next plan starts smarter."
+    }
+  ],
+  "tourOffered": true,
+  "headline": "Fail in simulation. Win in reality.",
+  "healthBefore": {
+    "public_mode": true,
+    "version": "042bd53b8d9bd28658407eb106dd9da8be7a28bd",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 30,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 40,
+      "remaining": 360,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797891080.8343997,
+      "provider": "gemini"
+    }
+  },
+  "memoryOn": true,
+  "options": "Options How it runs, and who plays One run Runs the plan, the attack and the checks now. A two-part story Two runs in a row. The first teaches Memory, and the second uses what it learned. A saved run Plays back a run that was saved earlier. Nothing is worked out now. A fixed script A fixed script plays both sides instead of AIs, so nothing is spent. The Referee is still a real program. A real AI A real AI plays both sides. It uses requests from a shared allowance, which is free to use. Edit the details",
+  "launchLine": "A fixed script plays the Planner and the Attacker instead of AIs, so nothing is spent. The Referee is a real program.",
+  "privacyLine": "Your text is sent to Memory's notebook service and kept 14 days. Forget my data",
+  "startStatus": 202,
+  "watchedSeconds": 136.219,
+  "result": "Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it. Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it. How is this decided? WHAT BROKE FIRST Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have. WHAT WAS LEARNED Memory had 18 earlier lessons and used them; 3 new lessons were saved. Read the whole result WHAT TO DO NEXT See every round See the story again See what changed Run it again with Memory off, to compare Try your own situation Try another situation Save the summary as a file",
+  "resultWhole": "Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it. Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it. How is this decided? WHAT BROKE FIRST Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have. In real life this could mean: shoppers could see error pages at checkout and leave without buying. (an example, not a prediction) WHAT WE TRIED Too many people pay at once, A payment arrives after the item was given away and The same payment is counted more than once. WHAT THE PLAN NOW INCLUDES Take an item in one step More capacity for the rush Ignore repeated messages A unique number on every request Match payments to reservations Check the reservation first Only allow changes that make sense A waiting line What each one does These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work. WHAT STILL BREAKS Nothing still breaks. WHAT WAS NOT TRIED Every situation on the list was tried. WHAT WAS LEARNED Memory had 18 earlier lessons and used them; 3 new lessons were saved. THE LIMITS This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system. Show less WHAT TO DO NEXT See every round See the story again See what changed Run it again with Memory off, to compare Try your own situation Try another situation Save the summary as a file Technical details The story so far",
+  "ownBank": {
+    "status": 200,
+    "body": {
+      "available": true,
+      "source": "hindsight",
+      "bank": "tg-visit-e6789307b176ebeb6d90",
+      "bank_exists": true,
+      "missions": {
+        "reflect": "You are the Historian of an adversarial decision-simulation platform. Answer only from verified synthetic test evidence, cite test ids, and present every suggestion as a hypothesis to be tested, never as a measured outcome.",
+        "retain": "Extract the executed failure, the violated invariant, the verified countermeasures and the domain-neutral lesson. Keep test ids and domains.",
+        "observations": "Consolidate recurring verified failure patterns across business domains into reusable, domain-neutral lessons."
+      },
+      "settings": {
+        "observations_enabled": true,
+        "skepticism": 5,
+        "literalism": 5,
+        "empathy": 1
+      },
+      "directives": [
+        {
+          "id": "7b53515f-5de7-4f69-a6ba-afe01b4d5c2a",
+          "name": "verified-only",
+          "content": "Never present a countermeasure as effective unless the memory records that the verifier confirmed it. Treat every suggestion as a hypothesis to test, and cite test ids.",
+          "priority": 10,
+          "is_active": true,
+          "tags": []
+        }
+      ],
+      "lessons": [
+        {
+          "document_id": "EC-DUPLICATE-CALLBACK-be4bca5b05",
+          "tags": [
+            "duplicate-event",
+            "ecommerce",
+            "verified"
+          ],
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "run_id": "b329313850db4e329711cd170f4f4140",
+          "seed": 42,
+          "lesson": "Repeated deliveries must not repeat business effects or resource allocations.",
+          "created_at": "2026-12-21T22:11:48.411000+00:00",
+          "updated_at": "2026-12-21T22:11:48.411000+00:00",
+          "facts": [
+            {
+              "id": "717884ec-f843-44e1-86d6-ca720246a240",
+              "type": "world",
+              "text": "Ecommerce failure EC-DUPLICATE-CALLBACK occurred where one payment resulted in five claims and three holders, violating the invariant of one order and one allocation per payment. | When: 2026-12-21"
+            },
+            {
+              "id": "375bd8d1-ecad-49ac-af2d-2d7b586d811a",
+              "type": "experience",
+              "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys. | When: 2026-12-21"
+            },
+            {
+              "id": "153bd62e-1c68-4fb1-9898-fb16cf512243",
+              "type": "world",
+              "text": "Domain-neutral lesson: Repeated deliveries must not repeat business effects or resource allocations."
+            }
+          ],
+          "observation_ids": [
+            "b7b81cc7-0e68-4a0a-a336-28ec244ca121",
+            "48d00e35-9bcd-439f-afed-988de0f30dd4",
+            "181bd709-1d52-4b9d-a488-a52bff1ac550"
+          ]
+        },
+        {
+          "document_id": "EC-RESERVATION-EXPIRY-c98127a2bc",
+          "tags": [
+            "async-payment-after-reservation-expiry",
+            "ecommerce",
+            "verified"
+          ],
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "run_id": "b329313850db4e329711cd170f4f4140",
+          "seed": 42,
+          "lesson": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+          "created_at": "2026-12-21T22:11:44.126000+00:00",
+          "updated_at": "2026-12-21T22:11:44.126000+00:00",
+          "facts": [
+            {
+              "id": "d816b755-7fc4-45df-8350-c86b3897dc53",
+              "type": "world",
+              "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an oversell risk. | When: 2026-12-21"
+            },
+            {
+              "id": "8eb29a07-e82e-48c9-a492-1ce0e01a6194",
+              "type": "world",
+              "text": "The system violated the invariant that payment and reservation lifecycle states must be synchronized, as observed in test EC-RESERVATION-EXPIRY. | When: 2026-12-21"
+            },
+            {
+              "id": "551b11c1-71d9-4981-b43c-e14adcb91b0c",
+              "type": "experience",
+              "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules. | When: 2026-12-21"
+            },
+            {
+              "id": "36a5a247-6401-4b3b-a007-5984b95cc684",
+              "type": "world",
+              "text": "Domain-neutral lesson: Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource."
+            }
+          ],
+          "observation_ids": [
+            "b736b2dd-4ebe-4eee-aba4-ecd1faf96076",
+            "4c513825-0a2b-4f15-9fb6-e321a5b14458",
+            "26dda24b-6c2a-48cd-9a0e-1ea3d184e712",
+            "0a7fc9d8-a126-4a29-a72b-417f280e8a47"
+          ]
+        },
+        {
+          "document_id": "EC-LOAD-TIMEOUT-f323261338",
+          "tags": [
+            "capacity-overload",
+            "ecommerce",
+            "verified"
+          ],
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "test_id": "EC-LOAD-TIMEOUT",
+          "run_id": "b329313850db4e329711cd170f4f4140",
+          "seed": 42,
+          "lesson": "Bound demand admission to sustainable processing capacity.",
+          "created_at": "2026-12-21T22:11:39.747000+00:00",
+          "updated_at": "2026-12-21T22:11:39.747000+00:00",
+          "facts": [
+            {
+              "id": "cbd8bfe0-6111-417b-bc27-3de4a3a747c0",
+              "type": "world",
+              "text": "Synthetic ecommerce failure EC-LOAD-TIMEOUT occurred where 10,000 orders against 1,000 capacity resulted in a 90% timeout rate and 9,000 retries, violating the invariant of <= 1% timeout rate and no retry storm. | When: 2026-12-21"
+            },
+            {
+              "id": "16eb6efc-ac75-4315-ba0b-26d92bda9aed",
+              "type": "world",
+              "text": "Domain-neutral lesson for EC-LOAD-TIMEOUT: Bound demand admission to sustainable processing capacity."
+            },
+            {
+              "id": "0b4cfd9e-fe43-4b07-a76f-876605d84b9f",
+              "type": "experience",
+              "text": "Assistant verified countermeasures for EC-LOAD-TIMEOUT including atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue in run b329313850db4e329711cd170f4f4140 using seed 42. | When: 2026-12-21"
+            }
+          ],
+          "observation_ids": [
+            "f33570a5-98ae-4d56-8406-5afe3a8040de",
+            "603880f9-f514-48c1-91af-41096db79bd6",
+            "0ecef60f-5778-40eb-803a-67a7078c72e3"
+          ]
+        }
+      ],
+      "observations": [
+        {
+          "id": "b7b81cc7-0e68-4a0a-a336-28ec244ca121",
+          "text": "Repeated deliveries must not repeat business effects or resource allocations.",
+          "tags": [
+            "duplicate-event",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-DUPLICATE-CALLBACK-be4bca5b05"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:52.374000+00:00"
+        },
+        {
+          "id": "48d00e35-9bcd-439f-afed-988de0f30dd4",
+          "text": "Verified countermeasures for EC-DUPLICATE-CALLBACK include atomic_reservation_updates, dedupe_events, and idempotency_keys.",
+          "tags": [
+            "duplicate-event",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-DUPLICATE-CALLBACK-be4bca5b05"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:52.373000+00:00"
+        },
+        {
+          "id": "181bd709-1d52-4b9d-a488-a52bff1ac550",
+          "text": "EC-DUPLICATE-CALLBACK occurred in Ecommerce where one payment resulted in five claims and three holders.",
+          "tags": [
+            "duplicate-event",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-DUPLICATE-CALLBACK-be4bca5b05"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:52.294000+00:00"
+        },
+        {
+          "id": "b736b2dd-4ebe-4eee-aba4-ecd1faf96076",
+          "text": "Verified countermeasures for EC-RESERVATION-EXPIRY include atomic_reservation_updates, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, and state_transition_rules.",
+          "tags": [
+            "async-payment-after-reservation-expiry",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-RESERVATION-EXPIRY-c98127a2bc"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:49.500000+00:00"
+        },
+        {
+          "id": "4c513825-0a2b-4f15-9fb6-e321a5b14458",
+          "text": "Asynchronous payment completion must be coordinated with the lifecycle of the reserved resource.",
+          "tags": [
+            "async-payment-after-reservation-expiry",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-RESERVATION-EXPIRY-c98127a2bc"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:49.500000+00:00"
+        },
+        {
+          "id": "26dda24b-6c2a-48cd-9a0e-1ea3d184e712",
+          "text": "The system violated the invariant that payment and reservation lifecycle states must be synchronized, as observed in test EC-RESERVATION-EXPIRY.",
+          "tags": [
+            "async-payment-after-reservation-expiry",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-RESERVATION-EXPIRY-c98127a2bc"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:49.499000+00:00"
+        },
+        {
+          "id": "0a7fc9d8-a126-4a29-a72b-417f280e8a47",
+          "text": "Synthetic failure EC-RESERVATION-EXPIRY occurred where a payment was processed for an expired reservation, resulting in an oversell risk.",
+          "tags": [
+            "async-payment-after-reservation-expiry",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 2,
+          "source_document_ids": [
+            "EC-RESERVATION-EXPIRY-c98127a2bc"
+          ],
+          "source_facts": 2,
+          "updated_at": "2026-12-21T22:11:49.449000+00:00"
+        },
+        {
+          "id": "f33570a5-98ae-4d56-8406-5afe3a8040de",
+          "text": "Domain-neutral lesson for EC-LOAD-TIMEOUT: Bound demand admission to sustainable processing capacity.",
+          "tags": [
+            "capacity-overload",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-LOAD-TIMEOUT-f323261338"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:43.314000+00:00"
+        },
+        {
+          "id": "603880f9-f514-48c1-91af-41096db79bd6",
+          "text": "Assistant verified countermeasures for EC-LOAD-TIMEOUT including atomic_reservation_updates, capacity_increase, dedupe_events, idempotency_keys, payment_reconciliation, reservation_validation, state_transition_rules, and waiting_queue in run b329313850db4e329711cd170f4f4140 using seed 42.",
+          "tags": [
+            "capacity-overload",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-LOAD-TIMEOUT-f323261338"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:43.313000+00:00"
+        },
+        {
+          "id": "0ecef60f-5778-40eb-803a-67a7078c72e3",
+          "text": "EC-LOAD-TIMEOUT occurred where 10,000 orders against 1,000 capacity resulted in a 90% timeout rate and 9,000 retries, violating the invariant of <= 1% timeout rate and no retry storm.",
+          "tags": [
+            "capacity-overload",
+            "ecommerce",
+            "verified"
+          ],
+          "proof_count": 1,
+          "source_document_ids": [
+            "EC-LOAD-TIMEOUT-f323261338"
+          ],
+          "source_facts": 1,
+          "updated_at": "2026-12-21T22:11:43.258000+00:00"
+        }
+      ],
+      "counts": {
+        "documents": 3,
+        "verified_lessons": 3,
+        "unverified_in_bank": 0,
+        "facts": 10,
+        "observations": 10,
+        "verified_observations": 10,
+        "unverified_observations": 0
+      },
+      "truncated": false,
+      "operations": [
+        {
+          "op": "overview",
+          "source": "hindsight",
+          "bank": "tg-visit-e6789307b176ebeb6d90",
+          "tags": [],
+          "document_ids": [],
+          "results": null,
+          "latency_ms": 1294,
+          "ok": true,
+          "error": null,
+          "detail": "read bank configuration: missions and settings",
+          "query": "",
+          "at": "2026-12-21T22:13:48.431210+00:00"
+        },
+        {
+          "op": "overview",
+          "source": "hindsight",
+          "bank": "tg-visit-e6789307b176ebeb6d90",
+          "tags": [],
+          "document_ids": [],
+          "results": 1,
+          "latency_ms": 537,
+          "ok": true,
+          "error": null,
+          "detail": "listed directives",
+          "query": "",
+          "at": "2026-12-21T22:13:48.967978+00:00"
+        },
+        {
+          "op": "overview",
+          "source": "hindsight",
+          "bank": "tg-visit-e6789307b176ebeb6d90",
+          "tags": [],
+          "document_ids": [],
+          "results": 3,
+          "latency_ms": 1388,
+          "ok": true,
+          "error": null,
+          "detail": "listed documents: 3 of 3",
+          "query": "",
+          "at": "2026-12-21T22:13:50.356216+00:00"
+        },
+        {
+          "op": "overview",
+          "source": "hindsight",
+          "bank": "tg-visit-e6789307b176ebeb6d90",
+          "tags": [],
+          "document_ids": [],
+          "results": 20,
+          "latency_ms": 1661,
+          "ok": true,
+          "error": null,
+          "detail": "listed memory units: 20 of 20",
+          "query": "",
+          "at": "2026-12-21T22:13:52.017589+00:00"
+        }
+      ],
+      "reuse": {
+        "runs_examined": 1,
+        "by_document": {
+          "EC-DUPLICATE-CALLBACK-be4bca5b05": [],
+          "EC-RESERVATION-EXPIRY-c98127a2bc": [],
+          "EC-LOAD-TIMEOUT-f323261338": []
+        }
+      },
+      "fetched_ms": 4884,
+      "scope": "own",
+      "visitor": {
+        "mode": "per-visitor",
+        "has_bank": true,
+        "lessons": 3,
+        "idle_hours": 24
+      }
+    }
+  },
+  "technicalRail": "tailgate. LIVE Synthetic sandbox Synthetic sandbox Plain Technical K",
+  "healthAfter": {
+    "public_mode": true,
+    "version": "042bd53b8d9bd28658407eb106dd9da8be7a28bd",
+    "memory_mode": "per-visitor",
+    "real_provider": "gemini",
+    "visitor": {
+      "real": {
+        "hour_left": 3,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      },
+      "scripted": {
+        "hour_left": 29,
+        "hour_next": null
+      },
+      "case": {
+        "hour_left": 10,
+        "hour_next": null,
+        "day_left": 8,
+        "day_next": null
+      }
+    },
+    "quota": {
+      "limit": 400,
+      "used": 40,
+      "remaining": 360,
+      "per_minute": 20,
+      "tokens_per_minute": null,
+      "wait_seconds": 0,
+      "as_of": 1797891236.1872284,
+      "provider": "gemini"
+    }
+  },
+  "runStatus": "completed",
+  "rounds": [
+    {
+      "number": 1,
+      "strategy": {
+        "plan_summary": "Baseline: the decision as submitted, with no added countermeasures.",
+        "countermeasures": [],
+        "rationale": "Tailgate attacks the decision as stated; the Strategist hardens it after failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-LOAD-TIMEOUT"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": false,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 1000,
+            "timeout_rate": 0.9,
+            "retries": 9000,
+            "valid": false
+          },
+          "violations": [
+            "90.0% of 10,000 payments timed out (limit 1%)",
+            "9,000 customer retries re-entered the system"
+          ],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 1,000 workers, 1s each",
+            "0.0010: all 1,000 workers busy: order 46 is rejected",
+            "1.0010: 9,000 of 10,000 payments timed out (90.0%); 9,000 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-RESERVATION-EXPIRY"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": false,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 2,
+            "expired_payer_holds_unit": true,
+            "refunded": false,
+            "payment_state": "paid",
+            "valid": false
+          },
+          "violations": [
+            "2 customers hold the same stock unit (limit 1)",
+            "the late payment re-claimed a stock unit after its inventory hold expired",
+            "the payment for an expired inventory hold was never refunded",
+            "payment state is 'paid' but its reservation expired (expected 'refunded')"
+          ],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "capacity_increase",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "attack": {
+        "test_ids": [
+          "EC-DUPLICATE-CALLBACK"
+        ],
+        "hypothesis": "Scripted event schedule may violate the invariant.",
+        "rationale": "Authored deterministic demonstration, not model reasoning."
+      },
+      "results": [
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": false,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 5,
+            "holders": 3,
+            "valid": false
+          },
+          "violations": [
+            "5 orders were created for 1 payment",
+            "3 stock unit allocations were made for one payment (expected 1)"
+          ],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "capacity_increase",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "revised_strategy": {
+        "plan_summary": "Scripted plan; verifier determines outcomes.",
+        "countermeasures": [
+          "atomic_reservation_updates",
+          "capacity_increase",
+          "dedupe_events",
+          "idempotency_keys",
+          "payment_reconciliation",
+          "reservation_validation",
+          "state_transition_rules",
+          "waiting_queue"
+        ],
+        "rationale": "Authored fixture adds protections after executed failures."
+      },
+      "regression": [
+        {
+          "test_id": "EC-LOAD-TIMEOUT",
+          "domain": "ecommerce",
+          "failure_class": "capacity-overload",
+          "passed": true,
+          "invariant": "Timeout rate <= 1% and no retry storm",
+          "evidence": {
+            "orders": 10000,
+            "capacity": 4000,
+            "timeout_rate": 0,
+            "retries": 0,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0000: 10,000 payments arrive within 10 ms; 4,000 workers, 1s each",
+            "3.0020: 0 of 10,000 payments timed out (0.0%); 0 retries re-entered the system"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-RESERVATION-EXPIRY",
+          "domain": "ecommerce",
+          "failure_class": "async-payment-after-reservation-expiry",
+          "passed": true,
+          "invariant": "No oversell; payment and fulfilment states agree",
+          "evidence": {
+            "holders": 1,
+            "expired_payer_holds_unit": false,
+            "refunded": true,
+            "payment_state": "refunded",
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "1.0000: inventory hold expires and the stock unit returns to sale",
+            "2.0000: another customer takes the returned stock unit",
+            "3.6394: the payer's payment confirmation arrives late"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        },
+        {
+          "test_id": "EC-DUPLICATE-CALLBACK",
+          "domain": "ecommerce",
+          "failure_class": "duplicate-event",
+          "passed": true,
+          "invariant": "One order and one allocation per payment",
+          "evidence": {
+            "payments": 1,
+            "claims": 1,
+            "holders": 1,
+            "valid": true
+          },
+          "violations": [],
+          "trace": [
+            "0.0250: provider confirms the payment",
+            "0.0250: provider redelivers the identical event (1)",
+            "0.0250: provider redelivers the identical event (2)",
+            "0.0250: provider redelivers the identical event (3)",
+            "0.0250: provider sends a new event id for the same payment (1)",
+            "1.0250: allocation worker 1 commits against a stale snapshot",
+            "1.0250: allocation worker 2 commits against a stale snapshot",
+            "1.0250: allocation worker 3 commits against a stale snapshot"
+          ],
+          "seed": 42,
+          "countermeasures": [
+            "atomic_reservation_updates",
+            "capacity_increase",
+            "dedupe_events",
+            "idempotency_keys",
+            "payment_reconciliation",
+            "reservation_validation",
+            "state_transition_rules",
+            "waiting_queue"
+          ],
+          "executed": true
+        }
+      ],
+      "consequences": [
+        {
+          "stakeholders": [
+            {
+              "stakeholder": "Customer",
+              "consequence": "May need support for inconsistent payments."
+            }
+          ],
+          "label": "hypothetical"
+        }
+      ]
+    }
+  ],
+  "runId": "b329313850db4e329711cd170f4f4140",
+  "finishedAt": "2026-12-21T22:13:56.214Z",
+  "failed": ""
+}

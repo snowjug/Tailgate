@@ -1,0 +1,155 @@
+{
+ "generated": "2026-12-21T20:22:19.650Z",
+ "url": "https://tailgate-live.centralindia.cloudapp.azure.com/",
+ "tags": [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa"
+ ],
+ "pagesRead": 20,
+ "violations": 0,
+ "serious": 0,
+ "records": [
+  {
+   "width": 1280,
+   "place": "Decision Studio",
+   "violations": [],
+   "passes": 28,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 1280,
+   "place": "Simulation Arena",
+   "violations": [],
+   "passes": 24,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 1280,
+   "place": "Battle Room",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 1280,
+   "place": "Memory Vault",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 1280,
+   "place": "Intelligence Lab",
+   "violations": [],
+   "passes": 28,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 768,
+   "place": "Decision Studio",
+   "violations": [],
+   "passes": 28,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 768,
+   "place": "Simulation Arena",
+   "violations": [],
+   "passes": 24,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 768,
+   "place": "Battle Room",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 768,
+   "place": "Memory Vault",
+   "violations": [],
+   "passes": 27,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 768,
+   "place": "Intelligence Lab",
+   "violations": [],
+   "passes": 29,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 390,
+   "place": "Decision Studio",
+   "violations": [],
+   "passes": 28,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 390,
+   "place": "Simulation Arena",
+   "violations": [],
+   "passes": 24,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 390,
+   "place": "Battle Room",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 390,
+   "place": "Memory Vault",
+   "violations": [],
+   "passes": 27,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 390,
+   "place": "Intelligence Lab",
+   "violations": [],
+   "passes": 29,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 360,
+   "place": "Decision Studio",
+   "violations": [],
+   "passes": 28,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 360,
+   "place": "Simulation Arena",
+   "violations": [],
+   "passes": 24,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 360,
+   "place": "Battle Room",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 360,
+   "place": "Memory Vault",
+   "violations": [],
+   "passes": 23,
+   "sidewaysScroll": false
+  },
+  {
+   "width": 360,
+   "place": "Intelligence Lab",
+   "violations": [],
+   "passes": 29,
+   "sidewaysScroll": false
+  }
+ ]
+}

@@ -5,6 +5,57 @@ the app really has; each step was walked in a real browser against the running a
 model quota: the live run uses the labelled scripted agents, and the memory screens replay a recorded story whose
 Hindsight calls were real.
 
+The site opens in **Plain** words, for someone who has never written code: the walk for that audience is the first section
+below, and it spends nothing either. The three-minute path for judges uses the builders' names, so press **Technical** in
+the top bar (or open `/?view=technical`) before its first step; the other view is one click away at any moment, and
+[docs/PLAIN_LANGUAGE.md](PLAIN_LANGUAGE.md) maps each plain name to the technical one.
+
+## Walk it as a newcomer (the default view, about four minutes)
+
+Open <https://tailgate-live.centralindia.cloudapp.azure.com/> with nothing stored (a private window does it), in a window of
+at least 1280×720. Everything below was walked that way in a real browser, on the site, after the last deploy.
+
+1. **0:00 The first screen (20 s).** The header says **ONLINE the app is ready** and **Practice world: nothing real is
+   touched**. The headline is "Fail in simulation. Win in reality.", and one sentence under it says what this is: "An AI makes
+   a plan. Another AI tries to break it. A referee program checks what really happens, in a practice world where nothing real is
+   touched." A line offers a 30-second tour ("New here? ...", **Show me around**, **No thanks**). Then the four steps (Plan,
+   Attack, Prove, Remember), five situations and **Your own situation**, **Start** ("Runs the situation you picked, now.") and
+   **Watch an example** ("Free and recorded. Under two minutes.").
+   > Say: "Nothing here is real. It is a practice world. The only thing I would ask you to believe is the referee, and it is a
+   > program, not an AI, so nobody can talk it into a verdict."
+2. **0:20 Watch an example (under two minutes).** Press **Watch an example**. The picture is on the left: the Planner, the plan,
+   the Attacker and Memory. The story is on the right, one short paragraph at a time, with **Why?** under each and **Back**,
+   **Pause**, **Next** and **Skip to the end** whenever you want them. It begins "Here is the situation: A shop starts a big sale
+   and a huge crowd tries to pay at the same moment. A fixed script plays the Planner and the Attacker here, instead of AIs."
+   About 25 seconds in, the Referee reports the first failure ("90.0% of 10,000 payments timed out. No more than 1% should
+   have. The plan broke.") and the picture closes in on **90%**. The Planner then adds protections and the Referee tries the
+   same situations again, until "none of the 3 breaks the plan".
+   > Say: "The Planner wrote a plan with nothing in it, and the Attacker found a way to break it. The referee ran it on a computer
+   > model and counted: nine in ten payments failed. That number is measured, not guessed. Then the plan was fixed and tried again."
+3. **The result card.** "Nothing we tried breaks the plan now." Under it: what broke first (with an example of what it could mean,
+   marked as an example and not a prediction), what was tried, the protections the plan ended with, what was learned, the limits
+   ("It is not a guarantee about your real system") and **What to do next**: see every round, see the story again, see what
+   changed, try your own situation, save the summary as a file.
+4. **Results, Memory, Does it work? (60 s).** In the bar at the bottom, **Results** tells each round as a small story;
+   **Memory** shows what the app has learned (with **Mine** and **Shared**) and, for this example, says that it did not keep its
+   notebook; **Does it work?** answers first, in a sentence: "Does Memory help? ... The honest answer: Memory was not better on 5 of
+   the 7 measures", and then shows what was measured.
+   > Say: "We tested whether Memory helps, three times, and it did not make the agents find more problems. We show that. What
+   > Memory does do is carry a proven lesson from one kind of system into another."
+5. **Your own situation (45 s).** On the first screen choose **Your own situation** and write two or three sentences about a
+   system of your own (at least 40 characters). **Read my case** shows how it was read, labelled as a guess that was not tested;
+   the **card** says what will be checked, how close the nearest practice world is (a partial match is said to be one), and what
+   cannot be checked. **Check my case** runs it and ends in the same result card, with a **Case report** beside it. If you do not
+   want the case read by a real AI (one request of the shared allowance, which the card says before the button is pressed), open
+   **Options** while a situation is chosen and pick **A fixed script** first: the choice stays when you pick your own situation.
+6. **Technical (5 s).** Press **Technical** at the top: the same product in the builders' names (Strategist, Nemesis, Verifier,
+   Hindsight). Carry on with the path below.
+
+**What this walk costs:** nothing. The example is a recording; **Start** with **A fixed script** and a case read by the keyword
+table are labelled scripted. **Start** with **A real AI** is the one thing that spends the shared Gemini allowance: the real runs
+of Phase 9 took 5 to 11 requests each (the ledger and the records are in
+[results/real-test/phase9/](../results/real-test/phase9/README.md)).
+
 ## Before you start
 
 - Open the live site, <https://tailgate-live.centralindia.cloudapp.azure.com/>, in a window of at least 1280×720 at 100%

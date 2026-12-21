@@ -1,23 +1,87 @@
 # Running application
 
-These are browser screenshots, not mockups: 1280×720 on a desktop and 390×844 on a phone. Generate them with `make demo`
-running in another terminal, then `cd frontend && npm run capture`. The capture script drives a real local API/SSE run
+These are browser screenshots, not mockups: 1280×720 on a desktop and 390×844 on a phone. The site opens in **Plain** words,
+so the first section is that view (`cd frontend && npm run capture:plain`, which drives the public site, or a server of your
+own, in a real browser with nothing stored); every section after it is the **Technical** view, with the builders' names
+(`?view=technical`, or the switch at the top), generated with `make demo` running in another terminal, then
+`cd frontend && npm run capture`. The Technical capture script drives a real local API/SSE run
 (scripted agents, Memory OFF, so the persistent Hindsight bank is never written to) and replays the committed
 real-memory story for the memory screens. It fails on any page error or console error and on sideways scrolling, and it
-writes its raw scripted run and its browser assertions, including which Lab state it saw, under `results/demo/`.
+writes its raw scripted run and its browser assertions, including which Lab state it saw, under `results/demo/`. (Run it
+against `make demo`, or against `vite preview` of a build on another port; do not start a second Vite dev server from
+`frontend/` while `make demo` is up: both keep their pre-bundled dependencies in `frontend/node_modules/.vite`, and the one
+that did not write last then serves two copies of React, so that the Technical graph, a lazily loaded chunk, shows a blank
+page with "Invalid hook call". Restarting the first one, for instance by touching `frontend/vite.config.ts`, cures it.)
 
 What is real in them: the Verifier executes the tests (deterministic), the Hindsight calls in the recorded story are
 real (see [results/story/NOTE.md](../results/story/NOTE.md)), and the Lab shows only validated benchmark records. What
-is scripted is labelled on screen: the agents of the live run and of the recorded story carry a `SCRIPTED` badge, and
-the recording carries `RECORDED`.
+is scripted is labelled on screen: the agents of the live run and of the recorded story carry a `SCRIPTED` badge (**Fixed
+script** in Plain), and the recording carries `RECORDED`.
 
 The interface is one world with five places: a scene behind everything, a rail at the top (the name, which world you are in,
 the badges of what is on screen, the four lamps) and a dock at the bottom. **LIVE** in the rail means a running server with
-its real model and memory; the same slot on the GitHub Pages build reads **REPLAY** and links to the live site, because
-there it is an offline replay of recorded runs. [ARCHITECTURE.md](ARCHITECTURE.md#the-interface) describes how it is built;
-the pictures below are what it looks like.
+its real model and memory (**ONLINE the app is ready** in Plain); the same slot on the GitHub Pages build reads **REPLAY** and
+links to the live site, because there it is an offline replay of recorded runs. [ARCHITECTURE.md](ARCHITECTURE.md#the-interface)
+describes how it is built; the pictures below are what it looks like.
 
-## Decision Studio
+## The default view: plain words
+
+For someone who has never written code: everyday words, the five places named Start, Watch, Results, Memory and Does it
+work?, a narrator that tells each step of a run and why, and a result card that says what broke, what stopped it and what to
+do next. [PLAIN_LANGUAGE.md](PLAIN_LANGUAGE.md) maps each plain name to the technical one. Taken from the public site after the
+last deploy; the example is a recording and nothing here starts a real-model run (the case is read by a fixed script, chosen
+first).
+
+**The first screen of a first visit**: what this is in one sentence, a line that offers a 30-second tour, the four steps, the
+five situations and your own, **Start** and **Watch an example**. The tour, if you ask for it, is five steps.
+
+![The first screen](screenshots/plain-home.png)
+![The tour](screenshots/plain-home-tour.png)
+
+**Watching the example**: the picture on the left, the story on the right (**Why?**, Back, Pause, Next, Skip to the end, the
+story so far, who's who, read aloud), and a close-up on the first failure, with the number the Referee measured.
+
+![The example, a few beats in](screenshots/plain-example.png)
+![The close-up on the first failure](screenshots/plain-example-closeup.png)
+
+**The result**: the verdict in words, what broke first, what was tried, what the plan now includes, what still breaks, what
+was learned, the limits and what to do next.
+
+![The result card](screenshots/plain-result.png)
+![The whole result](screenshots/plain-result-open.png)
+
+**Results, Memory and Does it work?**: each round as a small story; what the app has learned, with the lessons as dots you can
+open; and an honest answer first about whether Memory helps (here: not better on 5 of the 7 measures).
+
+![Results](screenshots/plain-results.png)
+![Results, round by round](screenshots/plain-results-rounds.png)
+![Memory](screenshots/plain-memory.png)
+![A lesson](screenshots/plain-memory-lesson.png)
+![Does it work?](screenshots/plain-lab.png)
+
+**Your own situation**: write a few sentences, read how they were understood (labelled as a guess, with a fixed script or an AI
+named), skip or answer the questions, see the card (what will be checked, how close the nearest practice world is, what cannot
+be checked), run it, and read the report.
+
+![Your own situation](screenshots/plain-case-box.png)
+![The questions](screenshots/plain-case-questions.png)
+![The card](screenshots/plain-case-card.png)
+![The case report](screenshots/plain-case-report.png)
+
+**Forget my data**, linked from the line that says how long the site keeps what you type: exactly what is deleted, and what is not.
+
+![Forget my data](screenshots/plain-forget-data.png)
+
+**On a phone**:
+
+![Home](screenshots/plain-mobile-home.png)
+![The example](screenshots/plain-mobile-example.png)
+![The result](screenshots/plain-mobile-result.png)
+![Results](screenshots/plain-mobile-results.png)
+![Memory](screenshots/plain-mobile-memory.png)
+![Does it work?](screenshots/plain-mobile-lab.png)
+
+## Decision Studio (Technical view)
 
 ![Decision Studio](screenshots/decision-studio.png)
 
