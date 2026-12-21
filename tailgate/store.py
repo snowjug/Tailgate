@@ -108,6 +108,38 @@ class Store:
                 (created_before,),
             ).rowcount
 
+    def any_active(self, run_ids: list[str]) -> bool:
+        """Whether any of these saved runs is still queued or running."""
+        with self.connect() as db:
+            for start in range(0, len(run_ids), 500):
+                chunk = run_ids[start : start + 500]
+                marks = ",".join("?" * len(chunk))
+                found = db.execute(
+                    f"SELECT 1 FROM runs WHERE id IN ({marks}) "
+                    "AND json_extract(record, '$.status') IN ('queued', 'running') LIMIT 1",
+                    chunk,
+                ).fetchone()
+                if found:
+                    return True
+        return False
+
+    def delete_runs(self, run_ids: list[str]) -> list[str]:
+        """Delete these saved runs and no others, except any that is queued or running (a run that
+        started or was resumed in the meantime keeps its record); returns the ids deleted."""
+        deleted: list[str] = []
+        with self.connect() as db:
+            for start in range(0, len(run_ids), 500):
+                chunk = run_ids[start : start + 500]
+                marks = ",".join("?" * len(chunk))
+                rows = db.execute(
+                    f"DELETE FROM runs WHERE id IN ({marks}) "
+                    "AND json_extract(record, '$.status') NOT IN ('queued', 'running') "
+                    "RETURNING id",
+                    chunk,
+                ).fetchall()
+                deleted.extend(row[0] for row in rows)
+        return deleted
+
     def save_benchmark(self, job_id: str, record: dict[str, object]) -> None:
         with self.connect() as db:
             db.execute(

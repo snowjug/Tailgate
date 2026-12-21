@@ -22,7 +22,8 @@ With `TAILGATE_PUBLIC=1`:
   422, `rate_limited` 429, `unavailable` 503). The specific ones, each with its status:
   `real_hourly_limit`, `real_daily_limit`, `scripted_hourly_limit`, `case_hourly_limit`, `case_daily_limit`,
   `too_many_attempts`,
-  `memory_query_limit` and `provider_paused` (429), `real_budget_used`, `busy`, `provider_unconfigured` and
+  `memory_query_limit`, `forget_rate_limited` and `provider_paused` (429), `run_in_progress` (409),
+  `not_a_visitor` (422), `real_budget_used`, `busy`, `provider_unconfigured` and
   `memory_unconfigured` (503), `benchmark_disabled`, `provider_disabled` and `not_your_run` (403), and `case_gone`
   (410). The page words each of them
   (`frontend/src/lib/errors.ts`), and a test fails for a code it has no words for. The waits are rolling windows,
@@ -48,6 +49,18 @@ With `TAILGATE_PUBLIC=1`:
   bank of their own (`tg-visit-<random>`, deleted after 24 idle hours, at most 200 exist) and stores only there. With
   no bank of their own (the cap, or `TAILGATE_VISITOR_BANKS_MAX=0`) it recalls and stores nothing, and the run
   emits `memory_readonly` instead of `retained`.
+* **A visitor can delete what the site keeps for them:** `DELETE /api/visitor/data` deletes the visitor's own bank
+  (`tg-visit-…`, never the curated one), the runs they started (found through the limits ledger) and the cases
+  they wrote (the stored analyses), and answers `{"notebook": "deleted" | "none" | "failed", "runs": <n>,
+  "analyses": <n>}`. Whose data it is comes from the cookie of the request and from nothing the request says (a
+  query string or body naming another visitor is ignored). It is safe to repeat (a second call finds nothing and
+  says `none`); a bank that cannot be deleted now stays registered, is reported `failed` and can be asked for again
+  (or is swept after 24 idle hours); a bank that is already gone counts as deleted. A visitor with a run still
+  queued or running is refused with 409 `run_in_progress` (this costs no turn), a fourth call in an hour is a
+  429 `forget_rate_limited` (3 per visitor and 10 per address an hour, counted in memory), and the owner or a
+  local server is told 422 `not_a_visitor`. The counters that keep the limits honest (when a run started, from
+  which address) stay for two days with their link to the run cut. Browsers cannot ask for it from another site:
+  public mode has no CORS, so the preflight of a cross-site `DELETE` fails, and the cookie is `SameSite=Lax`.
 
 ## Runs
 
@@ -307,8 +320,32 @@ the test failed and passed again in the same round's regression. A lesson no sto
 empty list. `truncated` is true when the bank holds more documents or memory units than one response
 reads (500 documents, 1000 units). In public mode the answer is cached for about a minute and gains
 `scope` (`curated`, or `owner` for the owner's code) and `visitor`
-(`{"mode": "per-visitor", "has_bank": true, "lessons": 3, "idle_hours": 24}`): the bank shown is always the
-curated one, and `visitor` says whether the caller has a bank of their own as well, which is not drawn.
+(`{"mode": "per-visitor", "has_bank": true, "lessons": 3, "idle_hours": 24}`): the bank shown is the
+curated one unless `scope=own` was asked, and `visitor` says whether the caller has a bank of their own as well.
+
+`GET /api/memory/bank?scope=curated|own` (`curated` by default: the read above, unchanged) lets the Memory
+Vault draw a visitor's own bank beside the shared one. It is read-only like the rest of the route.
+
+* **`scope=own`** answers in the same shape with `scope: "own"`, `bank` the visitor's own bank and `visitor` as
+  above. Which bank is theirs is the server's registry row for the caller's own visitor cookie (`tg_visitor`) and
+  nothing else: no parameter, header or id in the request names a bank, so a visitor cannot read another's, and
+  it is never the curated bank. The same allowlist applies, so only verified lessons are returned.
+* **No bank yet.** A visitor who has none gets HTTP 200 with `available: true`, `bank_exists: false`, `bank: ""`,
+  empty lists, zero counts, `reuse: {"runs_examined": 0, "by_document": {}}` and `fetched_ms: 0`. Nothing is
+  asked of Hindsight, and asking does not make a bank.
+* **Reuse** counts only the caller's own runs: the stored runs that made a memory call on their bank (a record
+  from before operation logging names no bank, so it is never counted). `runs_examined` is how many of them were
+  looked at, out of the newest 200 runs with Memory ON.
+* **Cache and writes.** Each visitor's own answer is cached for the same short window, in a cache apart from the
+  curated one (a crowd of visitors cannot push the curated answer out), under the bank's id and the registry's
+  last-use time, so a lesson a run has just stored shows at once. The read writes nothing, not to Hindsight and
+  not to the registry: it does not count as a use, so it never keeps a bank from being deleted.
+* **Refusals.** A `scope` that is not `curated` or `own` is HTTP 422 `invalid_request` in the usual
+  `{"detail", "code", "retry_after"}` shape, before anything is read. The owner (the access code) and a server
+  that is not in public mode have no own bank: `scope=own` is a 422 there, with a `detail` that says so (the page
+  offers its Mine | Curated switch only when `visitor.mode` is `per-visitor`). Without the Hindsight key the
+  answer is `{"available": false, ...}`, as for the curated read, and an own bank that will not answer is a 503,
+  never the curated bank.
 
 ## Benchmark
 

@@ -254,3 +254,13 @@ The page says so next to Launch ("Your text is sent to Google Gemini and kept 14
 case** ("The case is sent to Google Gemini and kept 14 days, and Hindsight stores only verified lessons, never the
 text."), by what is about to run. A case is logged only as a salted hash and its length.
 Nothing in the committed recordings or `results/` is ever pruned.
+
+**Forget my data.** The line next to Launch ends with a **Forget my data** button (public mode, a visitor; the owner
+never sees it). It asks for confirmation, saying what goes (the visitor's own bank, the runs they started, the cases
+they wrote) and what stays, and then calls `DELETE /api/visitor/data` ([API.md](API.md#public-mode)). It deletes only
+what the cookie of the request owns: never the curated bank, another visitor's data, a recording or any evidence. What
+stays, because the limits and the operator need it: the counters of the limits (when a run was started, and from which
+address, for 2 days, with their link to the run cut), the request log (salted hashes of the address and of the cookie,
+never the text) and nginx's own access log (addresses, kept 14 days). The route is limited to 3 notebook deletions per
+visitor and 10 per address an hour (a call that has nothing to delete at Hindsight costs no turn), so that nobody can
+use it to hammer the memory service. The cookie itself is not cleared.

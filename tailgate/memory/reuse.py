@@ -58,6 +58,17 @@ def recalled_documents(run: Run, bank: str) -> dict[str, Literal["recall", "less
     return found
 
 
+def runs_on_bank(runs: Iterable[Run], bank: str) -> list[Run]:
+    """The runs that made at least one memory call on this bank. A visitor's own reuse is computed
+    from these alone: a record from before operation logging names no bank, and counting it would
+    show another visitor's run beside a lesson that only shares its document id."""
+    return [
+        run
+        for run in runs
+        if any(event.kind == "memory_op" and event.data.get("bank") == bank for event in run.events)
+    ]
+
+
 def executed_tests(run: Run, failure_class: str) -> list[ReusedTest]:
     found = []
     for round_ in run.rounds:

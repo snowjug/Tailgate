@@ -73,7 +73,10 @@ REFUSAL_CODES = {
     "case_daily_limit": 429,
     "too_many_attempts": 429,
     "memory_query_limit": 429,
+    "forget_rate_limited": 429,
     "provider_paused": 429,
+    "run_in_progress": 409,
+    "not_a_visitor": 422,
     "real_budget_used": 503,
     "busy": 503,
     "provider_unconfigured": 503,
@@ -332,6 +335,7 @@ class Ledger:
             )
             db.execute("CREATE INDEX IF NOT EXISTS admissions_at ON admissions(at)")
             db.execute("CREATE INDEX IF NOT EXISTS admissions_run ON admissions(run_id)")
+            db.execute("CREATE INDEX IF NOT EXISTS admissions_visitor ON admissions(visitor)")
 
     def times(self, kind: str, who: str, value: str, since: float) -> list[float]:
         """When this client (a visitor key or an address) started runs of a kind, oldest first."""
@@ -361,6 +365,32 @@ class Ledger:
     def forget_before(self, moment: float) -> int:
         with self.connect() as db:
             return db.execute("DELETE FROM admissions WHERE at < ?", (moment,)).rowcount
+
+    def runs_of(self, visitor: str) -> list[str]:
+        """The runs this visitor started through the public API (found by visitor key only)."""
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT DISTINCT run_id FROM admissions WHERE visitor = ? AND run_id IS NOT NULL",
+                (visitor,),
+            ).fetchall()
+        return [row[0] for row in rows]
+
+    def unlink_runs(self, visitor: str, run_ids: list[str]) -> int:
+        """Cut the link from this visitor's counters to these runs, which were deleted. The counters
+        stay: they keep the limits honest. They no longer say which run they were. A run that was
+        not deleted (one that started while the others were being deleted) keeps its link, so that
+        asking again finds it."""
+        cut = 0
+        with self.connect() as db:
+            for start in range(0, len(run_ids), 500):
+                chunk = run_ids[start : start + 500]
+                marks = ",".join("?" * len(chunk))
+                cut += db.execute(
+                    "UPDATE admissions SET run_id = NULL "
+                    f"WHERE visitor = ? AND run_id IN ({marks})",
+                    [visitor, *chunk],
+                ).rowcount
+        return cut
 
 
 @dataclass(frozen=True)
@@ -662,6 +692,12 @@ class TTLCache:
                 flight[1] -= 1
                 if flight[1] == 0:
                     del self.flights[key]
+
+    def clear(self) -> None:
+        """Drop every answer kept, so the next ask is computed again. A computation already under
+        way still finishes and keeps its answer."""
+        with self.guard:
+            self.entries.clear()
 
 
 class BodyLimit:

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -41,6 +41,7 @@ from tailgate.cases.text import CASE_MAX, CASE_MIN, clean
 from tailgate.config import Settings
 from tailgate.edge import SCOPE_KEY, Edge, install_error_shape
 from tailgate.evidence import EvidenceIndex, running_benchmark, verify
+from tailgate.forget import ForgetLimiter, forget_visitor, refusal_for
 from tailgate.janitor import Janitor
 from tailgate.live import LIVE_DEFAULT
 from tailgate.llm.base import LLM, Pacing, ProviderError
@@ -54,8 +55,9 @@ from tailgate.logs import log_event
 from tailgate.memory.base import Memory
 from tailgate.memory.hindsight import HindsightMemory
 from tailgate.memory.null import NullMemory
-from tailgate.memory.reuse import compute_reuse
-from tailgate.memory.visitors import VisitorBanks, VisitorMemory
+from tailgate.memory.overview import BankOverview
+from tailgate.memory.reuse import compute_reuse, runs_on_bank
+from tailgate.memory.visitors import VisitorBank, VisitorBanks, VisitorMemory
 from tailgate.models import Decision, Event, Run, timestamp
 from tailgate.orchestrator import Orchestrator
 from tailgate.protocol import PROTOCOLS
@@ -91,6 +93,8 @@ DEFAULT_MEMORY_QUERY = "Verified failures, countermeasures, and transferable les
 # The answers kept for the default search and the bank view; every other search shares a small LRU.
 FIXED_ANSWERS = 4
 OTHER_SEARCHES_KEPT = 64
+# Whose bank the memory view shows: the shared one, or the caller's own (public mode, a visitor).
+BankScope = Literal["curated", "own"]
 
 
 class Pair(BaseModel):
@@ -198,7 +202,11 @@ def create_app(
     # of different searches can push them out; the others share a small least-recently-used cache.
     memory_cache = TTLCache(cache_seconds, max_entries=FIXED_ANSWERS)
     search_cache = TTLCache(cache_seconds, max_entries=OTHER_SEARCHES_KEPT)
+    # Visitors' own banks have a cache of their own: a crowd of visitors cannot push the curated
+    # bank's answer out of the one above.
+    own_cache = TTLCache(cache_seconds, max_entries=OTHER_SEARCHES_KEPT)
     guesses = GuessLimiter()
+    forgetting = ForgetLimiter()
     searches = QueryBudget(config.tailgate_memory_queries_per_hour, config.tailgate_ip_factor)
     default_search = normalise_query(DEFAULT_MEMORY_QUERY)
     version = deployed_version(config.tailgate_version)
@@ -372,7 +380,7 @@ def create_app(
                     own.create_bank()
                 except Exception:
                     # No bank of their own after all: read-only, and nothing is left registered.
-                    banks.forget(client.visitor)
+                    banks.forget(client.visitor, bank)
                     own.close()
                     own = None
         return VisitorMemory(curated, own)
@@ -683,6 +691,38 @@ def create_app(
         decision, context = case_decision(analysis_id, body, client, memory=True)
         return begin_pair(decision, request, client, context)
 
+    def charge_forget(client: Client) -> None:
+        """One turn of the hour for a call that is about to delete a notebook, or the refusal."""
+        wait = forgetting.spend(client)
+        if wait:
+            raise refusal_for(wait)
+
+    @app.delete("/api/visitor/data")
+    def forget_my_data(client: Who) -> dict[str, object]:
+        """Delete what this public site keeps for the visitor who asks: their own notebook, the
+        runs they started and the cases they wrote. Whose data that is comes from the cookie of
+        this request and from nothing the request says, so no visitor can name another's. It
+        never touches the shared bank, another visitor's data, the recordings or the evidence."""
+        if not public or client.owner:
+            raise Refusal(
+                422,
+                "not_a_visitor",
+                "There is nothing to delete here: this is not a visitor of a public site.",
+            )
+        forgotten = forget_visitor(
+            client.visitor,
+            banks=banks,
+            open_bank=lambda bank: HindsightMemory(bank, config),
+            store=store,
+            ledger=ledger,
+            analyses=analyses,
+            admit=lambda: charge_forget(client),
+        )
+        # The memory views may list what was just deleted (a run's id, a visitor's own lessons).
+        for cache in (memory_cache, search_cache, own_cache):
+            cache.clear()
+        return forgotten.body()
+
     def load_run(run_id: str) -> Run:
         record = store.get(run_id) if RUN_ID.fullmatch(run_id) else None
         if record is None:
@@ -814,47 +854,83 @@ def create_app(
         result: dict[str, object] = cache.get(("recall", asked), read)
         return result
 
-    @app.get("/api/memory/bank")
-    def get_memory_bank(client: Who) -> dict[str, object]:
-        """The live bank with provenance, and which stored runs reused each lesson."""
-        if not config.hindsight_api_key.get_secret_value():
-            return {"available": False, "reason": "HINDSIGHT_API_KEY is absent."}
+    def read_bank(bank_id: str, own: bool) -> dict[str, object]:
+        """One bank as it is, with provenance, and which stored runs reused each lesson. A visitor's
+        own bank counts only the runs that made a call on it."""
+        memory = HindsightMemory(bank_id, config)
+        started = time.perf_counter()
+        try:
+            overview = memory.overview()
+        except Exception:
+            raise HTTPException(503, "Hindsight bank unavailable; nothing was invented.") from None
+        finally:
+            memory.close()
+        fetched_ms = round((time.perf_counter() - started) * 1000)
+        runs = store.memory_runs()
+        reuse = compute_reuse(
+            runs_on_bank(runs, overview.bank) if own else runs, overview.lessons, overview.bank
+        )
+        return {
+            "available": True,
+            "source": "hindsight",
+            **overview.model_dump(),
+            "reuse": reuse.model_dump(),
+            "fetched_ms": fetched_ms,
+        }
 
-        def read() -> dict[str, object]:
-            memory = HindsightMemory(config.hindsight_bank, config)
-            started = time.perf_counter()
-            try:
-                overview = memory.overview()
-            except Exception:
-                raise HTTPException(
-                    503, "Hindsight bank unavailable; nothing was invented."
-                ) from None
-            finally:
-                memory.close()
-            fetched_ms = round((time.perf_counter() - started) * 1000)
-            reuse = compute_reuse(store.memory_runs(), overview.lessons, overview.bank)
-            return {
+    def visitor_of(client: Client, mine: VisitorBank | None) -> dict[str, object]:
+        """What a visitor has of their own, said beside either bank."""
+        return {
+            "mode": memory_mode(client),
+            "has_bank": mine is not None,
+            "lessons": len(mine.lessons) if mine else 0,
+            "idle_hours": config.tailgate_visitor_bank_hours,
+        }
+
+    def own_bank(client: Client) -> dict[str, object]:
+        """The caller's own bank. Which bank that is comes from the registry row of the caller's
+        own cookie and from nothing the request says, so no visitor can name another's. Nothing
+        is written: not the bank, not the registry (a read does not even count as a use)."""
+        if not public or client.owner:
+            raise HTTPException(
+                422,
+                "scope=own is for a visitor of a public site: here every run reads and writes "
+                "the one shared bank.",
+            )
+        mine = banks.get(client.visitor)
+        if mine is None:
+            answer: dict[str, object] = {
                 "available": True,
                 "source": "hindsight",
-                **overview.model_dump(),
-                "reuse": reuse.model_dump(),
-                "fetched_ms": fetched_ms,
+                **BankOverview.missing("", []).model_dump(),
+                "reuse": compute_reuse([], [], "").model_dump(),
+                "fetched_ms": 0,
             }
+        else:
+            # The registry row changes whenever a run of theirs starts or stores a lesson, so the
+            # key follows it and a lesson just proved is not hidden behind an older answer.
+            key = ("own", mine.bank, mine.last_used_at)
+            answer = own_cache.get(key, lambda: read_bank(mine.bank, own=True))
+        return {**answer, "scope": "own", "visitor": visitor_of(client, mine)}
 
-        shown: dict[str, object] = memory_cache.get(("bank",), read)
+    @app.get("/api/memory/bank")
+    def get_memory_bank(client: Who, scope: BankScope = "curated") -> dict[str, object]:
+        """The live bank with provenance, and which stored runs reused each lesson. `scope=own`
+        is the caller's own bank in the same shape (public mode, a visitor)."""
+        if not config.hindsight_api_key.get_secret_value():
+            return {"available": False, "reason": "HINDSIGHT_API_KEY is absent."}
+        if scope == "own":
+            return own_bank(client)
+        shown: dict[str, object] = memory_cache.get(
+            ("bank",), lambda: read_bank(config.hindsight_bank, own=False)
+        )
         if not public:
             return shown
         # The curated bank is the same for everyone; what is the visitor's own is added to it.
-        own = banks.get(client.visitor)
         return {
             **shown,
             "scope": "curated" if not client.owner else "owner",
-            "visitor": {
-                "mode": memory_mode(client),
-                "has_bank": own is not None,
-                "lessons": len(own.lessons) if own else 0,
-                "idle_hours": config.tailgate_visitor_bank_hours,
-            },
+            "visitor": visitor_of(client, banks.get(client.visitor)),
         }
 
     @app.get("/api/evidence")

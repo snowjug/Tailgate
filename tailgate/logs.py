@@ -33,6 +33,10 @@ FIELDS = frozenset(
         "swept",
         "pruned",
         "step",
+        # What forgetting a visitor deleted: a word and two counts, never what it was.
+        "notebook",
+        "runs",
+        "analyses",
         # A visitor's own case is only ever a salted hash and its length, never its text.
         "case",
         "chars",

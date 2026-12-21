@@ -58,7 +58,7 @@ class Janitor:
                     continue
             finally:
                 memory.close()
-            self.banks.forget(entry.visitor)
+            self.banks.forget(entry.visitor, entry.bank)
             swept += 1
         return swept
 

@@ -72,3 +72,8 @@ class AnalysisStore:
         with self.connect() as db:
             expired = "DELETE FROM analyses WHERE expires_at <= ?"
             return db.execute(expired, (self.clock(),)).rowcount
+
+    def forget_visitor(self, visitor: str) -> int:
+        """Delete every analysis made for this visitor, expired or not."""
+        with self.connect() as db:
+            return db.execute("DELETE FROM analyses WHERE visitor = ?", (visitor,)).rowcount

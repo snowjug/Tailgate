@@ -118,9 +118,17 @@ class VisitorBanks:
             ).fetchall()
         return [self.row(raw) for raw in rows]
 
-    def forget(self, visitor: str) -> None:
+    def forget(self, visitor: str, bank: str | None = None) -> None:
+        """Drop a visitor's registry row. Given the bank that was meant, only that bank's row: a
+        newer bank this visitor claimed while the slow delete of an older one was under way stays
+        registered (and so is counted, swept and forgotten like any other)."""
         with self.connect() as db:
-            db.execute("DELETE FROM visitor_banks WHERE visitor = ?", (visitor,))
+            if bank is None:
+                db.execute("DELETE FROM visitor_banks WHERE visitor = ?", (visitor,))
+            else:
+                db.execute(
+                    "DELETE FROM visitor_banks WHERE visitor = ? AND bank = ?", (visitor, bank)
+                )
 
 
 class ReadOnlyMemory:
