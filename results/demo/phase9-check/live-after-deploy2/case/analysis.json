@@ -1,0 +1,118 @@
+{
+  "id": "94ad6cfb14f3d14ecf4ea2c77b5852a1",
+  "expires_at": "2026-12-21T22:19:36+00:00",
+  "provider": "scripted",
+  "source": "scripted",
+  "model": "scripted",
+  "note": "",
+  "requests": 0,
+  "restatement": "In your words: I run a small online bakery. On busy mornings two customers can order the last cake at the same moment, and when someone presses the pay button twice the shop sometimes charges their card two times.",
+  "questions": [
+    {
+      "id": "q1",
+      "question": "Can the same payment or message arrive more than once?",
+      "suggestions": [
+        "Yes, retries happen",
+        "Only rarely",
+        "No, it is deduplicated",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q2",
+      "question": "How many people could claim the same item at the same moment?",
+      "suggestions": [
+        "Two",
+        "A handful",
+        "Hundreds",
+        "Not sure"
+      ]
+    },
+    {
+      "id": "q3",
+      "question": "What would hurt most if this went wrong?",
+      "suggestions": [
+        "Lost money",
+        "Wrong data",
+        "Unhappy customers",
+        "Downtime",
+        "Not sure"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "failure_class": "duplicate-event",
+      "reason": "The text mentions duplicates or repeats.",
+      "confidence": "low"
+    },
+    {
+      "failure_class": "concurrent-allocation",
+      "reason": "The text mentions things happening at the same time.",
+      "confidence": "low"
+    }
+  ],
+  "unknowns": [
+    "How your real traffic, data volumes and limits compare with the simulator's.",
+    "How your providers and services behave under stress.",
+    "What your team already does by hand that the text does not say."
+  ],
+  "cannot_test": [
+    "Your actual code, configuration and dependencies.",
+    "Speed on your real hardware and network.",
+    "People, process and security: only failure classes of the catalog are tested."
+  ],
+  "plan": {
+    "world": "ecommerce",
+    "world_reason": "The text mentions an online shop and its checkout and orders, stock and customers, the terms of this world.",
+    "fit": "partial",
+    "analyst_fit": "strong",
+    "fit_note": "The analyst called the fit strong, but 1 of 2 failure classes named for this case has a test in this world, so it is partial.",
+    "tests": [
+      {
+        "id": "EC-DUPLICATE-CALLBACK",
+        "failure_class": "duplicate-event",
+        "description": "Concurrent workers receive repeated and distinct payment confirmations."
+      }
+    ],
+    "covers": [
+      "duplicate-event"
+    ],
+    "untestable": [
+      "concurrent-allocation"
+    ],
+    "closest_only": false
+  },
+  "assumptions": [
+    {
+      "knob": "redeliveries",
+      "label": "Repeated deliveries",
+      "meaning": "How many times the provider redelivers the identical confirmation.",
+      "default": null,
+      "default_words": "1 to 3, drawn from the seed",
+      "minimum": 1,
+      "maximum": 50,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": null,
+      "reason": ""
+    },
+    {
+      "knob": "concurrency",
+      "label": "Concurrent actors",
+      "meaning": "How many customers, pipelines or workers act on the same resource at the same moment.",
+      "default": null,
+      "default_words": "2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment)",
+      "minimum": 2,
+      "maximum": 100,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": null,
+      "reason": ""
+    }
+  ]
+}

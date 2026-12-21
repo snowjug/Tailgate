@@ -1,0 +1,83 @@
+{
+  "id": "09b411b1279802dfd364f0182a5961c1",
+  "expires_at": "2026-12-21T22:15:15+00:00",
+  "provider": "gemini",
+  "source": "model",
+  "model": "gemini-3.5-flash-lite",
+  "note": "",
+  "requests": 1,
+  "restatement": "An online bakery suffers from concurrent orders claiming the last cake and duplicate charges when a customer presses the pay button twice.",
+  "questions": [],
+  "classes": [
+    {
+      "failure_class": "concurrent-allocation",
+      "reason": "Two customers attempt to order the last cake at the same moment.",
+      "confidence": "high"
+    },
+    {
+      "failure_class": "duplicate-event",
+      "reason": "Pressing the pay button twice results in the card being charged multiple times.",
+      "confidence": "high"
+    }
+  ],
+  "unknowns": [
+    "What backend locking mechanism or database transaction isolation is currently used for inventory?",
+    "How does the payment gateway handle idempotent requests or duplicate submissions?"
+  ],
+  "cannot_test": [
+    "The physical user experience of pressing a browser button twice on a real device."
+  ],
+  "plan": {
+    "world": "ecommerce",
+    "world_reason": "The scenario involves online orders, payment buttons, and inventory allocation typical of e-commerce.",
+    "fit": "partial",
+    "analyst_fit": "strong",
+    "fit_note": "The analyst called the fit strong, but 1 of 2 failure classes named for this case has a test in this world, so it is partial.",
+    "tests": [
+      {
+        "id": "EC-DUPLICATE-CALLBACK",
+        "failure_class": "duplicate-event",
+        "description": "Concurrent workers receive repeated and distinct payment confirmations."
+      }
+    ],
+    "covers": [
+      "duplicate-event"
+    ],
+    "untestable": [
+      "concurrent-allocation"
+    ],
+    "closest_only": false
+  },
+  "assumptions": [
+    {
+      "knob": "redeliveries",
+      "label": "Repeated deliveries",
+      "meaning": "How many times the provider redelivers the identical confirmation.",
+      "default": null,
+      "default_words": "1 to 3, drawn from the seed",
+      "minimum": 1,
+      "maximum": 50,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": null,
+      "reason": ""
+    },
+    {
+      "knob": "concurrency",
+      "label": "Concurrent actors",
+      "meaning": "How many customers, pipelines or workers act on the same resource at the same moment.",
+      "default": null,
+      "default_words": "2 to 4, drawn from the seed (2 to 3 for the allocation workers of a payment)",
+      "minimum": 2,
+      "maximum": 100,
+      "integer": true,
+      "applies_to": [
+        "EC-DUPLICATE-CALLBACK"
+      ],
+      "suggested": null,
+      "reason": ""
+    }
+  ]
+}

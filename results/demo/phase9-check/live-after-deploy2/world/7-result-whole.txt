@@ -1,0 +1,89 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Plain
+Technical
+K
+Watch
+A flash sale
+Fixed script
+Memory found 18 earlier lessons and saved 3 new ones.
+What changed
+Planner
+Attacker
+Memory
+3
+×18
+Plan 4
+The same payment is counted more than once
+5
+3
+/3
+3
+3
+
+Nothing we tried breaks the plan now. We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+Nothing we tried breaks the plan now.
+
+We tried 3 situations in 3 rounds. All 3 broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+Too many people pay at once. 90.0% of 10,000 payments timed out. No more than 1% should have.
+
+In real life this could mean: shoppers could see error pages at checkout and leave without buying. (an example, not a prediction)
+
+WHAT WE TRIED
+
+Too many people pay at once, A payment arrives after the item was given away and The same payment is counted more than once.
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+More capacity for the rush
+Ignore repeated messages
+A unique number on every request
+Match payments to reservations
+Check the reservation first
+Only allow changes that make sense
+A waiting line
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had 18 earlier lessons and used them; 3 new lessons were saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+Show less
+
+WHAT TO DO NEXT
+
+See every round
+See the story again
+See what changed
+Run it again with Memory off, to compare
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+The story so far
+Start
+Watch
+Results
+Memory
+Does it work?

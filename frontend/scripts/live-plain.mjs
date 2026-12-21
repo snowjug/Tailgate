@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 //   node scripts/live-plain.mjs --flow case --text-file case.txt --out ../results/real-test/phase9/case
 //   --flow world|case       a situation of the five, or your own (default world)
 //   --situation "A flash sale"   the card to pick (world flow; default A flash sale)
-//   --agents real|scripted  who plays (default real: this spends the shared allowance)
+//   --agents real|scripted  who plays, for a world and for a case (default real: this spends the shared allowance)
 //   --memory on|off         Learn from earlier runs, set before Start (default: leave what the page has)
 //   --text / --text-file    the case (case flow)
 //   --answers N             pick the first suggested answer of the first N questions (default 0: skip)
@@ -213,6 +213,21 @@ try {
     });
   else
     await step("write the case", async () => {
+      // Who plays and whether Memory learns are set while a world is chosen (the options are not on
+      // the page once your own situation is), and they stay: a fixed script reads the case by keyword
+      // table and plays the run, and nothing is spent.
+      await page.locator("details.options > summary").click();
+      await page
+        .getByRole("radio", {
+          name: agents === "real" ? /^A real AI/ : /^A fixed script/,
+        })
+        .check();
+      const learn = page.getByRole("switch", {
+        name: /Learn from earlier runs/,
+      });
+      if (memory && (await learn.isChecked()) !== (memory === "on"))
+        await learn.click();
+      seen.memoryOn = await learn.isChecked();
       await page
         .getByRole("radiogroup", { name: "Choose a situation" })
         .getByRole("radio", { name: /^Your own situation/ })
@@ -239,6 +254,11 @@ try {
           `the reading was refused (${response.status()}): ${await response.text()}`,
         );
       analysis = await response.json();
+      // The run has not started: a model that read the case when a script was asked for stops it here.
+      if (agents === "scripted" && analysis.source === "model")
+        throw new Error(
+          "a fixed script was asked for, and a model read the case: nothing was run",
+        );
       await writeFile(
         resolve(out, "analysis.json"),
         `${JSON.stringify(analysis, null, 2)}\n`,

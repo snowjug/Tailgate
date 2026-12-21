@@ -1,0 +1,149 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Fixed script
+Plain
+Technical
+K
+Results
+Your own case
+We tested it in the nearest practice world: A flash sale. It is a partial match.
+Read by a fixed script
+. A fixed list of keywords read your case. No AI was used, so nothing here is an AI's guess.
+Nothing we tried breaks the plan now.
+
+We tried 1 situation in 1 round. It broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+The same payment is counted more than once. 5 orders were made from 1 payment. There should be 1.
+
+In real life this could mean: a customer could pay once and be sent several orders. (an example, not a prediction)
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+Ignore repeated messages
+A unique number on every request
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had 18 earlier lessons and used them; 1 new lesson was saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+WHAT TO DO NEXT
+
+See the story again
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+Round by round
+
+In each round the Attacker picks situations, the Referee tries them, and the Planner may change the plan.
+
+Round 1
+
+The situation broke the plan.
+
+Broke, then fixed by the change:
+The same payment is counted more than once
+
+5 orders were made from 1 payment. There should be 1.
+
+After the change it no longer breaks the plan (Orders made from that payment: 1).
+
+The Planner then added 3 protections: Take an item in one step, Ignore repeated messages and A unique number on every request.
+
+What the Crowd might say
+Technical details
+Memory
+Memory found 18 earlier lessons and saved 1 new one.
+
+Memory helped here: 4 earlier lessons matched this plan.
+
+“Matched” means the lesson and this plan share a protection. It does not show that the lesson changed the result.
+
+See each lesson
+Earlier lessons Memory found
+
+18 lessons found; the same few were saved more than once, so 7 different ones.
+
+Handle the same message once, however many times it arrives.
+
+From the situation “A flash sale”. The Referee proved this problem in 2 earlier runs.
+
+This run's plan includes the same protections:
+
+Take an item in one step
+Ignore repeated messages
+A unique number on every request
+
+Handle the same message once, however many times it arrives.
+
+From the situation “Booking tickets”. The Referee proved this problem in 2 earlier runs.
+
+This run's plan includes the same protections:
+
+Ignore repeated messages
+A unique number on every request
+
+When two people go for the same thing at the same moment, only one of them may get it.
+
+From the situation “Booking tickets”. The Referee proved this problem in 3 earlier runs.
+
+No situation of this kind was tried in this run.
+
+When a payment or message arrives late, check that its hold is still there, and undo it if not.
+
+From the situation “A flash sale”. The Referee proved this problem in 3 earlier runs.
+
+No situation of this kind was tried in this run.
+
+When a payment or message arrives late, check that its hold is still there, and undo it if not.
+
+From the situation “Booking tickets”. The Referee proved this problem in 3 earlier runs.
+
+No situation of this kind was tried in this run.
+
+If one half of a job happens and the other half fails, undo the first half automatically.
+
+From the situation “Booking tickets”. The Referee proved this problem in 2 earlier runs.
+
+No situation of this kind was tried in this run.
+
+Let in only as much work as the system can handle at one time.
+
+From the situation “A flash sale”. The Referee proved this problem in 3 earlier runs.
+
+No situation of this kind was tried in this run.
+
+Lessons this run saved
+
+1 new lesson was saved when the run ended.
+
+Saved: Repeat messages
+
+Saved with a fix that was checked.
+
+Technical details
+Start
+Watch
+Results
+Memory
+Does it work?

@@ -1,0 +1,85 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Plain
+Technical
+K
+Watch
+Your own case
+Fixed script
+Memory found 18 earlier lessons and saved 1 new one.
+Case report
+What changed
+Planner
+Attacker
+Memory
+1
+×18
+Plan 2
+The same payment is counted more than once
+5
+1
+/1
+1
+1
+
+Nothing we tried breaks the plan now. We tried 1 situation in 1 round. It broke the plan along the way. The plan was changed until nothing broke it.
+
+Nothing we tried breaks the plan now.
+
+We tried 1 situation in 1 round. It broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+The same payment is counted more than once. 5 orders were made from 1 payment. There should be 1.
+
+In real life this could mean: a customer could pay once and be sent several orders. (an example, not a prediction)
+
+WHAT WE TRIED
+
+The same payment is counted more than once.
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+Ignore repeated messages
+A unique number on every request
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had 18 earlier lessons and used them; 1 new lesson was saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+Show less
+
+WHAT TO DO NEXT
+
+See every round
+See the story again
+Read the case report
+See what changed
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+The story so far
+Start
+Watch
+Results
+Memory
+Does it work?

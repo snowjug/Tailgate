@@ -1,0 +1,197 @@
+Skip to content
+tailgate.
+ONLINE
+the app is ready
+Plain
+Technical
+K
+Watch
+Your own case
+Real AI
+Memory found 18 earlier lessons and saved 1 new one.
+Case report
+What changed
+Planner
+Attacker
+Memory
+1
+×18
+Plan 3
+The same payment is counted more than once
+4
+1
+/1
+2
+1
+
+Nothing we tried breaks the plan now. We tried 1 situation in 2 rounds. It broke the plan along the way. The plan was changed until nothing broke it.
+
+Nothing we tried breaks the plan now.
+
+We tried 1 situation in 2 rounds. It broke the plan along the way. The plan was changed until nothing broke it.
+
+How is this decided?
+WHAT BROKE FIRST
+
+The same payment is counted more than once. 5 orders were made from 1 payment. There should be 1.
+
+In real life this could mean: a customer could pay once and be sent several orders. (an example, not a prediction)
+
+WHAT WE TRIED
+
+The same payment is counted more than once.
+
+WHAT THE PLAN NOW INCLUDES
+Take an item in one step
+A unique number on every request
+Ignore repeated messages
+What each one does
+
+These protections were in the plan when the situations that broke it stopped breaking it. The run does not show which one did the work.
+
+WHAT STILL BREAKS
+
+Nothing still breaks.
+
+WHAT WAS NOT TRIED
+
+Every situation on the list was tried.
+
+WHAT WAS LEARNED
+
+Memory had 18 earlier lessons and used them; 1 new lesson was saved.
+
+THE LIMITS
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+Show less
+
+WHAT TO DO NEXT
+
+See every round
+See the story again
+Read the case report
+See what changed
+Try your own situation
+Try another situation
+Save the summary as a file
+Technical details
+The story so far
+Case report
+Download the report
+Copy the report
+How to read this report
+We tested this
+The Referee ran it on a practice world, and the numbers come from that run.
+We compared it with a similar situation
+Your case matches a kind of problem we tested in the nearest practice world. This shows how that kind of problem behaves there, not how your system behaves.
+An AI's guess, not tested
+An AI wrote this, and it was not tested. It has no numbers, and Memory never saves it.
+Your case
+
+Your case, in the AI's words
+
+An AI wrote this. It is a guess, and it was not tested.
+
+An online bakery suffers from concurrent orders claiming the last cake and duplicate charges when a customer presses the pay button twice.
+
+An AI read your case. Its words are labelled as its own.
+
+What was checked
+
+We tried your case in the nearest practice world: A flash sale. A shop starts a big sale and a huge crowd tries to pay at the same moment.
+
+A partial match. The practice world is only partly like your case, or some kinds of problem we found have no test in it.
+
+The AI said the match was a close match. We lowered it, because not every kind of problem has a test here.
+
+An AI's guess, not tested. Why the AI chose this world: The scenario involves online orders, payment buttons, and inventory allocation typical of e-commerce.
+
+The kinds of problem we looked for:
+
+Two people claim the same thing at once.
+We have no test for this in that practice world.
+
+An AI's guess, not tested. Two customers attempt to order the last cake at the same moment. (The AI is very sure.)
+
+The same message arrives twice.
+We tested it with: The same payment is counted more than once.
+
+An AI's guess, not tested. Pressing the pay button twice results in the card being charged multiple times. (The AI is very sure.)
+
+What held and what broke
+We tested this
+The same payment is counted more than once
+
+Broke at first, and held in the final check.
+
+The rule: One payment should make one order and take one item from stock.
+
+What broke: 5 orders were made from 1 payment. There should be 1.
+
+At first, it broke with no protections. In the final check, it held with Take an item in one step, Ignore repeated messages and A unique number on every request.
+
+Payments that arrived
+1 (the same in the final check)
+Orders made from that payment
+5 →
+then
+ 1It should be 1.
+Items taken from stock for that payment
+3 →
+then
+ 1It should be 1.
+What it means for your case
+We compared it with a similar situation
+
+We compared your case with a similar situation: A flash sale, which is a partial match. The Referee tested how that kind of problem behaves there. This does not show how your system behaves.
+
+What an AI guessed
+An AI's guess, not tested
+
+An AI wrote these lines. None of them was tested, and their numbers are removed. The only numbers in this report come from the Referee.
+
+An AI's guess, not tested. First round. The Attacker guessed: Concurrent workers or repeated client requests can deliver duplicate payment confirmations, causing the bakery to charge the customer's card multiple times or allocate the last cake twice.
+An AI's guess, not tested. Second round. The Attacker guessed: Concurrent workers receiving repeated and distinct payment confirmations will still result in duplicate orders and excessive stock allocations unless strict event deduplication is enforced alongside idempotency keys.
+What we could not check
+We have no test for “Two people claim the same thing at once” in this practice world.
+Tests of this world that are not part of your case did not run: Too many people pay at once, A payment arrives after the item was given away.
+We never touch your real system. Everything runs on a practice world with simplified rules.
+
+An AI wrote this. It is a guess, and it was not tested.
+
+Things we could not tell from your text:
+
+What backend locking mechanism or database transaction isolation is currently used for inventory?
+How does the payment gateway handle idempotent requests or duplicate submissions?
+
+An AI wrote this. It is a guess, and it was not tested.
+
+Things that cannot be tested here:
+
+The physical user experience of pressing a browser button twice on a real device.
+The numbers we used
+
+You did not change any numbers. The practice world used its own.
+
+What to do next
+
+With the final plan, 1 of 1 situation held in the final check. The Referee tried each situation against the whole plan, not one protection at a time. So this shows the plan holds, not which protection did the work.
+
+The final plan used these protections. Check each one against your real system, which may differ from the practice world.
+
+Take an item in one step. Change who owns an item in a single step that nothing can interrupt, so two buyers cannot both take it. Added in round 1, after “The same payment is counted more than once” broke.
+A unique number on every request. Give every request its own number, so a repeat is recognised and ignored. Added in round 1, after “The same payment is counted more than once” broke.
+Ignore repeated messages. Throw away a message that has already been seen. Added in round 2, after “The same payment is counted more than once” broke.
+
+This is a practice world with simplified rules. It shows how this kind of problem behaves. It is not a guarantee about your real system.
+
+A real AI played the Planner and the Attacker. Memory was on for this run.
+
+Technical details
+Start
+Watch
+Results
+Memory
+Does it work?

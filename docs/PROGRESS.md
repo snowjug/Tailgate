@@ -2446,3 +2446,18 @@ the VM hook strips it).
   situation as if it were the visitor's; "All 1 situations on the list have now been tried"; and "0 of 2 no longer break the plan". *Not changed:* the page takes 112 to 142 s to tell a run that the
   server finished in 43 s, because the Plain view waits for each line to be read. *Found while checking the published replay:* `frontend/scripts/pages-check.mjs`, the Phase 6 driver of the GitHub Pages
   page, was written in the builders' names and timed out on the Plain default; it now opens the Technical view.
+
+- 2026-12-21, 21:00 to 21:40 UTC, **Deploy 2 (of at most three), and the checks after it.** `73c7a0a` (the fixes from the real runs) and `efd0c5f` (their evidence) were verified first: a full `make verify`,
+  green on that tree (1,109 Python tests, 1,318 unit tests in 83 files, **79 live browser tests** in 17.2 minutes, which includes the five new ones, and 13 static ones). `deploy/deploy.sh efd0c5f`: the unit answers
+  `efd0c5f76c1d` (before: `345e612800e4`), its smoke test passed 41 of 41, `deploy/smoke.sh` on the public name 66 of 66, `deploy/status.sh` "Nothing needs attention"; Pages built from the same push and passed
+  `pages-check.mjs` (`results/demo/phase9-check/pages-after-deploy2/`, at 1280 and at 360 px: console 0, page errors 0, failed requests 0, no `/api` request, the REPLAY badge linking to the live site). *On the live
+  site, in a real browser:* the story panel at 1280 x 720, line by line through the example, has every control inside it (the longest line is 355 characters; before Deploy 2 two controls were cut off at that line), and
+  the new words are on the page (`results/demo/phase9-check/live-after-deploy2/`: a scripted world run and a scripted case run, each completed with nothing in the console, no Content-Security-Policy violation and
+  no failed request; the case one begins "Your own situation is being tried on the nearest practice world, A flash sale." and ends "The only situation on the list has now been tried, and it does not break the
+  plan."). **A slip, and what it cost:** the first drive of the case after Deploy 2 was meant to be free (a fixed script), and was not. `live-plain.mjs` honoured `--agents scripted` for a world and silently ignored
+  it for a case, and the Home offers no choice of who plays once "Your own situation" is chosen (it must be made while a world is chosen, and it stays), so a real model read the case and played the run: **5 requests
+  that were not planned**, all answered 200, which brings the phase to **24 of the 40 allowed** (`results/real-test/phase9/ledger.jsonl`). The record was moved from `results/demo/phase9-check/` to
+  `results/real-test/phase9/bakery-case-after-deploy2/` and is labelled what it is (it is, in fact, a real run on the fixed site that shows the new wording with a real model); the driver now sets who plays before it
+  picks the case and stops, before any run, when a script was asked for and a model read the case; the free drive was redone with it (the reading and the run `scripted`, 0 requests, the ledger unchanged at 506
+  lines). *A gap the slip exposed, not changed:* a visitor of the public site who picks "Your own situation" first cannot choose a fixed script at that point, so reading the case spends one request of the
+  shared allowance (the card says "Reading your case uses 1 AI request" before the button is pressed).
